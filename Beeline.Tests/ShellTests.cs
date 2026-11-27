@@ -10227,10 +10227,13 @@ public class ShellTests : IDisposable
         File.CreateSymbolicLink(In("work", "to-settings"), Path.Combine(FileIo.GetDataDirectoryName(), FileIo.SettingsFileName));
         FileIo.SaveSettings();
 
-        var (_, errors, _, _) = Run("delete broken.md\ndelete to-settings\n", yes: true);
+        var (_, errors, code, _) = Run("delete broken.md\ndelete to-settings\n", yes: true);
 
-        Assert.Equal(string.Empty, errors);
+        // (the questions are written to the error output when no terminal answers them: nothing refused is the test)
+        Assert.Equal(0, code);
+        Assert.DoesNotContain(DialogText.FileUsedByBeeline, errors);
         Assert.False(File.Exists(In("work", "broken.md")) || new FileInfo(In("work", "broken.md")).LinkTarget is not null);
+        Assert.False(File.Exists(In("work", "to-settings")) || new FileInfo(In("work", "to-settings")).LinkTarget is not null);
         Assert.True(File.Exists(Path.Combine(FileIo.GetDataDirectoryName(), FileIo.SettingsFileName)));
     }
 
@@ -11204,8 +11207,9 @@ public class ShellTests : IDisposable
             canvas.Input.Post(new AsciiCanvas.TextEvent("pwd"));
             canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
 
-            Assert.True(await Until(() => RowsOf(canvas).Contains(In("work"))), RowsOf(canvas));
-            Assert.Contains("> pwd", RowsOf(canvas));
+            // (both waited for: the command shown and what it wrote are drawn one after the other)
+            Assert.True(await Until(() => RowsOf(canvas).Contains("> pwd") && RowsOf(canvas).Contains(In("work"))),
+                RowsOf(canvas));
             // (after the gutter, one blank column from the start: setting gutter)
             Assert.StartsWith(" " + In("work").Substring(0, 3), RowOf(canvas, RowIndexOf(canvas, In("work"))));
             Assert.Equal(' ', (char)canvas.GetCell(0, RowIndexOf(canvas, "> pwd")).Rune.Value);
