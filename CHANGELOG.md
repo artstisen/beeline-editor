@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.0 (not released)
+## v0.4.0 (2026-11-28)
 
 The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, as in `ed`, and Beeline writes lines of text above it.
 
