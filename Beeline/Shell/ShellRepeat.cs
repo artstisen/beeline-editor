@@ -1,0 +1,120 @@
+﻿namespace Beeline;
+
+/// <summary>
+/// "&amp; new text": the last command that changed a file with a text, run again with another text. It saves typing
+/// the file and the place again:
+/// <code>
+/// insert $file +25 some text      the line put in as line 25
+/// &amp; some other text               after it, as line 26 (insert goes on after the line put in last)
+/// change notes.md 4-6 One line    lines 4 to 6 made one line, 4
+/// &amp; Another line                  line 4 again, with the new text (to correct it)
+/// word notes.md 12 3 replace grey the third word of line 12
+/// &amp; silver                        the same word, with the new text
+/// lines todo.md 4-6 end (Friday)  the text at the end of lines 4 to 6
+/// &amp; (Monday)                      the same lines, with the new text
+/// </code>
+/// <para>
+/// What is kept: insert, change and c with a text, word with replace, before or after, and lines with start, end, at
+/// or break: the commands that end with one text. Not the commands with two texts (replace old new, lines ...
+/// replace old new), where it would not be clear which text is new. A command is kept only when it changed one file,
+/// and with the full path of that file, so &amp; works on it also after $file or the directory changed, or a list
+/// was shown.
+/// </para>
+/// <para>
+/// The text of &amp; is taken as the text of the command is ($date put in, a value with blanks as it is). &amp; is one
+/// step of undo,
+/// the line typed is kept with the commands typed (Up, again), the log has &amp; by name only, and forget forgets
+/// what &amp; repeats. It is kept only while Beeline runs.
+/// </para>
+/// </summary>
+internal sealed partial class ShellSession
+{
+    // The command & runs, and the words before its text (the file as a full path; for insert the place after the line
+    // put in last, for change the lines the text is now)
+    private (string Name, string Head)? _repeat;
+
+    // The actions of word that take a text after them
+    private static readonly string[] WordTextActions = ["replace", "before", "after"];
+
+    // The actions of lines that take one text after them ("at" a column first)
+    private static readonly string[] LinesTextActions = ["start", "end", "at", "break"];
+
+    // A command that ran, with the argument as it ran ($names put in, @ as the file and the line): kept for &, when it
+    // changed one file and ends with a text. One of these commands that changed nothing (refused, or failed) leaves
+    // nothing for &: it would else repeat the one before, on another file
+    private void KeepForRepeat(string name, string argument)
+    {
+        var words = Words(argument);
+        if (TextWordsOf(name, words) is not { } count || AfterWords(argument, count) is not { Length: > 0 } text) return;
+        if (_changedFiles is not [var path])
+        {
+            _repeat = null;
+            return;
+        }
+
+        List<string> head = [.. words.Take(count)];
+        head[name == "word" && words[0] == "-p" ? 1 : 0] = PathTyped(path);
+        if (name == "insert")
+        {
+            // (after the line put in last, so the lines come in the order they are typed: as input goes on)
+            head[1] = "+" + ((_line ?? 0) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else if (name is "change" or "c" && LinesToChange(words[1], out var first, out _))
+        {
+            // (the lines the text is now: "change notes.md 4-6 One line" leaves one line, 4)
+            var lines = LinesPutIn(text).Count;
+            head[1] = lines == 1
+                ? "+" + first.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : first.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" +
+                  (first + lines - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        _repeat = (name == "c" ? "change" : name, string.Join(' ', head));
+    }
+
+    // How many words come before the text of a command & can repeat, or null when it cannot: insert, change and c
+    // (the file and the place or lines), word (the file, the line, the words and replace, before or after; "-p" first
+    // too), lines (the file, the lines, and start, end or break; at and the column)
+    private static int? TextWordsOf(string name, List<string> words)
+    {
+        switch (name)
+        {
+            case "insert" or "change" or "c":
+                return words.Count > 2 ? 2 : null;
+            case "word":
+                {
+                    var p = words.Count > 0 && words[0] == "-p" ? 1 : 0;
+                    return words.Count > p + 4 && WordTextActions.Contains(words[p + 3].ToLowerInvariant()) ? p + 4 : null;
+                }
+            case "lines":
+                {
+                    if (LinesForm(words) is not { Edit: >= 0 } form) return null;
+                    var action = words[form.Edit].ToLowerInvariant();
+                    if (!LinesTextActions.Contains(action)) return null;
+                    return action == "at" ? form.Edit + 2 : form.Edit + 1;
+                }
+            default:
+                return null;
+        }
+    }
+
+    // "& new text": the command kept, run again with the new text (as typed), and kept again for the next &
+    private void Repeat(string text)
+    {
+        if (_repeat is not { } last)
+        {
+            Error(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"));
+            return;
+        }
+
+        if (text.Trim().Length == 0)
+        {
+            Error(Lang.F("& takes the new text: & new text (it repeats {0})", last.Name));
+            return;
+        }
+
+        var argument = last.Head + " " + text;
+        RunCommand(last.Name, argument);
+        KeepForRepeat(last.Name, argument);
+    }
+}

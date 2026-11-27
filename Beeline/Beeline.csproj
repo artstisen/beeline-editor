@@ -1,0 +1,73 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- A window (AsciiCanvas), not a console program: no console window is opened on Windows -->
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <!-- Beeline: the line editor in a window of its own, drawn on AsciiCanvas (Beeline.exe on Windows) -->
+        <AssemblyName>Beeline</AssemblyName>
+        <RootNamespace>Beeline</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <!-- The version of Beeline (also in DialogText.ApplicationVersion): the product version, and that of the
+             assembly and the file. The product version is the version alone, without the commit .NET adds to it -->
+        <Version>0.4.0</Version>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <AssemblyVersion>0.4.0.0</AssemblyVersion>
+        <FileVersion>0.4.0.0</FileVersion>
+        <!-- No dependency on the ICU libraries of the system (needed for the self-contained Linux builds) -->
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- The icon of Beeline.exe (Windows): a bee seen from above, in pixels, 16 to 256 pixels. It is drawn by
+             tools/icon.py. Only a build on Windows puts it in (elsewhere the program has the default icon) -->
+        <ApplicationIcon>Beeline.ico</ApplicationIcon>
+    </PropertyGroup>
+
+    <!-- A release holds no path of the computer it is built on: no debug symbols (Beeline.dll would name the path
+         of Beeline.pdb), and the paths of the source mapped to /_/ (as in stack traces) -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>none</DebugType>
+        <PathMap>$(MSBuildProjectDirectory)=/_/Beeline</PathMap>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Beeline.Tests" />
+    </ItemGroup>
+
+    <!-- A release holds only what the program needs: not the debug symbols that come with the native libraries of
+         SkiaSharp and HarfBuzzSharp (about 105 MB of .pdb files), nor the documentation of AsciiCanvas for programmers
+         (.xml). The native libraries stay next to the program, as files of their own: nothing is unpacked to a
+         temporary folder when it starts -->
+    <Target Name="LeaveOutSymbolsAndDocumentation" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                                   Condition="'%(Extension)' == '.pdb' or '%(Extension)' == '.xml'" />
+        </ItemGroup>
+    </Target>
+
+    <!-- AsciiCanvas (the window and the grid of characters Beeline writes on) is not part of this repository: it is
+         cloned into external/AsciiCanvas (tools/get-asciicanvas.ps1), or found where AsciiCanvasDir points -->
+    <PropertyGroup>
+        <AsciiCanvasDir Condition="'$(AsciiCanvasDir)' == ''">$(MSBuildThisFileDirectory)..\external\AsciiCanvas\</AsciiCanvasDir>
+        <AsciiCanvasProject>$(AsciiCanvasDir)src\AsciiCanvas.Avalonia\AsciiCanvas.Avalonia.csproj</AsciiCanvasProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(AsciiCanvasProject)" />
+    </ItemGroup>
+
+    <Target Name="CheckAsciiCanvas" BeforeTargets="Restore;_GenerateRestoreGraph;CollectPackageReferences;Build">
+        <Error Condition="!Exists('$(AsciiCanvasProject)')"
+               Text="AsciiCanvas was not found at $(AsciiCanvasDir). Clone it first: tools/get-asciicanvas.ps1 (or git clone https://github.com/artstisen/AsciiCanvas external/AsciiCanvas)" />
+    </Target>
+
+    <ItemGroup>
+        <!-- The icon of the window, on all systems -->
+        <EmbeddedResource Include="Beeline.ico" LogicalName="Beeline.ico" />
+        <!-- The texts of this version, to count how much of a language file is translated (see Lang.cs) -->
+        <EmbeddedResource Include="Lang\texts.txt" LogicalName="Beeline.Lang.texts.txt" />
+        <!-- The languages: files in the folder "lang" next to the program, which users can change -->
+        <None Include="Lang\External\*.txt" Link="lang\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+
+</Project>

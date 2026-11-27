@@ -1,0 +1,62 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# JetBrains Rider
+.idea/
+*.DotSettings.user
+# The report of an inspection of the code
+rider-report.xml
+
+# VS Code
+.vscode/
+
+# Beeline runtime data (settings, lists, the trash, the log)
+data/
+# Data files of Marbles and Blyant, which Beeline came from (never part of the source)
+*.mbls
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Published builds
+publish/
+
+# Spelling dictionaries of Blyant (not part of Beeline)
+/spell/
+
+# Secrets and local environment files
+.env
+*.env
+*.pfx
+*.p12
+*.key
+*.pem
+*.snk
+
+# Debug symbols and reports of an inspection (never part of the source or a release)
+*.pdb
+inspect.xml
+
+# Logs and scratch files of a session
+*.log
+*.tmp
+
+# Notes for testing on a Raspberry Pi (kept on this computer, not part of the source)
+Raspberry-Pi-test-checklist.md
+
+# Claude Code: the rules of CSharp Coding Kit and the local settings (kept on this computer, not part of the source;
+# CLAUDE.md is part of it)
+.claude/
+
+# Reference material kept on this computer only (the GNU ed manual ...), not part of the source
+local-reference/
+
+# AsciiCanvas, cloned by tools/get-asciicanvas.ps1 (a repository of its own, not part of the source)
+/external/

@@ -1,0 +1,1015 @@
+﻿namespace Beeline;
+
+/// <summary>
+/// A shell: the commands read from a reader (the terminal, a file of commands, or a test), and what they show written
+/// to a writer, as lines of text. It keeps the directory it is in and the last list shown (its rows are numbered:
+/// "open 3"). The commands are run in ShellCommands.cs (Execute, RunCommand), and written in the other parts of this
+/// class (ShellFiles, ShellText, ShellLines, ShellRun ...); the questions of Beeline (ChoiceBox) are asked here, on
+/// lines
+/// </summary>
+internal sealed partial class ShellSession
+{
+    private readonly TextReader _input;
+    private readonly TextWriter _output;
+    private readonly TextWriter _errors;
+
+    /// <summary>
+    /// A row of a list shown: a file or a directory
+    /// </summary>
+    // (Found: the text a line of it was found by, with find -t: "peek 3" shows that line, marked; Expression: the text
+    // is a regular expression, find -x)
+    internal sealed record Item(string Path, bool IsDirectory, (int Line, int Column)? At = null, string? Found = null,
+        bool Expression = false);
+
+    /// <summary>
+    /// The shell runs in the window (a terminal in the terminal version): a prompt is shown, and questions are asked.
+    /// Else the commands are read from a script (the tests): no prompt, and a question gets the safe answer (no), or
+    /// yes when the session is made with "yes"
+    /// </summary>
+    internal bool Terminal { get; }
+
+    /// <summary>
+    /// "clip" can send to the system clipboard (through the window). False for a script of the tests: "clip" then
+    /// uses the paste bin only
+    /// </summary>
+    internal bool Clipboard { get; init; }
+
+    private readonly bool _yes;
+
+    /// <summary>
+    /// The directory the shell is in (a path that is not full is taken from it)
+    /// </summary>
+    internal string Directory { get; private set; }
+
+    /// <summary>
+    /// The rows of the last list shown (a number given to a command is a row of it, from 1)
+    /// </summary>
+    internal List<Item> LastList
+    {
+        get => _lastList;
+        private set
+        {
+            // The file of "again edit" ($cmd): not a file worked on. The last list, $file and $line stay as they
+            // were (a $line set by the command is put back when it ends)
+            if (value is [{ IsDirectory: false } scratch] && IsCommandsFile(scratch.Path))
+            {
+                _commandsTouched = true;
+                return;
+            }
+
+            // (a line found is a row of find -t only: a command that works on the file makes it a file again)
+            _lastList = [.. value.Select(item => item.Found is null ? item : item with { Found = null })];
+            _listShown = true;
+            // One file: one a command worked on (peek, insert, new ...): $file, and $line the line it worked on. A
+            // command on the same file without a line (format, trim, undo) keeps the line; another file without one
+            // (made, copied) has none
+            if (value is [{ IsDirectory: false } one])
+            {
+                var path = Path.GetFullPath(one.Path);
+                if (one.At is { } at) _line = at.Line;
+                else if (_file is null || !FileOperations.NameComparer.Equals(_file, path)) _line = null;
+                _file = path;
+            }
+        }
+    }
+
+    // A list shown (ls, fav, find ...): the last list, but $file stays the file worked on last
+    private void ShowRows(List<Item> rows)
+    {
+        _lastList = rows;
+        _listShown = true;
+    }
+
+    // $file: the file the last command worked on (null: none yet)
+    private string? _file;
+
+    // $line: the line of $file the last command worked on (null: none, as after "file plot.md"; 0: the top of a file
+    // made with "new"). With $file it is "@": "word @ 9 replace wish"
+    private int? _line;
+
+    // The line of $file for $line and "@": the line the last command worked on, else none
+    private int? FileLine
+    {
+        get
+        {
+            if (_file is null) return null;
+            return _line;
+        }
+    }
+
+    /// <summary>
+    /// $line as the commands set it (null: none), kept with $file when
+    /// the shell is left (lastline)
+    /// </summary>
+    internal int? WorkedLine => _line;
+
+    // The files the command running now has changed, for the history (see LatestChanged)
+    private List<string> _changedFiles = [];
+
+    /// <summary>
+    /// $file: the file the last command worked on (null: none yet), kept when the shell is left (lastfile)
+    /// </summary>
+    internal string? WorkedFile => _file;
+
+    private List<Item> _lastList = [];
+    private bool _listShown; // A list has been shown (its rows can be empty)
+
+    /// <summary>
+    /// Clears the screen of the terminal ("clear"): set by the shell of the terminal (a test, or commands read from a
+    /// file, have no screen to clear)
+    /// </summary>
+    internal Action? ClearScreen { get; init; }
+
+    /// <summary>
+    /// Told when the shell starts (the start directory set is not there)
+    /// </summary>
+    internal string? StartNote { get; init; }
+
+    /// <summary>
+    /// Where the prompt and the line typed are written, when it is not where the commands write (the window of Beeline:
+    /// its last row). Null: the output of the commands
+    /// </summary>
+    internal TextWriter? PromptOutput { get; init; }
+
+    /// <summary>
+    /// Shows the lines above the prompt (the info line, the path line) apart from the output (the window of Beeline: in
+    /// its lower part, under the line across it). Null: they are written as lines of the output, with the separator above
+    /// </summary>
+    internal Action<IReadOnlyList<string>>? ShowPromptLines { get; init; }
+
+    /// <summary>
+    /// Shows a line typed (with its prompt) in the output after Enter, when the prompt is written apart from it
+    /// (PromptOutput). Null: the line typed is already there
+    /// </summary>
+    internal Action<string>? ShowTyped { get; init; }
+
+    /// <summary>
+    /// Shows a line with the styles of its chars: a line of a file that a peek shows, or a row of help (the window of
+    /// Beeline colors the text, and wraps a long line of a peek at a blank, setting "peekwrap"). Null: it is written
+    /// as a line of the output, the same text without the colors
+    /// </summary>
+    internal Action<StyledLine>? ShowStyledLine { get; init; }
+
+    /// <summary>
+    /// Shows the mode of the line typed (setting "editmode" vim) and the part of it selected in Visual mode (the window
+    /// of Beeline: the shape of the cursor, the selection in reverse). Null: nothing shown
+    /// </summary>
+    internal Action<VimMode, (int From, int To)?>? ShowLineMode { get; init; }
+
+    /// <summary>
+    /// True when the key read last came from a paste, not typed (the window of Beeline), so a paste in Normal mode goes
+    /// in as text. Null: a paste is taken as keys
+    /// </summary>
+    internal Func<bool>? KeyPasted { get; init; }
+
+    /// <summary>
+    /// The size of the window of the terminal (columns, rows), for the pages of what a command shows: null (or no
+    /// rows) when it is not known, and nothing is paged. Set by the shell of the terminal
+    /// </summary>
+    internal Func<(int Width, int Height)?>? WindowSize { get; init; }
+
+    /// <summary>
+    /// Reads the key at the pause after a page (null: no pages). Set by the shell of the terminal
+    /// </summary>
+    internal Func<ConsoleKeyInfo>? ReadKey { get; init; }
+
+    private ShellLineReader? _lineReader; // The line read key by key, with Tab and Up (null: a line as typed)
+
+    /// <summary>
+    /// Read the lines key by key (setting "completion"): Tab completes, Up and Down bring back the commands typed
+    /// before, and Left, Right, Backspace ... edit the line
+    /// </summary>
+    internal void ReadLinesWith(Func<ConsoleKeyInfo> readKey, Func<int> width)
+    {
+        var completion = new ShellCompletion(() => Directory, PathOf) { FileOf = CompletionFile };
+        _lineReader = new ShellLineReader(readKey, PromptOutput ?? _output, width, completion.Next)
+        {
+            ShowMode = ShowLineMode,
+            KeyPasted = KeyPasted
+        };
+    }
+
+    private int _rows; // The rows written on the page (since the command was typed, or the last pause)
+    private bool _stopped; // "q" at a pause: the rest of what the command shows is not written
+
+    /// <summary>
+    /// The number of commands that failed (from a file, the exit code is 1 when there were any)
+    /// </summary>
+    internal int Failures { get; private set; }
+
+    internal ShellSession(TextReader input, TextWriter output, TextWriter errors, string directory, bool terminal,
+        bool yes = false)
+    {
+        _input = input;
+        _output = output;
+        _errors = errors;
+        Directory = Path.GetFullPath(directory);
+        // $pwd and $file: of this shell
+        ShellRegisters.DirectorySource = () => Directory;
+        ShellRegisters.FileSource = () => _file;
+        ShellRegisters.LineSource = () => FileLine;
+        ShellRegisters.TagSource = () => _tag;
+        ShellRegisters.PreviousSource = () => _previousDirectory;
+        ShellRegisters.CommandsSource = () => CommandsFileNow;
+        Terminal = terminal;
+        _yes = yes;
+        // $file of the shell left last, while the file is there (typed in at the prompt: not for a script of the
+        // tests, which does only what it says)
+        if (terminal && Shell.LastFile.Length > 0 && Path.IsPathFullyQualified(Shell.LastFile) &&
+            FileOperations.IsFileThere(Shell.LastFile))
+        {
+            _file = Path.GetFullPath(Shell.LastFile);
+            // $line too, while the file has that line
+            if (Shell.LastLine is { } kept && LineCount(_file).Count is { } count && kept <= count) _line = kept;
+        }
+
+        // The window of the last peek of the shell left last, so "." and "+" go on from it
+        if (terminal) RestoreLastPeek();
+    }
+
+    // The splash screen when Beeline starts at a terminal (the setting splash): the name in letters of lines, with no
+    // blank lines around it. Not in a window narrower than the letters: their rows are not broken
+    private void ShowLogo()
+    {
+        string[] rows =
+        [
+            // English: a bee seen from above (as the icon), and the name of the program, drawn
+            @" ._\ /_.   ___ ___ ___ _    ___ _  _ ___",
+            @" \_|""|_/  | _ ) __| __| |  |_ _| \| | __|",
+            @" /_|=|_\  | _ \ _|| _|| |__ | || .` | _|",
+            @"   \_/    |___/___|___|____|___|_|\_|___|"
+        ];
+        // (the last column of the window is not used)
+        if (WindowSize?.Invoke() is { } size && size.Width - 1 < rows.Max(TextMetrics.WidthOf)) return;
+        foreach (var row in rows) Line(row.TrimEnd());
+    }
+
+    /// <summary>
+    /// Read and run the commands until "exit", or the end of the input
+    /// </summary>
+    /// <returns>The exit code: 1 if a command read from a file failed, else 0</returns>
+    internal int Run()
+    {
+        EventLog.Add(DialogText.LogShell + ": started"); // English: the log
+        ShellRegisters.Load();
+        if (Terminal)
+        {
+            if (Shell.Logo)
+            {
+                ShowLogo();
+                Line(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
+                Line(Lang.T("help lists the commands, exit leaves"));
+            }
+            else
+            {
+                // (broken between words in a narrow window)
+                WrappedLine(Lang.F("{0} {1}: help lists the commands, exit leaves", DialogText.ApplicationName,
+                    DialogText.ApplicationVersion));
+            }
+        }
+
+        if (StartNote is not null)
+        {
+            if (Terminal) Line(StartNote);
+            else _errors.WriteLine(StartNote);
+        }
+
+        // (a buffer with changes not written, from the last time: told; none there: an empty one made, the setting
+        // startbuffer)
+        if (Terminal)
+        {
+            TellBufferAtStart();
+            StartBuffer();
+        }
+
+
+        // The commands typed in the shells before, for Up, Down and again (only at a terminal: typed)
+        if (Terminal) ShellHistory.Load();
+        var endedBefore = false;
+        while (true)
+        {
+            // (the info line and the path line above the prompt, at a terminal: on a page of their own, so a "q" at
+            // the pause of the command before does not leave them out, and they never bring a pause of their own)
+            if (Terminal)
+            {
+                NewPage(0);
+                PromptLines();
+            }
+
+            // (a line taken to the prompt by get $out: there to edit and run; Ctrl+C drops it)
+            string? line;
+            if (_nextLine is { } next)
+            {
+                _nextLine = null;
+                line = ReadAtPrompt(Prompt(), false, next, out var dropped);
+                if (dropped) continue;
+            }
+            else
+            {
+                line = ReadAtPrompt(Prompt(), false);
+            }
+
+            // (the end of the input: Ctrl+D, the end of the file: leave)
+            if (line is null)
+            {
+                // (with changes not written in the buffer: asked first, as exit asks. The end of the input again,
+                // right after, leaves: Ctrl+D twice, or input that has ended, so it is never asked for ever)
+                if (endedBefore || MayLeave()) break;
+                endedBefore = true;
+                continue;
+            }
+
+            endedBefore = false;
+
+            // (typed at the prompt: kept for Up and Down, and "again"; read from a file or a pipe: not. Typed with a
+            // blank in front: not kept, as in bash)
+            _typed = Terminal;
+            _notKept = line.Length > 0 && char.IsWhiteSpace(line[0]);
+            // (Enter on an empty line right after a peek: the window moved on, setting peekenter)
+            if (Terminal && line.Trim().Length == 0 && Shell.PeekEnter && _peekShown)
+            {
+                NewPage();
+                if (!KeepingOut(() => AroundCommand(() => Guarded("peek", () =>
+                    {
+                        PeekOn();
+                        return true;
+                    })))) break;
+                continue;
+            }
+
+            if (!KeepingOut(() => AroundCommand(() => RunLine(line)))) break;
+            if (_inputExpected) SkipInputText();
+        }
+
+        EventLog.Add(DialogText.LogShell + ": left"); // English: the log
+        return !Terminal && Failures > 0 ? 1 : 0;
+    }
+
+    // The line run now was typed at the prompt (in a terminal): it is kept for Up and Down, and for "again"
+    private bool _typed;
+
+    // The most lines $out keeps: the last of them, as the scrollback of the window keeps its last rows
+    internal const int OutLines = 10000;
+
+    // The lines written by the command run now, for $out (null: none is run from the prompt)
+    private List<string>? _outNow;
+
+    // The command run now is get $out: $out stays as it was, the lines it brings
+    private bool _keepOut;
+
+    // A line taken to the prompt by get $out, to edit and run (null: none)
+    private string? _nextLine;
+
+    /// <summary>
+    /// Runs a command typed at the prompt, and false when the shell ends after it (in the window: closed while the
+    /// command ran, which ends it first, so a directory copied or moved is never left half done). Without it the
+    /// command is run as it is
+    /// </summary>
+    internal Func<Func<bool>, bool> AroundCommand { get; init; } = run => run();
+
+    // A command run from the prompt: the lines it writes kept in $out after it, when it writes any (one that writes none,
+    // as cd, leaves $out as it was)
+    private bool KeepingOut(Func<bool> run)
+    {
+        _outNow = [];
+        _keepOut = false;
+        try
+        {
+            return run();
+        }
+        finally
+        {
+            if (_outNow.Count > 0 && !_keepOut) ShellRegisters.Out = string.Join("\n", _outNow);
+            _outNow = null;
+        }
+    }
+
+    // A line written, kept for $out (a text of several lines as its lines)
+    private void KeepWritten(string text)
+    {
+        if (_outNow is null) return;
+        foreach (var part in text.Split('\n'))
+        {
+            if (_outNow.Count == OutLines) _outNow.RemoveAt(0);
+            _outNow.Add(part.TrimEnd('\r'));
+        }
+    }
+
+    // In a run: the next line of the script, for input (null: the end of it)
+    private Func<string?>? _runNext;
+
+    // A line of text for input: from the script of a run (its lines, as LinesOfText made them), or read as a command
+    // is read, but without Tab and Up (it is text) and kept nowhere. Null at the end of the input (Ctrl+D, the end of
+    // a file or a pipe, the end of the script)
+    // "normalAt": with the keys of Vim, the line starts in Normal mode at that column (input gone back to its prompt
+    // with j)
+    private string? ReadText(string prompt, int? normalAt = null) =>
+        _runNext is not null ? _runNext() : ReadAtPrompt(prompt, true, null, out _, normalAt);
+
+    // The last line of text read ended with o (true: a new line below it) or O (false: above it) in Normal mode (the
+    // keys of Vim). Null when it ended otherwise
+    private bool? LineOpen =>
+        _runNext is null && LineEditing && _lineReader.Opened != 0 ? _lineReader.Opened > 0 : null;
+
+    // The last line of text read ended with k or j in Normal mode (the keys of Vim): the lines to go up (less than 0) or
+    // down, and the column of the cursor, for the line gone to. Null when it ended otherwise (Enter)
+    private (int Lines, int Column)? LineMove =>
+        _runNext is null && LineEditing && _lineReader.Moved != 0 ? (_lineReader.Moved, _lineReader.MovedColumn) : null;
+
+    // Nothing read yet (the first line of a file of commands can start with a byte order mark)
+    private bool _firstRead = true;
+
+    // An input from a file of commands or a pipe has not read its lines of text: it was refused (no file, a place
+    // that is not one)
+    private bool _inputExpected;
+
+    // The lines of text of an input that was refused, from a file of commands or a pipe, skipped up to the line with
+    // only "." (told), so none of them is run as a command. (In a run the script stops at the input refused)
+    private void SkipInputText()
+    {
+        _inputExpected = false;
+        Error(Lang.T("The lines of text after it are skipped, up to the line with only ."));
+        while (ReadText(string.Empty) is { } line && !IsInputEnd(line))
+        {
+        }
+    }
+
+    // The line reader is used: at a terminal, with the setting completion on (followed at once)
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(_lineReader))]
+    private bool LineEditing => _lineReader is not null && Shell.Completion;
+
+    // A line read after a prompt: a command ("text" false: Tab and Up complete and recall), or a line of text for
+    // input. With the line reader at a terminal, or from the input (a file, a pipe, or a terminal without it). Ctrl+C
+    // drops the line typed, and another is read; null at the end of the input (Ctrl+D, the end of the file)
+    private string? ReadAtPrompt(string prompt, bool text) => ReadAtPrompt(prompt, text, null, out _);
+
+    /// <summary>
+    /// A line typed with its new tabs made blanks up to the tab stops (setting tabspaces). A line taken back to edit
+    /// ("start": input -e, .e) keeps the tabs it had: only the part between what is the same at its start and at its
+    /// end, the part changed, has its tabs made blanks, so a tab-indented file (a Makefile) keeps its tabs
+    /// </summary>
+    internal static string TypedTabsToBlanks(string line, string? start)
+    {
+        if (!line.Contains('\t')) return line;
+        if (string.IsNullOrEmpty(start)) return TextMetrics.TabsToBlanks(line, Shell.TabSpaces);
+        var same = 0;
+        while (same < line.Length && same < start.Length && line[same] == start[same]) same++;
+        var end = 0;
+        while (end < line.Length - same && end < start.Length - same && line[^(end + 1)] == start[^(end + 1)]) end++;
+        return TextMetrics.TabsToBlanks(line, same, line.Length - end, Shell.TabSpaces);
+    }
+
+    // A line of input taken back to edit (.e, .u): read with the text to start from. Null at the end of the input, or
+    // after Ctrl+C ("dropped": the line stays as it was)
+    private string? ReadEdited(string prompt, string start, out bool dropped, int? normalAt = null) =>
+        ReadAtPrompt(prompt, true, start, out dropped, normalAt);
+
+    // (a line to edit: "start", which Ctrl+C drops, ending the reading; without line editing it is shown above the
+    // prompt, to be typed again)
+    private string? ReadAtPrompt(string prompt, bool text, string? start, out bool dropped, int? normalAt = null)
+    {
+        dropped = false;
+        while (true)
+        {
+            string? line;
+            if (LineEditing)
+            {
+                line = _lineReader.Read(prompt, text, start ?? string.Empty, normalAt);
+                if (_lineReader.Dropped)
+                {
+                    if (start is null) continue;
+                    dropped = true;
+                    return null;
+                }
+
+                // (the end of the input: the line reader has ended the line, and took Ctrl+C itself, as a key)
+                if (line is null) return null;
+            }
+            else
+            {
+                if (Terminal)
+                {
+                    if (start is not null) _output.WriteLine(start);
+                    var promptOutput = PromptOutput ?? _output;
+                    promptOutput.Write(prompt);
+                    promptOutput.Flush();
+                }
+
+                line = _input.ReadLine();
+                // (a file of commands saved with a byte order mark, as Notepad and PowerShell save it)
+                if (_firstRead && line is not null) line = line.TrimStart('\uFEFF');
+            }
+
+            _firstRead = false;
+            // A line of text typed at a terminal: the tabs typed or pasted made blanks up to the tab stops (setting
+            // tabspaces), as the line reader showed them (without it, setting completion off, the terminal shows a tab
+            // itself, often 8 wide). Lines of a script are put in as they are
+            if (line is not null && text && Terminal) line = TypedTabsToBlanks(line, start);
+            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + line);
+            if (line is not null) return line;
+            if (Terminal) _output.WriteLine();
+            return null;
+        }
+    }
+
+    // The line run now was typed with a blank in front: not kept, neither for Up and "again" nor in the file
+    private bool _notKept;
+
+    // A command typed, run: one that fails in a way no command expects (a bug) is told, and the shell goes on
+    private bool RunLine(string line)
+    {
+        // (a command shows a peek window, or not; a line refused before it runs neither: Enter after it does nothing)
+        _peekShown = false;
+        return Guarded(CommandLine.Name(line), () => Execute(line));
+    }
+
+    // Something run at the prompt (a command, Enter after a peek): a failure no command expects (a bug) is told and
+    // logged by the name of the command, and the shell goes on
+    private bool Guarded(string name, Func<bool> run)
+    {
+        try
+        {
+            return run();
+        }
+        // (not when the window was closed while a key was awaited: Beeline ends, and the commands of a run do not go on)
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Error(Lang.F("The command failed: {0}", e.Message));
+            // English: the log (the kind of failure, never what was typed after the command)
+            EventLog.Add(DialogText.LogShell + ": " + name.ToLowerInvariant() + " failed: " + e.GetType().Name);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The prompt: the directory (in the home directory: from "~"; with the setting shortprompt, the first part and the
+    /// last: "~\..\Folder"), and "[$buffer*]" while the buffer has changes not written. Nothing before it: the window
+    /// tells that it is Beeline, and the line typed has the room
+    /// </summary>
+    internal string Prompt() =>
+        (Shell.ShortPrompt ? PromptPath(Directory) : ShortPath(Directory)) + BufferMark +
+        // (Beeline's own files not protected, protect off: not forgotten. English in all languages,
+        // as the rest of the prompt)
+        (FileRules.Unprotected ? " [unprotected]" : string.Empty) + "> ";
+
+    /// <summary>
+    /// A directory as the short prompt shows it: from "~" or the root, and only the last folder after "..", when there
+    /// are more ("~/Documents/Notes/Plot" is "~/../Plot"; "~/Documents" and "C:/Writing" stay). With "/" on every
+    /// system: it is no path to copy (".." stands for the folders left out), and "/" is how paths are typed in Beeline
+    /// everywhere. The whole paths (the path line, the messages) keep the separator of the system
+    /// </summary>
+    internal static string PromptPath(string path)
+    {
+        var shown = ShortPath(path);
+        var separator = Path.DirectorySeparatorChar;
+        var (head, rest) = shown == "~" || shown.StartsWith("~" + separator, StringComparison.Ordinal)
+            ? ("~", shown[1..])
+            : (Path.GetPathRoot(shown) is { Length: > 0 } root ? (root.TrimEnd(separator), shown[root.Length..]) : ("", shown));
+        var folders = rest.Split(separator, StringSplitOptions.RemoveEmptyEntries);
+        var prompt = folders.Length <= 1 ? shown : head + separator + ".." + separator + folders[^1];
+        return prompt.Replace(separator, '/');
+    }
+
+    // The lines above the prompt, at a terminal (the settings separator, infoline and pathline): a line of "_", what
+    // @ and & stand for, and the whole path of the directory you are in. Each cut to the width of the window, so it
+    // takes one row
+    private void PromptLines()
+    {
+        var width = WindowColumns(DefaultColumns);
+        List<string> lines = [];
+        // (the parts of the setting infoline, in its order: "@ notes.md:43 | pb intro | & insert todo.md +7")
+        if (Shell.InfoLine.Count > 0) lines.Add(TextMetrics.StartPart(string.Join(" | ", Shell.InfoLine.Select(InfoPart)), width));
+        if (Shell.PathLine)
+        {
+            lines.Add(PathLineOf(ShortPath(Directory), width));
+        }
+
+        // (in the window of Beeline: under the line across it, apart from the output)
+        if (ShowPromptLines is not null)
+        {
+            ShowPromptLines(lines);
+            return;
+        }
+
+        // (the line of "_" as long as the first of them, the info line when it is shown; none without them)
+        if (Shell.Separator && lines.Count > 0) Line(new string('_', TextMetrics.WidthOf(lines[0])));
+        foreach (var line in lines) Line(line);
+    }
+
+    // The path line: the path, cut at the start to the width of the window, so the folder you are in stays. Cut by
+    // the cells of the terminal, so wide characters (Chinese, emoji) take two and are never split
+    internal static string PathLineOf(string path, int width) =>
+        TextMetrics.WidthOf(path) <= width ? path : "..." + TextMetrics.EndPart(path, Math.Max(1, width - 3));
+
+    // A part of the info line: its name, and what it stands for ("--": nothing yet)
+    private string InfoPart(string part) => part switch
+    {
+        "@" => "@ " + AtShown(),
+        "&" => "& " + RepeatShown(),
+        "pb" => "pb " + (_lastWindow is null ? "--" : _lastWindow.Length == 0 ? Lang.T("(default)") : _lastWindow),
+        _ => "tag " + (ShellRegisters.Get("tag") ?? "--")
+    };
+
+    // The window of peek saved or brought back last, by its name ("": the one without a name; null: none yet), for
+    // the part "pb" of the info line ("pb intro" goes back to it; pb alone to the one without a name)
+    private string? _lastWindow;
+
+    // What @ stands for, as the info line shows it: the name of the file and the line ("notes.md:43", "$buffer:12"),
+    // the file alone before there is a line, or "--" before there is a file (the same in every language)
+    private string AtShown()
+    {
+        if (_file is null) return "--";
+        var name = FileShown(_file);
+        return FileLine is > 0 and var line ? name + ":" + line.ToString(System.Globalization.CultureInfo.InvariantCulture) : name;
+    }
+
+    // What & repeats, as the info line shows it: the command without its text, the file by its name ("insert
+    // todo.md +7"), or "--" (the same in every language)
+    private string RepeatShown()
+    {
+        if (_repeat is not { } repeat) return "--";
+        var words = Words(repeat.Head).Select(word => Path.IsPathFullyQualified(word) ? PathTyped(FileShown(word)) : word);
+        return repeat.Name + " " + string.Join(' ', words);
+    }
+
+    // A file as the info line names it: the buffer as "$buffer", another by its name
+    private static string FileShown(string path) => Buffers.NameOf(path) is { } buffer ? "$" + buffer : Path.GetFileName(path);
+
+    // A path in the home directory from "~" ("~/notes/novel")
+    private static string ShortPath(string path)
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (home.Length == 0) return path;
+        if (FileOperations.SamePath(path, home)) return "~";
+        return FileOperations.PartInside(path, home) is { } rest ? "~" + Path.DirectorySeparatorChar + rest : path;
+    }
+
+    // A line of what a command shows: a message, in which the file of the buffer is named as the buffer ("$buffer",
+    // not its path in the data directory)
+    private void Line(string text = "") => TextLine(Buffers.Shown(text));
+
+    // A line of text as it is (of a file, a register, an echo): nothing in it renamed. In a terminal a long output
+    // comes in pages (setting "paging"): when the window is full, the shell waits for a key (Enter or Space: the next
+    // page, q: the rest is not shown)
+    private void TextLine(string text)
+    {
+        text = ControlsAsMarks(text);
+        // (in $out also when q at a pause has stopped the rest from being shown)
+        KeepWritten(text);
+        if (_stopped) return;
+        if (PageSize() is { } size)
+        {
+            // (a line wider than the window takes more rows; so do the lines of a text of several)
+            var rows = text.Split('\n').Sum(part => Math.Max(1, (TextMetrics.WidthOf(part) + size.Width - 1) / size.Width));
+            if (_rows > 0 && _rows + rows > size.Height - 1 && !Pause(size.Width))
+            {
+                _stopped = true;
+                return;
+            }
+
+            _rows += rows;
+        }
+
+        _output.WriteLine(text);
+    }
+
+    // A line of the markers of a peek, above or below its lines ("-> notes.md", "<- lines 46-60 of 60"): as Line, and in
+    // the window the marker in its color: -> blue, <- red, -^ and -v yellow (the text written is the same)
+    private void MarkerLine(string text)
+    {
+        text = Buffers.Shown(text);
+        var style = text.StartsWith(TopMarker, StringComparison.Ordinal) ? SyntaxStyle.PeekTop
+            : text.StartsWith(EndMarker, StringComparison.Ordinal) ? SyntaxStyle.PeekEnd
+            : SyntaxStyle.PeekMore;
+        StyledTextLine(new StyledLine(text, 0, Styled(text.Length, 2, style)));
+    }
+
+    // A line with the styles of its chars (a line of a peek, a row of help): as TextLine, but to the window when it
+    // shows these lines itself (ShowStyledLine), where a long line is wrapped at a blank and so may take more rows than
+    // written as a line
+    private void StyledTextLine(StyledLine line)
+    {
+        if (ShowStyledLine is null)
+        {
+            TextLine(line.Text);
+            return;
+        }
+
+        // (a control character shown as "?", as TextLine does: one char for one, so the styles stay in place)
+        line = line with { Text = ControlsAsMarks(line.Text) };
+        KeepWritten(line.Text);
+        if (_stopped) return;
+        if (PageSize() is { } size)
+        {
+            var rows = Shell.PeekWrap
+                ? line.Rows(size.Width).Count
+                : Math.Max(1, (TextMetrics.WidthOf(line.Text) + size.Width - 1) / size.Width);
+            if (_rows > 0 && _rows + rows > size.Height - 1 && !Pause(size.Width))
+            {
+                _stopped = true;
+                return;
+            }
+
+            _rows += rows;
+        }
+
+        ShowStyledLine(line);
+    }
+
+    // The size of a page: in a terminal, with paging on (setting "paging"), in a window of a known size. Null:
+    // no pages (from a file or a pipe, paging off, or a terminal that does not tell its size)
+    private (int Width, int Height)? PageSize()
+    {
+        if (!Terminal || !Shell.Paging || ReadKey is null || WindowSize?.Invoke() is not { } size) return null;
+        return size is { Width: > 0, Height: > 2 } ? size : null;
+    }
+
+    // The pause after a page, on the last row: true to go on (Enter, Space or another key), false to stop (q, Esc,
+    // Ctrl+C). The line of the pause is written over by what comes next
+    private bool Pause(int width)
+    {
+        // (on one row: a narrow window, or a long translation, gets it cut)
+        var text = TextMetrics.StartPart(Lang.T("-- More: Enter or Space next page, q stop --"), Math.Max(0, width - 1));
+        _output.Write(text);
+        _output.Flush();
+        var key = ReadKey!();
+        _output.Write("\r" + new string(' ', Math.Min(TextMetrics.WidthOf(text), Math.Max(0, width - 1))) + "\r");
+        _output.Flush();
+        _rows = 0;
+        return key.Key is not (ConsoleKey.Q or ConsoleKey.Escape) &&
+               !(key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control));
+    }
+
+    // A new page starts: a command typed, or an answer (the rows before it have been read)
+    private void NewPage(int rows = 1)
+    {
+        _rows = rows;
+        _stopped = false;
+    }
+
+    /// <summary>
+    /// What went wrong, told by another part of Beeline (a file it could not write) while the shell runs
+    /// </summary>
+    internal void Tell(string text) => Error(text);
+
+    // What went wrong: a command that failed (on the error output, so a script can tell it from what is shown)
+    private void Error(string text)
+    {
+        Failures++;
+        text = ControlsAsMarks(Buffers.Shown(text));
+        KeepWritten(text);
+        _errors.WriteLine(text);
+    }
+
+    /// <summary>
+    /// A text as it is written: control characters (of a file shown, a name) as "?", so a file cannot move the cursor,
+    /// change the colors or the title, or set the clipboard of the terminal by being shown (escape sequences). Line
+    /// breaks and tabs are kept
+    /// </summary>
+    internal static string ControlsAsMarks(string text)
+    {
+        if (!text.Any(IsControl)) return text;
+        return string.Concat(text.Select(c => IsControl(c) ? '?' : c));
+
+        static bool IsControl(char c) => char.IsControl(c) && c is not ('\n' or '\t');
+    }
+
+    /// <summary>
+    /// Show a list: each row numbered from 1 (the numbers lined up), and kept as the last list
+    /// </summary>
+    private void List(IReadOnlyList<(Item Item, string Text)> rows, string empty) => Filtered(rows, _ => true, empty);
+
+    // Lines first to last of a file, numbered as in the file (line 1 is the first), the numbers as wide as the last
+    private void Rows(IReadOnlyList<string> lines, int first, int last)
+    {
+        var width = last.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        for (var i = first; i <= last; i++) Row(i, width, lines[i - 1]);
+    }
+
+    // A numbered row: the number at the right of a column as wide as the largest number and two more, then the text
+    // (indented: a folder in a tree)
+    private void Row(int number, int width, string text, int indent = 0) =>
+        TextLine(new string(' ', indent) + number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + TabsShown(text));
+
+    /// <summary>
+    /// A line of a file as it is shown: at a terminal its tabs as blanks up to the tab stops (setting tabspaces, counted
+    /// from the start of the line, so the number in front of it does not move them); to a file or a program as it is,
+    /// tabs too
+    /// </summary>
+    private string TabsShown(string line) => Terminal ? TextMetrics.TabsAsBlanks(line, Shell.TabSpaces) : line;
+
+    /// <summary>
+    /// Files and directories as a list shows them: by name ("/" after a directory), with the folder they are in after
+    /// a name that two rows have ("README.md (novel)"; more folders when those are alike too: "storm.md
+    /// (part-1/drafts)"), and "(missing)" when one is not there. "full": the full paths ("hist -l": for scripts).
+    /// "info 3" tells the rest
+    /// </summary>
+    internal static List<string> Names(IReadOnlyList<(string Path, bool IsDirectory)> entries, bool full,
+        bool withFolder = false)
+    {
+        if (full) return [.. entries.Select(entry => Shown(entry.Path, entry.IsDirectory))];
+        // "withFolder": the folder before the name ("Book/chapter-3.md"; "recent -f"); two rows alike then get the
+        // folder above that after them ("Book/a.md (novel)")
+        var names = entries.Select(entry => withFolder ? FolderAndName(entry.Path) : NameOf(entry.Path)).ToList();
+        // The folders after a name that more rows have: as few as tell them apart (names the file system tells
+        // apart are not alike: "Plot.md" and "plot.md" on Linux)
+        var told = new string?[entries.Count];
+        foreach (var group in Enumerable.Range(0, entries.Count)
+                     .GroupBy(i => names[i], FileOperations.NameComparer).Where(group => group.Count() > 1))
+        {
+            // (the folders above the one shown: with "withFolder" the folder before the name is one of them)
+            var rows = group.ToList();
+            var skip = withFolder ? 1 : 0;
+            for (var depth = 1; ; depth++)
+            {
+                var folders = rows.Select(i => Folders(entries[i].Path, skip, depth)).ToList();
+                var distinct = folders.Distinct(FileOperations.NameComparer).Count() == rows.Count;
+                // (no more folders above: the folder they are in, whole)
+                var ended = rows.All(i => Folders(entries[i].Path, skip, depth + 1) == folders[rows.IndexOf(i)]);
+                if (distinct || ended)
+                {
+                    for (var k = 0; k < rows.Count; k++)
+                    {
+                        told[rows[k]] = distinct ? folders[k]
+                            : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(entries[rows[k]].Path));
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return [.. entries.Select((entry, i) =>
+        {
+            var there = entry.IsDirectory ? System.IO.Directory.Exists(entry.Path) : FileOperations.IsFileThere(entry.Path);
+            var shown = names[i] + (entry.IsDirectory ? "/" : string.Empty);
+            if (told[i] is { Length: > 0 } folders) shown += " (" + folders + ")";
+            return shown + (there ? string.Empty : " " + DialogText.FavoriteMissing);
+        })];
+
+        // (a root, as "C:\" or "/", has no name: its path)
+        static string NameOf(string path)
+        {
+            var trimmed = Path.TrimEndingDirectorySeparator(path);
+            var name = Path.GetFileName(trimmed);
+            return name.Length > 0 ? name : trimmed;
+        }
+
+        // The names of the folders above a path, "depth" of them after leaving out "skip" of the nearest, from the
+        // outer one in, with "/" between ("part-1/drafts"); fewer at the root (whose name is its path)
+        static string Folders(string path, int skip, int depth)
+        {
+            var parts = new List<string>();
+            var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path));
+            for (var i = 0; folder is not null && parts.Count < depth; i++)
+            {
+                var above = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder));
+                // (the root, "C:\" or "/", has no name to show: there the whole folder is told instead)
+                if (above is null) break;
+                if (i >= skip) parts.Insert(0, NameOf(folder));
+                folder = above;
+            }
+
+            return string.Join("/", parts);
+        }
+
+        // "Book/chapter-3.md" (with "/" on all systems); a file at the root of a drive: its path ("C:\notes.md")
+        static string FolderAndName(string path)
+        {
+            var trimmed = Path.TrimEndingDirectorySeparator(path);
+            var parent = Path.GetDirectoryName(trimmed);
+            var folder = parent is null ? string.Empty : Path.GetFileName(Path.TrimEndingDirectorySeparator(parent));
+            return folder.Length > 0 ? folder + "/" + Path.GetFileName(trimmed) : trimmed;
+        }
+    }
+
+    // A text made as wide as the widest of a column (by the columns it takes on the screen), for what follows it
+    private static string Padded(string text, int width) =>
+        text + new string(' ', Math.Max(0, width - TextMetrics.WidthOf(text)));
+
+    /// <summary>
+    /// "-t text" at the end of what follows a list command ("recent -n -t storm", "fav -t # *"): what comes before it,
+    /// and the text (in quotes: without them; "" when -t has none). Null text when there is no -t
+    /// </summary>
+    internal static (string Before, string? Text) TextOption(string argument)
+    {
+        var trimmed = argument.TrimEnd();
+        var at = trimmed == "-t" || trimmed.StartsWith("-t ", StringComparison.Ordinal) ? 0
+            : trimmed.IndexOf(" -t ", StringComparison.Ordinal) is var inside and >= 0 ? inside + 1
+            : trimmed.EndsWith(" -t", StringComparison.Ordinal) ? trimmed.Length - 2
+            : -1;
+        if (at < 0) return (argument, null);
+        var text = trimmed.Length > at + 3 ? trimmed[(at + 3)..].Trim() : string.Empty;
+        return (trimmed[..at].TrimEnd(), Unquoted(text) ?? text);
+    }
+
+    // The words that start with "-" at the start of the words after a command ("-l -s filter draft": "-l" and "-s"),
+    // and what follows them
+    private static (List<string> Options, string After) LeadingOptions(string argument)
+    {
+        var options = new List<string>();
+        var text = argument.Trim();
+        while (text.StartsWith('-'))
+        {
+            var word = text.Split(' ', 2)[0];
+            options.Add(word);
+            text = text[word.Length..].TrimStart();
+        }
+
+        return (options, text);
+    }
+
+    // The size of a file as ls -s shows it ("12.4 kB"), or "-" when it is not there
+    private static string SizeOf(string path)
+    {
+        try
+        {
+            if (FileOperations.IsFileThere(path)) return FileSizeFormatter.FormatSize(FileOperations.FileLength(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // (not readable: as one that is not there)
+        }
+
+        return "-";
+    }
+
+    // A file or directory as listed: with "/" after a directory, and "(missing)" when it is not there
+    private static string Shown(string path, bool isDirectory)
+    {
+        // (a link to a file that is gone is missing too: on Linux and macOS File.Exists is true for it)
+        var there = isDirectory ? System.IO.Directory.Exists(path) : FileOperations.IsFileThere(path);
+        return (isDirectory ? Path.TrimEndingDirectorySeparator(path) + "/" : path) +
+               (there ? string.Empty : " " + DialogText.FavoriteMissing);
+    }
+
+    // The questions of Beeline (ChoiceBox) while the shell runs: on lines. In a script of the tests nothing
+    // is asked: the answer is no (the box closed), or yes when the session is made with "yes"
+
+    /// <summary>
+    /// Pick one of a few choices: their numbers (or keys) are shown, and the number, the key or the word typed picks
+    /// one; Enter alone the one selected from the start. Guarded (deleting): only the first choice typed in full
+    /// answers yes
+    /// </summary>
+    /// <returns>The number of the choice, or -1 for none (no)</returns>
+    internal int Pick(string caption, string question, string note, IReadOnlyList<string> choices,
+        IReadOnlyList<string> keys, int selected, bool guarded)
+    {
+        if (!Terminal)
+        {
+            // On the error output, as it is not what the command shows: and when nothing is done, the command failed
+            var answer = _yes && choices.Count > 0 ? 0 : -1;
+            Asked(Question(caption, question), note, answer == 0
+                ? Lang.F("(not asked: {0})", choices[0])
+                : Lang.T("(not asked: the commands are not typed, so nothing is done)"), answer < 0);
+            return answer;
+        }
+
+        // (a question after "q" at a pause is shown)
+        NewPage(0);
+        Line(Question(caption, question));
+        if (note.Length > 0) Line("  " + note);
+
+        // "1 Yes  2 No", or with the keys: "Y Yes  N No"; guarded: the word to type
+        var shown = guarded
+            ? Lang.F("Type {0} to go ahead (anything else: no)", choices[0])
+            : string.Join("  ", choices.Select((choice, i) =>
+                (keys.Count > i && keys[i].Length > 0 ? keys[i] : (i + 1).ToString()) + " " + choice +
+                (i == selected ? "*" : string.Empty)));
+        var promptOutput = PromptOutput ?? _output;
+        promptOutput.Write("  " + shown + ": ");
+        promptOutput.Flush();
+        var reply = _input.ReadLine();
+        if (reply is not null) ShowTyped?.Invoke("  " + shown + ": " + reply);
+        var typed = reply?.Trim();
+        NewPage();
+        if (typed is null) return -1;
+        if (guarded) return string.Equals(typed, choices[0], StringComparison.CurrentCultureIgnoreCase) ? 0 : -1;
+        if (typed.Length == 0) return selected;
+        for (var i = 0; i < choices.Count; i++)
+        {
+            if (typed == (i + 1).ToString() ||
+                (keys.Count > i && keys[i].Length > 0 && string.Equals(typed, keys[i], StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(typed, choices[i], StringComparison.CurrentCultureIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // The question (or message) with the caption of its box in front
+    private static string Question(string caption, string question) =>
+        caption.Length > 0 ? Lang.F("{0}: {1}", caption, question) : question;
+
+    // A question not asked (the commands are read from a file): written on the error output, with what was done
+    private void Asked(string question, string note, string answer, bool failed)
+    {
+        if (failed) Failures++;
+        _errors.WriteLine(ControlsAsMarks(question));
+        if (note.Length > 0) _errors.WriteLine("  " + ControlsAsMarks(note));
+        _errors.WriteLine("  " + answer);
+    }
+
+}

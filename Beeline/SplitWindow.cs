@@ -1,0 +1,294 @@
+﻿using AsciiCanvas;
+
+namespace Beeline;
+
+/// <summary>
+/// The window of Beeline, split in two: what the commands show scrolls in the upper part (with the scrollback), and the
+/// line typed stays at the bottom, in green. Between them: a line across the window (setting "separator") and the lines
+/// above the prompt (settings "infoline" and "pathline"). The commands typed are also shown in the upper part, in green, so
+/// it reads as before. Two terminals of AsciiCanvas share the canvas: Output above, Input on the last row. Behind the text,
+/// the window paints a texture (settings "texture" ..., WindowTexture)
+/// </summary>
+internal sealed class SplitWindow
+{
+    /// <summary>
+    /// The line typed, and the commands typed as the upper part shows them
+    /// </summary>
+    private static readonly CellStyle InputStyle = new(CellColor.BrightGreen);
+
+    /// <summary>
+    /// The line across the window and the lines under it
+    /// </summary>
+    private static readonly CellStyle LineStyle = new(CellColor.BrightBlack);
+
+    /// <summary>
+    /// The messages of what went wrong ("Unknown command ..."), so they are seen among the other lines
+    /// </summary>
+    internal static readonly CellStyle ErrorStyle = new(CellColor.BrightYellow);
+
+    private readonly CellCanvas _canvas;
+    private IReadOnlyList<string> _lines = [];
+    private int _height = 1; // The rows of the lower part: the line across, the lines under it and the line typed
+    private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
+    private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
+
+    internal SplitWindow(CellCanvas canvas)
+    {
+        _canvas = canvas;
+        Output = new TextTerminal(canvas) { MarginBottom = _height };
+        Input = new TextTerminal(canvas) { MarginTop = int.MaxValue, Pen = InputStyle };
+        Errors = new StyledWriter(Output, ErrorStyle);
+        // (the window made larger or smaller: told when a key is read, on the thread of the shell)
+        Input.Resized += Draw;
+        canvas.ScrollbackPinnedRows = _height;
+    }
+
+    /// <summary>
+    /// The upper part: what the commands show
+    /// </summary>
+    internal TextTerminal Output { get; }
+
+    /// <summary>
+    /// The last row: the prompt and the line typed
+    /// </summary>
+    internal TextTerminal Input { get; }
+
+    /// <summary>
+    /// Where the messages of what went wrong are written: in the upper part, in yellow
+    /// </summary>
+    internal TextWriter Errors { get; }
+
+    /// <summary>
+    /// The size of the upper part, for the pages of a long output
+    /// </summary>
+    internal (int Width, int Height) OutputSize => (OutputColumns, Math.Max(1, _canvas.Rows - _height));
+
+    // The columns of the upper part where text goes: the width of the window less the gutter (setting "gutter")
+    private int OutputColumns => Math.Max(1, _canvas.Columns - Output.MarginLeft);
+
+    /// <summary>
+    /// The lines above the prompt (the info line, the path line), shown under the line across the window. The lower part
+    /// grows or shrinks with them: what the upper part shows moves up, so nothing of it is covered
+    /// </summary>
+    internal void ShowLines(IReadOnlyList<string> lines)
+    {
+        _lines = [.. lines];
+        var height = Math.Min((Shell.Separator ? 1 : 0) + _lines.Count + 1, Math.Max(1, _canvas.Rows - 1));
+        if (height != _height)
+        {
+            var rows = _canvas.Rows;
+            var row = Output.CursorRow;
+            var column = Output.CursorColumn;
+            if (height > _height)
+            {
+                // (only as far as the last line written needs: an upper part with room below its text stays as it is)
+                var grow = Math.Max(0, row + 1 - (rows - height));
+                if (grow > 0) _canvas.Scroll(new CellRect(0, 0, _canvas.Columns, rows - _height), 0, -grow);
+                row -= grow;
+            }
+            else
+            {
+                _canvas.Fill(new CellRect(0, rows - _height, _canvas.Columns, _height - height));
+            }
+
+            _height = height;
+            Output.MarginBottom = height;
+            _canvas.ScrollbackPinnedRows = height;
+            Output.SetCursorPosition(column, Math.Max(0, row));
+        }
+
+        Draw();
+    }
+
+    /// <summary>
+    /// A line typed (the prompt with it), shown in the upper part after Enter
+    /// </summary>
+    internal void ShowTyped(string line) => Output.WriteLine(line, InputStyle);
+
+    /// <summary>
+    /// "clear": the upper part emptied, and the rows that can be scrolled back to with it, so it starts clean, as clear
+    /// does in a terminal
+    /// </summary>
+    internal void Clear()
+    {
+        Output.Clear();
+        _canvas.ClearScrollback();
+    }
+
+    /// <summary>
+    /// The settings of the window: the texture behind the text, the font and its size, the gutter at the left of the
+    /// upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at them). At the start, when the settings
+    /// are read, and at each prompt, so a setting changed with "set" shows there (the canvas does nothing when it is the
+    /// same). A font made larger or smaller keeps the window as large: it gets fewer or more columns and rows
+    /// </summary>
+    internal void ApplySettings()
+    {
+        _canvas.Texture = WindowTexture.Current();
+        _canvas.FontSize = Shell.FontSize;
+        _canvas.FontName = Shell.FontName(Shell.Font);
+        // (the lines written after it start after the gutter; those written before stay where they are)
+        Output.MarginLeft = Shell.Gutter;
+        // (fewer rows than kept now: the oldest go; 0: none kept)
+        _canvas.ScrollbackLimit = Shell.Scrollback;
+        // (the settings columns and rows: the window opened at that size; changed with "set", it is sized again. Not
+        // otherwise, so a window resized by hand keeps its size)
+        var grid = (Shell.Columns, Shell.Rows);
+        if (_grid is { } applied && applied != grid) _canvas.RequestGridSize(grid.Columns, grid.Rows);
+        _grid = grid;
+    }
+
+    /// <summary>
+    /// The mode of the line typed (setting "editmode" vim): a bar for a cursor in Insert mode and a block in Normal and
+    /// Visual mode (a block always without the keys of Vim), and the part selected in Visual mode shown in reverse
+    /// </summary>
+    internal void ShowLineMode(VimMode mode, (int From, int To)? selected)
+    {
+        var vim = Shell.EditMode == Shell.VimEditMode;
+        var shape = vim && mode == VimMode.Insert ? CursorShape.Bar : CursorShape.Block;
+        // (the colors of the settings cursornormal and cursorinsert: without the keys of Vim, that of Insert mode)
+        var color = CursorColors.Colors[!vim || mode == VimMode.Insert ? CursorColors.Insert : CursorColors.Normal];
+        // (a shape or a color changed shows at the next Present, as a cell changed: presented here, not at the next key)
+        if (_canvas.CursorShape != shape) _canvas.CursorShape = shape;
+        if (_canvas.CursorColor != color) _canvas.CursorColor = color;
+        // (the mode at the start of the info line, drawn again when it changed)
+        if (mode != _mode)
+        {
+            _mode = mode;
+            if (ModeRow() is { } modeRow) DrawMode(modeRow);
+        }
+
+        if (selected is { } part)
+        {
+            var row = _canvas.Rows - 1;
+            for (var x = part.From; x < Math.Min(part.To, _canvas.Columns); x++)
+            {
+                var cell = _canvas.GetCell(x, row);
+                _canvas.SetCell(x, row, cell.Rune, cell.Style with { Attributes = cell.Style.Attributes | CellAttributes.Reverse });
+            }
+        }
+
+        _canvas.Present();
+    }
+
+    /// <summary>
+    /// A line of a file that a peek shows, in the upper part: its text colored by the styles (setting "syntaxcolors";
+    /// the margin with the number stays plain), and a line wider than the window broken at a blank, with the rows after
+    /// the first lined up under the text (setting "peekwrap")
+    /// </summary>
+    internal void ShowStyledLine(StyledLine line)
+    {
+        var columns = OutputColumns;
+        IReadOnlyList<(int Start, int End)> rows = Shell.PeekWrap ? line.Rows(columns) : [(line.TextStart, line.Text.Length)];
+        var indent = new string(' ', line.Indent(columns));
+        for (var r = 0; r < rows.Count; r++)
+        {
+            Output.Write(r == 0 ? line.Text[..line.TextStart] : indent);
+            var (start, end) = rows[r];
+            // (runs of chars with the same style written together)
+            for (var at = start; at < end;)
+            {
+                var style = line.Styles is { } styles ? styles[at - line.TextStart] : SyntaxStyle.None;
+                var next = at + 1;
+                while (next < end && (line.Styles is null || line.Styles[next - line.TextStart] == style)) next++;
+                var part = line.Text[at..next];
+                if (style == SyntaxStyle.None) Output.Write(part);
+                else Output.Write(part, new CellStyle(ColorOf(style)));
+                at = next;
+            }
+
+            Output.WriteLine();
+        }
+    }
+
+    // The color of a style: the colors of the Default scheme of Blyant (its Syntax 1 to 12), with green a shade darker
+    // than the green of the commands typed, so text in quotes and code are not read as a command
+    private static CellColor ColorOf(SyntaxStyle style) => style switch
+    {
+        // Syntax 1: the words of a language, tags and selectors; bold and list marks
+        SyntaxStyle.Keyword or SyntaxStyle.Bold or SyntaxStyle.ListMarker or SyntaxStyle.DiffFile => CellColor.BrightCyan,
+        // 2: the names of attributes and properties; italic
+        SyntaxStyle.Name or SyntaxStyle.Italic => CellColor.BrightYellow,
+        // 3: text in quotes and values; code. 5: links
+        SyntaxStyle.String or SyntaxStyle.Code or SyntaxStyle.CodeBlock or SyntaxStyle.Link => CellColor.Green,
+        // 4: numbers
+        SyntaxStyle.Number => CellColor.BrightMagenta,
+        // 7 to 12: the headings of Markdown; a comparison in the colors of headings 1, 5 and 4
+        SyntaxStyle.Heading1 or SyntaxStyle.DiffRemoved => CellColor.BrightRed,
+        SyntaxStyle.Heading2 => CellColor.BrightMagenta,
+        SyntaxStyle.Heading3 => CellColor.BrightYellow,
+        SyntaxStyle.Heading4 or SyntaxStyle.DiffPart => CellColor.BrightCyan,
+        SyntaxStyle.Heading5 or SyntaxStyle.DiffAdded => CellColor.Green,
+        SyntaxStyle.Heading6 => CellColor.BrightBlue,
+        // The markers of a peek: the top of the file blue, the end red, more lines above or below yellow
+        SyntaxStyle.PeekTop => CellColor.BrightBlue,
+        SyntaxStyle.PeekEnd => CellColor.BrightRed,
+        // (the yellow of the palette: its bright yellow is too pale to tell from white)
+        SyntaxStyle.PeekMore => CellColor.Yellow,
+        // 6: comments, quotes, web addresses and rules
+        _ => CellColor.BrightBlack
+    };
+
+    // The lower part, drawn again: after the lines changed, or the window was made larger or smaller (the canvas keeps the
+    // pinned rows at the bottom itself; the line across is drawn again for the new width)
+    private void Draw()
+    {
+        var rows = _canvas.Rows;
+        var columns = _canvas.Columns;
+        var y = Math.Max(0, rows - _height);
+        ApplySettings();
+        if (Shell.Separator && y < rows - 1)
+        {
+            _canvas.HLine(0, y, columns, BoxStyle.SingleLine, LineStyle);
+            y++;
+        }
+
+        foreach (var line in _lines)
+        {
+            if (y >= rows - 1) break;
+            _canvas.Fill(new CellRect(0, y, columns, 1));
+            if (y == ModeRow())
+            {
+                // (the mode first, then the info line, cut to the room left)
+                var x = DrawMode(y);
+                _canvas.Write(x, y, TextMetrics.StartPart(line, Math.Max(0, columns - x)), LineStyle);
+            }
+            else
+            {
+                _canvas.Write(0, y, line, LineStyle);
+            }
+
+            y++;
+        }
+
+        _canvas.Present();
+    }
+
+    // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):
+    // null without the keys of Vim or the info line, or when the window has no room for it
+    private int? ModeRow()
+    {
+        if (Shell.EditMode != Shell.VimEditMode || Shell.InfoLine.Count == 0 || _lines.Count == 0) return null;
+        var row = Math.Max(0, _canvas.Rows - _height) + (Shell.Separator ? 1 : 0);
+        return row < _canvas.Rows - 1 ? row : null;
+    }
+
+    // The mode at the start of a row, in its colors, and a blank after it: where the rest of the row starts
+    private int DrawMode(int row)
+    {
+        var (label, style) = ModeLabel(_mode);
+        _canvas.Write(0, row, label, style);
+        _canvas.Write(label.Length, row, " ", LineStyle);
+        return label.Length + 1;
+    }
+
+    // The name of a mode as Vim shows it (English, as in Vim: the names of the modes are the same in all languages),
+    // all as wide, so a mode is written over the one before, and its colors: Normal and Insert those of the cursor in
+    // them (settings cursornormal and cursorinsert, blue and green), Visual yellow
+    private static (string Label, CellStyle Style) ModeLabel(VimMode mode) => mode switch
+    {
+        VimMode.Normal => (" NORMAL ", new CellStyle(CellColor.Black, CursorColors.Colors[CursorColors.Normal])),
+        VimMode.Visual => (" VISUAL ", new CellStyle(CellColor.Black, CellColor.BrightYellow)),
+        VimMode.VisualLine => (" V-LINE ", new CellStyle(CellColor.Black, CellColor.BrightYellow)),
+        _ => (" INSERT ", new CellStyle(CellColor.Black, CursorColors.Colors[CursorColors.Insert]))
+    };
+}

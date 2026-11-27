@@ -1,0 +1,129 @@
+# Beeline
+Beeline is a line editor in a window. You change files by typing commands at a prompt, as in `ed`: no full screen, no cursor to move around in the text, only lines. A _beeline_ is the straightest way to a place.
+
+The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console: what the commands show scrolls in the upper part, and the line you type stays at the bottom, with the keys of Vim to edit it. The window shows the lines of a peek in colors by the kind of file, with long lines broken at a blank, and paints a texture of dark shades behind the text that fades out to the left (see [Window](Guide-to-settings-file.md#window)).
+
+Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [github.com/artstisen/beeline-editor](https://github.com/artstisen/beeline-editor).
+
+```
+ ._\ /_.   ___ ___ ___ _    ___ _  _ ___
+ \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
+ /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
+   \_/    |___/___|___|____|___|_|\_|___|
+Line Editor v0.4.0
+help lists the commands, exit leaves
+~/Writing>
+```
+
+Beeline is derived from my editor [Blyant](https://github.com/artstisen/blyant): it is the shell of Blyant, made into a separate program. Blyant itself is derived from my encryption editor [Marbles](https://github.com/artstisen/marbles). The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
+
+![Beeline: commands typed at the prompt](docs/screenshots/shell.png)
+
+## Why a line editor
+
+Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECO-C and SciTECO are character-oriented editors, while Vi, Vim, Emacs and Blyant are screen-oriented. Beeline keeps to what a line editor means:
+
+- **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
+- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and `j`, `k` and `G` move a peek, but none is needed.
+- **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by its number, a line by a text in it, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
+
+## Key features
+
+**A line editor**
+- `@` is the file and the line you are at (`$file` and `$line`): `input` adds the lines you type below it (text pasted at the prompt goes in line by line), `insert @ text` puts in one line, and a line with only `.` ends the typing. While you type, the dot commands fix a line: `.u` takes the last word off, `.e 13` brings line 13 back to change, and `.k` goes back up a line at a time
+- `get 20-37` brings lines to the prompt one by one, to change in place; `get $out` brings the lines a command wrote, to take a part of one
+- Change lines without opening the file: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
+- `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on); after a change the window is shown again; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers
+- `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
+- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
+- The line commands can also be typed without blanks: `a%+6` is `a % +6`
+- `undo` and `redo` for every change, and `changes` lists them
+- Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
+- The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`)
+
+**A file manager**
+- `ls`, `cd`, `find` (by name or by text), `new`, `mkdir`, `rename`, `copy`, `move`, `delete` (to the trash) and `info`
+- `convert` shows how a file is stored, and when you ask, converts it to UTF-8, adds or removes a byte order mark, or makes the line endings LF or CRLF
+- Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown
+- The files made or changed last (`recent`, `history`), a directory hotlist (`hotlist`) and tags on files (`tag`)
+
+**Scripts and registers**
+- Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
+- `run` takes commands from a register or a file, with words for `$1`, `$2` ...; `again edit` puts a command in a file to fix it before it runs
+- `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
+
+**Window**
+- The size of the window, the font (two built in), the font size, the colors of the cursor and the texture are settings; `Alt+Enter` or `F11` gives full screen
+- 1000 lines to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
+- English built in, and ten more languages as files that can be changed or added to (`set language de`)
+- Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install
+- Your files are ordinary text files, written safely: a file is never left empty or half written
+
+See the [guide to the line editor](Guide-to-shell.md) and the [tutorial](Guide-to-shell-tutorial.md).
+
+## Screenshots
+The screenshots are from a made-up writing project.
+
+| | |
+|---|---|
+| ![A todo list kept with insert and shift!](docs/screenshots/shell-todo.png) | ![Lines typed in with input](docs/screenshots/shell-input.png) |
+| A task added with `insert`, and ticked and moved to _Done_ with `shift!` | `input`: lines typed in after `@`, as in `ed` |
+| ![The words of a line, numbered](docs/screenshots/shell-words.png) | ![Peeks kept to come back to](docs/screenshots/shell-peeks.png) |
+| `words` and `word`: the words of a line numbered, and changed by number | `peek save` and `peek back`: windows of files kept to come back to |
+| ![The outline changed in the buffer](docs/screenshots/shell-buffer.png) | ![Tasks put in with insert and &](docs/screenshots/shell-repeat.png) |
+| The buffer: a file changed in Beeline, and written once with `write` | `&`: the last change again, with a new text |
+| ![replace -x with a regular expression and groups](docs/screenshots/shell-regex.png) | ![An old letter converted to UTF-8](docs/screenshots/shell-convert.png) |
+| `replace -x`: a regular expression with groups, shown first and asked | `convert`: an old file made UTF-8, after a look at the lines outside ASCII |
+| ![The info line above the prompt](docs/screenshots/shell-infoline.png) | ![A typo two lines up fixed with .k](docs/screenshots/shell-fix-lines.png) |
+| The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
+
+## Getting started
+1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.0-win-x64-setup.exe`.
+2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there: Beeline takes nothing from the command line.
+3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
+
+See the [guide to installation](Guide-to-installation.md) for the builds and the details.
+
+## Guides
+- [Download and installation](Guide-to-installation.md)
+- [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)
+- [Settings file](Guide-to-settings-file.md): every setting, with its values and default
+- [Changes](CHANGELOG.md)
+
+The guides are also put together as a **user manual**, in two forms:
+- **Markdown** (`Beeline-User-Manual.md`), in every release archive next to the program
+- **PDF** (`Beeline-User-Manual-0.4.0.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
+
+## Specifications
+| | |
+|---|---|
+| Supported platforms | Windows, Linux and macOS |
+| Requirements | None for the builds of each platform (the .NET runtime is included); the portable build needs the .NET 10 runtime |
+| Application type | A window of lines of text (an embedded console, no full screen) |
+| Core code base | Agnostic: no OS-specific logic, .NET handles the differences between the platforms |
+| Text encoding | UTF-8 |
+| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.0.zip`) |
+| Date/time format | ISO 8601 |
+| Software license | [MIT](LICENSE) |
+
+## Building from source
+Beeline has one dependency besides .NET: [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), which draws the window (with the Avalonia packages it brings). Clone it into the source folder first:
+
+```
+./tools/get-asciicanvas.ps1
+dotnet build Beeline.sln
+dotnet test Beeline.sln
+dotnet run --project Beeline
+```
+
+`publish.ps1` builds self-contained executables (with the .NET runtime included) for Windows, Linux and macOS, and the lightweight version, which runs on all platforms and needs the .NET runtime.
+
+`AGENTS.md` has the rules for working on the code (for people and for coding agents).
+
+## Tools used
+- Written in C#, a window drawn with AsciiCanvas on Avalonia
+- CLI tools: JetBrains Command Line Tools, .NET CLI compiler, PowerShell, and GitHub CLI
+- Coding guidelines: [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)
+- Agentic tools: Claude Opus 5.5 (scripting/testing/code review)
+- Programming language: C# 14
+- Framework: .NET 10

@@ -1,0 +1,93 @@
+# Settings file
+Beeline keeps its settings in `settings.ini`, a text file in the data directory (see [Good to know](Guide-to-installation.md#good-to-know)). `data` goes to the data directory, and `set` shows and changes the settings. The file is there to read them, and to change them in another program if you want.
+
+## Reading and changing the file
+The file starts with `[SETTINGS]`, and has one setting per line, `name=value`. A line starting with `;` is a comment: Beeline writes the time of the last change and a heading above each group of settings as comments.
+
+```
+; Last modified 2026-11-15 14:05:33
+[SETTINGS]
+
+; GENERAL
+language=en
+filetype=md
+```
+
+- `set` lists the settings as they are in the file, `set peeklines 30` changes one, and `set startdir ""` empties one (see the [guide to the line editor](Guide-to-shell.md#text-and-settings)). `reload` reads the file again after another program has changed it
+- `true` and `false` turn a setting on and off. A setting with an invalid value gets its default, and so does a setting that is missing from the file: a file written by an earlier version of Beeline lacks the newer settings
+- Beeline writes the whole file each time `set` or `reset` changes a setting: comments and lines you added are not kept, and unknown names are left out. When you leave Beeline, only the lines of `lastdir`, `lastfile` and `lastline` are changed
+- `reset` puts the settings back to their defaults, after asking. The language stays as it is, and so do your lists and files
+- A file that cannot be read when Beeline starts is kept as `settings.ini.bad` before a new one is written, so the settings in it are not lost
+
+The tables below list each setting, the values it takes (the default in bold), and what it does. In the file, the settings of the line editor are under the heading `; LINE EDITOR`, and those of the window under `; WINDOW`.
+
+## General
+| Setting | Values | What it is |
+|---|---|---|
+| `language` | **en**, de, da, nb, sv, es, fr, it, pl, nl, fi | The language of help and messages (`set language de`). If the language file is missing, the setting is kept and English is used until the file is back |
+| `filetype` | **md**, typ, txt, html, css, js, json, xml, cs, php, ini | The file type that `new` gives a name without an extension |
+| `newlineendings` | **system**, lf, crlf | The line endings of new files, and of a file without line breaks that lines are put in |
+| `deletetotrash` | **true**, false | `delete` moves to the trash (`trash` in the data directory); false: deleted for good |
+
+## Clipboard and paste bin
+`clip` copies to the clipboard of the system and/or to a text file, the paste bin, which keeps what was copied (see [Copying to the clipboard](Guide-to-shell.md#clipboard)).
+
+| Setting | Values | What it is |
+|---|---|---|
+| `clipboard` | **true**, false | Text copied goes to the clipboard of the system |
+| `pastebin` | **false**, true | Text copied is written to the paste bin file |
+| `pastebinappend` | **false**, true | Text copied is added to the end of the paste bin file, instead of replacing what is in it |
+| `pastebinfile` | **paste-bin.txt**, a path | The paste bin file: a path that is not a full path is in the data directory, and `~` is the home directory |
+
+## Line editor
+See the [guide to the line editor](Guide-to-shell.md).
+
+| Setting | Values | What it is |
+|---|---|---|
+| `paging` | **true**, false | Long output is shown a page at a time |
+| `completion` | **true**, false | `Tab` and the editing keys of the line; off: the line is read whole after `Enter`, with the plain keys to edit it |
+| `recentfirst` | **true**, false | `Tab` with nothing typed offers first the files made or changed last (as `recent` lists them); false: all names in order |
+| `autopeek` | **true**, false | After a command that changed the file of the last peek (`insert`, `change`, `undo` ...), the peek window is shown again, as `.` shows it (see [Editing in a window](Guide-to-shell.md#editing-in-a-window)) |
+| `splash` | **true**, false | Beeline starts with the splash screen (the name in letters of lines, and the version), unless the window is narrower than the letters (see [Starting Beeline](Guide-to-shell.md#starting-beeline)) |
+| `peeknumbers` | **true**, false | `peek` shows the number of each line in front of the line; false: the text of the lines alone, after two blanks, and `peek -n` shows the numbers for one peek. Also `open` and what moves a peek; the lines `change`, `c` and `.p` show keep their numbers. Changed with `set peeknumbers false` (see [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)) |
+| `infoline` | **@ pb &**, the parts `@`, `&`, `pb` and `tag` in any order, true, false | A line above the prompt with the parts given, in the order you give them: `@ notes.md:43 \| pb storm \| & insert todo.md +7`. `@` is the file and the line of `@`, `&` what `&` repeats, `pb` the window of `peek` saved or brought back last, `tag` the tag you work with (each part shows `--` until it has a value). true: `@ pb &`; false: no line. Changed with `set infoline @ tag &` or `set infoline false` (see [Prompt and lists](Guide-to-shell.md#prompt-and-lists)) |
+| `separator` | **true**, false | A line of `_` as long as the info line, above it, sets the lines above the prompt apart from what the command before showed (above the path line when the info line is off; none when both are off). Changed with `set separator false` (see [Prompt and lists](Guide-to-shell.md#prompt-and-lists)) |
+| `shortprompt` | **true**, false | The prompt shows the directory from `~` or the root, with only the last folder of a deeper directory: `~/../novel>`, with `/` on every system (also on Windows: the prompt is not a path to copy, and `/` is how a path is typed in Beeline); false: the whole path, with the separator of the system. Changed with `set shortprompt false` (see [Prompt and lists](Guide-to-shell.md#prompt-and-lists)) |
+| `pathline` | **false**, true | A line above the prompt shows the whole path of the directory you are in (from `~` in the home directory), below the info line. Changed with `set pathline true` (see [Prompt and lists](Guide-to-shell.md#prompt-and-lists)) |
+| `startbuffer` | **true**, false | When Beeline starts and there is no buffer, an empty one is made, ready as a scratchpad (`$buffer`); `$file` and `@` stay as they were, and a buffer that is already there is kept as it is. false: no buffer until `buffer new`. Changed with `set startbuffer false` (see [Buffer](Guide-to-shell.md#buffer)) |
+| `markers` | **true**, false | `peek` and `words` show the lines of a file between two markers: `-> notes.md` above the lines (`-^`: more lines above), and `<- lines 46-60 of 60` below (`-v`: more lines below); false: the lines alone (see [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)) |
+| `peeklines` | **15**, 1 to 1000 | Lines that `peek` shows when no lines are given (`peek += n` and `peek = n` change the last window only, not this setting) |
+| `peekstep` | **1**, 1 to 1000 | Lines that `+` and `-` move the window of the last peek |
+| `peekbigstep` | **5**, 1 to 1000 | Lines that `++` and `--` move the window |
+| `peekenter` | **true**, false | Enter on an empty line right after a peek moves the window on, `enterstep` lines, so you can read on in the file; at the end of the file it says so. false: Enter does nothing. Changed with `set peekenter false` (see [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)) |
+| `enterstep` | **2**, 1 to 1000 | How many lines Enter moves the window after a peek (`set enterstep 10`) |
+| `tabspaces` | **4**, 1 to 8 | How far apart the tab stops are. In a line you type in with `input`, the tabs typed or pasted become blanks up to the next tab stop when you press `Enter`, and a tab in a file is shown up to the next one. Change it with `set tabspaces 2` (see [Typing lines in](Guide-to-shell.md#typing-lines-in)) |
+| `undosteps` | **50**, 10 to 200 | How many file changes (`insert`, `change`, `lines` ...) `undo` can go back through while Beeline runs (see [Undo](Guide-to-shell.md#undo)) |
+| `commandhistory` | **50**, 0 to 200 | How many commands typed are kept in `commandhistory.txt` in the data directory, so the next start has them for `Up`, `Down` and `again`. 0 keeps none in the file, only the last 50 while Beeline runs, and deletes the file kept before. A command typed with a blank in front is not kept, and `forget` deletes the file (see [Typing a command](Guide-to-shell.md#typing-a-command)) |
+| `startdir` | **empty**, a path (`~/notes`), last | The directory Beeline starts in: empty is the directory Beeline is started in (a shortcut to it can set that); `last` is the directory Beeline was left in. A directory that is not there is told, and Beeline starts where it was started. In `set startdir`, a relative path is taken from the directory you are in (`set startdir .` is that directory, written as a full path); a directory that is not there is refused, and `last`, `~` and `~/notes` are kept as typed |
+| `lastdir` | a path | With `startdir=last`, the directory Beeline was left in: saved when you leave Beeline (`exit`, or closing the window). In `set lastdir`, a relative path is taken from the directory you are in, written as a full path, and a directory that is not there is refused |
+| `lastfile` | a path | `$file` when Beeline was left, saved the same way as `lastdir` (whatever `startdir` is): it is `$file` again the next time Beeline starts, if the file still exists. In `set lastfile`, a relative path is taken from the directory you are in, written as a full path, and a file that is not there is refused |
+| `lastline` | a line number, or empty | `$line` when Beeline was left, the line of `lastfile`, saved with it: it is `$line` again the next time, while the file has that line. Empty when no line was worked on |
+
+## Window
+The window of Beeline shows the lines of a peek in colors by the kind of file, and breaks a long line of a peek at a blank (see [Colors and long lines in the window](Guide-to-shell.md#colors-and-long-lines-in-the-window)). It also paints a texture of dark shades behind the text: a still pattern, strongest at the right edge and fading out to the left, in steps one character wide. It belongs to the window, not to the text: it stays in place while the text scrolls, and what the commands write is the same with or without it. A change made with `set` shows at the next prompt.
+
+| Setting | Values | What it is |
+|---|---|---|
+| `cursornormal` | **blue**, green, cyan, yellow, magenta, red, white, gray | The color of the cursor in Normal and Visual mode (a block), and of `NORMAL` at the start of the info line. Changed with `set cursornormal cyan` |
+| `cursorinsert` | **green**, blue, cyan, yellow, magenta, red, white, gray | The color of the cursor in Insert mode (a bar), and of `INSERT` at the start of the info line; with `editmode` plain, the color of the cursor (a block). Changed with `set cursorinsert yellow` |
+| `columns` | **100**, 40 to 400 | The columns the window opens with: it is made just wide enough for them at the size of the font. Resized by hand, or with another `fontsize`, the window gets other columns, and the setting stays as it is. Changed with `set columns 120`: the window is sized again at once (from maximized or full screen, it comes back first) |
+| `rows` | **32**, 10 to 200 | The rows the window opens with, as `columns` for the width: `set rows 40` |
+| `scrollback` | **1000**, 0 to 10000 | The rows that have left the top of the window and can be scrolled back to, with the mouse wheel or `Shift+PageUp`; when there are more, the oldest go. 0 keeps none. Changed with `set scrollback 5000`, at once (fewer than kept now: the oldest go). `clear` empties them |
+| `gutter` | **1**, 0 to 4 | Blank columns at the left of what the commands show, in the upper part of the window, so the text does not touch the edge. The lower part (the line across, the info line, the line you type) starts at the edge. Changed with `set gutter 2`: the lines shown after it start after the new gutter, and those shown before stay where they are |
+| `font` | **1**, 2 | The font of the window, one of the two built in: 1 Cascadia Mono, 2 JetBrains Mono. Both are monospaced and have bold and italic. Changed with `set font 2`, shown at once: the window keeps its size, and gets the columns and rows that fit |
+| `fontsize` | **18**, 8 to 40 | The size of the font of the window, in points. The window keeps its size: a larger font gives it fewer columns and rows, a smaller one more. Changed with `set fontsize 22`, shown at once |
+| `syntaxcolors` | **true**, false | The lines a peek shows are colored by the kind of file (Markdown, HTML, CSS, JavaScript, JSON, XML, C#, PHP, INI, C/C++, Rust, Python, PowerShell, batch files, shell scripts, Typst), in the colors of the Default scheme of Blyant; false: plain. Changed with `set syntaxcolors false` |
+| `peekwrap` | **true**, false | A line of a peek wider than the window is broken at a blank, and the rows after the first start under the text; false: the line goes on at the start of the next row, where the row is full. Changed with `set peekwrap false` |
+| `editmode` | **vim**, plain | How the line you type is edited: vim, with Insert, Normal and Visual mode, `Esc` going to Normal mode; plain, with the editing keys alone (`Left`, `Ctrl+W`, `Esc` empties the line) (see [Editing the line with Vim keys](Guide-to-shell.md#editing-the-line-with-vim-keys)). Changed with `set editmode plain` |
+| `texture` | **true**, false | The texture behind the text; false: a plain background. Changed with `set texture false` |
+| `texturecolor` | **gray**, green, amber, blue, darkblue, purple, magenta, pink, red, teal, cyan | The color of the shades, mixed from the background toward it: `set texturecolor amber` |
+| `texturestrength` | **7**, 1 to 8 | How strong the texture is at the right edge: 1 is faint, 8 the strongest |
+| `texturefade` | **60**, 10 to 100 | How much of the width, in percent from the right edge, the texture fades out over: 100 reaches the left edge |
+| `texturedither` | **true**, false | A fine grain of checkered steps between the shades; false: the shades in bands |
+| `texturerows` | **all**, upper | all: behind all the rows; upper: behind what the commands show only, not behind the line across the window, the lines under it and the line typed |

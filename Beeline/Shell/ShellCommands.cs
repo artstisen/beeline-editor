@@ -1,0 +1,2423 @@
+﻿using System.Globalization;
+
+namespace Beeline;
+
+/// <summary>
+/// The commands of the shell (the table in Commands.cs). Each takes what it works on as its argument: a
+/// path, a name, or the number of a row of the last list shown
+/// </summary>
+internal sealed partial class ShellSession
+{
+    /// <summary>
+    /// The commands, as "help" lists them (the names in Commands.cs)
+    /// </summary>
+    private static IEnumerable<(string Command, string Text)> HelpRows() =>
+    [
+        ("pwd", Lang.T("Show the directory you are in")),
+        ("ls [-a] [-l] [-d] [-s] [dir|n]", Lang.T("List a directory (-a: hidden ones too, -l: full paths)")),
+        ("ls -d, ls -s", Lang.T("Show when each file was last changed, and the size")),
+        ("cd [dir|file|n]", Lang.T("Go to a directory, or that of a file (alone: home)")),
+        ("cd -", Lang.T("Go back to the directory before this one ($prev)")),
+        ("up", Lang.T("Go to the directory above")),
+        ("home", Lang.T("Go to your home directory")),
+        ("data", Lang.T("Go to Beeline's data directory (settings, lists, log)")),
+        ("protect [on|off]", Lang.T("Let the commands change Beeline's own files, until it ends (off)")),
+        ("protect", Lang.T("Tell whether Beeline's own files are protected")),
+        ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
+        ("peek file|n [lines]", Shell.PeekLines == 1
+            ? Lang.T("Show the lines of a file (the first line, 40, 100-120, or +100 30)")
+            : Lang.F("Show the lines of a file (the first {0}, 40, 100-120, or +100 30)", Shell.PeekLines)),
+        ("peek [file|n] +|++|-|--", PeekStepText()),
+        ("peek -w [file|n] [lines]", Lang.T("Show blank space: a space as ., a tab as >, a line end as $")),
+        ("peek -n [file|n] [lines]", Lang.T("Show the line numbers for this peek (set peeknumbers false hides them)")),
+        ("peek += n, peek -= n", Lang.T("Make the last peek n lines taller or shorter (this window only)")),
+        ("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
+        ("peek = n, peek =", Lang.T("Make it n lines high, or as peeklines; peek save keeps it")),
+        ("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
+        ("peek [file|n] all", Lang.T("Show the whole file; the window stays as it was")),
+        ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
+        ("peek back [name|n]", Lang.T("Show a window kept again (pb; peek saved lists them)")),
+        ("peek save -d [name]", Lang.T("Delete a window kept")),
+        ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
+        ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
+        ("+ n, - n, ++ n, -- n", Lang.T("Move the window n steps (+ 20)")),
+        ("j, jj, k, kk, gg, G", PeekKeysText()),
+        ("peek, .", Lang.T("Show the last peek again, as the file is now")),
+        ("peek [file|n] /text", Lang.T("Show the first line with the text")),
+        ("peek -x [file|n] /pattern", Lang.T("Show the first line a regular expression matches")),
+        ("/, ?", Lang.T("Next match (/), or the one before (?)")),
+        ("/text", Lang.T("Search the file peeked last (as peek /text)")),
+        ("find [-l|-f|-b|-d] [name] [-t text]", Lang.T("Find files here and below, by name (*.md) and by text")),
+        ("find -f, find -b", Lang.T("Show the folder and name, or the name only")),
+        ("find -d", Lang.T("Show when each file was last changed")),
+        ("find -h [name] [-t text]", Lang.T("Find files here only, not in the directories below")),
+        ("find [-l|-f|-b|-d]", Lang.T("Show the last search again, as it was found")),
+        ("find -r", Lang.T("Search again for the same, where it was searched")),
+        ("find -x [pattern] [-t pattern]", Lang.T("Find by regular expressions: the name, the text")),
+        ("find|recent|hist ... > $name", Lang.T("Keep the paths of the rows shown in a register")),
+        ("new name", Lang.T("Make a new, empty file here (.md if no extension)")),
+        ("buffer [file|n|new]", Lang.T("Work on a file in memory, or a new text (e): $buffer")),
+        ("write [file]", Lang.T("Write the buffer to its file, or to another (w)")),
+        ("drop", Lang.T("Throw the buffer away (asks when it has changes not written)")),
+        ("set startbuffer false", Lang.T("No empty buffer made when Beeline starts")),
+        ("mkdir name", Lang.T("Make a new directory here")),
+        ("rename file|n name", Lang.T("Give a file or directory a new name")),
+        ("copy file|n dir|n", Lang.T("Copy a file or directory into a directory")),
+        ("move file|n dir|n", Lang.T("Move a file or directory into a directory")),
+        ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
+        ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
+        ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),
+        ("convert file|n utf8", Lang.T("Convert to UTF-8 (from UTF-16, UTF-32, Windows-1252), asked first")),
+        ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
+        ("convert file|n lf|crlf", Lang.T("Make all line endings LF or CRLF, asked first")),
+        ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file, without opening it")),
+        ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
+        ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
+        ("input [+line|top|bottom]", Lang.T("Type lines into a file after $line; a line with . ends")),
+        ("input file|n [top|bottom|+line]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
+        ("input before", Lang.T("Type lines into a file before $line; a line with . ends")),
+        ("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after it (a -e too)")),
+        ("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show them")),
+        ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
+        // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
+        ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
+        ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
+        ("c [file|n] [+line|from-to]", Lang.T("As c in ed: type lines in place of the lines (alone: $line)")),
+        ("c ... text", Lang.T("With a text after the lines: as change")),
+        ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
+        // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
+        ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
+        ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
+        ("& text", Lang.T("The last insert, change, c, word or lines again, with a new text")),
+        ("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
+        ("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
+        ("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
+        ("shift -s file|n heading place", Lang.T("Move a section: the heading and what is under it")),
+        ("lines [file|n] lines > file|n place", Lang.T("Copy lines to a place, also in the same file (cut: move)")),
+        ("lines [file|n] lines dup [n]", Lang.T("Copy lines right below them (n: that many copies)")),
+        ("lines [file|n] lines >|>> $name", Lang.T("Keep lines in a register (>>: add them to it)")),
+        ("lines [file|n] lines start|end text", Lang.T("Put a text at the start or end of lines, with a blank")),
+        ("lines [file|n] lines end \", text\"", Lang.T("In quotes: the text as typed, no blank added")),
+        ("lines [file] lines unstart|unend text", Lang.T("Take a text off the start or the end of lines")),
+        ("lines [file|n] lines replace old new", Lang.T("Replace a text in lines, the rest kept")),
+        ("lines [file|n] lines remove text", Lang.T("Remove a text from lines, wherever it is in them")),
+        ("lines ... replace|remove -x", Lang.T("The text a regular expression; \\1 in the new text a group")),
+        ("lines [file|n] lines remove \"\"\"\"", Lang.T("In quotes, \"\" is a quote: this removes every \"")),
+        ("lines [file|n] lines at column text", Lang.T("Put a text in lines at a column (words shows them)")),
+        ("lines [file|n] lines sort [-a|-d]", Lang.T("Sort lines: -a A to Z, capitals first (default), -d Z to A")),
+        ("lines [file|n] lines upper|lower|title", Lang.T("Make lines UPPERCASE, lowercase or Title Case")),
+        ("lines [file|n] lines squeeze", Lang.T("Make each run of blank lines one blank line")),
+        ("lines [file|n] lines join", Lang.T("Join lines into one, a blank between (one line: with the next)")),
+        ("lines [file|n] lines break text", Lang.T("Break lines in two: the text starts the new line")),
+        ("replace [-n] [-i] [-x] [file|n] old new", Lang.T("Replace a text everywhere in a file (undo takes it back)")),
+        ("replace -n", Lang.T("Show what would change, and ask")),
+        ("replace -i", Lang.T("Replace in any letter case")),
+        ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
+        ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
+        ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
+        ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
+        ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
+        ("word ... move before|after n", Lang.T("Move the words in the line, before or after word n")),
+        ("word file|n line n break", Lang.T("Break the line in two: word n starts the new line")),
+        ("word @ n action", Lang.T("@ is the file and line worked on last")),
+        ("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
+        ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
+        ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
+        ("set [name [value]]", Lang.T("Show the settings, or change one")),
+        ("reset", Lang.T("Reset all settings to the defaults (asks first)")),
+        ("reload", Lang.T("Read the settings file and the registers again, after editing them")),
+        ("forget", Lang.T("Forget commands typed, $clip, $peek, $out, $calc, last search, undo (asks)")),
+        ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to them (1 to 8)")),
+        ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
+        ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
+        ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
+        ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
+        ("set separator false", Lang.T("No line of _ above the info line")),
+        // (the keys of Vim on the line typed, setting editmode)
+        ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
+        ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
+        (" command", Lang.T("A blank in front: the command is not kept")),
+        ("clip [path|name] file|dir|n|.", Lang.T("Copy a path, or a name, to the clipboard")),
+        ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
+        ("clip lines [file|n] lines", Lang.T("Copy lines of a file (4, 4-6, 4,7, +100 20)")),
+        ("clip words [-p] [file|n] line n|n-m", Lang.T("Copy words of a line, numbered as words shows them")),
+        ("clip words ... cut", Lang.T("Copy the words, then take them out of the line")),
+        ("clip $name", Lang.T("Copy the value of a register to the clipboard")),
+        ("clip ... $clip", Lang.T("The text copied last, in a command")),
+        ("path [file|n], name [file|n]", Lang.T("Copy the path, or name, of $file (or of a file)")),
+        ("reg [name [text|.|#n]]", Lang.T("Keep a text or a path in a register: $name puts it in a command")),
+        ("reg name += text", Lang.T("Add a text to a register, as lines (reg notes += $peek)")),
+        ("reg -d name|all", Lang.T("Take away one register, or all")),
+        ("reg -t text", Lang.T("Find registers with a text in the name or value (*, ?)")),
+        ("$name[n], $name[n-m]", Lang.T("Line n of a register, or lines n to m (from 1): echo $notes[2]")),
+        ("echo text", Lang.T("Write a text, with $names put in (echo $file)")),
+        ("calc expression", Lang.T("Calculate: + - * / % ^ ( ), the result kept in $calc")),
+        ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add it)")),
+        ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
+        ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
+        ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
+        ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist), options as for recent")),
+        ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
+        ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
+        ("recent|hist ... -t text", Lang.T("Only the files with a text in a line, and the line (-t *: line 1)")),
+        ("tag name", Lang.T("List the files with a tag (tag alone: the files of $tag)")),
+        ("tag -l [name]", Lang.T("The files of a tag with the full paths")),
+        ("tag [name] filter|-t text", Lang.T("Files of a tag with a text in the path, or in a line")),
+        ("tag add file|n|2,4|2-5 name", Lang.T("Give files a tag (@: the file worked on)")),
+        ("tag remove file|n [name]", Lang.T("Take a tag off files (no name: all tags)")),
+        ("tag rename|clear name", Lang.T("Rename a tag, or take it off all files")),
+        ("tags [-f]", Lang.T("List the tags, or the files with tags (-f)")),
+        ("tags clear", Lang.T("Take all tags off all files")),
+        ("tags filter|-t text", Lang.T("Files with any tag: a text in the path, or in a line")),
+        ("hotlist", Lang.T("List the directory hotlist (hot)")),
+        ("hotlist filter text", Lang.T("Show the directories with a text in them")),
+        ("hotlist add|remove [dir|n]", Lang.T("Add a directory to the hotlist (this one), or take it off")),
+        ("log [n]", Lang.T("Show the last lines of the log (20)")),
+        ("clear", Lang.T("Clear the screen and the rows to scroll back to (also cls)")),
+        ("version", Lang.T("Show the version of Beeline")),
+        ("about [license]", Lang.T("Show the version and where to read more, or the license")),
+        ("again [n]", Lang.T("List the commands typed, or run one again (!n, !!)")),
+        ("again filter text", Lang.T("Show the commands typed with a text in them")),
+        ("again edit [n|n-m]", Lang.T("Put commands in a file to change, then run $cmd")),
+        ("again n|n-m > $name", Lang.T("Keep commands typed in a register, for run (>>: add)")),
+        ("undo [n]", Lang.T("Undo the last change of a file (insert, change ...)")),
+        ("redo [n]", Lang.T("Undo the last undo")),
+        ("changes", Lang.T("List the changes undo goes back through")),
+        ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
+        ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
+        ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
+        ("$name words", Lang.T("A register of one line as the start of a command")),
+        ("help [command]", Lang.T("List the commands, or tell what one does")),
+        ("help -t text", Lang.T("The rows of help with a text in them (help -t start)")),
+        ("exit", Lang.T("Leave Beeline (also quit, q)"))
+    ];
+
+    /// <summary>
+    /// Run a line typed (a command and what follows it)
+    /// </summary>
+    /// <returns>False when the shell is to be left</returns>
+    internal bool Execute(string line)
+    {
+        line = line.Trim();
+        // (a line starting with "#": a comment, in a file of commands and a register run)
+        if (line.Length == 0 || line.StartsWith('#')) return true;
+        // "a%+6" is "a % +6": a command typed without blanks between its parts, read with them (JoinedCommand tells
+        // which commands and parts). First, so the history, again and the log keep it with the blanks
+        line = JoinedCommand.Spaced(line);
+        var typedLine = line;
+        // "$ed $file": a register of one line that starts with a command ("reg ed open") as the start of the
+        // command, the rest after it. First, so "$a" with "again 3" is again; the registers read again before
+        if (CommandLine.Name(line) is ['$', .. var start] && ShellRegisters.IsName(start) &&
+            !ShellRegisters.IsReserved(start))
+        {
+            ShellRegisters.Refresh();
+            if (ShellRegisters.Get(start) is { } value)
+            {
+                start = start.ToLowerInvariant();
+                if (value.Contains('\n'))
+                {
+                    NewPage();
+                    Error(Lang.F("${0} has more than one line: run ${0} runs it", start));
+                    return true;
+                }
+
+                // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run)
+                var first = CommandLine.Name(value.Trim());
+                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!'))
+                {
+                    NewPage();
+                    Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
+                    return true;
+                }
+
+                var rest = CommandLine.Argument(line);
+                line = (value.Trim() + (rest.Length > 0 ? " " + rest : string.Empty)).Trim();
+            }
+        }
+
+        // "!!", "!3", "again 3": a command typed before, written out and run again (as typed then)
+        var again = AgainNumber(line);
+        if (again is { } number)
+        {
+            var kept = CommandHistory.Of();
+            // (in a run, the last command kept is the run itself: it would run again and again)
+            var refused = _runDepth > 0
+                ? Lang.T("again, !n and !! are refused in a run: it would repeat itself")
+                : number >= 1 && number <= kept.Count
+                    ? null
+                    : kept.Count == 0
+                        ? Terminal
+                            ? NoCommandsYet
+                            : Lang.T("No commands typed: in a script they are not kept")
+                        : kept.Count == 1
+                            ? Lang.F("No command {0}: 1 is kept (again lists it)", number)
+                            : Lang.F("No command {0}: {1} are kept (again lists them)", number, kept.Count);
+            if (refused is not null)
+            {
+                // English: the log (by name, as other commands)
+                EventLog.AddCommand(DialogText.LogShell, "again");
+                NewPage();
+                Error(refused);
+                return true;
+            }
+
+            line = kept[number - 1];
+            NewPage();
+            Line(line);
+        }
+
+        // Typed at the prompt: kept for Up and Down and for "again" (the command an "again" ran, not the "again";
+        // "$w notes.md 12" as typed)
+        if (_typed && !_notKept && !CommandLine.Name(line).Equals("again", StringComparison.OrdinalIgnoreCase))
+        {
+            var kept = again is null ? typedLine : line;
+            CommandHistory.Add(kept);
+            // (and in commandhistory.txt, for the next start)
+            ShellHistory.Add(kept);
+        }
+
+        // By name only (never what follows it: a path, a name, the value of a register)
+        EventLog.AddCommand(DialogText.LogShell, line);
+        // (the file of the registers edited by hand since: read again, so $name and reg use what is in it)
+        ShellRegisters.Refresh();
+        // $name: the value of the register, or of a name set by Beeline ($clip, $peek, $pwd, $file, $date ...): in the
+        // paths a value with blanks is one word; the text of insert, change, reg and set, and what find and
+        // run take, as it is. ("help $clip" tells of it: nothing is put in after help)
+        // (the keys of Vim that move a peek are case-exact: "G" is the bottom, and "J" or "GG" is no command)
+        var typed = CommandLine.Name(line);
+        var name = typed == "G" ? typed : typed.ToLowerInvariant();
+        if (name is "j" or "jj" or "k" or "kk" or "gg" && typed != name) name = typed;
+        var argument = CommandLine.Argument(line);
+        // (an input from a file of commands or a pipe: until it reads its lines of text, they are skipped if it is
+        // refused; in a run the script stops)
+        _inputExpected = !Terminal && _runNext is null && ReadsLines(name, argument);
+        // ("word @ 9 replace wish": @ is $file at $line)
+        if (WithAt(name, argument) is not { } atPutIn)
+        {
+            NewPage();
+            return true;
+        }
+
+        argument = atPutIn;
+        // (what was typed, before the $names are put in: "run $tidy" is a register, "run $pwd/t.txt" a file; "reg
+        // notes += $peek" of an empty $peek is not "reg notes +=" with nothing)
+        _typedArgument = argument;
+        // (a "> $name" at the end as typed: one in a value put in, or "> $$name", is text)
+        _typedTarget = TakesTarget.Contains(name) && TypedTarget().IsMatch(argument);
+        var help = name is "help" or "h";
+        // ("lines a.md 4-6 > $notes": the register the lines go to, not its value: kept as the name)
+        if (name == "lines") argument = ProtectRegisterTarget(argument);
+        // ("file plot.md > $other", "calc 2 * 3 > $x", "again 3 > $tidy", "find -t TODO >> $open": the register the
+        // result goes to, kept as the name)
+        if (TakesTarget.Contains(name)) argument = ProtectTargetAtEnd(argument);
+        // ("calc $calc ^ 2": each value one number, in parentheses)
+        if (name == "calc") argument = ShellRegisters.Parenthesized(argument);
+        // ("get $out": $out is not put in, get takes its lines itself, also more than one)
+        var getOut = name is "get" or "g" && Words(argument) is [var named, ..] &&
+                     named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase);
+        var problem = help || getOut ? null : ExpansionProblem(name, line, argument);
+        if (problem is not null)
+        {
+            NewPage();
+            Error(problem);
+            return true;
+        }
+
+        // Put in after the line is split into the command and what follows it, so a value is not trimmed: the blank
+        // lines and blanks at the end of $clip stay. ("clip $note" alone copies the value as it is: not put in first,
+        // where it would be taken as a path)
+        if (!help && !getOut && !IsClipOfRegister(line))
+        {
+            argument = ShellRegisters.Expand(argument, name switch
+            {
+                // ("c @ text": after @, as change)
+                "insert" or "change" or "c" => 2,
+                // (the text of "& new text": the values as they are, as in the text of the command it repeats)
+                "&" => 0,
+                // (the text of "word notes.md 12 9 replace ..." as it is)
+                "word" => 4,
+                "reg" or "set" => 1,
+                // ("run $tidy": its lines as they are)
+                // ("echo $file and $date": the values as they are)
+                // ("calc $calc * 2": the value as it is)
+                "find" or "run" or "echo" or "calc" => 0,
+                // (the text of "lines todo.md 4 start ..." as it is)
+                "lines" => LinesWords(argument),
+                // (the texts of "replace notes.md old new" as they are)
+                "replace" => ReplaceWords(argument),
+                _ => int.MaxValue
+            });
+        }
+
+        // (the line of the command typed is the first row of its page)
+        NewPage();
+        // (a command shows a peek window, or not: Enter on an empty line after it moves the window on, or does nothing)
+        _peekShown = false;
+        // (the files the command changes: one step for undo, named by the line as typed)
+        var outer = StartStep();
+        // (where $file and $line were: undo puts them back there, redo where the command left them)
+        var was = (_file, _line);
+        // (the directory before the command: when the command goes to another, that is the one "cd -" goes back to)
+        var directoryBefore = Directory;
+        // (kept for the command it runs in: a "run" that renamed the directory the shell is in, then ran more)
+        var outerFollowed = _directoryFollowed;
+        _directoryFollowed = false;
+        var outerChanged = _changedFiles;
+        // (the words numbered before the command: one it numbered itself, as "clip words ... cut" does, is kept)
+        var wordsBefore = _wordsShown;
+        _changedFiles = [];
+        // (a command on the file of "again edit": $file and $line put back when it ends)
+        var outerTouched = _commandsTouched;
+        _commandsTouched = false;
+        bool going;
+        try
+        {
+            going = RunCommand(name, argument);
+        }
+        finally
+        {
+            if (_commandsTouched) (_file, _line) = was;
+            _commandsTouched = outerTouched;
+            EndStep(line, outer, was);
+            // ($tag follows the file worked on, when it has tags)
+            TagFollowsFile(was.Item1, name);
+            if (!_directoryFollowed && !FileOperations.SamePath(directoryBefore, Directory)) _previousDirectory = directoryBefore;
+            _directoryFollowed |= outerFollowed;
+            // (the line "words" numbered can have moved: insert, shift, change, undo ...)
+            if (name is not ("word" or "words") && _wordsShown is { } shown && Equals(_wordsShown, wordsBefore) &&
+                _changedFiles.Any(path => FileOperations.NameComparer.Equals(path, shown.Path)))
+            {
+                _wordsShown = null;
+            }
+
+            LatestChanged();
+            // (a command that changed a file with a text: what "&" repeats with another text)
+            KeepForRepeat(name, argument);
+            _changedFiles = outerChanged;
+        }
+
+        // (setting autopeek: the window of the last peek again, when the command changed its file; the commands of a run
+        // not each: once, after the run)
+        if (going && _runDepth == 0) AutoPeek(name);
+        return going;
+    }
+
+    /// <summary>
+    /// The number of the command a line runs again: "!!" (1, the last), "!3", "again 3"; 0 for "again" with a word
+    /// that is not a number (told as no command). Null for any other line ("again" alone lists them)
+    /// </summary>
+    internal static int? AgainNumber(string line)
+    {
+        line = line.Trim();
+        if (line == "!!") return 1;
+        if (line.Length > 1 && line[0] == '!' && line[1..].All(char.IsAsciiDigit))
+        {
+            return IsNumber(line[1..], out var bang) ? bang : 0;
+        }
+
+        if (!CommandLine.Name(line).Equals("again", StringComparison.OrdinalIgnoreCase)) return null;
+        var argument = CommandLine.Argument(line);
+        // ("again filter lines": a list, as "again" alone; "again 3-5 > $tidy": kept, not run; "again edit 3": put in a
+        // file to edit)
+        if (argument.Length == 0 || FilterOf(argument) is not null || TargetAtEnd(argument) is not null ||
+            CommandLine.Name(argument).Equals("edit", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return IsNumber(argument, out var number) ? number : 0;
+    }
+
+    // "filter text" after "hot" or "again" ("hist" reads its options itself): the text (without the quotes it can be
+    // written in), or null when it is not a filter. "-l" before it is taken off (Full)
+    private static (string Text, bool Full)? FilterOf(string argument)
+    {
+        var text = argument.Trim();
+        var full = false;
+        while (text == "-l" || text.StartsWith("-l ", StringComparison.Ordinal))
+        {
+            full = true;
+            text = text[2..].TrimStart();
+        }
+
+        if (!text.Split(' ', 2)[0].Equals("filter", StringComparison.OrdinalIgnoreCase)) return null;
+        var filter = Rest(text).Trim();
+        return (Unquoted(filter) ?? filter, full);
+    }
+
+    // The most files "recent" lists
+    private const int RecentFiles = 9;
+
+    // No commands typed at the prompt yet (looked up when shown: the setting can change)
+    private static string NoCommandsYet => ShellHistory.Kept
+        ? Lang.T("No commands typed yet")
+        : Lang.T("No commands typed yet (they are kept while Beeline runs)");
+
+    // "again": the commands typed at the prompt, the newest first, numbered for "again 3" and "!3" (not a last list:
+    // "open 3" is still a row of the list shown before)
+    // "again filter lines": those with a text in them, or that a pattern fits ("lines*"), with their numbers, so "!7"
+    // runs the one numbered 7
+    private void ListAgain(string argument)
+    {
+        if (CommandLine.Name(argument).Equals("edit", StringComparison.OrdinalIgnoreCase))
+        {
+            AgainEdit(CommandLine.Argument(argument).Trim());
+            return;
+        }
+
+        if (Target(argument) is { } target)
+        {
+            AgainInto(target.Before, target.Name, target.Adds);
+            return;
+        }
+
+        string? filter = null;
+        if (FilterOf(argument) is { } asked)
+        {
+            filter = asked.Text;
+            if (filter.Length == 0)
+            {
+                Error(Lang.T("Give a text: again filter lines (or lines*)"));
+                return;
+            }
+        }
+
+        var kept = CommandHistory.Of();
+        if (kept.Count == 0)
+        {
+            Line(NoCommandsYet);
+            return;
+        }
+
+        var width = kept.Count.ToString().Length;
+        var found = 0;
+        for (var i = 0; i < kept.Count; i++)
+        {
+            if (filter is not null && !(ShellCompletion.IsPattern(filter)
+                    ? ShellCompletion.PatternFits(filter, kept[i])
+                    : kept[i].Contains(filter, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            Row(i + 1, width, kept[i]);
+            found++;
+        }
+
+        if (found == 0) Line(Lang.F("No commands with {0} in them", filter ?? string.Empty));
+    }
+
+    // The commands that take a value of more than one line: insert and change put in its lines, reg keeps them, run
+    // runs them, and echo writes them
+    private static readonly string[] TakesLines = ["insert", "change", "reg", "run", "echo"];
+
+    // Why the $names of a command line cannot be put in (null: they can): $clip or $peek that is not there yet, or
+    // empty where change would delete the lines; a value of more than one line where one line is taken; $file before
+    // a command has worked on a file, and $line before there is a line of it. ("clip $note" alone copies a value as it is)
+    private string? ExpansionProblem(string name, string line, string argument)
+    {
+        var oneLine = !TakesLines.Contains(name) && !IsClipOfRegister(line);
+        // "$notes[5]", "$notes[2-4]": lines of the value, numbered from 1. An index that is not lines of it is refused,
+        // so nothing is put in for it (a register, or a name set by Beeline that has a value: one that has none is told
+        // below)
+        foreach (var reference in ShellRegisters.ReferencesIn(argument))
+        {
+            // ("$notes[1": not the whole value with "[1" after it)
+            if (reference.Unclosed && ShellRegisters.Get(reference.Name) is not null)
+            {
+                return Lang.F("${0}[{1} has no ] at the end: ${0}[1] is line 1, ${0}[2-4] lines 2 to 4",
+                    reference.Name.ToLowerInvariant(), reference.Index);
+            }
+
+            if (reference.First is not { } first || reference.Last is not { } last ||
+                ShellRegisters.TextOf(reference.Name) is not { } whole || ShellRegisters.ValueOf(reference) is not null)
+            {
+                continue;
+            }
+
+            var count = LinesOfText(whole).Count;
+            var at = reference.Name.ToLowerInvariant();
+            if (first < 1 || last < first) return Lang.F("${0}[{1}] is not lines: ${0}[1] is line 1, ${0}[2-4] lines 2 to 4", at, reference.Index);
+            return count switch
+            {
+                0 => Lang.F("${0}[{1}]: ${0} is empty", at, reference.Index),
+                1 => Lang.F("${0}[{1}] is past the end: ${0} has one line", at, reference.Index),
+                _ => Lang.F("${0}[{1}] is past the end: ${0} has {2} lines", at, reference.Index, count)
+            };
+        }
+
+        foreach (var (reserved, value) in new[] { (ShellRegisters.ClipName, ShellRegisters.Clip), (ShellRegisters.PeekName, ShellRegisters.Peek), (ShellRegisters.OutName, ShellRegisters.Out) })
+        {
+            if (!ShellRegisters.Mentions(argument, reserved)) continue;
+            if (value is null)
+            {
+                return reserved switch
+                {
+                    ShellRegisters.ClipName => Lang.T("Nothing copied yet: clip copies a text for $clip"),
+                    ShellRegisters.PeekName => Lang.T("Nothing peeked yet: peek shows lines for $peek"),
+                    _ => Lang.T("Nothing written yet: $out has the lines the last command wrote")
+                };
+            }
+
+            if (value.Length == 0 && name == "change")
+            {
+                return reserved switch
+                {
+                    ShellRegisters.ClipName => Lang.T("$clip is empty: change would delete the lines"),
+                    ShellRegisters.PeekName => Lang.T("$peek is empty: change would delete the lines"),
+                    _ => Lang.T("$out is empty: change would delete the lines")
+                };
+            }
+
+        }
+
+        // (a value of more than one line where one line is taken: "$notes[3]" is one line of it, "$notes[2-4]" more)
+        if (oneLine && ShellRegisters.ReferencesIn(argument).FirstOrDefault(reference =>
+                ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: { } several })
+        {
+            return MoreThanOneLine(several.ToLowerInvariant());
+        }
+
+        if (ShellRegisters.Calc is null && ShellRegisters.Mentions(argument, ShellRegisters.CalcName))
+        {
+            return Lang.T("Nothing calculated yet: calc 2 + 3 gives $calc");
+        }
+
+        if (_file is null && ShellRegisters.Mentions(argument, "file"))
+        {
+            return Lang.T("No file yet: open, peek, insert, new ... give $file");
+        }
+
+        if (_previousDirectory is null && ShellRegisters.Mentions(argument, "prev"))
+        {
+            return Lang.T("No directory before this one yet: cd, up, home ... give $prev");
+        }
+
+        if (Buffers.Of(Buffers.Main) is null && ShellRegisters.Mentions(argument, Buffers.Main))
+        {
+            return DialogText.NoBuffer;
+        }
+
+        if (CommandsFileNow is null && ShellRegisters.Mentions(argument, "cmd"))
+        {
+            return Lang.T("No $cmd yet: again edit puts the commands typed in it");
+        }
+
+        return ShellRegisters.Mentions(argument, "line") && FileLine is null
+            ? Lang.T("No line yet: words, peek, insert ... give $line")
+            : null;
+
+        static string MoreThanOneLine(string name) =>
+            Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", name);
+    }
+
+    // What followed the command, as typed: before the $names were put in
+    private string? _typedArgument;
+
+    // The commands that put their result in a register named at the end ("> $name", ">> $name": added to it)
+    private static readonly HashSet<string> TakesTarget =
+        ["file", "calc", "again", "find", "recent", "rec", "history", "hist"];
+
+    /// <summary>
+    /// The words after a command with the "$" of the register after a ">" or ">>" at the end made "$$", so that it
+    /// stays the name ("calc 2 * 3 > $price") and is not put in as its value
+    /// </summary>
+    internal static string ProtectTargetAtEnd(string argument)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(argument,
+            @"(^|\s)>>?\s+\$(?=[A-Za-z][A-Za-z0-9_]*\s*$)");
+        return match.Success
+            ? argument[..(match.Index + match.Length - 1)] + "$" + argument[(match.Index + match.Length - 1)..]
+            : argument;
+    }
+
+    // A "> $name" or ">> $name" at the end of the command as typed (not "$$name")
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|\s)>>?\s+\$[A-Za-z][A-Za-z0-9_]*\s*$")]
+    private static partial System.Text.RegularExpressions.Regex TypedTarget();
+
+    // The command as typed has a register at the end ("calc 2 * 3 > $x"): the handlers take it only then
+    private bool _typedTarget;
+
+    // The register at the end of a command, when it was typed there (see TargetAtEnd)
+    private (string Before, string Name, bool Adds)? Target(string argument) =>
+        _typedTarget ? TargetAtEnd(argument) : null;
+
+    /// <summary>
+    /// A register named at the end of what follows a command: "> $name" (set) or ">> $name" (added to it as lines).
+    /// What comes before it, the name (lowercase), and if it is added to; null when there is none
+    /// </summary>
+    internal static (string Before, string Name, bool Adds)? TargetAtEnd(string argument)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(argument,
+            @"(^|\s)(>>?)\s+\$\$?([A-Za-z][A-Za-z0-9_]*)\s*$");
+        if (!match.Success) return null;
+        return (argument[..match.Index].Trim(), match.Groups[3].Value.ToLowerInvariant(), match.Groups[2].Value == ">>");
+    }
+
+    // A value kept in a register named after ">" or ">>" (added to it as lines), saved, and shown as "reg" shows it.
+    // The log has the name only
+    private void KeepInRegister(string name, string value, bool adds)
+    {
+        if (adds) ShellRegisters.Add(name, value);
+        else ShellRegisters.Set(name, value);
+        // English: the log (the name only, never the value)
+        EventLog.Add(DialogText.LogShell + (adds ? ": register added to: " : ": register set: ") + name);
+        SaveRegisters("  $" + name + " = " + RegisterShown(ShellRegisters.Get(name) ?? string.Empty));
+    }
+
+    // A name set by Beeline after ">" is not a register to keep a result in: told (true)
+    private bool TargetRefused(string name)
+    {
+        if (!ShellRegisters.IsReserved(name)) return false;
+        Error(ReservedRefused(name));
+        return true;
+    }
+
+    // The paths of the rows a list shows while a list goes to a register ("find -t TODO > $open"); null: none is
+    private List<string>? _shownPaths;
+
+    // A row shown by a list: its full path kept when the list goes to a register
+    private void RowShown(Item item)
+    {
+        if (_shownPaths is not null && item.Path.Length > 0) _shownPaths.Add(Path.GetFullPath(item.Path));
+    }
+
+    // "find -t TODO > $open", "recent >> $files", "hist filter draft > $drafts": the list shown as always, and the full
+    // paths of its rows (only those shown, after a filter) kept in the register, one on each line, whatever the
+    // options show (-b, -f). An empty list, or one that fails, leaves the register as it was
+    private void ListInto(string argument, Action<string> list)
+    {
+        if (Target(argument) is not { } target)
+        {
+            list(argument);
+            return;
+        }
+
+        if (TargetRefused(target.Name)) return;
+        var failed = Failures;
+        _shownPaths = [];
+        List<string> paths;
+        try
+        {
+            list(target.Before);
+        }
+        finally
+        {
+            paths = _shownPaths;
+            _shownPaths = null;
+        }
+
+        if (Failures > failed) return;
+        if (paths.Count == 0)
+        {
+            Line(Lang.F("${0} is not changed: the list is empty", target.Name));
+            return;
+        }
+
+        KeepInRegister(target.Name, string.Join("\n", paths), target.Adds);
+    }
+
+    // "file 3", "file plot.md": the file of a row of the last list, or one named, made $file, without peeking or
+    // opening it; the last list stays as it was ("file 4", "open 3" go on in it). "file plot.md 12": at line 12 too,
+    // for "@" (see LineCommand). "file" alone: $file shown.
+    // "file plot.md > $other": the full path kept in a register instead (see FileToRegister)
+    private void FileCommand(string argument)
+    {
+        var words = Words(argument);
+        if (words is [_, ">", _] && _typedTarget)
+        {
+            FileToRegister(words[0], words[2]);
+            return;
+        }
+
+        if (words is [_, ">>", _] && _typedTarget)
+        {
+            Error(Lang.T("file keeps one path: file plot.md > $other (lines ... >> $name adds lines)"));
+            return;
+        }
+
+        if (words.Contains(">"))
+        {
+            Error(Lang.T("Give a file and a register: file plot.md > $other"));
+            return;
+        }
+
+        if (words.Count == 0)
+        {
+            if (_file is null) Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
+            else Line(Lang.F("$file: {0}", _file));
+            return;
+        }
+
+        if (words.Count > 2)
+        {
+            Error(Lang.T("Give a file and any line: file 3, file plot.md 12"));
+            return;
+        }
+
+        if (Existing(words[0]) is not { } item) return;
+        if (item.IsDirectory)
+        {
+            Error(Lang.F("Not a file: {0} (cd goes to a directory)", item.Path));
+            return;
+        }
+
+        var path = Path.GetFullPath(item.Path);
+        // ("file plot.md 12": the line checked first, so a line that is not there changes nothing)
+        int? at = null;
+        if (words.Count == 2)
+        {
+            if (LineIn(path, words[1]) is not { } given) return;
+            at = given;
+        }
+
+        // (another file: no line yet; the same file keeps it)
+        if (_file is null || !FileOperations.NameComparer.Equals(_file, path)) _line = null;
+        _file = path;
+        if (at is not null) _line = at;
+        Line(Lang.F("$file: {0}", _file));
+        if (at is not null) Line(Lang.F("$line: {0}", at));
+    }
+
+    // How many lines a file has now; null, and why, when it cannot be read or is not a text Beeline opens
+    private static (int? Count, string Problem) LineCount(string path)
+    {
+        try
+        {
+            return (LinesOfText(TextFile.Load(path).Text).Count, string.Empty);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return (null, e.Message);
+        }
+    }
+
+    // A word that is a line as line takes it: "3", "+3", "top", "bottom"
+    private static bool IsLineWord(string word)
+    {
+        var digits = word.StartsWith('+') ? word[1..] : word;
+        return (digits.Length > 0 && digits.All(char.IsAsciiDigit)) ||
+               word.Equals("top", StringComparison.OrdinalIgnoreCase) || word.Equals("bottom", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // "line 3", "line +3", "line top", "line bottom": $line, the line of $file "@" stands for ("insert @ text" puts
+    // the text after it), without peeking the file. "line" alone: $line shown. Nothing is written, and the last list
+    // stays as it was. "line notes.md +4 replace a b" (a file first, or a word of lines after the line): lines was
+    // meant, a letter away; it is told so, and nothing is done
+    private void LineCommand(string argument)
+    {
+        var words = Words(argument);
+        if (words.Count > 1)
+        {
+            var file = File.Exists(PathOf(words[0]));
+            // ("line notes.md 3": a file and a line, as file takes them)
+            if (file && words.Count == 2 && IsLineWord(words[1]))
+                Error(Lang.T("line sets only the line of $file: file notes.md 3 sets the file and the line"));
+            else if (file || words.Skip(1).Any(word => word is ">" or ">>" || LineEdits.Contains(word.ToLowerInvariant())))
+                Error(Lang.T("line only sets $line: to change lines, use lines (lines notes.md +4 replace old new)"));
+            else Error(Lang.T("Give one line: line 3, line top, line bottom"));
+            return;
+        }
+
+        if (_file is null)
+        {
+            Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
+            return;
+        }
+
+        if (words.Count == 0)
+        {
+            if (FileLine is { } shown) Line(Lang.F("$line: {0} ({1})", shown, Path.GetFileName(_file)));
+            else Error(Lang.F("{0} has no line yet: line 3 sets one", Path.GetFileName(_file)));
+            return;
+        }
+
+        if (LineIn(_file, words[0]) is not { } line) return;
+        _line = line;
+        Line(Lang.F("$line: {0} ({1})", line, Path.GetFileName(_file)));
+    }
+
+    // The line of a file a word gives ("3", "+3", "top", "bottom"; top and bottom of an empty file: 0, before its
+    // first line, as after "new"). Null (and told) when it is not a line, or the file has fewer lines or cannot be read
+    private int? LineIn(string path, string word)
+    {
+        var (lines, problem) = LineCount(path);
+        if (lines is not { } count)
+        {
+            Error(Lang.F("{0} cannot be read: {1}", path, problem));
+            return null;
+        }
+
+        var lower = word.ToLowerInvariant();
+        if (lower == "top") return Math.Min(1, count);
+        if (lower == "bottom") return count;
+        var number = word.StartsWith('+') ? word[1..] : word;
+        if (!IsNumber(number, out var line) || line < 1)
+        {
+            Error(Lang.F("Not a line: {0} (line 3, line top, line bottom)", word));
+            return null;
+        }
+
+        if (line > count)
+        {
+            Error(HasLines(path, count));
+            return null;
+        }
+
+        return line;
+    }
+
+    // "calc 1250 * 1.25 + 80": the result written, and kept in $calc ("insert budget.md bottom Total: $calc", "calc
+    // $calc / 12"); "calc" alone shows it. A calculation that fails leaves $calc as it was. See Calculator
+    private void Calc(string expression)
+    {
+        // "calc 22 * 3500 > $words": also kept in a register ($calc too); ">> $results" adds it as a line
+        var target = Target(expression);
+        if (target is { } given)
+        {
+            if (TargetRefused(given.Name)) return;
+            expression = given.Before;
+            if (expression.Length == 0)
+            {
+                Error(Lang.T("Give a calculation: calc 2 + 3 * 4"));
+                return;
+            }
+        }
+
+        if (expression.Trim().Length == 0)
+        {
+            if (ShellRegisters.Calc is { } last) Line(Lang.F("$calc: {0}", last));
+            else Error(Lang.T("Give a calculation: calc 2 + 3 * 4"));
+            return;
+        }
+
+        var (result, error) = Calculator.Calculate(expression);
+        if (result is null)
+        {
+            Error(error ?? string.Empty);
+            return;
+        }
+
+        ShellRegisters.Calc = result;
+        // (with "> $name" the result is in the line of the register; ">>" shows the register as a whole)
+        if (target is not { Adds: false }) Line(result);
+        if (target is { } keep) KeepInRegister(keep.Name, result, keep.Adds);
+    }
+
+    // "file plot.md > $other", "file 3 > $other", "file $file > $other": the full path of a file kept in a register,
+    // so it works from any directory and after a restart; the file must be there. $file and the last list stay as
+    // they were. A directory is refused, as "file" refuses it ("reg name ." keeps the directory the shell is in)
+    private void FileToRegister(string word, string target)
+    {
+        if (target is not ['$', .. var name] || !ShellRegisters.IsName(name))
+        {
+            Error(Lang.T("Give a file and a register: file plot.md > $other"));
+            return;
+        }
+
+        if (ShellRegisters.IsReserved(name))
+        {
+            Error(ReservedRefused(name));
+            return;
+        }
+
+        if (Existing(word) is not { } item) return;
+        if (item.IsDirectory)
+        {
+            Error(Lang.F("Not a file: {0} (reg name . keeps the directory you are in)", item.Path));
+            return;
+        }
+
+        var path = Path.GetFullPath(item.Path);
+        name = name.ToLowerInvariant();
+        ShellRegisters.Set(name, path);
+        // English: the log (the name only, never the value)
+        EventLog.Add(DialogText.LogShell + ": register set: " + name);
+        SaveRegisters("  $" + name + " = " + path);
+    }
+
+    // "again 3 > $tidy", "again 3-5 > $tidy", "again 6 >> $tidy": commands typed (numbered as "again" lists them,
+    // the newest first) kept in a register as they were typed, the oldest first, one on each line, so "run $tidy"
+    // runs them in the order they were typed; a $name in them is put in when the register runs
+    private void AgainInto(string numbers, string name, bool adds)
+    {
+        if (TargetRefused(name)) return;
+        if (CommandsKept(numbers, Lang.T("Give the numbers of the commands: again 3 > $tidy, again 3-5 > $tidy")) is not
+            { } commands)
+        {
+            return;
+        }
+
+        KeepInRegister(name, string.Join("\n", commands), adds);
+    }
+
+    // The commands typed with the numbers ("3", "3-5"; the numbers count from the newest), the oldest first. Null, and
+    // told: not numbers ("usage"), no commands kept, or a number that is not one
+    private List<string>? CommandsKept(string numbers, string usage)
+    {
+        var parts = numbers.Split('-');
+        if (parts.Length > 2 || !IsNumber(parts[0], out var first) || !IsNumber(parts[^1], out var last))
+        {
+            Error(usage);
+            return null;
+        }
+
+        var kept = CommandHistory.Of();
+        if (kept.Count == 0)
+        {
+            Error(Terminal ? NoCommandsYet : Lang.T("No commands typed: in a script they are not kept"));
+            return null;
+        }
+
+        var (low, high) = (Math.Min(first, last), Math.Max(first, last));
+        if (low < 1 || high > kept.Count)
+        {
+            var number = low < 1 ? low : high;
+            Error(kept.Count == 1
+                ? Lang.F("No command {0}: 1 is kept (again lists it)", number)
+                : Lang.F("No command {0}: {1} are kept (again lists them)", number, kept.Count));
+            return null;
+        }
+
+        return [.. Enumerable.Range(low, high - low + 1).Reverse().Select(n => kept[n - 1])];
+    }
+
+    // A command worked on the file of "again edit" ($cmd): $file and $line are put back when it ends
+    private bool _commandsTouched;
+
+    // The file of "again edit" ($cmd)
+    private static bool IsCommandsFile(string path) => FileOperations.SamePath(path, CommandsFile);
+
+    /// <summary>
+    /// The file of "again edit" when this shell has written it and it is there, for $cmd (null: not now). A file with
+    /// the number of this process left by an earlier Beeline (the number given again) is not $cmd
+    /// </summary>
+    private static string? CommandsFileNow => _commandsFile is not null && File.Exists(_commandsFile) ? _commandsFile : null;
+
+    // The file "again edit" puts commands in, while Beeline runs: in the folder "temp" of the data directory, with the
+    // number of the process in the name (two shells at a time have a file each). Kept as written (the data directory
+    // is chosen in the directory Beeline runs in), and deleted when the shell is left
+    private static string CommandsFile => _commandsFile ?? Path.Combine(CommandsDirectory, CommandsFilePrefix +
+        Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".txt");
+
+    private static string? _commandsFile; // The file of "again edit" written, until the shell is left
+
+    private const string CommandsFilePrefix = "beeline-commands-";
+
+    // English: the name of a directory. The folder of the file of "again edit": "temp" in the data directory
+    private const string CommandsDirectoryName = "temp";
+
+    private static string CommandsDirectory =>
+        Path.Combine(Path.GetFullPath(FileIo.GetDataDirectoryName()), CommandsDirectoryName);
+
+    /// <summary>
+    /// The file of "again edit" of this shell deleted, and nothing else (the terminal is closed: no time to look at the
+    /// files of other processes)
+    /// </summary>
+    internal static void DeleteOwnCommandsFile()
+    {
+        try
+        {
+            FileIo.DeleteFile(CommandsFile);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // (logged by FileIo; deleted when a shell is left later)
+        }
+    }
+
+    /// <summary>
+    /// The file of "again edit" deleted (the shell is left: exit), and those that a Beeline stopped before it
+    /// left the shell (the terminal closed) has left: a file whose process is not a running Beeline. Also a temporary
+    /// file of one that was being written (a save that was cut off)
+    /// </summary>
+    internal static void DeleteCommandsFile()
+    {
+        var own = CommandsFile;
+        _commandsFile = null;
+        var files = new List<string> { own };
+        try
+        {
+            if (System.IO.Directory.Exists(CommandsDirectory))
+            {
+                files.AddRange([.. System.IO.Directory.EnumerateFiles(CommandsDirectory, CommandsFilePrefix + "*")
+                    .Where(path => !FileOperations.SamePath(path, own) && ProcessOf(path) is { } id &&
+                                   (id == Environment.ProcessId ? IsTemporaryOf(path, own) : !BeelineRunning(id)))]);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // (only the file of this shell)
+        }
+
+        foreach (var path in files)
+        {
+            try
+            {
+                FileIo.DeleteFile(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // (logged by FileIo; tried again when a shell is left)
+            }
+        }
+    }
+
+    // The number of the process of a file of "again edit" ("beeline-commands-4711.txt", or a temporary file of it
+    // being written: "beeline-commands-4711.txt.1a2b3c4d.tmp"); null: another name, which is not touched
+    private static int? ProcessOf(string path)
+    {
+        var name = Path.GetFileName(path);
+        var rest = name[CommandsFilePrefix.Length..];
+        var end = rest.IndexOf(".txt", StringComparison.Ordinal);
+        if (end <= 0 || !IsNumber(rest[..end], out var id)) return null;
+        var tail = rest[(end + 4)..];
+        return tail.Length == 0 || (tail.StartsWith('.') && tail.EndsWith(".tmp", StringComparison.Ordinal)) ? id : null;
+    }
+
+    // A temporary file of the file of "again edit" of this process (not the file itself)
+    private static bool IsTemporaryOf(string path, string own) =>
+        Path.GetFileName(path).StartsWith(Path.GetFileName(own) + ".", StringComparison.Ordinal);
+
+    // A Beeline runs with the number (a process named as this one is): its file of "again edit" is kept. A number not
+    // in use, or given to another program since, is not. When the system does not tell (a process of another user,
+    // of the system), the file is kept: it is looked at again when a shell is left later
+    private static bool BeelineRunning(int id)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(id);
+            using var own = System.Diagnostics.Process.GetCurrentProcess();
+            return string.Equals(process.ProcessName, own.ProcessName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            // Not running
+            return false;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return true;
+        }
+    }
+
+    // "again edit", "again edit 3", "again edit 3-5": the command typed last, or those with the numbers of again, put in
+    // a file, a command on each line, and shown; the file is $cmd, to be changed with the commands of the shell
+    // ("replace $cmd old new", "word $cmd 1 9 ...") and run with "run $cmd". $file, $line, @ and the last list stay
+    // the file worked on: the commands on $cmd leave them. A new "again edit" writes over it
+    private void AgainEdit(string numbers)
+    {
+        if (!Terminal || _runDepth > 0)
+        {
+            Error(Lang.T("again edit is for the commands typed at the prompt: not in a run"));
+            return;
+        }
+
+        if (CommandsKept(numbers.Length == 0 ? "1" : numbers,
+                Lang.T("Give the numbers of the commands: again edit, again edit 3, again edit 3-5")) is not { } commands)
+        {
+            return;
+        }
+
+        var path = CommandsFile;
+        // (the changes of the file before are not undone any more: it is written anew)
+        ForgetCommandsSteps();
+        try
+        {
+            FileIo.CreateDirectory(CommandsDirectory);
+            // (a link of that name is taken away: the commands are written in the folder, not where it points)
+            if (new FileInfo(path).LinkTarget is not null) FileIo.DeleteFile(path);
+            if (!File.Exists(path)) FileIo.CreateNewFile(path);
+            FileIo.WriteAllBytesSafe(path, new System.Text.UTF8Encoding(false).GetBytes(string.Join("\n", commands) + "\n"));
+            _commandsFile = path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Error(Lang.F("{0} cannot be written: {1}", path, e.Message));
+            return;
+        }
+
+        ShowCommands(path, commands);
+    }
+
+    // The commands of $cmd, numbered: shown as peek shows lines, but not as a peek ("." and $peek stay those of the file
+    // worked on)
+    private void ShowCommands(string path, IReadOnlyList<string> commands)
+    {
+        var width = Math.Max(commands.Count, 1).ToString(CultureInfo.InvariantCulture).Length;
+        if (Shell.Markers) MarkerLine(TopMarker + Path.GetFileName(path));
+        for (var i = 0; i < commands.Count; i++)
+        {
+            Row(i + 1, width, commands[i]);
+        }
+
+        if (Shell.Markers) MarkerLine(EndMarker + Lang.F("lines {0}-{1} of {2}", 1, commands.Count, commands.Count));
+    }
+
+    // "run $cmd" at a terminal: the commands shown, and asked about first. True: run them. Edit (and Esc): $cmd is
+    // kept, to change it and run it again; Cancel: $cmd is deleted. Not at a terminal: run, as nothing could answer
+    private bool RunCommandsAsked(string path, IReadOnlyList<string> commands)
+    {
+        if (!Terminal) return true;
+        ShowCommands(path, commands);
+        var picked = ChoiceBox.Pick(Lang.T("Run"), Lang.T("Run these commands?"), string.Empty,
+            [Lang.T("Run"), Lang.T("Edit"), Lang.T("Cancel")], ["R", "E", "C"], 0);
+        if (picked == 0) return true;
+        if (picked == 2)
+        {
+            ForgetCommandsSteps();
+            DeleteCommandsFile();
+            Line(Lang.T("Not run: $cmd is deleted (again edit makes a new one)"));
+        }
+        else
+        {
+            Line(Lang.T("Not run: change $cmd, then run $cmd again"));
+        }
+
+        return false;
+    }
+
+    // "protect off": the commands may change, rename, move and delete Beeline's own files (the settings, the lists,
+    // the data directory), until Beeline ends or "protect on"; asked first (in a script of the tests: only with yes).
+    // Never saved: the next start is protected. "protect" alone tells which it is; the
+    // prompt shows "[unprotected]" while they are not protected
+    private void ProtectCommand(string argument)
+    {
+        switch (argument.Trim().ToLowerInvariant())
+        {
+            case "":
+                Line(FileRules.Unprotected
+                    ? Lang.T("Beeline's own files are not protected: protect on protects them again")
+                    : Lang.T("Beeline's own files are protected: protect off lets the commands change them"));
+                return;
+            case "on":
+                if (!FileRules.Unprotected)
+                {
+                    Line(Lang.T("Beeline's own files are protected: protect off lets the commands change them"));
+                    return;
+                }
+
+                FileRules.Unprotected = false;
+                EventLog.Add(DialogText.LogShell + ": protect on"); // English: the log
+                Line(Lang.T("Beeline's own files are protected again"));
+                return;
+            case "off":
+                if (FileRules.Unprotected)
+                {
+                    Line(Lang.T("Beeline's own files are not protected: protect on protects them again"));
+                    return;
+                }
+
+                if (!ChoiceBox.Confirm(Lang.T("Protection"),
+                        Lang.T("Let the commands change, rename, move and delete Beeline's own files?"),
+                        Lang.T("The settings, the lists and the data directory, until Beeline ends or protect on (not saved)"), true))
+                {
+                    Line(Lang.T("Beeline's own files are still protected"));
+                    return;
+                }
+
+                FileRules.Unprotected = true;
+                EventLog.Add(DialogText.LogShell + ": protect off"); // English: the log
+                Line(Lang.T("Beeline's own files are not protected until Beeline ends: protect on protects them again"));
+                return;
+            default:
+                Error(Lang.T("Give on or off, or nothing: protect off, protect on, protect"));
+                return;
+        }
+    }
+
+    // "forget": what the shell keeps only while Beeline runs, forgotten after asking (in a script of the tests, the
+    // answer is no unless yes is given): the commands typed (again, Up and !n), $clip, $peek and the window of the
+    // last peek, $calc, the last search (find alone, find -r), and the undo and redo steps. Saved things stay: the
+    // registers, the settings, $file, the directory and the last list
+    private void Forget(string argument)
+    {
+        if (argument.Trim().Length > 0)
+        {
+            Error(Lang.T("forget takes nothing after it"));
+            return;
+        }
+
+        // (this command is the newest of the commands typed: not counted; typed with a blank in front, it is not kept)
+        var commands = Math.Max(0, CommandHistory.Of().Count - (_typed && !_notKept ? 1 : 0));
+        var note = ShellHistory.Kept
+            ? Lang.F("Commands typed: {0}, also those kept in commandhistory.txt. Undo steps: {1}. And $clip, $peek, " +
+                     "$calc and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
+            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $calc and the last search. " +
+                     "Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
+        if (!ChoiceBox.Confirm(Lang.T("Memory"), Lang.T("Forget what Beeline keeps?"), note, true))
+        {
+            Line(Lang.T("Nothing forgotten"));
+            return;
+        }
+
+        // (the commands kept for the next shell too, first: a file that cannot be deleted leaves all as it was; also
+        // when the setting is 0 now, so none are left in it)
+        if (Failed(ShellHistory.Clear())) return;
+        CommandHistory.Clear();
+        ShellRegisters.Clip = null;
+        ShellRegisters.Peek = null;
+        ShellRegisters.Out = null;
+        ShellRegisters.Calc = null;
+        ForgetFind();
+        _lastPeek = null;
+        // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
+        _lastPeekChanged = true;
+        // (also in peeks.txt at once: a terminal closed before the shell is left does not keep it)
+        if (Terminal) PeekMarks.SetLast(null);
+        _wordsShown = null;
+        _lastSearch = null;
+        // (what & repeats: a command typed)
+        _repeat = null;
+        _undo.Clear();
+        _redo.Clear();
+        _changeLost = false;
+        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $calc, the last search and the undo steps"));
+    }
+
+    // "echo $file", "echo Tidied on $date": the text written as typed, with the $names put in ("$$": a "$"), a value
+    // of several lines with all its lines. A $name that is no register and no name set by Beeline is told: nothing is
+    // written. Changes nothing (no file, no last list, not $file)
+    private void Echo(string text)
+    {
+        var unknown = ShellRegisters.NamesIn(_typedArgument ?? string.Empty)
+            .FirstOrDefault(name => ShellRegisters.Get(name) is null && !ShellRegisters.IsReserved(name));
+        if (unknown is not null)
+        {
+            Error(Lang.F("No register named {0} (reg lists them)", unknown));
+            return;
+        }
+
+        // (a line at a time: a long value comes in pages)
+        foreach (var line in text.Split('\n')) TextLine(line);
+    }
+
+    private bool RunCommand(string name, string argument)
+    {
+        switch (name)
+        {
+            case "exit":
+            case "quit":
+            case "q":
+                // (with changes not written in the buffer: asked first at a terminal)
+                return !MayLeave();
+            // The buffer (see Buffers): e and w as in ed
+            case "buffer":
+            case "e":
+                BufferCommand(argument);
+                break;
+            case "write":
+            case "w":
+                WriteCommand(argument);
+                break;
+            case "drop":
+                DropCommand(argument);
+                break;
+            case "pwd":
+                Line(Directory);
+                break;
+            case "ls":
+                ListDirectory(argument);
+                break;
+            case "cd":
+                ChangeDirectory(argument);
+                break;
+            case "up":
+                ChangeDirectory("..");
+                break;
+            case "home":
+                ChangeDirectory(string.Empty);
+                break;
+            case "data":
+                // (where it is: next to the program, or in the data of the user)
+                ChangeDirectory(Path.GetFullPath(FileIo.GetDataDirectoryName()));
+                break;
+            case "protect":
+                ProtectCommand(argument);
+                break;
+            case "open":
+                Open(argument);
+                break;
+            case "replace":
+                Replace(argument);
+                break;
+            case "tag":
+                TagCommand(argument);
+                break;
+            case "tags":
+                TagsCommand(argument);
+                break;
+            case "history":
+            case "hist":
+                ListInto(argument, rest => ListHistory(int.MaxValue, rest));
+                break;
+            case "recent":
+            case "rec":
+                ListInto(argument, rest => ListHistory(RecentFiles, rest));
+                break;
+            case "hotlist":
+            case "hot":
+                if (Change(argument) is { } addHot) ChangeHotlist(Rest(argument), addHot);
+                else ListHotlist(argument);
+                break;
+            case "peek":
+                Peek(argument);
+                break;
+            // "pb", "pb storm": peek back; "ps", "ps storm", "ps -d storm": peek save (short forms)
+            case "pb":
+                Peek(("back " + argument).Trim());
+                break;
+            case "ps":
+                Peek(("save " + argument).Trim());
+                break;
+            // "+", "++", "-", "--" alone: "peek +" ... (the window of the last peek moved; nothing else they could be).
+            // With a number, as many steps: "+ 20" 20 lines (as set), "++ 3" 3 big steps. "j", "jj", "k" and "kk" are
+            // the same, as the keys of Vim ("j 20")
+            case "+":
+            case "++":
+            case "-":
+            case "--":
+            case "j":
+            case "jj":
+            case "k":
+            case "kk":
+                {
+                    var steps = 1;
+                    if (argument.Trim().Length > 0 && !(IsNumber(argument.Trim(), out steps) && steps >= 1))
+                    {
+                        Error(Lang.F("{0} takes a number of steps, or nothing: {0} 20", name));
+                    }
+                    else
+                    {
+                        // (as "+" ...: a file named "j" here is not taken for it)
+                        Peek(name switch { "j" => "+", "jj" => "++", "k" => "-", "kk" => "--", _ => name }, steps);
+                    }
+
+                    break;
+                }
+            // "gg" and "G": the window of the last peek at the top and at the end of the file, as "peek top" and
+            // "peek bottom" ("G notes.md": that file)
+            case "gg":
+            case "G":
+                {
+                    var place = name == "gg" ? (PeekPlace.Top, 0) : (PeekPlace.Bottom, 0);
+                    if (argument.Trim().Length > 0)
+                    {
+                        Peek(argument.Trim() + (name == "gg" ? " top" : " bottom"));
+                    }
+                    else if (_lastPeek is not { } last)
+                    {
+                        Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));
+                    }
+                    else
+                    {
+                        // (the file peeked last, given by its path, and the place: a file here named as the place is not
+                        // taken)
+                        PeekWindow([last.Path], place, 1, false, false);
+                    }
+
+                    break;
+                }
+            // "/" and "?" alone: the next line with the text peek searched last, or the one before
+            case "/":
+            case "?":
+                if (argument.Trim().Length > 0) Error(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
+                else SearchAgain(name == "/" ? 1 : -1);
+                break;
+            // "/storm" (a word starting with "/"): a search in the file peeked last, as "peek /storm"
+            case var _ when name.Length > 1 && name[0] == '/':
+                SearchLastPeek((name + " " + argument).Trim()[1..]);
+                break;
+            // "." alone: the last peek again ("peek" alone), as the file is now
+            case ".":
+                if (argument.Trim().Length > 0) Error(Lang.T(". takes nothing after it: . alone shows the last peek again"));
+                else PeekAgain();
+                break;
+            case "find":
+                ListInto(argument, Find);
+                break;
+            case "new":
+                NewFile(argument);
+                break;
+            case "mkdir":
+                MakeDirectory(argument);
+                break;
+            case "rename":
+                Rename(argument);
+                break;
+            case "copy":
+                CopyOrMove(argument, false);
+                break;
+            case "move":
+                CopyOrMove(argument, true);
+                break;
+            case "delete":
+            case "del":
+                Delete(argument);
+                break;
+            case "info":
+                Info(argument);
+                break;
+            case "convert":
+                Convert(argument);
+                break;
+            case "insert":
+                Insert(argument);
+                break;
+            case "blank":
+                Blank(argument);
+                break;
+            case "input":
+            case "a":
+            case "i":
+                Input(argument, name);
+                break;
+            case "shift":
+                Shift(argument, false);
+                break;
+            case "shift!":
+                Shift(argument, true);
+                break;
+            case "lines":
+                Lines(argument);
+                break;
+            case "change":
+                ChangeLines(argument);
+                break;
+            case "c":
+                ChangeTyped(argument);
+                break;
+            case "get":
+            case "g":
+                Get(argument);
+                break;
+            case "&":
+                Repeat(argument);
+                break;
+            case "trim":
+                ChangeText(argument, "trim");
+                break;
+            case "trim!":
+                ChangeText(argument, "trim!");
+                break;
+            case "set":
+                Set(argument);
+                break;
+            case "reset":
+                Reset();
+                break;
+            case "reload":
+                Reload(argument);
+                break;
+            case "reg":
+                Register(argument);
+                break;
+            case "clip":
+                Clip(argument);
+                break;
+            case "file":
+                FileCommand(argument);
+                break;
+            case "line":
+                LineCommand(argument);
+                break;
+            // The path or name of $file, or of a file or row given
+            case "path":
+            case "name":
+                ClipPathOrName(name, argument);
+                break;
+            case "log":
+                ShowLog(argument);
+                break;
+            case "version":
+                Line(DialogText.ApplicationName + " " + DialogText.ApplicationVersion);
+                break;
+            case "about":
+                About(argument);
+                break;
+            case "clear":
+            case "cls":
+                // (in a terminal: else there is no screen, and nothing is done)
+                ClearScreen?.Invoke();
+                break;
+            case "run":
+                RunCommands(argument);
+                break;
+            case "echo":
+                Echo(argument);
+                break;
+            case "calc":
+                Calc(argument);
+                break;
+            case "words":
+                WordsCommand(argument);
+                break;
+            case "word":
+                WordCommand(argument);
+                break;
+            case "forget":
+                Forget(argument);
+                break;
+            case "again":
+                ListAgain(argument);
+                break;
+            case "undo":
+                Undo(argument, false);
+                break;
+            case "redo":
+                Undo(argument, true);
+                break;
+            case "changes":
+                if (argument.Trim().Length > 0) Error(Lang.T("changes takes nothing after it"));
+                else ListChanges();
+                break;
+            case "help":
+            case "h":
+                Help(argument);
+                break;
+            default:
+                Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+                break;
+        }
+
+        return true;
+    }
+
+    // "add ..." (true) or "remove ..." (false) after "hot", or null for neither
+    private static bool? Change(string argument) =>
+        argument.TrimStart().Split(' ', 2)[0].ToLowerInvariant() switch
+        {
+            "add" => true,
+            "remove" => false,
+            _ => null
+        };
+
+    // What follows the first word of what follows a command
+
+    private static string Rest(string argument)
+    {
+        var parts = argument.TrimStart().Split(' ', 2);
+        return parts.Length > 1 ? parts[1] : string.Empty;
+    }
+
+    // A row that is not in the last list: told with how many rows it has (a list of one row: the file a command worked on)
+    private string NoRow(string row) =>
+        !_listShown ? Lang.F("No row {0}: no list has been shown", row)
+        : LastList.Count == 1 ? Lang.F("No row {0}: the last list has 1 row", row)
+        : Lang.F("No row {0}: the last list has {1} rows", row, LastList.Count);
+
+    /// <summary>
+    /// The path a command is given: the number of a row of the last list, or a path (not full: from the directory
+    /// the shell is in; "~": the home directory). Null (and told) for a number that is not a row
+    /// </summary>
+    private Item? Resolve(string argument, bool wantDirectory)
+    {
+        // "%" alone in the place of a file is $file, as in Vim ("peek %", "copy % backup"; a file named "%" is "./%")
+        if (argument.Trim() == "%")
+        {
+            if (_file is not null) return new Item(_file, false);
+            Error(Lang.T("% is $file, the file worked on last: none yet (peek notes.md)"));
+            return null;
+        }
+
+        argument = argument.Trim().Trim('"');
+        if (argument.Length > 0 && argument.All(char.IsAsciiDigit) && !Exists(PathOf(argument)))
+        {
+            if (RowOf(argument) is { } item) return item;
+            Error(NoRow(argument));
+            return null;
+        }
+
+        var path = PathOf(argument);
+        return new Item(path, wantDirectory || System.IO.Directory.Exists(path));
+
+        static bool Exists(string path) => File.Exists(path) || System.IO.Directory.Exists(path);
+    }
+
+    /// <summary>
+    /// The file a word typed stands for, as the commands take it, for Tab (the headings of "shift 3 5 Do"): $names put
+    /// in, a row of the last list ("3"), or a path. Nothing is told
+    /// </summary>
+    internal string CompletionFile(string typed)
+    {
+        // ("shift @ " and "shift % " and Tab: the headings of $file)
+        if (typed is "@" or "%" && _file is not null) return _file;
+        var word = ShellRegisters.Expand(typed, int.MaxValue).Trim().Trim('"');
+        return RowOf(word)?.Path ?? PathOf(word);
+    }
+
+    // A path typed, as a full path: "~" is the home directory, and a path that is not full is taken from the
+    // directory the shell is in (on Windows "/docs" from its drive, not from the drive Beeline was started on)
+    private string PathOf(string typed)
+    {
+        if (typed.Length == 0) return Directory;
+        typed = Shell.FromHome(typed);
+        try
+        {
+            // (with a base path, a path from the root without a drive, "/docs" on Windows, is on the drive of the
+            // base path: not on the drive Beeline was started on)
+            return Path.GetFullPath(typed, Directory);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return typed;
+        }
+    }
+
+    // "cd notes", "cd 2": a directory; "cd plot.md", "cd 3" on a file (of the history, a search ...): the
+    // directory of the file, which is then the last list ("open 1"), and where it went is told
+    private void ChangeDirectory(string argument)
+    {
+        // "cd -": the directory the shell was in before ($prev), as in bash; again: back (a directory named "-" is "cd ./-")
+        if (argument.Trim() == "-")
+        {
+            if (_previousDirectory is null)
+            {
+                Error(Lang.T("No directory before this one yet: cd - goes back after cd, up, home, hot ..."));
+                return;
+            }
+
+            if (!System.IO.Directory.Exists(_previousDirectory))
+            {
+                Error(Lang.F("{0} is not there any more: Beeline stays here", _previousDirectory));
+                return;
+            }
+
+            GoTo(_previousDirectory);
+            Line(Directory);
+            return;
+        }
+
+        var item = argument.Trim().Length == 0 ? new Item(PathOf("~"), true) : Resolve(argument, true);
+        // (the buffer is no file in a directory to go to)
+        if (item is null || RefusedBuffer(item.Path)) return;
+        if (!System.IO.Directory.Exists(item.Path) && File.Exists(item.Path) &&
+            Path.GetDirectoryName(Path.GetFullPath(item.Path)) is { Length: > 0 } folder)
+        {
+            GoTo(folder);
+            LastList = [new(Path.GetFullPath(item.Path), false, item.At)];
+            Line(Lang.F("In {0} (the directory of {1})", Directory, Path.GetFileName(item.Path)));
+            return;
+        }
+
+        if (!System.IO.Directory.Exists(item.Path))
+        {
+            Error(Lang.F("Not found: {0}", item.Path));
+            return;
+        }
+
+        GoTo(item.Path);
+    }
+
+    // The directory the shell was in before the one it is in ("cd -", $prev; null: none yet). Kept while Beeline runs,
+
+    private static string? _previousDirectory;
+
+    // The directory followed when the shell went with it (renamed, moved or deleted): the move is not one to go back
+    // from with "cd -"
+    private bool _directoryFollowed;
+
+    /// <summary>
+    /// No directory before this one (a new Beeline, or a test)
+    /// </summary>
+    internal static void ForgetPreviousDirectory() => _previousDirectory = null;
+
+    /// <summary>
+    /// A file or directory has a new path: the directory the shell was in before follows it, when it is the one, or in it
+    /// </summary>
+    internal static void PreviousFollows(string oldPath, string newPath)
+    {
+        if (_previousDirectory is { } previous && FileOperations.FollowedPath(previous, oldPath, newPath) is { } path)
+        {
+            _previousDirectory = path;
+        }
+    }
+
+    // The directory the shell is in from now on
+    private void GoTo(string path)
+    {
+        Directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Directory.Length == 0 || !Path.IsPathRooted(Directory)) Directory = Path.GetFullPath(path);
+    }
+
+    // "ls", "ls notes", "ls 2": the folders and files of a directory (hidden ones left out: FileOperations.IsHidden);
+    // "ls -a": those too
+    private void ListDirectory(string argument)
+    {
+        // "-a": hidden ones too; "-l": the full paths (for scripts); "-d": when each
+        // file was last changed, "-s": its size (after the name, as find -d and recent -s show them); before the
+        // directory, in any order ("ls -a -l notes"). Another word that starts with "-" ("-x", "-ab", "--") is told,
+        // unless a directory here has that name ("ls -x"); a directory named as an option is "ls ./-d"
+        var (all, full, dates, sizes) = (false, false, false, false);
+        while (argument.TrimStart() is ['-', ..] trimmed)
+        {
+            var word = trimmed.Split(null, 2)[0];
+            if (word is not ("-a" or "-l" or "-d" or "-s"))
+            {
+                if (System.IO.Directory.Exists(PathOf(word))) break;
+                Error(Lang.F("Not taken: {0} (-a hidden ones too, -l full paths, -d dates, -s sizes)", word));
+                return;
+            }
+
+            if (word == "-a") all = true;
+            else if (word == "-l") full = true;
+            else if (word == "-d") dates = true;
+            else sizes = true;
+            argument = trimmed[word.Length..];
+        }
+
+        // "ls notes -d": the options go before the directory (a directory whose name has " -d" in it is listed)
+        var rest = argument.Trim();
+        if (rest.Length > 0 && rest[0] != '"' && !System.IO.Directory.Exists(PathOf(rest)) &&
+            Words(rest).Skip(1).Any(word => word is "-a" or "-l" or "-d" or "-s"))
+        {
+            Error(Lang.T("Give the options before the directory: ls -d notes"));
+            return;
+        }
+
+        var item = Resolve(argument, true);
+        if (item is null) return;
+        if (!System.IO.Directory.Exists(item.Path))
+        {
+            Error(Lang.F("Not found: {0}", item.Path));
+            return;
+        }
+
+        try
+        {
+            var info = new DirectoryInfo(item.Path);
+            // The folders first, then the files, each by name (letter case alike)
+            var rows = info.EnumerateDirectories().Where(Listed).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(d => (new Item(d.FullName, true),
+                    full ? Path.TrimEndingDirectorySeparator(d.FullName) + "/" : d.Name + "/"))
+                .Concat(info.EnumerateFiles().Where(Listed).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(f => (new Item(f.FullName, false), full ? f.FullName : f.Name)))
+                .ToList();
+            if (dates || sizes) rows = WithDatesAndSizes(rows, dates, sizes, full);
+            Line(item.Path);
+            List(rows, Lang.T("(empty)"));
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            Error(Lang.F("{0} cannot be read: {1}", item.Path, e.Message));
+        }
+
+        bool Listed(FileSystemInfo entry) => all || !FileOperations.IsHidden(entry);
+    }
+
+    // The rows of ls with when each file was last changed and its size after the name, lined up (not after full
+    // paths: the rows would be wider than the window). A directory has neither: its date changes with the files in it
+    private static List<(Item Item, string Text)> WithDatesAndSizes(List<(Item Item, string Text)> rows, bool dates,
+        bool sizes, bool full)
+    {
+        var files = rows.Where(row => !row.Item.IsDirectory).ToList();
+        var width = full || files.Count == 0 ? 0 : files.Max(row => TextMetrics.WidthOf(row.Text));
+        var sizeTexts = sizes ? files.ToDictionary(row => row.Item.Path, row => SizeOf(row.Item.Path)) : null;
+        var sizeWidth = sizeTexts is { Count: > 0 } ? sizeTexts.Values.Max(TextMetrics.WidthOf) : 0;
+        return [.. rows.Select(row => row.Item.IsDirectory
+            ? row
+            : (row.Item, Padded(row.Text, width) +
+                         (dates ? "  " + (ChangedOf(row.Item.Path) ?? "-") : string.Empty) +
+                         (sizeTexts is not null ? "  " + sizeTexts[row.Item.Path].PadLeft(sizeWidth) : string.Empty)))];
+    }
+
+    // "hist", "recent": the files by name and when they were opened. Options before anything else, in any order:
+    // "-l" the full paths, "-s" the size of each file, "-f" the folder and the name ("Book/chapter-3.md"), "-n" sorted
+    // by name (the rows are numbered as shown, so "open 3" is row 3 of the sorted list)
+    private void ListHistory(int most, string argument)
+    {
+        // "recent -t storm": the files with the text in a line, with the line found (as find -t)
+        var (before, search) = TextOption(argument);
+        if (search == string.Empty)
+        {
+            Error(most == int.MaxValue
+                ? Lang.T("Give a text after -t: hist -t storm, hist -t *")
+                : Lang.T("Give a text after -t: recent -t storm, recent -t *"));
+            return;
+        }
+
+        argument = before;
+        var (options, rest) = LeadingOptions(argument);
+        // "hist filter draft" ("hist -l -s filter draft": with options)
+        string? filter = null;
+        if (most == int.MaxValue && rest.Split(' ', 2)[0].Equals("filter", StringComparison.OrdinalIgnoreCase))
+        {
+            var typed = Rest(rest).Trim();
+            filter = Unquoted(typed) ?? typed;
+            if (filter.Length == 0)
+            {
+                Error(Lang.T("Give a text: hist filter draft (or *.md)"));
+                return;
+            }
+
+            rest = string.Empty;
+        }
+
+        var unknown = options.Where(option => option is not ("-l" or "-s" or "-f" or "-n")).Concat(Words(rest)).ToList();
+        if (unknown.Count > 0)
+        {
+            Error(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", string.Join(' ', unknown)));
+            return;
+        }
+
+        var (full, sizes, folder, byName) =
+            (options.Contains("-l"), options.Contains("-s"), options.Contains("-f"), options.Contains("-n"));
+        FileHistory.Load();
+        var entries = FileHistory.Items.Take(most).ToList();
+        // (with the full paths the folder is in them already)
+        var names = Names(entries.Select(entry => (entry.Path, false)).ToList(), full, withFolder: folder && !full);
+        // Sorted by what is shown (letter case alike), and the same names by path, so the order is always the same
+        var order = Enumerable.Range(0, entries.Count).ToList();
+        if (byName)
+        {
+            order = [.. order.OrderBy(i => names[i], StringComparer.OrdinalIgnoreCase).ThenBy(i => entries[i].Path, StringComparer.Ordinal)];
+        }
+
+        entries = [.. order.Select(i => entries[i])];
+        names = [.. order.Select(i => names[i])];
+        // (the dates lined up after the names; after full paths not: the rows would be wider than the window)
+        var width = full || names.Count == 0 ? 0 : names.Max(TextMetrics.WidthOf);
+        var sizeTexts = sizes ? entries.Select(entry => SizeOf(entry.Path)).ToList() : null;
+        var sizeWidth = sizeTexts is { Count: > 0 } ? sizeTexts.Max(TextMetrics.WidthOf) : 0;
+        var rows = entries.Select((entry, i) => (new Item(entry.Path, false),
+            Padded(names[i], width) + "  " +
+            // (a time not known, from a line that could not be read: blank)
+            (entry.Opened == DateTime.MinValue ? new string(' ', HistoryTime.Length) : IsoDateTime.Local(entry.Opened, HistoryTime)) +
+            (sizeTexts is null ? string.Empty : "  " + sizeTexts[i].PadLeft(sizeWidth)))).ToList();
+        if (search is not null)
+        {
+            // The rows with the text: the line found instead of the date ("02-storm.md:3  The storm came"), numbered
+            // as in the whole list, so "open 4" opens row 4 at that line
+            var (shown, found) = FoundRows([.. entries.Select(entry => entry.Path)], rows, names, search, !full,
+                _ => true);
+            Filtered(shown, i => found[i] && (filter is null || Fits(filter, entries[i].Path, null)),
+                Lang.F("No file has {0} in a line", search));
+            return;
+        }
+
+        if (filter is not null)
+        {
+            Filtered(rows, i => Fits(filter, entries[i].Path, null), Lang.F("No files with {0} in them", filter));
+            return;
+        }
+
+        List(rows, Lang.T("No files changed yet"));
+    }
+
+    // The rows of a list that a filter fits, numbered as in the whole list, which is the last list ("open 7" is row 7
+    // of the list without the filter); what is told when none does
+    private void Filtered(IReadOnlyList<(Item Item, string Text)> rows, Func<int, bool> fits, string none)
+    {
+        ShowRows([.. rows.Select(row => row.Item)]);
+        var width = rows.Count.ToString().Length;
+        var found = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (!fits(i)) continue;
+            Row(i + 1, width, rows[i].Text);
+            RowShown(rows[i].Item);
+            found++;
+        }
+
+        if (found == 0) Line(none);
+    }
+
+    // The rows of files with a text in a line (recent -t, tags -t): the line found instead of the rest of the row
+    // ("02-storm.md:3  The storm came"), and the row opens at it ("open 4"); the other rows as they were. "lineUp":
+    // the lines found start in one column (not after full paths, which would make the rows wider than the window).
+    // "look": the files read (only text files are)
+    private static (List<(Item Item, string Text)> Rows, List<bool> Found) FoundRows(IReadOnlyList<string> paths,
+        IReadOnlyList<(Item Item, string Text)> rows, IReadOnlyList<string> names, string text, bool lineUp,
+        Func<int, bool> look)
+    {
+        var pattern = FileSearch.WildcardText(text);
+        var found = paths.Select((path, i) => look(i) ? FileSearch.FirstLineWith(path, pattern) : null).ToList();
+        var width = !lineUp ? 0 : found.Select((line, i) => line is null ? 0 : TextMetrics.WidthOf(names[i]) + 1 +
+            (line.Value.Line + 1).ToString(CultureInfo.InvariantCulture).Length).DefaultIfEmpty(0).Max();
+        var shown = rows.Select((row, i) => found[i] is { } line
+            ? (new Item(paths[i], false, (line.Line + 1, 1), text),
+                Padded(names[i] + ":" + (line.Line + 1).ToString(CultureInfo.InvariantCulture), width) + "  " + line.Text)
+            : row).ToList();
+        return (shown, found.Select(line => line is not null).ToList());
+    }
+
+    // A filter fits a path (or a name it has: of a directory of the hotlist): the text is in it (letter case alike),
+    // or a pattern ("*.md") fits the name of the file or directory, or the name
+    private static bool Fits(string filter, string path, string? name)
+    {
+        if (ShellCompletion.IsPattern(filter))
+        {
+            return ShellCompletion.PatternFits(filter, Path.GetFileName(Path.TrimEndingDirectorySeparator(path))) ||
+                   (name is { Length: > 0 } && ShellCompletion.PatternFits(filter, name));
+        }
+
+        return path.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+               (name is not null && name.Contains(filter, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // "hot": the directories of the hotlist; "hot filter notes" those with a text in their name or path
+    private void ListHotlist(string argument)
+    {
+        DirectoryHotlist.Load();
+        var entries = DirectoryHotlist.Items.ToList();
+        var rows = entries.Select(entry =>
+            (new Item(entry.Path, true),
+                (entry.Name.Length > 0 ? entry.Name + "  " : string.Empty) + Shown(entry.Path, true))).ToList();
+        if (FilterOf(argument) is { } asked)
+        {
+            var filter = asked.Text;
+            if (filter.Length == 0)
+            {
+                Error(Lang.T("Give a text: hot filter notes"));
+                return;
+            }
+
+            Filtered(rows, i => Fits(filter, entries[i].Path, entries[i].Name),
+                Lang.F("No directories with {0} in them", filter));
+            return;
+        }
+
+        List(rows, Lang.T("No directories in the hotlist"));
+    }
+
+    private void ShowLog(string argument)
+    {
+        // ("log 5" or "log +5": the last 5 lines)
+        var count = IsNumber(argument.Trim().TrimStart('+'), out var n) && n > 0 ? n : 20;
+        foreach (var line in EventLog.All.Skip(Math.Max(0, EventLog.All.Count - count))) Line(line);
+    }
+
+    // "about": Beeline, the version and the author, and where to read more; "about license": the license
+    private void About(string argument)
+    {
+        var what = argument.Trim().ToLowerInvariant();
+        if (what.Length > 0 && what != "license")
+        {
+            Error(Lang.T("Give nothing, or license: about license"));
+            return;
+        }
+
+        // The columns of the window (0: not a terminal, or one that does not tell its size)
+        var width = WindowColumns(0);
+        if (what == "license")
+        {
+            // In a terminal a line wider than the window is broken between words (the paragraphs of the license are
+            // one line each); to a file or a program, as it is
+            foreach (var line in TextBuffer.Normalize(SoftwareLicense.GetLicenseText()).TrimEnd('\n').Split('\n'))
+            {
+                if (width == 0 || TextMetrics.WidthOf(line) <= width) Line(line);
+                else foreach (var part in Tools.Wrap(line, width)) Line(part);
+            }
+
+            return;
+        }
+
+        // The bee and the name, as on the splash screen, then the version, how to begin, and where to read more
+        ShowLogo();
+        var version = DialogText.ApplicationName + " " + DialogText.ApplicationVersion + " " + DialogText.ApplicationBy;
+        Line(version);
+        Line(Lang.T("help lists the commands, exit leaves"));
+        Line(Lang.T("help -t text: search help text"));
+        Line(Lang.T("about license shows the license"));
+        // (broken between words as wide as the line of the version, or the window when it is narrower)
+        var room = Math.Min(TextMetrics.WidthOf(version), WindowColumns(DefaultColumns));
+        foreach (var part in Tools.Wrap(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), room))
+        {
+            Line(part);
+        }
+    }
+
+    // A line of help as wide as the window at most, broken between words (in a narrow window the terminal would break
+    // it in the middle of a word)
+    private void WrappedLine(string text)
+    {
+        foreach (var part in Tools.Wrap(text, WindowColumns(DefaultColumns))) Line(part);
+    }
+
+    // A heading of help, as WrappedLine: in the window, in the color of a heading
+    private void HeadingLine(string text)
+    {
+        foreach (var part in Tools.Wrap(text, WindowColumns(DefaultColumns)))
+        {
+            StyledTextLine(new StyledLine(part, 0, Styled(part.Length, part.Length, SyntaxStyle.Heading4)));
+        }
+    }
+
+    // The styles of a row of "length" chars: the first "count" in a style, the rest none
+    private static SyntaxStyle[] Styled(int length, int count, SyntaxStyle style)
+    {
+        var styles = new SyntaxStyle[length];
+        Array.Fill(styles, style, 0, Math.Min(count, length));
+        return styles;
+    }
+
+    // The commands used the most, at the top of "help": a short list to begin with
+    private void MostUsed()
+    {
+        HeadingLine(Lang.T("The commands used the most:"));
+        var rows = new[]
+        {
+            ("help [command]", Lang.T("List all commands, or find a specific one")),
+            ("help -t text", Lang.T("Search all help text")),
+            ("ls, cd 2, up", Lang.T("List a directory, go into row 2 of a list, or up")),
+            ("open 3", Lang.T("Open a file from a list (will set $file and peek into it)")),
+            ("Esc, i", Lang.T("Normal and Insert mode in the prompt")),
+            ("", Lang.T("Normal mode accepts keys of Vim (w, b, ciw, dd, v, u ...)")),
+            ("input, a", Lang.T("Write text into a file or buffer; end with a . on a new line")),
+            // (a row without a command: the text goes on, on a line of its own)
+            ("", Lang.T("While typing, .? lists line input commands in Insert mode")),
+            ("get, g", Lang.T("Edit lines at the prompt: g +12 or 20-37")),
+            ("", Lang.T("While editing lines: o, O put in a blank line below or above")),
+            ("peek 3, find text", Lang.T("Show lines of a file; find files by name (-t: by text)")),
+            ("ps text", Lang.T("Save the current peek for easy recall")),
+            ("", Lang.T("Recall with pb text and Tab completion")),
+            // (Enter after a peek: as the row of help, setting peekenter)
+            ("Enter", Lang.T("Scroll down through a peek (one of several options)")),
+            // (the texts of the rows of help)
+            ("/text", Lang.T("Search the file peeked last (as peek /text)")),
+            ("/, ?", Lang.T("Next match (/), or the match before (?)")),
+            ("tag, tags", Lang.T("List tagged files and tags")),
+            ("recent, hot", Lang.T("The latest files, the directory hotlist")),
+            ("set language de", Lang.T("Language: en, de, da, nb, sv, es, fr, it, pl, nl or fi")),
+            ("exit", Lang.T("Leave Beeline (also quit, q)"))
+        };
+        CommandRows(rows, "  ");
+    }
+
+    // What +, ++, - and -- do to the window of the last peek, with the steps set (peekstep, peekbigstep)
+    private static string PeekStepText() => Shell.PeekStep == 1
+        ? Lang.F("Show 1 line further down (++: {0}), or up (-, --)", Shell.PeekBigStep)
+        : Lang.F("Show {0} lines further down (++: {1}), or up (-, --)", Shell.PeekStep, Shell.PeekBigStep);
+
+    // The keys of Vim for the same
+    private static string PeekKeysText() => Lang.T("As +, ++, -, --, peek top and peek bottom");
+
+    // Rows of a command and what it does: the texts in a column, a text wider than the window (79 columns when it is
+    // not known, as to a file) broken between words under its column. In a window too narrow for the column (less than
+    // 20 columns of text beside the commands), the command on a line, and what it does below it, broken between words
+    // too, so the terminal never breaks a word in the middle
+    private void CommandRows(IReadOnlyList<(string Command, string Text)> rows, string indent)
+    {
+        var width = WindowColumns(DefaultColumns);
+        var widest = rows.Max(row => row.Command.Length) + 2;
+        var room = width - widest - indent.Length;
+        foreach (var (command, text) in rows)
+        {
+            if (room < 20)
+            {
+                // (a row without a command, a text going on: under the text before it)
+                if (command.Length > 0)
+                {
+                    foreach (var part in Tools.Wrap(command, width - indent.Length))
+                    {
+                        StyledTextLine(new StyledLine(indent + part, indent.Length, Styled(part.Length, part.Length, SyntaxStyle.Code)));
+                    }
+                }
+
+                foreach (var part in Tools.Wrap(text, width - indent.Length - 2)) Line(indent + "  " + part);
+                continue;
+            }
+
+            var parts = Tools.Wrap(text, room);
+            // (the command in the color of the commands, in the window)
+            var row = indent + command.PadRight(widest) + parts[0];
+            StyledTextLine(new StyledLine(row, indent.Length, Styled(row.Length - indent.Length, command.Length, SyntaxStyle.Code)));
+            foreach (var part in parts.Skip(1)) Line(new string(' ', indent.Length + widest) + part);
+        }
+    }
+
+    private void Help(string argument)
+    {
+        var rows = HelpRows().ToList();
+        // "help -t start": the rows with the text in the command or in what it does (the names set by Beeline too)
+        if (TextOption(argument) is { Text: { } search } option)
+        {
+            HelpSearch([.. rows, .. NameRows(), .. KeyRows()], option.Before, search);
+            return;
+        }
+
+        var name = argument.Trim().ToLowerInvariant();
+        // "help keys" (or "help vim"): the keys that edit the line typed
+        if (name is "keys" or "vim")
+        {
+            KeysOfTheLine();
+            return;
+        }
+
+        // "help $line": the name set by Beeline; $clip, $peek and $calc also with their commands
+        if (NameRows().FirstOrDefault(row => row.Command == name) is { Command: not null } named)
+        {
+            CommandRows([named], string.Empty);
+            if (name is not ("$clip" or "$peek" or "$calc" or "$out")) return;
+        }
+
+        if (name.Length > 0)
+        {
+            // The command, or the long name of a short one ("hist": history)
+            // ("help G": the key that goes to the bottom of a peek, typed as it is; "help g" is get)
+            var full = argument.Trim() == "G" ? "peek" : ShortFormsOf.FirstOrDefault(form => form.Short == name).Command ?? name switch
+            {
+                // (one row tells both)
+                "name" => "path",
+                "+" or "++" or "-" or "--" or "." or "/" or "?" or "$peek" => "peek",
+                // ("help G": the keys of Vim that move a peek, in any letter case here)
+                "j" or "jj" or "k" or "kk" or "gg" => "peek",
+                _ when name.Length > 1 && name[0] == '/' => "peek",
+                "$clip" => "clip",
+                "$calc" => "calc",
+                "$out" => "get",
+                _ when name.StartsWith('!') => "again",
+                _ => name
+            };
+            // ("i": input before, told with input)
+            full = full.Split(' ')[0];
+            // (all the rows of the command: "help clip" tells each of its forms)
+            // ("trim!", "shift!": with the command)
+            // (the steps "+ n" ... with peek)
+            // ("c": with change, as its short form)
+            // ("peek, .": the command before a comma)
+            // ("get: Esc, o, O", "input: Esc, k, j": the keys of Vim with the command, before a colon)
+            // ("help esc", "help enter": the rows of keys are written Esc and Enter)
+            var found = rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
+                                        (full == "change" && r.Command.StartsWith("c ", StringComparison.Ordinal)) ||
+                                        (full == "peek" && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, ")))).ToList();
+            if (found.Count == 0)
+            {
+                Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+                return;
+            }
+
+            CommandRows(found, string.Empty);
+            return;
+        }
+
+        // (what the shell is: a line editor, as ed is)
+        WrappedLine(Lang.T("A line editor: @ is the file and line you are at; input adds lines below it"));
+        Line();
+        MostUsed();
+        // (a plain number can be a row of a list, a count or a heading: +12 is a line in every command)
+        WrappedLine(Lang.T("+12 is always line 12: open notes.md +12, a +12, peek +12"));
+        WrappedLine(Lang.T("A number is a row of the last list shown: open 3, cd 2"));
+        // (the lines of change, lines, shift and peek, the words of word and clip words)
+        WrappedLine(Lang.T("A range is several lines or words: 16-24"));
+        // (JoinedCommand: the commands of the lines of a file, with the parts after the name joined)
+        WrappedLine(Lang.T("Line commands also work without blanks: a%+6 is a % +6"));
+        Line();
+        HeadingLine(Lang.T("All the commands:"));
+        CommandRows(rows, "  ");
+        Line();
+        KeysOfTheLine();
+        Line();
+        HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"));
+        CommandRows(NameRows(), "  ");
+        Line();
+        ShortForms();
+    }
+
+    // The keys that edit the line typed, with their heading (help, and "help keys")
+    private void KeysOfTheLine()
+    {
+        HeadingLine(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"));
+        CommandRows(KeyRows(), "  ");
+    }
+
+    /// <summary>
+    /// The keys of Vim that edit the line typed (setting "editmode" vim): Normal, Insert and Visual mode, the motions,
+    /// the changes, and the keys that move between the lines of input and get. The keys are the same in all languages
+    /// </summary>
+    private static List<(string Command, string Text)> KeyRows() =>
+    [
+        ("Esc", Lang.T("Normal mode (Esc again: the line emptied, Insert mode)")),
+        ("i, a, I, A", Lang.T("Insert mode: before or after the cursor, at the start, at the end")),
+        ("h, l, 0, ^, $", Lang.T("Left, right, the start, the first word, the end")),
+        ("w, b, e (W, B, E)", Lang.T("The next word, the word before, its end (W ...: between blanks)")),
+        ("f, F, t, T + char; ;, ,", Lang.T("To a char, right or left (t, T: next to it); ; again, , back")),
+        ("x, X, r, ~", Lang.T("Delete the char (X: the one before), replace it, switch its case")),
+        ("d, c, y + motion", Lang.T("Delete, change (and Insert mode) or yank: dw, c$, yb, dt,")),
+        ("dd, cc, yy, D, C, s, S", Lang.T("The whole line; D, C to the end; s, S and Insert mode")),
+        ("iw, aw, i\", a\", i(, a(", Lang.T("After d, c, y or in Visual mode: the word, in quotes, in brackets")),
+        ("p, P", Lang.T("Put what was taken or copied last ($clip), after or before")),
+        ("u, Ctrl+R", Lang.T("Undo, redo")),
+        ("v, V, o", Lang.T("Visual mode: select (viw), the whole line; o: the other end")),
+        ("k, j", Lang.T("The commands typed before; in input and get: the lines")),
+        ("o, O", Lang.T("In input and get: a blank line below or above")),
+        ("3w, 2dw", Lang.T("A number first: that many times")),
+        ("Ctrl+V", Lang.T("Paste (in Normal mode as text, after the cursor)"))
+    ];
+
+    /// <summary>
+    /// The names Beeline sets, as help lists them: each of ShellRegisters.Reserved, and what it holds (looked up when
+    /// shown: the language can change)
+    /// </summary>
+    internal static List<(string Command, string Text)> NameRows() =>
+    [
+        ("$pwd", Lang.T("The directory you are in")),
+        ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
+        ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
+        ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
+        ("$tag", Lang.T("The tag you work with (tag draft sets it)")),
+        ("$date", Lang.T("Today, as 2026-11-15")),
+        ("$time", Lang.T("The time now, as 14:05")),
+        ("$now", Lang.T("The date and the time now, as 2026-11-15 14:05:33")),
+        ("$clip", Lang.T("The text clip copied last")),
+        ("$peek", Lang.T("The lines peek showed last")),
+        ("$out", Lang.T("The lines the last command wrote (get $out brings them)")),
+        ("$calc", Lang.T("The result of the last calc")),
+        ("$cmd", Lang.T("The file of again edit, with the commands to fix and run")),
+        ("$buffer", Lang.T("The buffer, in the place of a file; $buffer[3] is line 3 of it")),
+        // (not a $name: a word alone in the place of a file)
+        ("%", Lang.T("$file, in the place of a file: peek %, copy % backup"))
+    ];
+
+    // "help -t text": the rows of help with the text in the command or in what it does (letter case alike, "*" and
+    // "?" as in the other searches), as help shows them, and the short forms with it
+    private void HelpSearch(List<(string Command, string Text)> rows, string before, string text)
+    {
+        if (text.Length == 0 || before.Trim().Length > 0)
+        {
+            Error(Lang.T("Give a text after -t: help -t start"));
+            return;
+        }
+
+        var pattern = FileSearch.WildcardText(text);
+        var found = rows.Where(row => FileSearch.Matches(pattern, row.Command) || FileSearch.Matches(pattern, row.Text))
+            .ToList();
+        var forms = ShortFormsShown.Where(form => FileSearch.Matches(pattern, form)).ToList();
+        if (found.Count == 0 && forms.Count == 0)
+        {
+            Line(Lang.F("Nothing in help has {0}", text));
+            return;
+        }
+
+        if (found.Count > 0) CommandRows(found, "  ");
+        if (forms.Count > 0) ShortForms(forms);
+    }
+
+    /// <summary>
+    /// The short forms of the commands, and the commands they stand for (English: the same in all languages, as the
+    /// commands are). "help hist" tells history, and help ends with them; each is in the second list of the table of
+    /// the shell in Commands.cs
+    /// </summary>
+    internal static readonly (string Short, string Command)[] ShortFormsOf =
+    [
+        ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
+        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "change"),
+        ("pb", "peek back"), ("ps", "peek save"), ("e", "buffer"), ("w", "write"), ("g", "get")
+    ];
+
+    // The short forms as help shows them, after the commands, in rows as wide as the window: "hist (history)"
+    private static readonly string[] ShortFormsShown = [.. ShortFormsOf.GroupBy(form => form.Command).Select(forms => string.Join(", ", forms.Select(form => form.Short)) + " (" + forms.Key + ")")];
+
+    // The columns of the window, less the last (Beeline does not write there); "unknown" when it is not a terminal or
+    // does not tell its size
+    private int WindowColumns(int unknown) =>
+        Terminal && WindowSize?.Invoke() is { Width: > 20 } size ? size.Width - 1 : unknown;
+
+    // The columns taken when the window does not tell its size: a window of 80
+    private const int DefaultColumns = 79;
+
+    private void ShortForms(IReadOnlyList<string>? forms = null)
+    {
+        var width = WindowColumns(DefaultColumns);
+        var heading = Lang.T("Short forms:");
+        var row = heading;
+        // (in the window: the heading in the color of a heading, the short forms in the color of the commands)
+        void Show(string text)
+        {
+            var styles = Styled(text.Length, text.StartsWith(heading, StringComparison.Ordinal) ? heading.Length : 0, SyntaxStyle.Heading4);
+            for (var i = 0; i < text.Length; i++)
+            {
+                // (a short form: from after two blanks up to " (")
+                if (styles[i] == SyntaxStyle.None && text[i] != ' ' && (i == 0 || text[i - 1] == ' ') && i > 1 && text[i - 2] == ' ')
+                {
+                    var end = text.IndexOf(" (", i, StringComparison.Ordinal);
+                    Array.Fill(styles, SyntaxStyle.Code, i, (end < 0 ? text.Length : end) - i);
+                }
+            }
+
+            StyledTextLine(new StyledLine(text, 0, styles));
+        }
+
+        foreach (var form in forms ?? ShortFormsShown)
+        {
+            if (TextMetrics.WidthOf(row) + 2 + form.Length > width)
+            {
+                Show(row);
+                row = " ";
+            }
+
+            row += "  " + form;
+        }
+
+        Show(row);
+    }
+
+    // "open notes.md", "open 3", "open notes.md +12": the file is $file (at the line given, else the line of the row,
+    // else $line when it is $file already), and its lines are shown there, as peek shows them. A directory: gone to
+    private void Open(string argument)
+    {
+        // (a name in quotes as it is: "a  b.md" keeps its blanks)
+        var words = Words(argument);
+        var line = words.Select(word => IsLine(word, out var n) ? Math.Max(1, n) : (int?)null).LastOrDefault(n => n is not null);
+        var name = string.Join(' ', words.Where(word => !IsLine(word)));
+        if (name.Length == 0)
+        {
+            Error(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"));
+            return;
+        }
+
+        // "open notes.md 12": a line without the +, not a file named "notes.md 12" (when there is no such file or
+        // directory). Said here, not as a file that new makes
+        string[] named = [.. words.Where(word => !IsLine(word))];
+        if (named.Length > 1 && named[^1].All(char.IsAsciiDigit) && !FileOperations.IsFileThere(PathOf(name))
+            && !System.IO.Directory.Exists(PathOf(name)))
+        {
+            var file = string.Join(' ', named[..^1]);
+            Error(Lang.F("{0} is not there: to open line {1}, type open {2} +{1}", name, named[^1], PathTyped(file)));
+            return;
+        }
+
+        if (Resolve(name, false) is { } item) OpenFile(item, line);
+    }
+
+    // A file made $file and peeked at a line (a line given, the line of the row, or $line of that file); a directory:
+    // gone to
+    private void OpenFile(Item item, int? line)
+    {
+        if (item.IsDirectory)
+        {
+            ChangeDirectory(item.Path);
+            return;
+        }
+
+        // ($cmd is changed with the commands of the shell, and is not $file)
+        if (IsCommandsFile(item.Path))
+        {
+            Error(Lang.T("$cmd is changed with the commands: replace $cmd old new, word $cmd 1 3 replace new"));
+            return;
+        }
+
+        var path = Path.GetFullPath(item.Path);
+        if (!FileOperations.IsFileThere(path))
+        {
+            Error(Lang.F("{0} is not there: new {0} makes it", Path.GetFileName(path)));
+            return;
+        }
+
+        var sameFile = _file is not null && FileOperations.NameComparer.Equals(_file, path);
+        // (a line given is the line worked on, also in $file, where a peek alone keeps $line; past the end of the
+        // file it is the last line)
+        // (a file that cannot be read now has no line to take: peek tells why)
+        var given = line ?? item.At?.Line;
+        if (given is { } asked) given = LineCount(path).Count is { } count ? Math.Clamp(asked, Math.Min(1, count), count) : null;
+        var at = given ?? (sameFile ? _line : null);
+        var words = new List<string> { path };
+        if (at is { } from) words.Add("+" + Math.Max(1, from).ToString(CultureInfo.InvariantCulture));
+        PeekWindow(words, null, 1, false, false);
+        if (given is not null && _file is not null && FileOperations.NameComparer.Equals(_file, path)) _line = given;
+    }
+
+    // The time of a row of "history -d"
+    private const string HistoryTime = "yyyy-MM-dd HH:mm";
+
+}

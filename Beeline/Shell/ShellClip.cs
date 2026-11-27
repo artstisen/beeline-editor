@@ -1,0 +1,268 @@
+﻿namespace Beeline;
+
+/// <summary>
+/// "clip": a path, a name, the text of a file, some of its lines or words of a line, or the value of a register, to
+/// the clipboard and/or the paste bin, as set (clipboard, pastebin), and to $clip, which the commands take as a
+/// register. What is copied is never logged
+/// </summary>
+internal sealed partial class ShellSession
+{
+    // "clip 3", "clip path 3": the full path of row 3 of the last list (or of a file or directory typed; "." the one
+    // the shell is in); "clip name 3": its name; "clip text 3": the text of the file; "clip lines 3 4-6": lines of it,
+    // as "lines" and "shift" take them ("4", "4-6", "4,7,9-10", "+100 20", a text in the line); "clip words 3 12
+    // 6-9": words of line 12, by the numbers words shows ("-p": all between blanks); "clip $note": the value of the
+    // register, as it is
+    private void Clip(string argument)
+    {
+        var words = Words(argument);
+        if (words.Count == 0)
+        {
+            Error(Lang.T("Give what to copy: clip 3, clip name 3, clip text 3, clip lines 3 +10 5"));
+            return;
+        }
+
+        var kind = words[0].ToLowerInvariant();
+        string text;
+        string shown;
+        if (words.Count == 1 && IsClipOfRegister("clip " + argument))
+        {
+            kind = "register";
+            text = ShellRegisters.Get(words[0][1..]) ?? string.Empty;
+            shown = "$" + words[0][1..].ToLowerInvariant();
+        }
+        else
+        {
+            if (kind is not ("path" or "name" or "text" or "lines" or "words")) kind = "path";
+            else words.RemoveAt(0);
+            // "clip words notes.md 12 6-9 cut": copied, then taken out of the line
+            if (kind == "words" && words.Count > 0 && words[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
+            {
+                words.RemoveAt(words.Count - 1);
+                CutWords(words);
+                return;
+            }
+
+            if (kind == "words" ? !ClipWords(words, out text, out shown) : !ClipText(kind, words, out text, out shown))
+                return;
+        }
+
+        CopyClip(kind, text, shown);
+    }
+
+    // "path", "name": the full path, or the name, of the file worked on last ($file)
+    // copied; "path 3", "name plot.md": of that file or directory, as "clip path 3" and "clip name 3"
+    private void ClipPathOrName(string kind, string argument)
+    {
+        var words = Words(argument);
+        if (words.Count == 0)
+        {
+            if (_file is null)
+            {
+                Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
+                return;
+            }
+
+            // (the buffer has no path or name of a file: write gives it one)
+            if (RefusedBuffer(_file)) return;
+            // (the path and name are known: copied also when the file was moved or deleted since, as $file shows it)
+            var known = kind == "path" ? _file : Path.GetFileName(_file);
+            CopyClip(kind, known, known);
+            return;
+        }
+
+        if (words.Count > 1)
+        {
+            Error(Lang.F("Give one file or directory: {0} 3", kind));
+            return;
+        }
+
+        if (!ClipText(kind, words, out var text, out var shown)) return;
+        CopyClip(kind, text, shown);
+    }
+
+    // A text copied: to $clip, and the clipboard (through the terminal, and/or the paste bin, as set), and told
+    // True when it is kept for $clip (also when the clipboard of the system did not take it); false, and told, for
+    // an empty text
+    private bool CopyClip(string kind, string text, string shown)
+    {
+        if (text.Length == 0)
+        {
+            Error(Lang.T("Nothing to copy: it is empty"));
+            return false;
+        }
+
+        // $clip: kept in Beeline, also without a terminal (a script: "clip lines notes.md 4-6", then "insert plan.md
+        // bottom $clip")
+        // (the text of a file without the line break that ends its last line: one line is one line, and a blank
+        // line at the end is a line)
+        ShellRegisters.Clip = kind == "text" && text.EndsWith('\n') ? text[..^1] : text;
+        // English: the log (what kind, never the text)
+        EventLog.Add(DialogText.LogShell + ": clip: " + kind);
+        // Without a terminal (the output to a file or a program) the clipboard sequence would end up in the output:
+        // $clip only, and the paste bin if it is turned on
+        if (!Clipboard && !SystemClipboard.PasteBin)
+        {
+            Line(Lang.T("Kept for $clip (no clipboard here)"));
+            TextLine("  " + shown);
+            return true;
+        }
+
+        if (!SystemClipboard.UseClipboard && !SystemClipboard.PasteBin)
+        {
+            Line(Lang.T("Kept for $clip (the clipboard is off: set clipboard true, or set pastebin true)"));
+            TextLine("  " + shown);
+            return true;
+        }
+
+        var (message, isError) = SystemClipboard.Copy(text, true, Clipboard);
+        if (isError)
+        {
+            Error(message);
+            return true;
+        }
+
+        Line(message);
+        TextLine("  " + shown);
+        return true;
+    }
+
+    // The text of the kind asked for, and what is told of it (the path or name copied, or the lines). False when it
+    // cannot be had (told)
+    private bool ClipText(string kind, List<string> words, out string text, out string shown)
+    {
+        text = shown = string.Empty;
+        var lines = kind == "lines";
+        if (words.Count == 0 || (!lines && words.Count > 1) || (lines && (words.Count is < 2 or > 3 ||
+                                                                         (words.Count == 3 && !words[1].StartsWith('+')))))
+        {
+            Error(lines
+                ? Lang.T("Give a file and the lines: clip lines 3 40, clip lines 3 4-6, clip lines 3 +100 30")
+                : Lang.F("Give one file or directory: clip {0} 3", kind));
+            return false;
+        }
+
+        if (Existing(words[0]) is not { } item) return false;
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.Path));
+        if (kind is "path" or "name")
+        {
+            // (the buffer has no path or name of a file: write gives it one)
+            if (RefusedBuffer(path)) return false;
+            text = kind == "path" ? path : Path.GetFileName(path);
+            // (a root, as "C:\" or "/", has no name: its path)
+            if (text.Length == 0) text = path;
+            shown = text;
+            return true;
+        }
+
+        if (ReadableFile(item) is not { } file) return false;
+        var all = TextBuffer.Normalize(file.Text);
+        if (!lines)
+        {
+            text = all;
+            shown = Lang.F("{0} ({1} characters)", path, all.Length);
+            return true;
+        }
+
+        // The lines as "lines" and "shift" take them: "40" is line 40 (peek shows the first 40, as it only shows them).
+        // (the last line break does not start a line)
+        var rows = LinesOfText(all);
+        if (PickedLines(words[1], words.Count == 3 ? words[2] : null, rows, item.Path) is not { } picked) return false;
+        text = string.Join("\n", picked.Select(number => rows[number - 1]));
+        shown = picked.Count == 1
+            ? Lang.F("Line {0} of {1}", picked[0], path)
+            : picked[^1] - picked[0] == picked.Count - 1
+                ? Lang.F("Lines {0}-{1} of {2}", picked[0], picked[^1], path)
+                : Lang.F("Lines {0} of {1}", Numbers(picked), path);
+        return true;
+    }
+
+    // "clip words notes.md 12 6-9" ("-p" first: a word is all between blanks): the words of the line by their numbers,
+    // as words shows them ("#6", "#6:19", "6-9"), from the start of the first to the end of the last, as they are in
+    // the line, what is between them too ("text, that I want"). The file is only read: $file, $line and the last list
+    // stay as they were. False when the words cannot be had (told)
+    private bool ClipWords(List<string> words, out string text, out string shown)
+    {
+        text = shown = string.Empty;
+        if (BlanksOption(words) is not { } blanks) return false;
+        var usage = Lang.T("Give a file, a line and the words: clip words notes.md 12 6-9");
+        if (words.Count != 3)
+        {
+            Error(usage);
+            return false;
+        }
+
+        if (!WordNumbers(words[2], out var first, out var last, out var columns))
+        {
+            Error(Lang.F("Not words: {0} (as 9, or 5-7)", words[2]));
+            return false;
+        }
+
+        if (LineOf(words[0], words[1], usage, true) is not { } at) return false;
+        var line = at.Lines[at.Line - 1];
+        // (the numbers as words showed them, as word takes them)
+        if (!WordsAsShown(at.Item.Path, at.Line, line, blanks, [(first, last)], columns)) return false;
+        var found = LineWords.Find(line, blanks);
+        var number = at.Line;
+        var start = found[first - 1].Start;
+        text = line[start..(found[last - 1].Start + found[last - 1].Length)];
+        var path = Path.GetFullPath(at.Item.Path);
+        shown = first == last
+            ? Lang.F("Word {0} of line {1} of {2}", first, number, path)
+            : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, number, path);
+        return true;
+    }
+
+    // "clip words notes.md 12 6-9 cut": the words copied as delete takes them out (with the marks around them that open
+    // and close each other, "**bold**"), and then taken out of the line, as "word ... delete" does. Copied first, so a
+    // failure to write the file leaves them in both, never in neither (as "lines ... cut"). The line is then shown,
+    // with the words numbered again, and the file is $file at that line. "undo" puts them back; $clip keeps them
+    private void CutWords(List<string> words)
+    {
+        if (BlanksOption(words) is not { } blanks) return;
+        var usage = Lang.T("Give a file, a line and the words: clip words notes.md 12 6-9 cut");
+        if (words.Count != 3)
+        {
+            Error(usage);
+            return;
+        }
+
+        if (!WordNumbers(words[2], out var first, out var last, out var columns))
+        {
+            Error(Lang.F("Not words: {0} (as 9, or 5-7)", words[2]));
+            return;
+        }
+
+        if (LineOf(words[0], words[1], usage) is not { } at) return;
+        var line = at.Lines[at.Line - 1];
+        if (!WordsAsShown(at.Item.Path, at.Line, line, blanks, [(first, last)], columns)) return;
+        var (taken, rest) = LineWords.Cut(line, first, last, blanks);
+        var path = Path.GetFullPath(at.Item.Path);
+        // (copied first: in $clip whether or not the clipboard took it)
+        if (!CopyClip("words", taken, first == last
+                ? Lang.F("Word {0} of line {1} of {2}", first, at.Line, path)
+                : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, at.Line, path)))
+        {
+            return;
+        }
+
+        at.Lines[at.Line - 1] = rest;
+        // (the path and the line, never the text)
+        if (!SavedEdit(at.File, JoinedAs(at.File, at.Lines), "Cut words", at.Item.Path + ":" + at.Line)) return;
+
+        LastList = [new(at.Item.Path, false, (at.Line, 1))];
+        _wordsShown = (path, at.Line, blanks);
+        TextLine(at.Line.ToString().PadLeft(4) + "  " + TabsShown(rest));
+        Line(first == last
+            ? Lang.F("{0}: word {1} taken out of line {2}", at.Item.Path, first, at.Line)
+            : Lang.F("{0}: words {1}-{2} taken out of line {3}", at.Item.Path, first, last, at.Line));
+        if (LineWords.Find(rest, blanks).Count > 0) ShowWords(at.Item.Path, at.Line, rest, blanks);
+    }
+
+    // "clip $note": the line is "clip" and one $name of a register (its value is copied as it is)
+    private static bool IsClipOfRegister(string line)
+    {
+        var words = Words(line);
+        return words.Count == 2 && words[0].Equals("clip", StringComparison.OrdinalIgnoreCase) &&
+               words[1] is ['$', .. var name] && ShellRegisters.IsName(name) && ShellRegisters.Get(name) is not null;
+    }
+}

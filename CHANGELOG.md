@@ -1,0 +1,37 @@
+# Changes
+
+## v0.4.0 (not released)
+
+The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, as in `ed`, and Beeline writes lines of text above it.
+
+**Window**
+- **A split window**: what the commands show scrolls in the upper part, and the line you type stays on the last row, in green. Between them are a line across the window (the setting `separator`), the info line (the setting `infoline`) and, if you want it, the path line (`pathline`), in gray. They stay in place when you scroll back and when the window is made larger or smaller. Each command typed is shown in the upper part after Enter, in green, so you can read back what you typed; so is the answer to a question. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists)
+- **The prompt** is the directory you are in, with only the last folder of a deeper directory (`~/../novel>`), so the line you type has room. `set shortprompt false` shows the whole path
+- **The info line** tells the mode of the line you type (`INSERT`, `NORMAL`, `VISUAL`, `V-LINE`, in colors) and what `@`, `pb` and `&` stand for: `@ notes.md:43 | pb storm | & insert todo.md +7`
+- **Scrolling back**: 1000 rows to scroll back to, with the mouse wheel or `Shift+PageUp` (the setting `scrollback`, 0 to 10000); `clear` (`cls`) empties them
+- **Colored peeks**: the lines of a peek are shown in colors by the kind of file (Markdown, HTML, CSS, JavaScript, C#, Python, PowerShell, shell scripts, Typst and more), and a long line is broken at a blank, the rows after the first under the text. The markers have colors too: `->` blue, `<-` red, `-^` and `-v` yellow. The settings `syntaxcolors` and `peekwrap` turn them off. See [Colors and long lines in the window](Guide-to-shell.md#colors-and-long-lines-in-the-window)
+- **Colors for help and for what went wrong**: `help` shows the headings and the commands in colors, and the messages of what went wrong are yellow
+- **A texture behind the text**: a still pattern of dark shades, strongest at the right edge and fading out to the left. The settings `texture`, `texturecolor` (gray, green, amber, blue, darkblue, purple, magenta, pink, red, teal, cyan), `texturestrength`, `texturefade`, `texturedither` and `texturerows` change it. See [Window](Guide-to-settings-file.md#window)
+- **The size and the font**: the settings `columns` and `rows` (100 and 32 from the start) give the size the window opens with; `set fontsize 22` (8 to 40) and `set font 2` (JetBrains Mono; `1` is Cascadia Mono) change the font at once. `set gutter 0` to `4` sets the blank columns at the left of the upper part
+- **Full screen**: `Alt+Enter` or `F11` (on macOS `Ctrl+Cmd+F`), at any time
+- **Closing the window**: the close button ends Beeline, as `exit` does. While a command runs, it ends first, so a directory copied or moved is never left half done
+
+**Line you type**
+- **The keys of Vim**: Insert, Normal and Visual mode (setting `editmode`, `vim` from the start). `Esc` goes to Normal mode, with the motions of Vim (`w`, `b`, `e`, `f`, `t`, `0`, `$` ...), `d`, `c` and `y` with a motion or a text object (`dw`, `ciw`, `yi"`), `x`, `r`, `~`, `p`, `u`, `v`, `viw`, `V` and counts; `k` and `j` bring back the commands typed. The cursor is a blue block in Normal mode and a green bar in Insert mode (settings `cursornormal` and `cursorinsert`). `help keys` lists the keys. See [Editing the line with Vim keys](Guide-to-shell.md#editing-the-line-with-vim-keys)
+- **`p` puts what `clip` copied**: `y` also puts what it copies in `$clip`, and `p` puts `$clip` when it was copied after the last delete. `Ctrl+V` pastes, also in Normal mode
+- **`Tab`** completes commands, files, the words after a command, and the values of a setting (`set editmode ` and `Tab` gives `vim`, then `plain`)
+
+**Editing lines**
+- **`get` (`g`) edits lines in place**: `g 20-37` brings lines 20 to 37 of `$file` to the prompt one by one, with their text; `Enter` writes a line and brings the next. `k` and `j` move between the lines, and `o` and `O` put in a blank line below or above, also while typing lines with `input`. See [Editing lines in place](Guide-to-shell.md#editing-lines-in-place)
+- **`$out` and `get $out`**: `$out` holds the lines the last command wrote. `get $out` brings them to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` takes the line to the prompt, to edit and run
+- **`autopeek`**: after a command that changed the file peeked last (`insert`, `change`, `shift`, `undo` ...), the window of the peek is shown again, as the file is now. `set autopeek false` turns it off. See [Editing in a window](Guide-to-shell.md#editing-in-a-window)
+- **The file left out is `$file`**: `trim`, `replace draft final`, `change 4-6 text`, `lines 4-6 upper`, `lines 1,3 upper`, `shift +12 Done`, `insert bottom text`, `words 12`, `word 12 9 replace wish` and `clip lines 4-6` work on `$file`, the file in the info line. See [Leaving out the file](Guide-to-shell.md#leaving-out-the-file)
+- **`help`** starts with the commands used the most, and `help -t` finds a text in all of `help`
+
+**Files and data**
+- **An installer for Windows** (x64 and ARM64), beside the zip files: for the user without administrator rights, or for all users, with a start menu entry and an uninstaller. Every file of a release has a SHA256 checksum in `Beeline-0.4.0-checksums.txt`
+- **Portable**: the settings and lists are kept in a `data` folder next to the program, so the folder of Beeline can be moved and run anywhere with the data. When the program folder cannot be written to, they are kept in "Beeline/data" in the user's application data
+- **Beeline's own files are protected**: the data directory, the folders in it, the settings, the lists and the log cannot be renamed, moved, deleted or changed by the commands, also through a link; `protect off` allows it until Beeline ends
+- **`clip`** puts a text of any length on the clipboard of the system and/or in the paste bin (the settings `clipboard` and `pastebin`); when another program holds the clipboard, Beeline says so
+- **A search with a pattern that takes too long** (`find -x`, `peek -x`, `help -t`) gives up after a second for the whole command
+- **On Windows, Linux and macOS** alike: on macOS, `Option` with a letter or digit types the character of the keyboard layout (`@`, `$`, `[` on many layouts), and `Option+Left` and `Option+Right` move a word; `Ctrl+Z` never closes the window

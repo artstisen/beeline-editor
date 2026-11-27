@@ -1,0 +1,119 @@
+﻿namespace Beeline;
+
+/// <summary>
+/// A line written with the styles of its chars: a line of a file as a peek shows it ("  12  text", the margin and the
+/// text of the file), or a row of help. The text written, where the styled text starts in it (after the margin), and
+/// the style of each char from there (null: none). The window of Beeline colors the text by the styles (for a peek:
+/// setting "syntaxcolors") and wraps a long line at a blank (setting "peekwrap"), with the rows after the first lined
+/// up under the text; the text written is the same with or without the window
+/// </summary>
+internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Styles)
+{
+    /// <summary>
+    /// The rows of the line in a window "width" cells wide: the start and end (chars of Text) of each, from TextStart
+    /// on (the first row also has the margin before it). Rows after the first start with as many blanks as the margin
+    /// is wide (Indent), so the text is lined up; a line is broken after the last blank that fits, or else where the
+    /// row is full
+    /// </summary>
+    internal IReadOnlyList<(int Start, int End)> Rows(int width)
+    {
+        var margin = Indent(width);
+        List<(int, int)> rows = [];
+        var start = TextStart;
+        var room = Math.Max(1, width - TextMetrics.WidthOfRange(Text, 0, TextStart));
+        while (true)
+        {
+            // The chars that fit in the room of the row, and the end of the last blank among them
+            var (end, used, afterBlank) = (start, 0, -1);
+            while (end < Text.Length)
+            {
+                var length = TextMetrics.ElementLength(Text, end);
+                var cells = TextMetrics.Width(Text, end, length);
+                if (used + cells > room) break;
+                used += cells;
+                end += length;
+                if (Text[end - 1] == ' ') afterBlank = end;
+            }
+
+            if (end >= Text.Length)
+            {
+                rows.Add((start, Text.Length));
+                return rows;
+            }
+
+            // (at least one char a row, also a char wider than the room)
+            if (end == start) end += TextMetrics.ElementLength(Text, end);
+            else if (afterBlank > start) end = afterBlank;
+            rows.Add((start, end));
+            start = end;
+            room = Math.Max(1, width - margin);
+        }
+    }
+
+    /// <summary>
+    /// The blanks before the rows after the first: as wide as the margin, but none in a window too narrow for that
+    /// (where the margin would take half the row or more)
+    /// </summary>
+    internal int Indent(int width)
+    {
+        var margin = TextMetrics.WidthOfRange(Text, 0, TextStart);
+        return margin * 2 < width ? margin : 0;
+    }
+
+    /// <summary>
+    /// A line of a file with its blank space shown ("peek -w", TextMetrics.BlanksMarked), the marks styled as a comment,
+    /// so the window shows them gray and a "." of the text stays apart from a space marked "."
+    /// </summary>
+    /// <param name="margin">What goes before the text: the number of the line, or blanks</param>
+    /// <param name="line">The line of the file</param>
+    /// <param name="tabSize">How far apart the tab stops are</param>
+    /// <param name="lineBreak">True when the line ends with a line break, marked "$"</param>
+    internal static StyledLine BlanksMarked(string margin, string line, int tabSize, bool lineBreak)
+    {
+        var shown = TextMetrics.BlanksMarked(line, tabSize, lineBreak);
+        List<SyntaxStyle> styles = new(shown.Length);
+        for (var i = 0; i < line.Length;)
+        {
+            var length = TextMetrics.ElementLength(line, i);
+            // (as BlanksMarked: a tab up to the next tab stop, other blank space as wide as it is, the rest as it is)
+            var (count, style) = line[i] == '\t'
+                ? (tabSize - TextMetrics.ColumnAt(line, i, tabSize) % tabSize, SyntaxStyle.Comment)
+                : char.IsWhiteSpace(line[i])
+                    ? (Math.Max(1, TextMetrics.Width(line, i, length)), SyntaxStyle.Comment)
+                    : (length, SyntaxStyle.None);
+            styles.AddRange(Enumerable.Repeat(style, count));
+            i += length;
+        }
+
+        if (lineBreak) styles.Add(SyntaxStyle.Comment);
+        // (a line it does not count the same way, as a blank space of several chars: shown without the gray)
+        return new StyledLine(margin + shown, margin.Length, styles.Count == shown.Length ? [.. styles] : null);
+    }
+
+    /// <summary>
+    /// A line of a file as a peek shows it, with the styles of its text: the styles of the line (one for each char,
+    /// from SyntaxHighlighter) are taken along to the text shown, where a tab is blanks up to the next tab stop
+    /// </summary>
+    /// <param name="margin">What goes before the text: the number of the line, or blanks</param>
+    /// <param name="line">The line of the file</param>
+    /// <param name="shown">The line as it is shown (its tabs as blanks, TextMetrics.TabsAsBlanks)</param>
+    /// <param name="styles">The style of each char of the line, or null</param>
+    /// <param name="tabSize">How far apart the tab stops are</param>
+    internal static StyledLine Of(string margin, string line, string shown, SyntaxStyle[]? styles, int tabSize)
+    {
+        if (styles is null || styles.Length != line.Length) return new StyledLine(margin + shown, margin.Length, null);
+        if (shown.Length == line.Length) return new StyledLine(margin + shown, margin.Length, styles);
+        // (each blank of a tab gets the style of the tab: as many as the tab takes up to the next tab stop)
+        var spread = new SyntaxStyle[shown.Length];
+        var at = 0;
+        for (var i = 0; i < line.Length && at < shown.Length; i++)
+        {
+            var count = line[i] == '\t' ? tabSize - TextMetrics.ColumnAt(line, i, tabSize) % tabSize : 1;
+            count = Math.Min(count, shown.Length - at);
+            Array.Fill(spread, styles[i], at, count);
+            at += count;
+        }
+
+        return new StyledLine(margin + shown, margin.Length, spread);
+    }
+}
