@@ -24,7 +24,9 @@ internal sealed partial class ShellSession
         ("protect [on|off]", Lang.T("Let the commands change Beeline's own files, until it ends (off)")),
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
-        ("peek file|n [lines]", Shell.PeekLines == 1
+        ("peek file|n [lines]", Shell.PeekLinesAuto
+            ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
+            : Shell.PeekLines == 1
             ? Lang.T("Show the lines of a file (the first line, 40, 100-120, or +100 30)")
             : Lang.F("Show the lines of a file (the first {0}, 40, 100-120, or +100 30)", Shell.PeekLines)),
         ("peek [file|n] +|++|-|--", PeekStepText()),
@@ -1262,6 +1264,8 @@ internal sealed partial class ShellSession
         ShellRegisters.Calc = null;
         ForgetFind();
         _lastPeek = null;
+        _peekShownLines = null;
+        _peekSeen = null;
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
         _lastPeekChanged = true;
         // (also in peeks.txt at once: a terminal closed before the shell is left does not keep it)

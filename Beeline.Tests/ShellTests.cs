@@ -1304,6 +1304,258 @@ public class ShellTests : IDisposable
         // a pause follows the return that wrote over it)
         System.Text.RegularExpressions.Regex.Matches(output, @"(?<!\d)\d+  Line \d+").Count;
 
+    // ---- 0.4.1: a peek counts rows, and peeklines auto
+
+    // Lines of words that wrap: 20 lines of 70 cells each, three rows or so in a window 30 wide
+    private void WrappingFile() => File.WriteAllText(In("work", "wrap.md"),
+        string.Concat(Enumerable.Range(1, 20).Select(n => "Line " + n + " " + string.Join(' ', Enumerable.Repeat("word", 14)) + "\n")));
+
+    // The window of Beeline of a size: what it shows, line by line as they are given to it, and the session. A key read
+    // at a pause fails the test: a peek that counts rows never waits for one
+    private (List<StyledLine> Shown, ShellSession Session, string Output) InWindow(string script, (int Width, int Height) size)
+    {
+        (Shell.PeekLines, Shell.PeekEnter, Shell.Markers) = (Shell.DefaultPeekLines, true, true);
+        List<StyledLine> shown = [];
+        var output = new StringWriter();
+        var session = new ShellSession(new StringReader(script), output, new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => size,
+            ReadKey = () => throw new InvalidOperationException("A pause"),
+            ShowStyledLine = line =>
+            {
+                shown.Add(line);
+                output.WriteLine(line.Text);
+            }
+        };
+        Shell.Run(session);
+        return (shown, session, output.ToString().Replace("\r\n", "\n"));
+    }
+
+    private static int RowsOf(IEnumerable<StyledLine> lines, int width) =>
+        lines.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal)).Sum(line => line.RowCount(width, true));
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(15)]
+    [InlineData(30)]
+    public void Peek_LinesThatWrap_NeverGoPastTheRows_AndAreNotPaged(int height)
+    {
+        WrappingFile();
+        foreach (var command in new[] { "peek wrap.md", "peek wrap.md bottom", "peek wrap.md middle", "peek wrap.md 50%", "peek wrap.md /15" })
+        {
+            var (shown, session, output) = InWindow(command + "\n", (30, height));
+            Assert.InRange(RowsOf(shown, 30), 1, Math.Min(15, height - 2));
+            Assert.DoesNotContain("-- More", output);
+            Assert.Equal(0, session.Failures);
+        }
+    }
+
+    [Fact]
+    public void Peek_LinesThatWrap_FillTheRows_TheLastCut_AndPeekHasItWhole()
+    {
+        WrappingFile();
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Repeat("word ", 400)) + "\nEnd\n");
+
+        var (shown, _, _) = InWindow("peek wrap.md\n", (30, 30));
+        Assert.Equal(15, RowsOf(shown, 30));
+        InWindow("peek long.md\n", (30, 30));
+
+        Assert.StartsWith(string.Concat(Enumerable.Repeat("word ", 400)), ShellRegisters.Peek);
+        (shown, _, _) = InWindow("peek long.md\n", (30, 30));
+        Assert.Contains(shown, line => line.Text.EndsWith('…') && line.RowCount(30, true) == 15);
+    }
+
+    [Fact]
+    public void Peek_AtTheBottom_ShowsTheLastLineWhole_AndEnterTellsTheEnd()
+    {
+        WrappingFile();
+
+        var (shown, _, output) = InWindow("peek wrap.md bottom\n\n", (30, 30));
+
+        Assert.StartsWith("  20  Line 20 ", shown.Last(line => line.Text.Contains("Line ", StringComparison.Ordinal)).Text);
+        Assert.DoesNotContain(shown, line => line.Text.EndsWith('…'));
+        Assert.Contains(Lang.F("The end of {0}", "wrap.md"), output);
+    }
+
+    [Fact]
+    public void Peek_MovedOnLineByLine_ReachesTheEnd_AndEnterSkipsNoLine()
+    {
+        WrappingFile();
+        foreach (var step in new[] { "j", "" })
+        {
+            var (shown, _, output) = InWindow("peek wrap.md\n" + string.Concat(Enumerable.Repeat(step + "\n", 30)), (30, 12));
+            var whole = shown.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal) && !line.Text.EndsWith('…'))
+                .Select(line => line.Text.Trim().Split(' ')[0]).Distinct().ToList();
+            Assert.Equal(Enumerable.Range(1, 20).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)), whole);
+            if (step.Length == 0) Assert.Contains(Lang.F("The end of {0}", "wrap.md"), output);
+        }
+    }
+
+    [Fact]
+    public void Peek_Again_StaysWhereItIs_AlsoNearTheEnd()
+    {
+        WrappingFile();
+
+        var (shown, _, _) = InWindow("peek wrap.md bottom\npeek -\n.\n", (30, 30));
+
+        // (the marker above each of the three windows)
+        var texts = shown.Select(line => line.Text).ToList();
+        var starts = Enumerable.Range(0, texts.Count).Where(i => texts[i].StartsWith(ShellSession.AboveMarker, StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, starts.Count);
+        Assert.Equal(texts[starts[1]..starts[2]], texts[starts[2]..]);
+        Assert.NotEqual(texts[starts[0]..starts[1]], texts[starts[2]..]);
+    }
+
+    [Fact]
+    public void Peek_ALineFound_IsShownWhole_WhenTheLinesAboveItWrap()
+    {
+        WrappingFile();
+
+        var (shown, _, _) = InWindow("peek wrap.md /15\n", (30, 12));
+
+        Assert.Contains(shown, line => line.Text.StartsWith("> 15  Line 15 ", StringComparison.Ordinal) && !line.Text.EndsWith('…'));
+    }
+
+    [Fact]
+    public void Peek_LinesGiven_AreShownWhole_AndAgainAsManyAsTheWindowHasRoomFor()
+    {
+        WrappingFile();
+
+        // (6 lines, 18 rows or so: more than peeklines, and room for them, so they are all shown again)
+        var (shown, _, _) = InWindow("peek wrap.md 3-8\n.\n", (30, 60));
+
+        Assert.Equal(12, shown.Count(line => line.Text.Contains("Line ", StringComparison.Ordinal)));
+        Assert.DoesNotContain(shown, line => line.Text.EndsWith('…'));
+    }
+
+    [Fact]
+    public void Peek_InAScript_IsAsManyLinesInAnyWindow()
+    {
+        WrappingFile();
+        File.WriteAllText(In("work", "script.txt"), "peek wrap.md\n");
+        Shell.PeekLinesAuto = true;
+        Shell.Paging = false;
+        try
+        {
+            InWindow("run script.txt\n", (30, 8));
+
+            Assert.Equal(15, ShellRegisters.Peek!.Split('\n').Length);
+        }
+        finally
+        {
+            Shell.PeekLinesAuto = false;
+            Shell.Paging = true;
+        }
+    }
+
+    [Fact]
+    public void Peek_Save_KeepsTheLinesShown()
+    {
+        WrappingFile();
+
+        InWindow("peek wrap.md\npeek save opening\n", (30, 30));
+
+        var window = PeekMarks.Saved.Single(saved => saved.Name == "opening").Window;
+        Assert.Equal(1, window.First);
+        Assert.InRange(window.Count, 2, 8);
+    }
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(40)]
+    public void PeekLinesAuto_FillsTheWindow_AndFollowsTheSize(int height)
+    {
+        LongFile();
+        Shell.PeekLinesAuto = true;
+        try
+        {
+            var (shown, _, output) = InWindow("peek long.md\n", (80, height));
+            var count = RowsOf(shown, 80);
+            // (the command, the two markers when they are shown, and the row kept for the pause)
+            Assert.InRange(count, height - 5, height - 2);
+            Assert.DoesNotContain("-- More", output);
+            // A shorter file in full, and "+100" too has the height of the window
+            File.WriteAllText(In("work", "short.md"), "Line 1\nLine 2\n");
+            Assert.Equal(2, RowsOf(InWindow("peek short.md\n", (80, height)).Shown, 80));
+            Assert.Equal(count, RowsOf(InWindow("peek long.md +5\n", (80, height)).Shown, 80));
+        }
+        finally
+        {
+            Shell.PeekLinesAuto = false;
+        }
+    }
+
+    [Fact]
+    public void PeekLinesAuto_FollowsAWindowMadeLarger_ForTheSamePeek()
+    {
+        LongFile();
+        Shell.PeekLinesAuto = true;
+        var height = 12;
+        List<string> shown = [];
+        var session = new ShellSession(new StringReader("peek long.md\n.\n"), new StringWriter(), new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => (80, height),
+            ReadKey = () => throw new InvalidOperationException("A pause"),
+            ShowStyledLine = line =>
+            {
+                shown.Add(line.Text);
+                if (line.Text.Contains("Line 7", StringComparison.Ordinal)) height = 40;
+            }
+        };
+        try
+        {
+            Shell.Run(session);
+
+            Assert.Contains(shown, line => line.EndsWith("Line 30", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Shell.PeekLinesAuto = false;
+        }
+    }
+
+    [Fact]
+    public void PeekLines_TakesAuto_AndANumberAgain()
+    {
+        FileIo.SaveSettings();
+        try
+        {
+            var (output, errors, _, _) = Run("set peeklines auto\nhelp peek\nset peeklines 20\n");
+
+            Assert.Equal(string.Empty, errors);
+            Assert.Contains("peeklines = auto", output);
+            Assert.Contains("as many as fit", output);
+            Assert.Equal((false, 20), (Shell.PeekLinesAuto, Shell.PeekLines));
+        }
+        finally
+        {
+            Shell.PeekLinesAuto = false;
+            Shell.PeekLines = Shell.DefaultPeekLines;
+            FileIo.SaveSettings();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CutTo_NeverTakesMoreRows_AndSplitsNoCharacter(bool wrap)
+    {
+        foreach (var text in new[] { "one two three four five six seven", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "日本語の文字がここに並んでいます", "👩‍🚀 👩‍🚀 👩‍🚀 👩‍🚀 👩‍🚀 👩‍🚀" })
+        {
+            for (var width = 8; width < 20; width++)
+            {
+                for (var rows = 1; rows < 4; rows++)
+                {
+                    var line = new StyledLine("  1  " + text, 5, new SyntaxStyle[text.Length]);
+                    var cut = line.CutTo(rows, width, wrap);
+                    Assert.InRange(cut.RowCount(width, wrap), 1, rows);
+                    Assert.Equal(cut.Text.Length - 5, cut.Styles!.Length);
+                    if (cut != line) Assert.StartsWith(cut.Text[..^1], line.Text, StringComparison.Ordinal);
+                }
+            }
+        }
+    }
+
     private void LongFile() =>
         File.WriteAllText(In("work", "long.md"), string.Join("\n", Enumerable.Range(1, 60).Select(n => "Line " + n)));
 

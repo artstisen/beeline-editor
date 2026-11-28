@@ -662,6 +662,12 @@ internal sealed partial class ShellSession
         text = ControlsAsMarks(text);
         // (in $out also when q at a pause has stopped the rest from being shown)
         KeepWritten(text);
+        ShowText(text);
+    }
+
+    // A text shown, in pages (what it adds to $out is kept already)
+    private void ShowText(string text)
+    {
         if (_stopped) return;
         if (PageSize() is { } size)
         {
@@ -693,34 +699,37 @@ internal sealed partial class ShellSession
     // A line with the styles of its chars (a line of a peek, a row of help): as TextLine, but to the window when it
     // shows these lines itself (ShowStyledLine), where a long line is wrapped at a blank and so may take more rows than
     // written as a line
-    private void StyledTextLine(StyledLine line)
+    // "rows": at most that many rows of it shown, the last of them cut with "…" (a line of a peek; $out has it whole)
+    private void StyledTextLine(StyledLine line, int? rows = null)
     {
-        if (ShowStyledLine is null)
-        {
-            TextLine(line.Text);
-            return;
-        }
-
         // (a control character shown as "?", as TextLine does: one char for one, so the styles stay in place)
         line = line with { Text = ControlsAsMarks(line.Text) };
         KeepWritten(line.Text);
+        if (rows is { } most && WindowSize?.Invoke() is { Width: > 0 } window) line = line.CutTo(most, window.Width, WrapsAtBlanks);
+        if (ShowStyledLine is null)
+        {
+            ShowText(line.Text);
+            return;
+        }
+
         if (_stopped) return;
         if (PageSize() is { } size)
         {
-            var rows = Shell.PeekWrap
-                ? line.Rows(size.Width).Count
-                : Math.Max(1, (TextMetrics.WidthOf(line.Text) + size.Width - 1) / size.Width);
-            if (_rows > 0 && _rows + rows > size.Height - 1 && !Pause(size.Width))
+            var taken = line.RowCount(size.Width, WrapsAtBlanks);
+            if (_rows > 0 && _rows + taken > size.Height - 1 && !Pause(size.Width))
             {
                 _stopped = true;
                 return;
             }
 
-            _rows += rows;
+            _rows += taken;
         }
 
         ShowStyledLine(line);
     }
+
+    // The window breaks a long line at a blank (setting "peekwrap"); a line written as text goes on where the row is full
+    private bool WrapsAtBlanks => ShowStyledLine is not null && Shell.PeekWrap;
 
     // The size of a page: in a terminal, with paging on (setting "paging"), in a window of a known size. Null:
     // no pages (from a file or a pipe, paging off, or a terminal that does not tell its size)

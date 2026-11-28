@@ -489,7 +489,7 @@ internal static class FileIo
         // The splash screen when Beeline starts at a terminal (off: the first line alone, as for a screen reader)
         settings += "splash=" + (Shell.Logo ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // How many lines peek shows when none are given
-        settings += "peeklines=" + Shell.PeekLines + '\n';
+        settings += "peeklines=" + (Shell.PeekLinesAuto ? Shell.AutoPeekLines : Shell.PeekLines) + '\n';
         // How many lines "peek +" and "peek ++" move the window (and "-", "--" back)
         settings += "peekstep=" + Shell.PeekStep + '\n';
         settings += "peekbigstep=" + Shell.PeekBigStep + '\n';
@@ -575,6 +575,7 @@ internal static class FileIo
         Shell.PeekNumbers = Shell.DefaultPeekNumbers;
         Shell.Logo = Shell.DefaultLogo;
         Shell.PeekLines = Shell.DefaultPeekLines;
+        Shell.PeekLinesAuto = false;
         Shell.PeekStep = Shell.DefaultPeekStep;
         Shell.PeekBigStep = Shell.DefaultPeekBigStep;
         Shell.PeekEnter = Shell.DefaultPeekEnter;
@@ -752,6 +753,7 @@ internal static class FileIo
         Shell.Markers = OnUnlessOff("markers");
         Shell.PeekNumbers = OnUnlessOff("peeknumbers");
         Shell.Logo = OnUnlessOff("splash");
+        Shell.PeekLinesAuto = Tools.TrimToLower(Get("peeklines")) == Shell.AutoPeekLines;
         Shell.PeekLines = Shell.ParsePeekStep(Get("peeklines"), Shell.DefaultPeekLines);
         Shell.PeekStep = Shell.ParsePeekStep(Get("peekstep"), Shell.DefaultPeekStep);
         Shell.PeekBigStep = Shell.ParsePeekStep(Get("peekbigstep"), Shell.DefaultPeekBigStep);

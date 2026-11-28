@@ -51,6 +51,44 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     }
 
     /// <summary>
+    /// How many rows the line takes in a window "width" cells wide: broken at blanks (wrap), or where a row is full
+    /// </summary>
+    internal int RowCount(int width, bool wrap) =>
+        wrap ? Rows(width).Count : Math.Max(1, (TextMetrics.WidthOf(Text) + width - 1) / width);
+
+    /// <summary>
+    /// The line cut to a number of rows, with "…" at the end of the last of them (the line as it is when it fits)
+    /// </summary>
+    internal StyledLine CutTo(int rows, int width, bool wrap)
+    {
+        if (RowCount(width, wrap) <= rows) return this;
+        // The places it can be cut at, between the chars as they are shown (a char of several stays whole): from the
+        // end of what fits, back to where there is room for the "…"
+        var (from, to) = wrap ? Rows(width)[rows - 1] : (TextStart, Text.Length);
+        List<int> ends = [];
+        var cells = TextMetrics.WidthOfRange(Text, 0, from);
+        for (var end = from; end < to && (wrap || cells <= rows * width);)
+        {
+            ends.Add(end);
+            var length = TextMetrics.ElementLength(Text, end);
+            cells += TextMetrics.Width(Text, end, length);
+            end += length;
+        }
+
+        if (wrap) ends.Add(to);
+        for (var i = ends.Count - 1; i > 0; i--)
+        {
+            var cut = Cut(ends[i]);
+            if (cut.RowCount(width, wrap) <= rows) return cut;
+        }
+
+        return Cut(from);
+
+        StyledLine Cut(int end) => new(Text[..end] + "…", TextStart,
+            Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment]);
+    }
+
+    /// <summary>
     /// The blanks before the rows after the first: as wide as the margin, but none in a window too narrow for that
     /// (where the margin would take half the row or more)
     /// </summary>

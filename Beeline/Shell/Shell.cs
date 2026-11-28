@@ -308,6 +308,14 @@ internal static class Shell
     internal const int DefaultPeekLines = 15;
 
     /// <summary>
+    /// "peeklines" auto: a peek is as high as the window has room for (PeekLines is then the default, where there is no
+    /// window: in a script)
+    /// </summary>
+    internal static bool PeekLinesAuto { get; set; }
+
+    internal const string AutoPeekLines = "auto";
+
+    /// <summary>
     /// How many lines "peek +" and "peek -" move the window of the last peek (setting "peekstep", 1 to 1000;
     /// only in the settings file, or with "set")
     /// </summary>

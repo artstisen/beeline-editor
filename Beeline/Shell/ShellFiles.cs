@@ -463,7 +463,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        PeekWindow(words, place, count, false, false);
+        PeekWindow(words, place, count, false, false, sized: fromLine && alone ? _peekSize : null);
     }
 
     // "peek += 1", "peek -= 5": the window of the last peek that many lines taller or shorter; "peek = 20": that many
@@ -502,7 +502,8 @@ internal sealed partial class ShellSession
         [
             previous.Path, "+" + previous.First.ToString(CultureInfo.InvariantCulture),
             count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, false, mark);
+        ], null, 1, true, false, mark, sized: words.Count == 1 ? DefaultPeekSize
+            : words[0] != "=" && _peekSize == PeekSize.Lines ? PeekSize.Lines : PeekSize.Rows);
     }
 
     // The line the last peek marked (a line found), 0 for none
@@ -525,9 +526,10 @@ internal sealed partial class ShellSession
     // (moved to the last lines when the file got shorter); "auto": shown again by the setting autopeek, which
     // leaves the last list, $file and $peek as the command before it left them, and tells nothing that goes wrong
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
-    // how many, told under the lines; "loaded": the text of the file, read already
+    // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
+    // window is, when the words do not tell
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
-        int mark = 0, (int Number, int Count)? match = null, string? loaded = null)
+        int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null)
     {
         Item item;
         if (auto)
@@ -550,8 +552,15 @@ internal sealed partial class ShellSession
         // (a step from its top: "peek other.md +" from line 2)
         var path = Path.GetFullPath(item.Path);
         var same = _lastPeek is { } last1 && FileOperations.SamePath(last1.Path, path);
-        var size = same ? _lastPeek!.Value.Count : Shell.PeekLines;
-        var (first, last) = (1, Shell.PeekLines);
+        // What the height is: lines given (shown whole, in pages when there are many), the window it is moved from or
+        // shown again as, or the setting peeklines. And the rows there is room for (null: lines only, as in a script)
+        var given = sized is null && !again && place is null &&
+                    (words.Count == 3 || (words.Count == 2 && !words[1].StartsWith('+')));
+        var kind = sized ?? (given ? PeekSize.Lines : same && (again || place is not null) ? _peekSize : DefaultPeekSize);
+        var top = auto ? Lang.F("{0} (peek again)", Path.GetFileName(item.Path)) : Path.GetFileName(item.Path);
+        var room = given || place is { Place: PeekPlace.All } || IsCommandsFile(path) ? null : PeekRoom(top);
+        var size = kind == PeekSize.Auto && room is { } fill ? fill : same ? _lastPeek!.Value.Count : Shell.PeekLines;
+        var (first, last) = (1, kind == PeekSize.Auto && room is not null ? size : Shell.PeekLines);
         if (place is { Place: PeekPlace.Step } step)
         {
             var from = (same ? _lastPeek!.Value.First : 1) + (long)step.Value * count;
@@ -563,6 +572,13 @@ internal sealed partial class ShellSession
         {
             Error(Lang.F("Not lines: {0} (as 40, 100-120, or +100 30)", string.Join(' ', words.Skip(1))));
             return;
+        }
+
+        // (auto: as many lines as there are rows, from the line asked for)
+        if (kind == PeekSize.Auto && room is not null && !given)
+        {
+            first = Math.Min(first, int.MaxValue - size);
+            last = first + size - 1;
         }
 
         string text;
@@ -603,12 +619,35 @@ internal sealed partial class ShellSession
 
         // The size of the window asked for: kept, also where the file has fewer lines
         var asked = (int)Math.Min((long)last - first + 1, int.MaxValue);
+        var firstAsked = first;
+        int? shownLines = null;
         // Moved past the end (or the file got shorter): the last lines, as many as the window
         var moved = (place is not null || again) && last > lines.Count && lines.Count > 0;
         if (moved)
         {
             last = lines.Count;
             first = Math.Max(1, last - asked + 1);
+        }
+
+        // As many lines as there are rows for: a line that wraps takes several, and the last is cut
+        var numbered = Shell.PeekNumbers || _numbersShown;
+        int? cut = null;
+        var below = false;
+        int? seen = null;
+        if (room is { } rowsThere && lines.Count > 0)
+        {
+            var rows = kind == PeekSize.Rows ? Math.Min(rowsThere, asked) : rowsThere;
+            // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
+            if (moved) first = firstAsked;
+            var fit = FitPeek(lines, text, rows, asked, first, mark, numbered,
+                place is not null || again, place?.Place == PeekPlace.Bottom, place?.Place == PeekPlace.Middle);
+            if (fit is { } fitted)
+            {
+                // (a window shorter than asked for, by the rows: kept so by peek save)
+                var whole = (int)Math.Min((long)fitted.First + asked - 1, lines.Count);
+                shownLines = fitted.Last < whole ? fitted.Last - fitted.First + 1 : null;
+                (first, last, cut, below, seen) = (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen);
+            }
         }
 
         // (kept for "peek +" and ".": the file, the window asked for, and the file as it was, for the setting
@@ -620,6 +659,9 @@ internal sealed partial class ShellSession
         if (!commands)
         {
             _lastPeekChanged = true;
+            if (!all || !same) _peekSize = kind;
+            if (!all) (_peekShownLines, _peekSeen) = (shownLines, seen);
+            else if (!same) (_peekShownLines, _peekSeen) = (null, null);
             // (the line marked, for "peek += 1": the window as high, the same line marked; shown again by autopeek
             // after a change, the line may have moved: none)
             _lastPeekMark = auto ? 0 : mark;
@@ -657,13 +699,11 @@ internal sealed partial class ShellSession
         // told apart from the lines around it. Lines of the file always start with a blank)
         if (Shell.Markers)
         {
-            MarkerLine((first > 1 ? AboveMarker : TopMarker) +
-                 (auto ? Lang.F("{0} (peek again)", Path.GetFileName(item.Path)) : Path.GetFileName(item.Path)));
+            MarkerLine((first > 1 ? AboveMarker : TopMarker) + top);
         }
 
         // (the line found marked with ">" in the margin. Without numbers, the setting peeknumbers off, the text alone,
         // after two blanks, so it is still told apart from the lines around it)
-        var numbered = Shell.PeekNumbers || _numbersShown;
         // The kind of text, for the colors of the window (setting "syntaxcolors"): the lines above the
         // window are read for the state the first line starts in (inside a block of code, a comment ...). Not with
         // the blank space shown, where the marks take the place of the blanks
@@ -678,25 +718,15 @@ internal sealed partial class ShellSession
 
         for (var i = first; i <= last; i++)
         {
-            var margin = numbered ? i.ToString().PadLeft(width + 2) + "  " : "  ";
-            margin = i == mark ? ">" + margin[1..] : margin;
-            var line = lines[i - 1];
-            if (_blanksShown)
-            {
-                // (a last line without a line break has no "$"; the window shows the marks gray)
-                StyledTextLine(StyledLine.BlanksMarked(margin, line, Shell.TabSpaces, i < lines.Count || text.EndsWith('\n')));
-                continue;
-            }
-
-            var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, line, state, out state) : null;
-            StyledTextLine(StyledLine.Of(margin, line, TabsShown(line), styles, Shell.TabSpaces));
+            var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
+            StyledTextLine(PeekLine(lines, text, i, width, numbered, i == mark, styles), i == last ? cut : null);
         }
         // $peek: the lines shown, as they are now (to put them in another file: insert plan.md bottom $peek)
         if (!auto && !commands) ShellRegisters.Peek = string.Join("\n", lines.GetRange(first - 1, last - first + 1));
         // (where the window is: also at the end, when it was put or moved there; with the markers always)
         if (Shell.Markers)
         {
-            MarkerLine((last < lines.Count ? BelowMarker : EndMarker) + (match is { } found
+            MarkerLine((last < lines.Count || below ? BelowMarker : EndMarker) + (match is { } found
                 ? Lang.F("match {0} of {1}, lines {2}-{3} of {4}", found.Number, found.Count, first, last, lines.Count)
                 : Lang.F("lines {0}-{1} of {2}", first, last, lines.Count)));
         }
@@ -759,13 +789,15 @@ internal sealed partial class ShellSession
     private void PeekOn()
     {
         if (_lastPeek is not { } last) return;
-        if (LineCount(last.Path).Count is { } lines && last.First + last.Count - 1 >= lines)
+        if (LineCount(last.Path).Count is { } lines && (_peekSeen ?? (long)last.First + last.Count - 1) >= lines)
         {
             Line(Lang.F("The end of {0}", Path.GetFileName(last.Path)));
             return;
         }
 
-        PeekWindow([last.Path, "+"], (PeekPlace.Step, Shell.EnterStep), 1, false, false);
+        // (never past a line not seen yet: a window of long lines can show fewer lines than a step)
+        var step = _peekSeen is { } seen ? Math.Clamp(seen - last.First + 1, 1, Shell.EnterStep) : Shell.EnterStep;
+        PeekWindow([last.Path, "+"], (PeekPlace.Step, step), 1, false, false);
     }
 
     // The place a word after peek is ("+": a step of 1 line, as set; "50%": 50), or null

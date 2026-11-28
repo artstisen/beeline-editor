@@ -33,6 +33,8 @@ internal sealed partial class ShellSession
         PeekMarks.Load();
         if (PeekMarks.Last is not { } window || !File.Exists(window.Path)) return;
         _lastPeek = (window.Path, window.First, window.Count, StampOf(window.Path), HashOf(window.Path));
+        // (only the lines are kept in peeks.txt: as many as the setting peeklines is a window of that height)
+        _peekSize = Shell.PeekLinesAuto || window.Count == Shell.PeekLines ? DefaultPeekSize : PeekSize.Lines;
     }
 
     // A hash of the text of a file, as the last peek keeps it for autopeek (0 when it cannot be read, or the
@@ -106,7 +108,8 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (LastPeekWindow is not { } window)
+        // (the lines shown, when there was no room for all of the window)
+        if ((_peekShownLines is { } shownLines ? LastPeekWindow! with { Count = shownLines } : LastPeekWindow) is not { } window)
         {
             Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));
             return;
@@ -192,7 +195,7 @@ internal sealed partial class ShellSession
         [
             window.Path, "+" + window.First.ToString(CultureInfo.InvariantCulture),
             window.Count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, false);
+        ], null, 1, true, false, sized: PeekSize.Lines);
     }
 
     // "peek saved": the windows kept, numbered for "peek back 2": the name ("-" for the one without a name), the lines

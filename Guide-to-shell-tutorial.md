@@ -105,7 +105,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 ```
 
 - The lines come between two markers: the name of the file above them, and where the lines are in the file below them, so you can tell where a peek starts and ends. `->` and `<-` show that the top and the end of the file are shown; `-^` and `-v` show that the file has more lines above or below (`set markers false` leaves the markers out)
-- `peek plot.md 40` shows the first 40 lines (15 when no number is given: `set peeklines 25` changes it), and `peek plot.md 100-120` lines 100 to 120
+- `peek plot.md 40` shows the first 40 lines (15 when no number is given: `set peeklines 25` changes it, and `set peeklines auto` fills the window), and `peek plot.md 100-120` lines 100 to 120
 - `peek +` moves the last peek 1 line further down, and `peek ++` 5 lines (`set peekstep 2` and `set peekbigstep 10` change the steps); `peek -` and `peek --` go back up. Each one moves from the last window, so `peek +`, `peek +` goes on down the file. Shorter still: `+`, `++`, `-` and `--` alone on the line, even after an `insert` in between. The keys of Vim work too: `j`, `jj`, `k` and `kk`, and `gg` and `G` for the top and the end of the file
 - `+ 20` moves the window 20 lines, and `peek bottom`, `peek top`, `peek middle` or `peek 75%` move the window to that place in the file peeked last
 - `peek all` shows the whole file peeked last, in pages, and leaves the window where it was: `.` and `+` go on from there
