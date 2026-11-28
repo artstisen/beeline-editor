@@ -10807,6 +10807,102 @@ public class ShellTests : IDisposable
         Assert.NotEqual(magenta, canvas.GetCell(2, 4).Style.Foreground);
     }
 
+    // A file of 30 lines, "storm" on 5, 7, 15 and 25
+    private void FourStorms() => File.WriteAllText(In("work", "s.md"),
+        string.Concat(Enumerable.Range(1, 30).Select(n => n is 5 or 7 or 15 or 25 ? "Line " + n + " storm\n" : "Line " + n + "\n")));
+
+    // The numbers of the lines marked as other matches in the peek shown last
+    private static List<int> MatchesOf(List<StyledLine> shown)
+    {
+        var start = shown.FindLastIndex(line => line.Text.StartsWith("-> ", StringComparison.Ordinal) ||
+                                                line.Text.StartsWith("-^ ", StringComparison.Ordinal));
+        return [.. shown.Skip(start).Where(line => line.Match)
+            .Select(line => int.Parse(line.Text.Trim().Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture))];
+    }
+
+    [Theory]
+    [InlineData("peek s.md /storm", "7,15,25")]
+    [InlineData("peek s.md /storm\n/", "5,15,25")]
+    [InlineData("peek s.md /storm\n.", "5,7,15,25")]
+    [InlineData("peek s.md /storm\n+", "5,7,15,25")]
+    [InlineData("peek s.md /storm\npeek all", "5,7,15,25")]
+    [InlineData("peek -x s.md /st.rm$", "7,15,25")]
+    [InlineData("find -t storm\npeek 1", "7,15,25")]
+    [InlineData("peek s.md /storm\nchange s.md +7 calm\n.", "5,15,25")]
+    [InlineData("peek s.md /storm\ninsert s.md +1 a storm\n.", "1,6,8,16,26")]
+    [InlineData("peek s.md /storm\npeek s.md", "")]
+    [InlineData("peek s.md /storm\npeek s.md\n.", "")]
+    [InlineData("peek s.md /storm\npeek plot.md\npeek s.md bottom", "")]
+    [InlineData("peek s.md /storm\npeek s.md /Line 2", "20,21,22,23,24,25,26,27,28,29")]
+    [InlineData("peek s.md /storm\nrename s.md t.md\n.", "5,7,15,25")]
+    [InlineData("set peeknumbers false\npeek s.md /storm", "")]
+    public void ASearch_MarksTheOtherMatches_AsLongAsItIsOn(string script, string matches)
+    {
+        // (a window with room for the whole file)
+        Shell.PeekLinesAuto = true;
+        FourStorms();
+        FileIo.SaveSettings();
+
+        var (shown, _, output) = InWindow(script + "\n", (80, 60));
+
+        Assert.Equal(matches, string.Join(',', MatchesOf(shown)));
+        // (only the line found is marked in the text)
+        Assert.All(shown.Where(line => line.Match), line => Assert.False(line.Text.StartsWith('>')));
+        Assert.DoesNotContain("-- More", output);
+    }
+
+    [Fact]
+    public void ASearch_MarksAgain_AfterAutopeek()
+    {
+        // (a window with room for the whole file)
+        Shell.PeekLinesAuto = true;
+        FourStorms();
+        Shell.AutoPeek = true;
+
+        var (shown, _, _) = InWindow("peek s.md /storm\nchange s.md +15 calm\n", (80, 60));
+
+        Assert.Equal([5, 7, 25], MatchesOf(shown));
+    }
+
+    [Theory]
+    [InlineData("/", "7")]
+    [InlineData("/\n/", "15")]
+    [InlineData("?", "25")]
+    [InlineData("line 2\n/", "5")]
+    [InlineData("line 20\n?", "15")]
+    [InlineData("line 20\n/", "25")]
+    [InlineData("+\nG\n/", "7")]
+    [InlineData("insert s.md +1 new\n/", "6")]
+    [InlineData("insert @ new\n/", "8")]
+    [InlineData("/\ninsert @ a\n?", "7")]
+    [InlineData("insert plot.md bottom x\n/", "7")]
+    public void SearchAgain_GoesOnFromLine_WhereTheWorkIs(string script, string line)
+    {
+        FourStorms();
+
+        var (output, _, _, _) = Run("peek s.md /storm\n" + script + "\necho at $line\n");
+
+        Assert.Contains("\nat " + line + "\n", output);
+    }
+
+    [Fact]
+    public void OtherMatches_AreDrawnGray_BesideTheBarAndWithoutIt()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(20, 10);
+        var window = new SplitWindow(canvas);
+        window.ShowStyledLine(new StyledLine("  50  one two three four", 6, null) { Bar = "┃│", Match = true });
+        window.ShowStyledLine(new StyledLine("  51  five", 6, null) { Match = true });
+        window.ShowStyledLine(new StyledLine("> 52  six", 6, null) { Bar = "│", Match = true });
+        canvas.Present();
+
+        Assert.Equal(("┃>50  one two three", "│     four"), (RowOf(canvas, 0).TrimEnd(), RowOf(canvas, 1).TrimEnd()));
+        Assert.Equal("> 51  five", RowOf(canvas, 2).TrimEnd());
+        var gray = AsciiCanvas.CellColor.BrightBlack;
+        Assert.Equal((gray, gray), (canvas.GetCell(1, 0).Style.Foreground, canvas.GetCell(0, 2).Style.Foreground));
+        // (the line found stays magenta)
+        Assert.Equal(SplitWindow.MarkStyle.Foreground, canvas.GetCell(1, 3).Style.Foreground);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

@@ -16,6 +16,12 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal string Bar { get; init; } = string.Empty;
 
     /// <summary>
+    /// A line of a peek with what was searched for last in it, other than the line found: the window marks it with a gray
+    /// ">" in the margin, which is no part of the text
+    /// </summary>
+    internal bool Match { get; init; }
+
+    /// <summary>
     /// The rows of the line in a window "width" cells wide: the start and end (chars of Text) of each, from TextStart
     /// on (the first row also has the margin before it). Rows after the first start with as many blanks as the margin
     /// is wide (Indent), so the text is lined up; a line is broken after the last blank that fits, or else where the
@@ -92,7 +98,7 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
 
         StyledLine Cut(int end) => new(Text[..end] + "…", TextStart,
             Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment])
-        { Bar = Bar };
+        { Bar = Bar, Match = Match };
     }
 
     /// <summary>

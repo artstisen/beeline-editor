@@ -1266,6 +1266,7 @@ internal sealed partial class ShellSession
         ForgetFind();
         _lastPeek = null;
         _peekShownLines = null;
+        _marked = null;
         _peekSeen = null;
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
         _lastPeekChanged = true;

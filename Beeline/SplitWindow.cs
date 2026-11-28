@@ -233,7 +233,7 @@ internal sealed class SplitWindow
         var indent = new string(' ', line.Indent(columns));
         for (var r = 0; r < rows.Count; r++)
         {
-            WriteMargin(r == 0 ? line.Text[..line.TextStart] : indent, r < line.Bar.Length ? line.Bar[r] : null);
+            WriteMargin(r == 0 ? line.Text[..line.TextStart] : indent, r < line.Bar.Length ? line.Bar[r] : null, r == 0 && line.Match);
             var (start, end) = rows[r];
             // (runs of chars with the same style written together)
             for (var at = start; at < end;)
@@ -254,18 +254,25 @@ internal sealed class SplitWindow
     // What goes before a row of a peek, with the bar in the first column: the mark of a line found goes one column to the
     // right, before the number (without numbers there is no room for both: the mark alone). A row without a margin (a
     // very narrow window) has no bar
-    private void WriteMargin(string margin, char? bar)
+    // "match": another line with what was searched for, its mark gray
+    private void WriteMargin(string margin, char? bar, bool match)
     {
         var marked = margin.StartsWith('>');
+        var style = MarkStyle;
+        if (match && !marked && margin.Length > 2)
+        {
+            (marked, style) = (true, LineStyle);
+        }
+
         if (bar is not { } row || margin.Length < 2 || (marked && margin.Length < 3))
         {
-            if (marked) Output.Write(">", MarkStyle);
+            if (marked) Output.Write(">", style);
             Output.Write(marked ? margin[1..] : margin);
             return;
         }
 
         Output.Write(row.ToString(), row == PeekBar.Thumb ? BarThumbStyle : LineStyle);
-        if (marked) Output.Write(">", MarkStyle);
+        if (marked) Output.Write(">", style);
         Output.Write(marked ? margin[2..] : margin[1..]);
     }
 

@@ -552,6 +552,13 @@ internal sealed partial class ShellSession
         // (a step from its top: "peek other.md +" from line 2)
         var path = Path.GetFullPath(item.Path);
         var same = _lastPeek is { } last1 && FileOperations.SamePath(last1.Path, path);
+        // (a peek of its own, or of another file: the marks of the search before it end)
+        if (!auto && !IsCommandsFile(path) &&
+            ((!again && place is null && sized is null) || (_marked is { } marked && !FileOperations.SamePath(marked.Path, path))))
+        {
+            _marked = null;
+        }
+
         // What the height is: lines given (shown whole, in pages when there are many), the window it is moved from or
         // shown again as, or the setting peeklines. And the rows there is room for (null: lines only, as in a script)
         var given = sized is null && !again && place is null &&
@@ -722,10 +729,19 @@ internal sealed partial class ShellSession
             : [];
         var bar = PeekBar.Of(rowsOf.Sum(), first, last, lines.Count, last < lines.Count || below);
         var barAt = 0;
+        var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)
+            ? search.Pattern
+            : null;
         for (var i = first; i <= last; i++)
         {
             var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
+            // (the other lines with what was searched for, in the window; without numbers the margin has no room)
+            if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))
+            {
+                line = line with { Match = true };
+            }
+
             if (bar.Length > 0)
             {
                 line = line with { Bar = bar.Substring(barAt, rowsOf[i - first]) };
@@ -842,6 +858,10 @@ internal sealed partial class ShellSession
     // from it, in the file peeked last)
     private (string Path, string Text, int Line, bool Expression)? _lastSearch;
 
+    // The file whose peeks mark the lines with what was searched for last ("/storm", a row of find -t), and the pattern:
+    // as long as the windows of that search are moved or shown again. Null: none
+    private (string Path, System.Text.RegularExpressions.Regex Pattern)? _marked;
+
     // "peek /storm", "/storm" alone: a search in the file peeked last
     private void SearchLastPeek(string text)
     {
@@ -870,6 +890,7 @@ internal sealed partial class ShellSession
         var lines = LinesOfText(text);
         // (a regular expression of find -x: as it was found; one that cannot be made now marks no line)
         var pattern = FileSearch.SearchPattern(searched, expression, out _);
+        _marked = pattern is null ? null : (Path.GetFullPath(path), pattern);
         if (pattern is null)
         {
             PeekAtLine(path, line, false, null, text);
@@ -931,10 +952,11 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // From the line found last (in this file, the same text), or from the top
+        // From the line worked on ($line: the line found last, unless it was moved or a command worked on another line),
+        // when the same text was searched for in this file before; or from the top
         var from = direction != 0 && _lastSearch is { } last && last.Text == text && last.Expression == expression &&
                    FileOperations.SamePath(last.Path, path)
-            ? last.Line
+            ? _file is not null && FileOperations.SamePath(_file, path) && FileLine is { } worked ? worked : last.Line
             : 0;
         int target;
         if (direction > 0)
@@ -961,10 +983,11 @@ internal sealed partial class ShellSession
         }
 
         _lastSearch = (path, text, target, expression);
+        _marked = (path, pattern);
         PeekAtLine(path, target, true, (found.IndexOf(target) + 1, found.Count), file.Text);
     }
 
-    // "/" and "?" alone: the next line with the text searched last, or the one before, in the file peeked last
+    // "/" and "?" alone: the next line with the text searched last, or the one before, from $line, in the file peeked last
     private void SearchAgain(int direction)
     {
         if (_lastSearch is not { } searched || _lastPeek is not { } peeked)
@@ -1060,6 +1083,7 @@ internal sealed partial class ShellSession
         if (_lastPeek is { } previous && FileOperations.FollowedPath(previous.Path, from, to) is { } path)
         {
             _lastPeek = previous with { Path = path };
+            if (_marked is { } search && FileOperations.SamePath(search.Path, previous.Path)) _marked = search with { Path = path };
         }
     }
 
