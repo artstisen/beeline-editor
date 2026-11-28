@@ -259,6 +259,14 @@ internal static class Shell
     internal const bool DefaultListLine = true;
 
     /// <summary>
+    /// A peek of a part of a file has a bar that tells where in the file it is (PeekBar; setting "peekbar", on unless
+    /// turned off). Only in the settings file, or with "set"
+    /// </summary>
+    internal static bool PeekBarShown { get; set; } = DefaultPeekBarShown;
+
+    internal const bool DefaultPeekBarShown = true;
+
+    /// <summary>
     /// The frame of the window (setting "frame"): "system" (the default), the title bar and border of the operating
     /// system; or "canvas", a frame drawn in the cells of the window, in the style of "framestyle", with the title and
     /// the buttons to minimize, maximize and close. Only in the settings file, or with "set"; shown at once

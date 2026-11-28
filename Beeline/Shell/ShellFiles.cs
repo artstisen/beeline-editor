@@ -716,10 +716,23 @@ internal sealed partial class ShellSession
             for (var i = 1; i < first; i++) SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state);
         }
 
+        // The bar of the window: the rows of each line, and the part of the bar beside them
+        var rowsOf = ShowStyledLine is not null && Shell.PeekBarShown && !all
+            ? RowsShown(lines, text, first, last, width, numbered, cut)
+            : [];
+        var bar = PeekBar.Of(rowsOf.Sum(), first, last, lines.Count, last < lines.Count || below);
+        var barAt = 0;
         for (var i = first; i <= last; i++)
         {
             var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
-            StyledTextLine(PeekLine(lines, text, i, width, numbered, i == mark, styles), i == last ? cut : null);
+            var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
+            if (bar.Length > 0)
+            {
+                line = line with { Bar = bar.Substring(barAt, rowsOf[i - first]) };
+                barAt += rowsOf[i - first];
+            }
+
+            StyledTextLine(line, i == last ? cut : null);
         }
         // $peek: the lines shown, as they are now (to put them in another file: insert plan.md bottom $peek)
         if (!auto && !commands) ShellRegisters.Peek = string.Join("\n", lines.GetRange(first - 1, last - first + 1));

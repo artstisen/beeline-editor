@@ -10,6 +10,12 @@
 internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Styles)
 {
     /// <summary>
+    /// The bar of a peek beside the line, a char for each of its rows (PeekBar): the window draws it in the first column
+    /// of the margin, and it is no part of the text. Empty: none
+    /// </summary>
+    internal string Bar { get; init; } = string.Empty;
+
+    /// <summary>
     /// The rows of the line in a window "width" cells wide: the start and end (chars of Text) of each, from TextStart
     /// on (the first row also has the margin before it). Rows after the first start with as many blanks as the margin
     /// is wide (Indent), so the text is lined up; a line is broken after the last blank that fits, or else where the
@@ -85,7 +91,8 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
         return Cut(from);
 
         StyledLine Cut(int end) => new(Text[..end] + "…", TextStart,
-            Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment]);
+            Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment])
+        { Bar = Bar };
     }
 
     /// <summary>

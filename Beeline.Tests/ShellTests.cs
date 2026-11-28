@@ -10718,6 +10718,90 @@ public class ShellTests : IDisposable
         Assert.Equal(new string('─', 60), RowOf(canvas, 8));
     }
 
+    [Theory]
+    [InlineData(7, 47, 53, 60, true, "│││││┃│")]
+    [InlineData(10, 1, 10, 20, true, "┃┃┃┃┃│││││")]
+    [InlineData(10, 11, 20, 20, false, "│││││┃┃┃┃┃")]
+    [InlineData(10, 1, 10, 10, false, "")]
+    [InlineData(2, 5, 6, 60, true, "")]
+    [InlineData(3, 2, 99, 100, true, "│┃│")]
+    [InlineData(3, 1, 99, 100, true, "┃┃│")]
+    [InlineData(3, 2, 100, 100, false, "│┃┃")]
+    [InlineData(4, 1, 1, 1, true, "┃┃┃│")]
+    public void PeekBar_IsAsTheFile_WithAThumbForTheLinesShown(int rows, int first, int last, int count, bool below, string bar) =>
+        // (one row before the end when the last line is not shown)
+        Assert.Equal(bar, PeekBar.Of(rows, first, last, count, below));
+
+    [Fact]
+    public void PeekBar_TouchesAnEndOnlyWhenItIsShown_AndNeverMovesBack()
+    {
+        foreach (var rows in new[] { 3, 4, 7, 24 })
+        {
+            foreach (var count in new[] { 25, 30, 100, 5000, 2000000 })
+            {
+                var before = 0;
+                for (var first = 1; first <= count - rows + 1; first += Math.Max(1, count / 400))
+                {
+                    var last = first + rows - 1;
+                    var bar = PeekBar.Of(rows, first, last, count, last < count);
+                    Assert.Equal(rows, bar.Length);
+                    Assert.Equal(first == 1, bar[0] == PeekBar.Thumb);
+                    Assert.Equal(last == count, bar[^1] == PeekBar.Thumb);
+                    Assert.InRange(bar.IndexOf(PeekBar.Thumb), before, rows - 1);
+                    before = bar.IndexOf(PeekBar.Thumb);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void PeekBar_HasACharForEachRow_AndIsNotInTheText()
+    {
+        WrappingFile();
+        foreach (var command in new[] { "peek wrap.md +5", "peek wrap.md 3-9", "peek wrap.md bottom", "peek wrap.md /15", "peek -w wrap.md +5" })
+        {
+            var (shown, _, output) = InWindow(command + "\n", (30, 40));
+            var lines = shown.Where(line => line.Text.Contains("Line", StringComparison.Ordinal) && line.TextStart > 0).ToList();
+            Assert.NotEmpty(lines);
+            Assert.All(lines, line => Assert.Equal(line.RowCount(30, true), line.Bar.Length));
+            Assert.Contains(PeekBar.Thumb, string.Concat(lines.Select(line => line.Bar)));
+            Assert.DoesNotContain(PeekBar.Track, output + ShellRegisters.Peek);
+            Assert.DoesNotContain(PeekBar.Thumb, output + ShellRegisters.Peek);
+        }
+    }
+
+    [Fact]
+    public void PeekBar_IsNotShown_ForTheWholeFile_PeekAll_OrTurnedOff()
+    {
+        LongFile();
+        File.WriteAllText(In("work", "short.md"), "Line 1\nLine 2\nLine 3\nLine 4\n");
+        Shell.Paging = false;
+        Assert.All(InWindow("peek short.md\n", (80, 40)).Shown, line => Assert.Empty(line.Bar));
+        Assert.All(InWindow("peek long.md all\n", (80, 40)).Shown, line => Assert.Empty(line.Bar));
+        Shell.PeekBarShown = false;
+        Assert.All(InWindow("peek long.md\n", (80, 40)).Shown, line => Assert.Empty(line.Bar));
+        Shell.PeekBarShown = true;
+        Assert.Contains(InWindow("peek long.md\n", (80, 40)).Shown, line => line.Bar.Length > 0);
+    }
+
+    [Fact]
+    public void PeekBar_IsDrawnInTheMargin_AlsoBesideTheRowsOfALongLine_AndAMark()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(20, 10);
+        var window = new SplitWindow(canvas);
+        window.ShowStyledLine(new StyledLine("  50  one two three four", 6, null) { Bar = "┃│" });
+        window.ShowStyledLine(new StyledLine("> 51  five", 6, null) { Bar = "│" });
+        window.ShowStyledLine(new StyledLine("  text", 2, null) { Bar = "│" });
+        window.ShowStyledLine(new StyledLine("> text", 2, null) { Bar = "│" });
+        canvas.Present();
+
+        Assert.Equal("┃ 50  one two three", RowOf(canvas, 0).TrimEnd());
+        Assert.Equal("│     four", RowOf(canvas, 1).TrimEnd());
+        Assert.Equal("│>51  five", RowOf(canvas, 2).TrimEnd());
+        Assert.Equal("│ text", RowOf(canvas, 3).TrimEnd());
+        Assert.Equal("> text", RowOf(canvas, 4).TrimEnd());
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

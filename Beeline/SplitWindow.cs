@@ -233,7 +233,7 @@ internal sealed class SplitWindow
         var indent = new string(' ', line.Indent(columns));
         for (var r = 0; r < rows.Count; r++)
         {
-            Output.Write(r == 0 ? line.Text[..line.TextStart] : indent);
+            WriteMargin(r == 0 ? line.Text[..line.TextStart] : indent, r < line.Bar.Length ? line.Bar[r] : null);
             var (start, end) = rows[r];
             // (runs of chars with the same style written together)
             for (var at = start; at < end;)
@@ -250,6 +250,25 @@ internal sealed class SplitWindow
             Output.WriteLine();
         }
     }
+
+    // What goes before a row of a peek, with the bar in the first column: the mark of a line found goes one column to the
+    // right, before the number (without numbers there is no room for both: the mark alone). A row without a margin (a
+    // very narrow window) has no bar
+    private void WriteMargin(string margin, char? bar)
+    {
+        var marked = margin.StartsWith('>');
+        if (bar is not { } row || margin.Length < 2 || (marked && margin.Length < 3))
+        {
+            Output.Write(margin);
+            return;
+        }
+
+        Output.Write(row.ToString(), row == PeekBar.Thumb ? BarThumbStyle : LineStyle);
+        Output.Write(marked ? ">" + margin[2..] : margin[1..]);
+    }
+
+    // The thumb of the bar of a peek, in the yellow of the markers that tell there is more of the file
+    private static readonly CellStyle BarThumbStyle = new(CellColor.Yellow);
 
     // The color of a style: the colors of the Default scheme of Blyant (its Syntax 1 to 12), with green a shade darker
     // than the green of the commands typed, so text in quotes and code are not read as a command

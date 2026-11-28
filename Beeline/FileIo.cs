@@ -529,6 +529,8 @@ internal static class FileIo
         // after the first under the text (off: where the row is full)
         settings += "syntaxcolors=" + (Shell.SyntaxColors ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += "peekwrap=" + (Shell.PeekWrap ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // A bar beside a peek that tells where in the file it is
+        settings += "peekbar=" + (Shell.PeekBarShown ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // How the line typed is edited: vim (Normal, Insert and Visual mode) or plain (the keys of a terminal)
         settings += "editmode=" + Shell.EditMode + '\n';
         // The frame of the window: system (that of the operating system) or canvas (drawn in the cells), and how the one
@@ -592,6 +594,7 @@ internal static class FileIo
         Shell.LastLine = null;
         Shell.SyntaxColors = Shell.DefaultSyntaxColors;
         Shell.PeekWrap = Shell.DefaultPeekWrap;
+        Shell.PeekBarShown = Shell.DefaultPeekBarShown;
         Shell.EditMode = Shell.DefaultEditMode;
         Shell.Frame = Shell.DefaultFrame;
         Shell.FrameStyle = Shell.DefaultFrameStyle;
@@ -773,6 +776,7 @@ internal static class FileIo
         Shell.LastLine = Shell.ParseLastLine(Get("lastline"));
         Shell.SyntaxColors = OnUnlessOff("syntaxcolors");
         Shell.PeekWrap = OnUnlessOff("peekwrap");
+        Shell.PeekBarShown = OnUnlessOff("peekbar");
         Shell.EditMode = Shell.ParseEditMode(Get("editmode"));
         Shell.Frame = Shell.ParseFrame(Get("frame"));
         Shell.FrameStyle = Shell.ParseFrameStyle(Get("framestyle"));

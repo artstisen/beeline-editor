@@ -56,6 +56,22 @@ internal sealed partial class ShellSession
             : StyledLine.Of(margin, line, TabsShown(line), styles, Shell.TabSpaces);
     }
 
+    // The rows each line of a peek takes in the window ("cut": the rows of the last, when it is cut)
+    private int[] RowsShown(IReadOnlyList<string> lines, string text, int first, int last, int width, bool numbered, int? cut)
+    {
+        if (WindowSize?.Invoke() is not { Width: > 0 } size) return [];
+        var rows = new int[last - first + 1];
+        for (var i = first; i <= last; i++)
+        {
+            var line = PeekLine(lines, text, i, width, numbered, false, null);
+            line = line with { Text = ControlsAsMarks(line.Text) };
+            if (i == last && cut is { } most) line = line.CutTo(most, size.Width, WrapsAtBlanks);
+            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks);
+        }
+
+        return rows;
+    }
+
     // The lines of a window of peek that there are rows for, from "first" (moved up to the end of the file when it is
     // past it, or on so a line found is in it): the first and the last, the rows of the last when it is cut, whether
     // there is more of the file below, and the last line seen to its end. Null: no line there
