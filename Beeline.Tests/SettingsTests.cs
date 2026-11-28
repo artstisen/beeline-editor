@@ -356,10 +356,34 @@ backup=
     [InlineData("red")]
     [InlineData("teal")]
     [InlineData("cyan")]
+    [InlineData("aurora")]
+    [InlineData("ocean")]
+    [InlineData("sunset")]
+    [InlineData("ember")]
+    [InlineData("frost")]
     public void TextureColor_EveryNamedColor_IsTaken(string name)
     {
         Assert.Equal(name, WindowTexture.ParseColor(" " + name.ToUpperInvariant() + " "));
-        Assert.True(WindowTexture.Colors.ContainsKey(name));
+        Assert.Contains(name, WindowTexture.Names);
+    }
+
+    [Fact]
+    public void TextureColor_AMix_GivesTheTextureTwoTints()
+    {
+        WindowTexture.Color = "aurora";
+        try
+        {
+            var texture = WindowTexture.Current()!;
+
+            Assert.Equal(0x33FF66u, texture.Tint);
+            Assert.Equal(0x9955FFu, texture.SecondTint);
+            WindowTexture.Color = "cyan";
+            Assert.Null(WindowTexture.Current()!.SecondTint);
+        }
+        finally
+        {
+            WindowTexture.SetDefaults();
+        }
     }
 
     [Theory]

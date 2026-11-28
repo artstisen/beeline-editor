@@ -2,6 +2,8 @@
 
 ## v0.4.1 (not released)
 
+- **Texture in two colors**: `texturecolor` also takes five mixes of two colors, shown in soft patches where one color takes over from the other: `aurora` (green and purple), `ocean` (blue and teal), `sunset` (amber and magenta), `ember` (red and amber) and `frost` (cyan and white). `set texturecolor aurora` shows it at once. See [Window](Guide-to-settings-file.md#window)
+
 ## v0.4.0 (2026-11-28)
 
 The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, as in `ed`, and Beeline writes lines of text above it.

@@ -671,7 +671,7 @@ internal sealed class ShellCompletion
         IReadOnlyList<string>? values = name switch
         {
             "editmode" => [Shell.VimEditMode, Shell.PlainEditMode],
-            "texturecolor" => [.. WindowTexture.Colors.Keys],
+            "texturecolor" => [.. WindowTexture.Names],
             "cursornormal" or "cursorinsert" => [.. CursorColors.Colors.Keys],
             "gutter" => ["0", "1", "2", "3", "4"],
             "font" => ["1", "2"],

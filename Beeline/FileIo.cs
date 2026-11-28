@@ -535,7 +535,8 @@ internal static class FileIo
         settings += "cursorinsert=" + CursorColors.Insert + '\n';
         // A texture of dark shades behind the text, strongest at the right edge and fading out to the left (off: none)
         settings += "texture=" + (WindowTexture.On ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // Its color: gray, green, amber, blue, darkblue, purple, magenta, pink, red, teal or cyan
+        // Its color: gray, green, amber, blue, darkblue, purple, magenta, pink, red, teal or cyan, or a mix of two:
+        // aurora, ocean, sunset, ember or frost
         settings += "texturecolor=" + WindowTexture.Color + '\n';
         // How strong it is at the right edge (1 to 8), and the part of the width it fades out over (10 to 100 %)
         settings += "texturestrength=" + WindowTexture.Strength + '\n';

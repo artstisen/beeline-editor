@@ -35,6 +35,24 @@ internal static class WindowTexture
         ["cyan"] = 0x22DDEE,
     };
 
+    /// <summary>
+    /// The mixes of two colors, by the name of the setting "texturecolor": the two tints AsciiCanvas mixes in soft patches
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, (uint First, uint Second)> Mixes =
+        new Dictionary<string, (uint First, uint Second)>
+        {
+            ["aurora"] = (0x33FF66, 0x9955FF),
+            ["ocean"] = (0x3399FF, 0x22CCBB),
+            ["sunset"] = (0xFFB000, 0xFF33FF),
+            ["ember"] = (0xFF3333, 0xFFB000),
+            ["frost"] = (0x22DDEE, 0xFFFFFF),
+        };
+
+    /// <summary>
+    /// The values of the setting "texturecolor": the colors, then the mixes
+    /// </summary>
+    internal static IEnumerable<string> Names => Colors.Keys.Concat(Mixes.Keys);
+
     internal static bool On { get; set; } = DefaultOn;
 
     internal static string Color { get; set; } = DefaultColor;
@@ -67,7 +85,8 @@ internal static class WindowTexture
     internal static CanvasTexture? Current() => On
         ? new CanvasTexture
         {
-            Tint = Colors[Color],
+            Tint = Mixes.TryGetValue(Color, out var mix) ? mix.First : Colors[Color],
+            SecondTint = Mixes.TryGetValue(Color, out var second) ? second.Second : null,
             Strength = Strength,
             Fade = Fade,
             Dither = Dither,
@@ -76,12 +95,12 @@ internal static class WindowTexture
         : null;
 
     /// <summary>
-    /// The color of a setting: one of the names of Colors, or the default
+    /// The color of a setting: one of the names of Colors or Mixes, or the default
     /// </summary>
     internal static string ParseColor(string value)
     {
         var name = Tools.TrimToLower(value);
-        return Colors.ContainsKey(name) ? name : DefaultColor;
+        return Colors.ContainsKey(name) || Mixes.ContainsKey(name) ? name : DefaultColor;
     }
 
     /// <summary>
