@@ -1808,7 +1808,7 @@ internal sealed partial class ShellSession
                 .ToList();
             if (dates || sizes) rows = WithDatesAndSizes(rows, dates, sizes, full);
             Line(item.Path);
-            List(rows, Lang.T("(empty)"));
+            List(rows, Lang.T("(empty)"), "ls " + NameShown(item.Path, true).TrimEnd('/'));
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         {
@@ -1876,6 +1876,7 @@ internal sealed partial class ShellSession
         var (full, sizes, folder, byName) =
             (options.Contains("-l"), options.Contains("-s"), options.Contains("-f"), options.Contains("-n"));
         FileHistory.Load();
+        var name = most == int.MaxValue ? "hist" : "recent";
         var entries = FileHistory.Items.Take(most).ToList();
         // (with the full paths the folder is in them already)
         var names = Names(entries.Select(entry => (entry.Path, false)).ToList(), full, withFolder: folder && !full);
@@ -1904,24 +1905,24 @@ internal sealed partial class ShellSession
             var (shown, found) = FoundRows([.. entries.Select(entry => entry.Path)], rows, names, search, !full,
                 _ => true);
             Filtered(shown, i => found[i] && (filter is null || Fits(filter, entries[i].Path, null)),
-                Lang.F("No file has {0} in a line", search));
+                Lang.F("No file has {0} in a line", search), name);
             return;
         }
 
         if (filter is not null)
         {
-            Filtered(rows, i => Fits(filter, entries[i].Path, null), Lang.F("No files with {0} in them", filter));
+            Filtered(rows, i => Fits(filter, entries[i].Path, null), Lang.F("No files with {0} in them", filter), name);
             return;
         }
 
-        List(rows, Lang.T("No files changed yet"));
+        List(rows, Lang.T("No files changed yet"), name);
     }
 
     // The rows of a list that a filter fits, numbered as in the whole list, which is the last list ("open 7" is row 7
     // of the list without the filter); what is told when none does
-    private void Filtered(IReadOnlyList<(Item Item, string Text)> rows, Func<int, bool> fits, string none)
+    private void Filtered(IReadOnlyList<(Item Item, string Text)> rows, Func<int, bool> fits, string none, string name)
     {
-        ShowRows([.. rows.Select(row => row.Item)]);
+        ShowRows([.. rows.Select(row => row.Item)], name);
         var width = rows.Count.ToString().Length;
         var found = 0;
         for (var i = 0; i < rows.Count; i++)
@@ -1986,11 +1987,11 @@ internal sealed partial class ShellSession
             }
 
             Filtered(rows, i => Fits(filter, entries[i].Path, entries[i].Name),
-                Lang.F("No directories with {0} in them", filter));
+                Lang.F("No directories with {0} in them", filter), "hot");
             return;
         }
 
-        List(rows, Lang.T("No directories in the hotlist"));
+        List(rows, Lang.T("No directories in the hotlist"), "hot");
     }
 
     private void ShowLog(string argument)

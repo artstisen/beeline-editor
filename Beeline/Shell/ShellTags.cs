@@ -83,8 +83,8 @@ internal sealed partial class ShellSession
         _tag = tag;
         var names = Names(files.Select(path => (path, false)).ToList(), full);
         var rows = files.Select((path, i) => (new Item(path, false), names[i])).ToList();
-        if (filter is null && text is null) List(rows, string.Empty);
-        else SearchTagged(files, rows, names, filter, text, !full);
+        if (filter is null && text is null) List(rows, string.Empty, "tag " + tag);
+        else SearchTagged(files, rows, names, filter, text, !full, "tag " + tag);
     }
 
     // What follows "tag" or "tags" when it is a search: a tag (null: none given), the text of "filter" (null: none),
@@ -135,17 +135,17 @@ internal sealed partial class ShellSession
     // list, as recent -t and hist filter show them. Only text files are read, and only those the filter takes.
     // "lineUp": the lines found start in one column (not after full paths)
     private void SearchTagged(IReadOnlyList<string> paths, List<(Item Item, string Text)> rows, IReadOnlyList<string> names,
-        string? filter, string? text, bool lineUp)
+        string? filter, string? text, bool lineUp, string name)
     {
         var fits = paths.Select(path => filter is null || Fits(filter, path, null)).ToList();
         if (text is null)
         {
-            Filtered(rows, i => fits[i], Lang.F("No files with {0} in them", filter!));
+            Filtered(rows, i => fits[i], Lang.F("No files with {0} in them", filter!), name);
             return;
         }
 
         var (shown, found) = FoundRows(paths, rows, names, text, lineUp, i => fits[i]);
-        Filtered(shown, i => found[i], Lang.F("No file has {0} in a line", text));
+        Filtered(shown, i => found[i], Lang.F("No file has {0} in a line", text), name);
     }
 
     // "tag add notes.md draft", "tag add 2,4,7 draft", "tag add 2-5 draft", "tag add @ draft": the files get the tag,
@@ -307,7 +307,7 @@ internal sealed partial class ShellSession
             }
 
             var (rows, names) = TaggedRows(tagged);
-            SearchTagged([.. tagged.Select(entry => entry.Path)], rows, names, search.Filter, search.Text, true);
+            SearchTagged([.. tagged.Select(entry => entry.Path)], rows, names, search.Filter, search.Text, true, "tags");
             return;
         }
 
@@ -328,7 +328,7 @@ internal sealed partial class ShellSession
 
         if (words.Count == 1)
         {
-            List(TaggedRows(FileTags.Tagged()).Rows, Lang.T("No tags yet: tag add notes.md draft"));
+            List(TaggedRows(FileTags.Tagged()).Rows, Lang.T("No tags yet: tag add notes.md draft"), "tags");
             return;
         }
 

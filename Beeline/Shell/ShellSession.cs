@@ -59,6 +59,7 @@ internal sealed partial class ShellSession
 
             // (a line found is a row of find -t only: a command that works on the file makes it a file again)
             _lastList = [.. value.Select(item => item.Found is null ? item : item with { Found = null })];
+            _listName = null;
             _listShown = true;
             _otherList = null;
             // One file: one a command worked on (peek, insert, new ...): $file, and $line the line it worked on. A
@@ -75,9 +76,11 @@ internal sealed partial class ShellSession
     }
 
     // A list shown (ls, fav, find ...): the last list, but $file stays the file worked on last
-    private void ShowRows(List<Item> rows)
+    // (with the name of the list: "recent", "ls novel")
+    private void ShowRows(List<Item> rows, string name)
     {
         _lastList = rows;
+        _listName = name;
         _listShown = true;
         _otherList = null;
     }
@@ -114,6 +117,7 @@ internal sealed partial class ShellSession
     internal string? WorkedFile => _file;
 
     private List<Item> _lastList = [];
+    private string? _listName; // The name of the list shown ("ls novel"); null: the files a command worked on
     private bool _listShown; // A list has been shown (its rows can be empty)
 
     // The command that showed a numbered list since the last list, when its rows are not files ("peek saved", "again",
@@ -148,6 +152,11 @@ internal sealed partial class ShellSession
     /// Shows the directory of the prompt where the window keeps it, in its title, at each prompt (null: nowhere)
     /// </summary>
     internal Action<string>? ShowDirectory { get; init; }
+
+    /// <summary>
+    /// Shows what the last list is ("list: recent (20)") where the window keeps it, at each prompt (null: nowhere)
+    /// </summary>
+    internal Action<string>? ShowList { get; init; }
 
     /// <summary>
     /// Shows a line typed (with its prompt) in the output after Enter, when the prompt is written apart from it
@@ -596,6 +605,7 @@ internal sealed partial class ShellSession
             lines.Add(PathLineOf(ShortPath(Directory), width));
         }
 
+        ShowList?.Invoke(ListShown());
         ShowDirectory?.Invoke(Shell.ShortPrompt ? PromptPath(Directory) : ShortPath(Directory));
         // (in the window of Beeline: under the line across it, apart from the output)
         if (ShowPromptLines is not null)
@@ -626,6 +636,27 @@ internal sealed partial class ShellSession
     // The window of peek saved or brought back last, by its name ("": the one without a name; null: none yet), for
     // the part "pb" of the info line ("pb intro" goes back to it; pb alone to the one without a name)
     private string? _lastWindow;
+
+    // The last list, as the window tells it: the command that showed it and how many rows it has, or the file or
+    // directory a command worked on. Never what was searched for: it stays on the screen
+    private string ListShown()
+    {
+        if (!_listShown) return Lang.T("list: none");
+        var rows = _lastList.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var name = _listName is not null ? _listName + " (" + rows + ")"
+            : _lastList is [var only] ? NameShown(only.Path, only.IsDirectory)
+            : Lang.F("{0} files", _lastList.Count);
+        // (on one row: a name can have a line break in it on Linux and macOS)
+        return Lang.F("list: {0}", ControlsAsMarks(name).Replace('\n', '?').Replace('\t', '?'));
+    }
+
+    // The name of a file or directory ("novel/"; the root of a drive has none: its path)
+    private static string NameShown(string path, bool isDirectory)
+    {
+        if (!isDirectory) return FileShown(path);
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return name.Length > 0 ? name + "/" : path;
+    }
 
     // What @ stands for, as the info line shows it: the name of the file and the line ("notes.md:43", "$buffer:12"),
     // the file alone before there is a line, or "--" before there is a file (the same in every language)
@@ -799,7 +830,8 @@ internal sealed partial class ShellSession
     /// <summary>
     /// Show a list: each row numbered from 1 (the numbers lined up), and kept as the last list
     /// </summary>
-    private void List(IReadOnlyList<(Item Item, string Text)> rows, string empty) => Filtered(rows, _ => true, empty);
+    private void List(IReadOnlyList<(Item Item, string Text)> rows, string empty, string name) =>
+        Filtered(rows, _ => true, empty, name);
 
     // Lines first to last of a file, numbered as in the file (line 1 is the first), the numbers as wide as the last
     private void Rows(IReadOnlyList<string> lines, int first, int last)

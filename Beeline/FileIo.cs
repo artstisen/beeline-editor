@@ -476,6 +476,8 @@ internal static class FileIo
         settings += "infoline=" + Shell.InfoLineText(Shell.InfoLine) + '\n';
         // A line of "_" above the lines above the prompt (off: none)
         settings += "separator=" + (Shell.Separator ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // The last list told at the right of that line
+        settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The prompt with the directory shortened, "~\..\Folder>" (off: the whole path)
         settings += "shortprompt=" + (Shell.ShortPrompt ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
@@ -570,6 +572,7 @@ internal static class FileIo
         Shell.ShortPrompt = Shell.DefaultShortPrompt;
         Shell.PathLine = Shell.DefaultPathLine;
         Shell.Separator = Shell.DefaultSeparator;
+        Shell.ListLine = Shell.DefaultListLine;
         Shell.StartBuffer = Shell.DefaultStartBuffer;
         Shell.Markers = Shell.DefaultMarkers;
         Shell.PeekNumbers = Shell.DefaultPeekNumbers;
@@ -749,6 +752,7 @@ internal static class FileIo
         Shell.ShortPrompt = OnUnlessOff("shortprompt");
         Shell.PathLine = OffUnlessOn("pathline");
         Shell.Separator = OnUnlessOff("separator");
+        Shell.ListLine = OnUnlessOff("listline");
         Shell.StartBuffer = OnUnlessOff("startbuffer");
         Shell.Markers = OnUnlessOff("markers");
         Shell.PeekNumbers = OnUnlessOff("peeknumbers");

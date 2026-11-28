@@ -203,7 +203,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(51, settings.Count);
+        Assert.Equal(52, settings.Count);
         Assert.Equal("en", settings["language"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);
@@ -230,6 +230,7 @@ backup=
         Assert.Equal("false", settings["pathline"]);
         // The line of "_" above them unless it is turned off
         Assert.Equal("true", settings["separator"]);
+        Assert.Equal("true", settings["listline"]);
         // An empty buffer made at the start unless that is turned off
         Assert.Equal("true", settings["startbuffer"]);
         Assert.Equal("auto", settings["peeklines"]);

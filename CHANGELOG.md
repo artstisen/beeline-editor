@@ -2,6 +2,7 @@
 
 ## v0.4.1 (not released)
 
+- **The last list, always in sight**: at the right of the line across the window, `list: recent (20)`, `list: ls novel (9)` or `list: plot.md` tells what a row number (`open 3`) is taken from. `set listline false` turns it off. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists)
 - **A row number after `peek saved`, `again` or `changes`**: when there is no such row to open or peek, the message says which command takes a row of that list (`peek back 1`, `again 1`), instead of "no list has been shown"
 - **A peek counts rows**: a long line that wraps takes several of the rows of a peek, and what there is no room for is cut, with `…` at the end, so a peek never stops at `-- More --` while you move around the file. `$peek` has the lines whole, lines you give (`peek notes.md 10-30`) are shown whole, and a script counts lines as before. See [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)
 - **A peek fills the window**: `peeklines` is `auto` from the start, so a peek is as high as the window has room for, and follows the size of the window and the font. `set peeklines 15` gives 15 rows, as before

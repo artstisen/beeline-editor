@@ -51,6 +51,7 @@ public class ShellTests : IDisposable
         Shell.ShortPrompt = false;
         Shell.PathLine = false;
         Shell.Separator = false;
+        Shell.ListLine = false;
         // (no buffer made at the start: the tests of the buffer make it as they need it, and the test of it turns it on)
         Shell.StartBuffer = false;
         // (Enter after a peek does nothing: the test of it turns it on)
@@ -10632,6 +10633,89 @@ public class ShellTests : IDisposable
         // A list of files after it: told by that list again
         Assert.Contains(Lang.F("No row {0}: the last list has {1} rows", "9", 4), Run("peek saved\nls\nopen 9\n").Errors);
         Assert.Contains(Lang.F("No row {0}: no list has been shown", "1"), Run("open 1\n").Errors);
+    }
+
+    // What the window is told the last list is, at each prompt of a script of commands
+    private List<string> ListsShown(string script)
+    {
+        List<string> lists = [];
+        Shell.Run(new ShellSession(new StringReader(script), new StringWriter(), new StringWriter(), In("work"), true)
+        {
+            ShowList = lists.Add
+        });
+        return lists;
+    }
+
+    [Fact]
+    public void TheLastList_IsToldAtEachPrompt()
+    {
+        Assert.Equal("list: none", ListsShown("pwd\n")[1]);
+        Assert.Equal("list: ls work (4)", ListsShown("ls\n")[1]);
+        Assert.StartsWith("list: ls notes (", ListsShown("ls notes\n")[1]);
+        Assert.Equal("list: hot (1)", ListsShown("hot add notes\nhot\n")[2]);
+        Assert.Equal("list: tag draft (2)", ListsShown("tag add plot.md draft\ntag add Ending.md draft\ntag draft\n")[3]);
+        Assert.Equal("list: tags (2)", ListsShown("tags -f\n")[1]);
+        Assert.StartsWith("list: recent (", ListsShown("recent\n")[1]);
+        Assert.StartsWith("list: hist (", ListsShown("hist\n")[1]);
+        // (a file a command worked on, and a directory made)
+        Assert.Equal("list: plot.md", ListsShown("ls\npeek 4 1-2\n")[2]);
+        Assert.Equal("list: scenes/", ListsShown("mkdir scenes\n")[1]);
+    }
+
+    [Fact]
+    public void TheLastListTold_StaysAfterCommandsThatLeaveIt_AndAfterCd()
+    {
+        ListsShown("peek plot.md 1-2\npeek save opening\n");
+
+        Assert.Equal(["list: none", .. Enumerable.Repeat("list: ls work (4)", 6)],
+            ListsShown("ls\npeek saved\nstatus\ncd notes\npwd\nopen 99\n"));
+    }
+
+    [Fact]
+    public void TheLastListTold_NeverHasWhatWasSearchedFor()
+    {
+        var lists = ListsShown("find -t Plot\nfind plot*\nhist filter plot\n");
+
+        Assert.All(lists.Skip(1), list => Assert.DoesNotContain("plot", list, StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith("list: find (", lists[1]);
+    }
+
+    [Theory]
+    [InlineData("list: ls novel (9)", 80, " list: ls novel (9) ")]
+    [InlineData("list: ls a-long-name-of-a-folder (9)", 50, " list: ls a-long-name-of-a… ")]
+    [InlineData("list: ls novel (9)", 30, "")]
+    [InlineData("", 80, "")]
+    public void ListPart_IsCut_AndLeftOut_InANarrowWindow(string text, int columns, string shown)
+    {
+        Assert.Equal(shown, SplitWindow.ListPart(text, columns));
+        Assert.True(TextMetrics.WidthOf(shown) <= columns - 22);
+    }
+
+    [Fact]
+    public void ListPart_WideCharacters_FitTheRoom()
+    {
+        for (var columns = 30; columns < 80; columns++)
+        {
+            Assert.True(TextMetrics.WidthOf(SplitWindow.ListPart("list: ls 日本語の文字がここに並んでいます (9)", columns)) <= Math.Max(0, columns - 22));
+        }
+    }
+
+    [Fact]
+    public void ListLine_IsDrawnAtTheRightOfTheSeparator()
+    {
+        (Shell.Separator, Shell.ListLine) = (true, true);
+        using var canvas = new AsciiCanvas.CellCanvas(60, 10);
+        var window = new SplitWindow(canvas);
+        window.ShowList("list: recent (20)");
+        window.ShowLines([]);
+        Assert.Equal(new string('─', 39) + " list: recent (20) " + "──", RowOf(canvas, 8));
+        // (a shorter one after it, and none when it is turned off: the line is drawn whole again)
+        window.ShowList("list: none");
+        window.ShowLines([]);
+        Assert.Equal(new string('─', 46) + " list: none " + "──", RowOf(canvas, 8));
+        Shell.ListLine = false;
+        window.ShowLines([]);
+        Assert.Equal(new string('─', 60), RowOf(canvas, 8));
     }
 
     [Fact]

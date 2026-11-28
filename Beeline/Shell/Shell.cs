@@ -250,6 +250,15 @@ internal static class Shell
         Tools.TrimToLower(value ?? string.Empty) == PlainEditMode ? PlainEditMode : VimEditMode;
 
     /// <summary>
+    /// The last list is told at the right of the line across the window ("list: recent (20)"; setting "listline", on
+    /// unless turned off; without the line, setting "separator", it is not shown). Only in the settings file, or with
+    /// "set"; shown at once
+    /// </summary>
+    internal static bool ListLine { get; set; } = DefaultListLine;
+
+    internal const bool DefaultListLine = true;
+
+    /// <summary>
     /// The frame of the window (setting "frame"): "system" (the default), the title bar and border of the operating
     /// system; or "canvas", a frame drawn in the cells of the window, in the style of "framestyle", with the title and
     /// the buttons to minimize, maximize and close. Only in the settings file, or with "set"; shown at once
@@ -539,6 +548,7 @@ internal static class Shell
             PromptOutput = window.Input.Out,
             ShowPromptLines = window.ShowLines,
             ShowDirectory = window.ShowDirectory,
+            ShowList = window.ShowList,
             ShowTyped = window.ShowTyped,
             ShowStyledLine = window.ShowStyledLine,
             ShowLineMode = window.ShowLineMode,

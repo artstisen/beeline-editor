@@ -28,6 +28,7 @@ internal sealed class SplitWindow
 
     private readonly CellCanvas _canvas;
     private IReadOnlyList<string> _lines = [];
+    private string _list = string.Empty; // The last list, told at the right of the line across
     private int _height = 1; // The rows of the lower part: the line across, the lines under it and the line typed
     private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
@@ -98,6 +99,27 @@ internal sealed class SplitWindow
         }
 
         Draw();
+    }
+
+    /// <summary>
+    /// What the last list is ("list: recent (20)"), shown at the right of the line across the window (setting
+    /// "listline"), when the lower part is drawn next
+    /// </summary>
+    internal void ShowList(string text) => _list = text;
+
+    private const int ListMargin = 2; // The cells of the line after the last list
+    private const int ListLeft = 20; // The cells of the line that are always before it
+    private const int ListLeast = 14; // Less room than this: not shown
+
+    /// <summary>
+    /// The last list as it is set in the line across a window, with a blank at each side: cut ("…") when it is too long,
+    /// and empty when there is no room for it
+    /// </summary>
+    internal static string ListPart(string text, int columns)
+    {
+        var room = columns - ListMargin - ListLeft - 2;
+        if (text.Length == 0 || room < ListLeast) return string.Empty;
+        return " " + (TextMetrics.WidthOf(text) <= room ? text : TextMetrics.StartPart(text, room - 1) + "…") + " ";
     }
 
     /// <summary>
@@ -268,6 +290,11 @@ internal sealed class SplitWindow
         if (Shell.Separator && y < rows - 1)
         {
             _canvas.HLine(0, y, columns, BoxStyle.SingleLine, LineStyle);
+            if (Shell.ListLine && ListPart(_list, columns) is { Length: > 0 } list)
+            {
+                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(list), y, list, LineStyle);
+            }
+
             y++;
         }
 

@@ -1269,7 +1269,7 @@ internal sealed partial class ShellSession
                     shown + ":" + (result.Line + 1) + date + "  " + result.LineText.Trim())
                 : (new Item(result.Path, result.IsDirectory), date.Length > 0 ? Padded(shown, width) + date : shown);
         }).ToList();
-        List(rows, Lang.T("Nothing found"));
+        List(rows, Lang.T("Nothing found"), "find");
         if (outcome.Capped) Line(Lang.F("(the first {0}: the search stopped there)", FileSearch.MaxResults));
         if (outcome.Unreadable > 0) Line(Lang.F("(directories that could not be read: {0})", outcome.Unreadable));
         if (outcome.UnreadableFiles > 0) Line(Lang.F("(files that could not be read: {0})", outcome.UnreadableFiles));
