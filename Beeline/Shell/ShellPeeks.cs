@@ -18,6 +18,17 @@ internal sealed partial class ShellSession
     internal PeekMarks.Window? LastPeekWindow =>
         _lastPeek is { } last ? new PeekMarks.Window(last.Path, last.First, last.Count) : null;
 
+    // A window kept for the next shell that was as high as the window of Beeline had room for (peeklines auto): from its
+    // first line to the end (the most lines peeks.txt takes from there)
+    private static int AutoCount(int first) => int.MaxValue - first + 1;
+
+    /// <summary>
+    /// The window of the last peek, as it is kept for the next shell: one as high as there was room for is kept as that,
+    /// so it is as high as the window of the next shell has room for
+    /// </summary>
+    internal PeekMarks.Window? LastPeekKept =>
+        LastPeekWindow is { } window && _peekSize == PeekSize.Auto ? window with { Count = AutoCount(window.First) } : LastPeekWindow;
+
     /// <summary>
     /// The window of the last peek was changed in this shell (a peek, forget): it is kept for the next shell when it is
     /// left. A window taken from the shell left before, and not changed, is left in peeks.txt as it is, also when its
@@ -33,8 +44,13 @@ internal sealed partial class ShellSession
         PeekMarks.Load();
         if (PeekMarks.Last is not { } window || !File.Exists(window.Path)) return;
         _lastPeek = (window.Path, window.First, window.Count, StampOf(window.Path), HashOf(window.Path));
-        // (only the lines are kept in peeks.txt: as many as the setting peeklines is a window of that height)
-        _peekSize = Shell.PeekLinesAuto || window.Count == Shell.PeekLines ? DefaultPeekSize : PeekSize.Lines;
+        // (as high as the room there was: as high as the setting peeklines is now. Only the lines are kept in peeks.txt:
+        // as many as the setting is a window of that height)
+        var auto = window.Count == AutoCount(window.First);
+        if (auto) _lastPeek = _lastPeek.Value with { Count = Shell.PeekLines };
+        _peekSize = auto || (!Shell.PeekLinesAuto && window.Count == Shell.PeekLines)
+            ? DefaultPeekSize
+            : PeekSize.Lines;
     }
 
     // A hash of the text of a file, as the last peek keeps it for autopeek (0 when it cannot be read, or the

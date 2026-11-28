@@ -575,7 +575,7 @@ internal static class FileIo
         Shell.PeekNumbers = Shell.DefaultPeekNumbers;
         Shell.Logo = Shell.DefaultLogo;
         Shell.PeekLines = Shell.DefaultPeekLines;
-        Shell.PeekLinesAuto = false;
+        Shell.PeekLinesAuto = true;
         Shell.PeekStep = Shell.DefaultPeekStep;
         Shell.PeekBigStep = Shell.DefaultPeekBigStep;
         Shell.PeekEnter = Shell.DefaultPeekEnter;
@@ -753,7 +753,8 @@ internal static class FileIo
         Shell.Markers = OnUnlessOff("markers");
         Shell.PeekNumbers = OnUnlessOff("peeknumbers");
         Shell.Logo = OnUnlessOff("splash");
-        Shell.PeekLinesAuto = Tools.TrimToLower(Get("peeklines")) == Shell.AutoPeekLines;
+        // (auto, and what is not a number it can have: the default)
+        Shell.PeekLinesAuto = Shell.ParsePeekStep(Get("peeklines"), 0) == 0;
         Shell.PeekLines = Shell.ParsePeekStep(Get("peeklines"), Shell.DefaultPeekLines);
         Shell.PeekStep = Shell.ParsePeekStep(Get("peekstep"), Shell.DefaultPeekStep);
         Shell.PeekBigStep = Shell.ParsePeekStep(Get("peekbigstep"), Shell.DefaultPeekBigStep);

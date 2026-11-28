@@ -43,6 +43,7 @@ public class ShellTests : IDisposable
         Shell.Markers = false;
         Shell.AutoPeek = false;
         Shell.PeekLines = 20;
+        Shell.PeekLinesAuto = false;
         Shell.PeekNumbers = Shell.DefaultPeekNumbers;
         // (the lines above the prompt and the short prompt too: the tests written before them see the prompt as it
         // was then, and the tests of them turn them on)
@@ -1512,6 +1513,26 @@ public class ShellTests : IDisposable
         {
             Shell.PeekLinesAuto = false;
         }
+    }
+
+    [Fact]
+    public void PeekLinesAuto_AWindowKeptForTheNextShell_FollowsTheSize_AndLinesGivenStay()
+    {
+        LongFile();
+        Shell.PeekLinesAuto = true;
+        InWindow("peek long.md +5\n", (80, 12));
+        var (shown, _, _) = InWindow(".\n", (80, 40));
+        Assert.Contains(shown, line => line.Text.EndsWith("Line 5", StringComparison.Ordinal));
+        Assert.Contains(shown, line => line.Text.EndsWith("Line 30", StringComparison.Ordinal));
+
+        InWindow("peek long.md 17-22\n", (80, 40));
+        (shown, _, _) = InWindow(".\n", (80, 40));
+        Assert.Equal(6, RowsOf(shown, 80));
+
+        // (and with a number again, the window kept is as high as that)
+        InWindow("peek long.md\n", (80, 40));
+        Shell.PeekLinesAuto = false;
+        Assert.Equal(15, RowsOf(InWindow(".\n", (80, 40)).Shown, 80));
     }
 
     [Fact]
@@ -7510,9 +7531,9 @@ public class ShellTests : IDisposable
             Assert.Equal(30, Shell.PeekLines);
             Assert.Equal(15, Shell.ParsePeekStep("1001", Shell.DefaultPeekLines));
             Assert.Equal(1000, Shell.ParsePeekStep("1000", Shell.DefaultPeekLines));
-            // reset: 15 lines, and the markers on again
+            // reset: auto, and the markers on again
             Run("set markers false\nreset\n", yes: true);
-            Assert.Equal(15, Shell.PeekLines);
+            Assert.True(Shell.PeekLinesAuto);
             Assert.True(Shell.Markers);
         }
         finally

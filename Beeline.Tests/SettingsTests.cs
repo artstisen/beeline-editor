@@ -116,7 +116,7 @@ backup=
 
         Assert.True(FileIo.LoadSettings());
         Assert.False(Init.UsingDefaultSettings);
-        Assert.Equal(30, Shell.PeekLines);
+        Assert.Equal((false, 30), (Shell.PeekLinesAuto, Shell.PeekLines));
     }
 
     [Fact]
@@ -232,7 +232,7 @@ backup=
         Assert.Equal("true", settings["separator"]);
         // An empty buffer made at the start unless that is turned off
         Assert.Equal("true", settings["startbuffer"]);
-        Assert.Equal("15", settings["peeklines"]);
+        Assert.Equal("auto", settings["peeklines"]);
         // Beeline starts with the splash screen unless that is turned off
         Assert.Equal("true", settings["splash"]);
         // peek + moves 1 line, and ++ 5, unless set otherwise
@@ -294,7 +294,7 @@ backup=
         Assert.True(FileIo.LoadSettings());
         Assert.False(Shell.Markers);
         Assert.Equal(4, Shell.PeekStep);
-        Assert.Equal(Shell.DefaultPeekLines, Shell.PeekLines);
+        Assert.Equal((true, Shell.DefaultPeekLines), (Shell.PeekLinesAuto, Shell.PeekLines));
         // (tabspaces is 1 to 8)
         Assert.Equal(Shell.DefaultTabSpaces, Shell.TabSpaces);
     }

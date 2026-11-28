@@ -102,7 +102,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `data` | Go to Beeline's [data directory](Guide-to-installation.md#good-to-know), with the settings, lists and log. `cd data` still goes to a directory named _data_ |
 | `protect [on\|off]` | `protect off` lets the commands change, rename, move and delete Beeline's own files (the settings, the lists, the data directory), until Beeline ends or `protect on`; it asks first, and is never saved. The prompt shows `[unprotected]` meanwhile, and `protect` alone tells whether the files are protected. For testing and tweaking Beeline. See [Good to know](Guide-to-installation.md#good-to-know) |
 | `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`), else at `$line` when the file is `$file` already (`open %` goes back to where you are). On a directory, go to it. A file that is not there is told: `new` makes it |
-| `peek file\|n [lines]` | Show the lines of a text file, numbered: the first 15, `peek plot.md 40` the first 40, `peek plot.md 100-120` lines 100 to 120, `peek plot.md +100` 15 lines from line 100, and `peek plot.md +100 30` 30 lines from line 100. Read-only. After a peek from a line, `open 1` shows the file at that line again. See [Peeking into a file](#peeking-into-a-file) |
+| `peek file\|n [lines]` | Show the lines of a text file, numbered: from the top, as many as fit (the setting `peeklines`), `peek plot.md 40` the first 40, `peek plot.md 100-120` lines 100 to 120, `peek plot.md +100` as many as fit from line 100, and `peek plot.md +100 30` 30 lines from line 100. Read-only. After a peek from a line, `open 1` shows the file at that line again. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] top\|middle\|bottom\|50%` | Put the window of the last peek (same number of lines) at the top, in the middle, at the end, or at a point in the file (`peek 50%`: from halfway). Without a file: the file peeked last. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] all` | Show the whole file, in pages when it is longer than the window. The window of the last peek stays where it was, as large, so `.` and `+` go on from there. See [Peeking into a file](#peeking-into-a-file) |
 | `peek +120` | The file peeked last, from line 120, with the same window size (a file named _+120_ is peeked instead, if there is one) |
@@ -391,10 +391,10 @@ Copied to /home/anna/notes/drafts/todo.md
 `peek` shows the lines of a text file, numbered, without opening it. It only reads: nothing is changed, and the file is not put in the latest files.
 
 ```
-peek chapter-3.md                            the first 15 lines
+peek chapter-3.md                            the first lines, as many as fit
 peek chapter-3.md 40                         the first 40 lines
 peek chapter-3.md 10-12                      lines 10 to 12
-peek chapter-3.md +20                        15 lines from line 20
+peek chapter-3.md +20                        as many as fit, from line 20
 peek chapter-3.md +20 3                      3 lines from line 20
 peek 2                                       row 2 of the last list (ls, hist ...)
 peek chapter-3.md +                          the window 1 line further down
@@ -410,7 +410,7 @@ peek bottom                                  at the end: the last lines
 peek 75%                                     from three quarters into the file
 peek all                                     the whole file; the window stays as it was
 peek +120                                    from line 120, in the file peeked last
-peek chapter-3.md bottom                     the last 15 lines of a file
+peek chapter-3.md bottom                     the last lines of a file
 .                                            the same window again, the file as now
 peek chapter-3.md /storm                     at the first line with "storm" in it
 /                                            the next line with it (? before)
@@ -463,8 +463,8 @@ Use it as a window into the part of the file you are working on: peek, change, a
 ```
 
 - `set markers false` leaves the markers out, and shows the lines alone. Where they are in the file is then written below them as `(lines 10-12 of 30)`, and left out when the lines reach the end of the file, except after `bottom`, a step, or a window moved to the end
-- Without lines, `peek` shows 15: `set peeklines 25` makes it 25 (1 to 1000). A window from a line (`peek chapter-3.md +20`) has as many lines
-- `set peeklines auto` makes a peek as high as the window of Beeline has room for, when the file has more lines than that. The height is worked out at each peek, so it follows the size of the window and the font
+- Without lines, `peek` shows as many as the window of Beeline has room for (the setting `peeklines`, `auto` from the start), also from a line (`peek chapter-3.md +20`). The height is worked out at each peek, so it follows the size of the window and the font
+- `set peeklines 15` makes a peek 15 rows high (1 to 1000), or as high as there is room for when that is less, and `set peeklines auto` fills the window again
 - A peek counts rows on the screen: a long line that wraps takes several of them, and what there is no room for is cut, with `…` at the end. So a peek never goes past the window, and you can move around the file without a pause (`-- More --`). `+`, `-`, `j`, `k` and `Enter` still move by lines. At the end of the file the last line is shown whole, and so is a line found, unless the line alone takes more rows than there are: `peek chapter-3.md +40 1` shows all of line 40
 - Lines you give (`peek chapter-3.md 10-30`, `+100 30`) and `all` are shown whole, in pages when they are many. Shown again or moved (`.`, `+`), those lines get all the room there is in the window. In a script for `run` a peek counts lines, so `$peek` is the same in any window
 - A plain number is how many lines to show, from the top (`peek chapter-3.md 40`), since `peek` only shows lines. With a `+` it is the line to start at (see [Line numbers](#line-numbers))
@@ -474,8 +474,8 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - Without line numbers: `set peeknumbers false` shows the text of the lines alone, after two blanks, to read a text as it is. `peek -n` shows the numbers for one peek (`peek -n notes.md +120`, also with `-w`), and the next peek is without them again. It goes for `open` and what moves a peek too (`+`, `j`, `peek back`, `/text`), and the line found keeps its `>`. The lines `change` and `c` show before they change them, and `.p` while you type, keep their numbers: there the number is how you check that they are the right lines
 - `peek += 1` makes the window of the last peek one line taller, and `peek -= 5` five lines shorter, from the same first line; `peek = 20` makes it 20 lines high, and `peek =` as high as the setting `peeklines`. A window has 1 to 1000 lines. The window is shown again at once, and `+`, `-`, `/text` and `.` keep the height. It is only this window, kept while Beeline runs: the setting does not change, and the next file you peek at has the height of `peeklines`. To come back later to a window with the height you gave it, keep it with `peek save` (`peek notes.md 43-57`, then `peek save intro`, and later `peek back intro`; see [Come back to a peek](#come-back-to-a-peek))
 - `j`, `jj`, `k` and `kk` do the same as `+`, `++`, `-` and `--`, and `gg` and `G` go to the top and the end, as in Vim. They are typed in small letters, but for `G`: `J` and `GG` are not commands, so a key typed in the wrong case never moves the window. `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`.` or `Ctrl+C` leaves it, and nothing is written for a line left as it was). After a file they work as `+` does (`peek notes.md jj`, `peek notes.md G`)
-- `top`, `middle`, `bottom` and a percentage (`50%`, `0%` to `100%`) put the window of the last peek there, with the same number of lines (3 after `peek chapter-3.md 10-12`). After a file (`peek chapter-3.md bottom`) they put a window there in that file: the size of the last peek if it was of that file, otherwise 15 lines (the setting `peeklines`). `peek +120` alone goes to line 120 in the file peeked last; `+ 20` and `- 20` move the window 20 steps from where it is, and `++ 3` and `-- 3` 3 big steps. At the ends the window stops, as it does for `+` and `-`. `Tab` after `peek` completes `top`, `middle`, `bottom` and `all`
-- `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top with 15 lines (`peeklines`), so `+` shows lines 2 to 16. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
+- `top`, `middle`, `bottom` and a percentage (`50%`, `0%` to `100%`) put the window of the last peek there, with the same number of lines (3 after `peek chapter-3.md 10-12`). After a file (`peek chapter-3.md bottom`) they put a window there in that file: the size of the last peek if it was of that file, otherwise as many as fit (the setting `peeklines`). `peek +120` alone goes to line 120 in the file peeked last; `+ 20` and `- 20` move the window 20 steps from where it is, and `++ 3` and `-- 3` 3 big steps. At the ends the window stops, as it does for `+` and `-`. `Tab` after `peek` completes `top`, `middle`, `bottom` and `all`
+- `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top, as high as `peeklines` makes it, so `+` shows lines 2 to 16. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
 
 To find a place, search: the window goes to the first line with the text, with two lines above it, and the line found is marked with `>`. `/` goes on to the next match, and `?` back:
 
@@ -502,7 +502,7 @@ To find a place, search: the window goes to the first line with the text, with t
 
 - The text is part of a line, ignoring letter case, as for `find -t`: `*` and `?` work as there (`peek chapter-3.md /storm*night`), and the text is everything after the `/` (`peek notes.md /the storm came`). Without a file, `peek /storm` searches the file peeked last
 - `/` and `?` alone go to the next and the previous line with the last text searched, in the file peeked last. At the end they wrap around and say so: `(from the top again)`, `(from the end again)`
-- The window has the size of the last one in that file (15 lines for another file; a window of 1 or 2 lines starts at the line found). `open 1` opens the file at the line found, and `.`, `+` and `-` go on from the window. `/storm` alone, typed as a command, searches the file peeked last too
+- The window has the size of the last one in that file (as high as `peeklines` makes it for another file; a window of 1 or 2 lines starts at the line found). `open 1` opens the file at the line found, and `.`, `+` and `-` go on from the window. `/storm` alone, typed as a command, searches the file peeked last too
 - A word starting with `/` that is a file or directory, or that has another `/` in it, is a path: `peek /home/anna/notes.md /storm` searches that file, and a mistyped path is reported as not found instead of being searched. A file other than the one searched last is searched from the top
 - A row of `find -t` (a line found in a file) is peeked at that line: `find -t storm`, then `peek 2` shows the window around the line found, marked, as `open 2` opens it there. When the file was changed since, the line with the text nearest to it is marked
 
@@ -805,7 +805,7 @@ Undone: replace chapter-3.md Maren Marit
 - The text is exact text, not a pattern (with `-x` a regular expression), and a text with blanks is written in quotes: `replace notes.md "the storm" "the gale"`. `""` as the new text takes the old text out, and `""""` is a `"`: `replace notes.md """" ""` takes all the double quotes out of the file (see [Quotes in a text](#quotes-in-a-text))
 - The file is given as a name, a row of the last list, `$file` or `@` (the file worked on). It is then the last list, at the first line changed: `open 1` opens it there, and `peek @` shows it
 - The text is replaced in each line, from the left; what replaced it is not searched again. A text with a line break in it cannot be typed, so a text is never replaced across two lines
-- At most as many lines are shown as `peek` shows (15; the setting `peeklines`), then `(and 12 more lines)`. Above them, `->` tells that line 1 of the file was changed, and `-^` that it was not; below them, `<-` tells that the last line of the file was changed, and `-v` that it was not
+- At most as many lines are shown as the setting `peeklines` gives (15 with `auto`), then `(and 12 more lines)`. Above them, `->` tells that line 1 of the file was changed, and `-^` that it was not; below them, `<-` tells that the last line of the file was changed, and `-v` that it was not
 - When the text is not in the file, Beeline says so (`No Maren in chapter-3.md`), and nothing is written. As with `change` and `lines`, only a file in UTF-8 is changed and not the files Beeline uses, the line endings and byte order mark are kept, and the log gets the path, never the texts
 - Typed at the prompt, `replace -n` shows the lines and then asks; `y` replaces them as shown, and `Enter` alone (No) leaves the file as it is:
 

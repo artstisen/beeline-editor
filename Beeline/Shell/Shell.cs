@@ -300,8 +300,8 @@ internal static class Shell
     internal const bool DefaultLogo = true;
 
     /// <summary>
-    /// How many lines peek shows when none are given (setting "peeklines", 1 to 1000; only in the settings file,
-    /// or with "set")
+    /// How many lines peek shows when none are given (setting "peeklines", 1 to 1000 or auto, the default; only in the
+    /// settings file, or with "set")
     /// </summary>
     internal static int PeekLines { get; set; } = DefaultPeekLines;
 
@@ -311,7 +311,7 @@ internal static class Shell
     /// "peeklines" auto: a peek is as high as the window has room for (PeekLines is then the default, where there is no
     /// window: in a script)
     /// </summary>
-    internal static bool PeekLinesAuto { get; set; }
+    internal static bool PeekLinesAuto { get; set; } = true;
 
     internal const string AutoPeekLines = "auto";
 
@@ -646,7 +646,7 @@ internal static class Shell
         {
             // (typed in at the prompt: the window of the last peek, for the next shell, when this shell changed it; none
             // when it was forgotten. Also when the window was closed while a key was awaited)
-            if (session is { Terminal: true, LastPeekChanged: true }) PeekMarks.SetLast(session.LastPeekWindow);
+            if (session is { Terminal: true, LastPeekChanged: true }) PeekMarks.SetLast(session.LastPeekKept);
             Current = null;
             // (the file of "again edit": its commands are not kept on the disk)
             ShellSession.DeleteCommandsFile();
