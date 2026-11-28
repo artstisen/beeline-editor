@@ -284,6 +284,7 @@ $file:7> .
 - `blank 3` puts in three blank lines after the line you are at, to make room, and `lines plot.md 1-200 squeeze` turns each run of blank lines into one blank line
 - `lines plot.md 4 join` puts line 5 at the end of line 4, with a blank between, as `J` in Vim; `lines plot.md 4-7 join` makes lines 4 to 7 one line
 - `lines plot.md 4 break from` breaks line 4 in two the other way: _from her mother_ starts a new line 5 (`word ... break` does it by the number of a word, below)
+- `..` in place of `.` ends the typing and peeks the lines you typed
 - A typo in the line you just typed: `.u` alone on the next line brings the line back without the last word, `.e` brings the whole line back to change, and `.d` deletes the line. A typo further up: `.p` shows the lines typed, numbered, and `.e 13` brings line 13 back (`.d 13` deletes it); or `.k` goes back up a line at a time, and `.j` down. `.?` lists the dot commands
 - `lines plot.md 4 dup` copies line 4 right below it (`lines plot.md 3-5 dup 2`: two copies of lines 3 to 5), and `lines plot.md 3-5 > plot.md bottom` copies them to the end of the same file
 

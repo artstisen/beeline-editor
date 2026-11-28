@@ -196,6 +196,32 @@ internal sealed partial class ShellSession
     // which are taken out when input ends
     private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
     {
+        // (".." ended it: the lines typed are shown, with $line and the last list as input left them)
+        if (InputLines(argument, name, replacing, getting) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
+    }
+
+    // "..": the window of a peek at the first line typed, two lines above it, moved on to the last line typed when they do
+    // not all fit. It is the last peek, and $peek
+    private void PeekTyped(string path, int first, int last)
+    {
+        var list = _lastList;
+        var line = _line;
+        var from = Math.Max(1, first - 2);
+        // (without a window to tell the rows: as many lines as a peek has)
+        if (PeekRoom(string.Empty) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
+        PeekWindow(
+        [
+            path, "+" + from.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Shell.PeekLines.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        ], null, 1, true, false, sized: DefaultPeekSize, into: last);
+        _lastList = list;
+        _line = line;
+    }
+
+    // The lines of input, get and c: the file and the lines typed, when ".." ended them (null: not to be shown)
+    private (string Path, int First, int Last)? InputLines(string argument, string name, (int First, int Last)? replacing,
+        (int First, int Last)? getting)
+    {
         // ("input" alone, "input @", "i" and "input +12" are "$file +line", put in before: see WithAt)
         var words = Words(argument);
         // "input -e notes.md +12" ("input -e" alone: $line): line 12 at the prompt to edit first, then the lines typed
@@ -206,7 +232,7 @@ internal sealed partial class ShellSession
         if (edit && name == "i")
         {
             Error(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", name));
-            return;
+            return null;
         }
 
         if (edit)
@@ -214,7 +240,7 @@ internal sealed partial class ShellSession
             if (!Terminal || _runNext is not null)
             {
                 Error(Lang.T("input -e edits a line at the prompt only: in a script, use change, then input"));
-                return;
+                return null;
             }
 
             words = [.. words.Skip(1)];
@@ -245,10 +271,10 @@ internal sealed partial class ShellSession
             Error(edit
                 ? Lang.T("input -e takes a line: input -e, input -e +12, input -e notes.md, input -e notes.md +12")
                 : Lang.T("Give a file and where, or nothing: input, input notes.md, input notes.md +12"));
-            return;
+            return null;
         }
 
-        if (EditableFile(words[0]) is not { } editable) return;
+        if (EditableFile(words[0]) is not { } editable) return null;
         var (item, file) = editable;
         var fileLines = LinesOfText(file.Text);
         var lineCount = fileLines.Count;
@@ -267,7 +293,7 @@ internal sealed partial class ShellSession
                     1 => Lang.F("{0} has no line {1} to edit: it has one line", item.Path, asked),
                     _ => Lang.F("{0} has no line {1} to edit: it has {2} lines", item.Path, asked, lineCount)
                 });
-                return;
+                return null;
             }
         }
 
@@ -286,6 +312,8 @@ internal sealed partial class ShellSession
         var count = edit ? 1 : 0;
         // (a line was typed and deleted with .d: "no lines left", not "no line typed yet")
         var deleted = false;
+        // (".." was typed: the lines are shown when input ends)
+        var peekAfter = false;
         var firstTyped = edit ? first + 1 : first;
         var editedBefore = edit ? fileLines[editLine - 1] : null;
         // (get: the lines of the file from first to last are those of this input, each brought to the prompt in turn,
@@ -360,6 +388,12 @@ internal sealed partial class ShellSession
             var move = dots ? LineMove : null;
             var at = next;
             if (move is null && IsInputEnd(typed)) break;
+            if (move is null && IsPeekEnd(typed))
+            {
+                peekAfter = true;
+                break;
+            }
+
             if (move is null && dots && InputDot(typed) is { } command)
             {
                 if (!DotCommand(command.Command, command.Line)) break;
@@ -370,7 +404,7 @@ internal sealed partial class ShellSession
             // above it, to type in at once (o puts in the line as Enter does, and the prompt for the next is below it)
             var openAbove = move is null && dots && LineOpen is false;
             // (with a move: nothing typed is not a line, and "." or a dot command is not put in as text)
-            if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && InputDot(typed) is null))
+            if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && !IsPeekEnd(typed) && InputDot(typed) is null))
             {
                 List<string> added = openAbove ? [string.Empty, typed] : [typed];
                 var (text, number) = WithLinesAt(file.Text, added, next - 1);
@@ -406,7 +440,7 @@ internal sealed partial class ShellSession
         {
             if (command == '?')
             {
-                Line(Lang.T(".u word off, .e edit, .d delete (.e 13: line 13), .k .j up, down, .p show, . ends"));
+                Line(Lang.T(".u word off, .e edit, .d delete (.e 13: line 13), .k .j up, down, .p show, . ends, .. ends and peeks"));
                 return true;
             }
 
@@ -524,6 +558,12 @@ internal sealed partial class ShellSession
                             // (Enter on the line as it is keeps it, also a line that reads as a dot command: ".p" in a
                             // file, edited with -e)
                             var unchanged = LineEditing && edited == start;
+                            if (!unchanged && IsPeekEnd(edited))
+                            {
+                                peekAfter = true;
+                                return false;
+                            }
+
                             // (a dot command typed alone, or after the text at the prompt left as it is: after a blank
                             // any ("The ferry .u" takes off another word, "Next .d" deletes the line); right after the
                             // text all but .d ("The ferry was late.k" goes a line up), so "Next.d" is text, never the
@@ -619,19 +659,26 @@ internal sealed partial class ShellSession
             return false;
         }
 
+        // "..": ends, and the lines are shown. Only typed at a terminal: from a script or a pipe, and pasted among other
+        // lines (the lines after it would be read as commands), it is a line of text
+        bool IsPeekEnd(string line) => dots && line.TrimEnd() == ".." && KeyPasted?.Invoke() != true;
+
+        (string Path, int First, int Last)? shown =
+            peekAfter ? (Path.GetFullPath(item.Path), first, Math.Max(first, next - 1)) : null;
+
         // (get: the lines told as changed, the range as it is now, with the blank lines put in)
         if (getting is not null)
         {
             if (file.Text == textBefore)
             {
                 Line(Lang.T("Nothing changed: the lines are as they were"));
-                return;
+                return shown;
             }
 
             LastList = [new(item.Path, false, (first, 1))];
             _line = first;
             TellChanged(item.Path, first, next - 1);
-            return;
+            return shown;
         }
 
         // (c: the lines typed are in, before the old lines, which go now. Nothing typed: the file is as it was)
@@ -640,23 +687,23 @@ internal sealed partial class ShellSession
             if (count == 0)
             {
                 Line(Lang.T("Nothing typed: the lines are as they were"));
-                return;
+                return shown;
             }
 
             var (from, to) = (old.First + count, old.Last + count);
             if (Changed(item.Path, file))
             {
                 Error(Lang.F("{0} was changed meanwhile: the lines typed are in, and the old lines are kept", item.Path));
-                return;
+                return shown;
             }
 
             // (the path and the lines, never the text)
             var without = WithLinesChanged(file.Text, from, to, null).Text;
-            if (!SavedEdit(file, EndedAs(without, endsWithBreak), "Change lines", item.Path + ":" + from + "-" + to)) return;
+            if (!SavedEdit(file, EndedAs(without, endsWithBreak), "Change lines", item.Path + ":" + from + "-" + to)) return shown;
             LastList = [new(item.Path, false, (first, 1))];
             _line = first + count - 1;
             TellChanged(item.Path, first, first + count - 1);
-            return;
+            return shown;
         }
 
         // (-e: the line edited is told as changed, when it was, and the lines typed after it as put in)
@@ -665,7 +712,7 @@ internal sealed partial class ShellSession
         if (typedCount == 0 && !changed)
         {
             Line(Lang.T("Nothing put in"));
-            return;
+            return shown;
         }
 
         LastList = [new(item.Path, false, (first, 1))];
@@ -673,6 +720,7 @@ internal sealed partial class ShellSession
         _line = first + count - 1;
         if (changed) Line(Lang.F("{0}: line {1} changed", item.Path, first));
         if (typedCount > 0) TellPutIn(item.Path, firstTyped, typedCount);
+        return shown;
     }
 
     // "get 20-37", "get +20", "get notes.md 20-37" ("g" for short; alone: $line, as "get @"; lines alone: of $file, as

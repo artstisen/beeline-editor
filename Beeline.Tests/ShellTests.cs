@@ -10996,6 +10996,120 @@ public class ShellTests : IDisposable
         Assert.Contains("2 words\n", Run("words " + In("work", "k.md") + " 1\n").Output);
     }
 
+    // A terminal without a window: what "input" shows after "..", the markers on
+    private string Typed(string script)
+    {
+        Shell.Markers = true;
+        return Run(script, terminal: true).Output;
+    }
+
+    [Theory]
+    [InlineData("input n.md bottom\nA\nB\n..\n", "  29  Line 29\n  30  Line 30\n  31  A\n  32  B\n<- lines 13-32 of 32")]
+    [InlineData("a n.md +10\nA\n.. \n", "-^ n.md\n   8  Line 8\n   9  Line 9\n  10  A\n  11  Line 10")]
+    [InlineData("i n.md\nA\n..\n", "-> n.md\n   1  A\n   2  Line 1")]
+    [InlineData("a n.md +10 Text\n\nB\n..\n", "   8  Line 8\n   9  Line 9\n  10  Text\n  11  B\n")]
+    [InlineData("c n.md 10-12\nA\n..\n", "   8  Line 8\n   9  Line 9\n  10  A\n  11  Line 13\n")]
+    [InlineData("c n.md 10-12\n..\n", "   8  Line 8\n   9  Line 9\n  10  Line 10\n")]
+    [InlineData("input n.md +10\n..\n", "   8  Line 8\n   9  Line 9\n  10  Line 10\n")]
+    [InlineData("input n.md +10\nA\nB\n.d\n..\n", "   8  Line 8\n   9  Line 9\n  10  A\n  11  Line 10\n")]
+    public void InputEndedWithTwoDots_PeeksTheLinesTyped(string script, string shown)
+    {
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 30).Select(n => "Line " + n + "\n")));
+
+        var output = Typed(script);
+
+        Assert.Contains(shown, output);
+        Assert.DoesNotContain("..", File.ReadAllText(In("work", "n.md")));
+    }
+
+    [Fact]
+    public void InputEndedWithTwoDots_IsThePeekToGoOnFrom_AndLeavesLineAndTheLastList()
+    {
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 30).Select(n => "Line " + n + "\n")));
+
+        var (output, errors, _, session) = Run("peek plot.md\na n.md +20\nA\nB\n..\necho at $line of $file\n", terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("at 21 of " + In("work", "n.md"), output);
+        Assert.Equal((In("work", "n.md"), 20), (session.LastList.Single().Path, session.LastList.Single().At?.Line));
+        Assert.Contains("\nA\nB\n", ShellRegisters.Peek);
+        (output, _, _, _) = Run("a n.md +20\nA\n..\n+\n", terminal: true);
+        Assert.Contains("19  ", output[output.LastIndexOf("put in", StringComparison.Ordinal)..]);
+    }
+
+    [Fact]
+    public void InputEndedWithTwoDots_WithAutopeek_IsShownOnce()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Shell.AutoPeek = true;
+        Shell.Markers = true;
+
+        var (output, _, _, _) = Run("peek n.md\ninput n.md bottom\nA\n..\n", terminal: true);
+
+        Assert.Equal(2, output.Split("-> n.md").Length - 1);
+        Assert.DoesNotContain(Lang.F("{0} (peek again)", "n.md"), output);
+    }
+
+    [Fact]
+    public void InputEndedWithTwoDots_MoreLinesThanFit_ShowsTheLast()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        var (shown, _, output) = InWindow("input n.md bottom\n" + string.Concat(Enumerable.Range(1, 40).Select(n => "Line " + n + "\n")) + "..\n", (80, 20));
+
+        Assert.EndsWith("Line 40", shown.Last(line => line.Text.Contains("Line ", StringComparison.Ordinal)).Text);
+        Assert.InRange(RowsOf(shown, 80), 5, 15);
+        Assert.DoesNotContain("-- More", output);
+    }
+
+    [Fact]
+    public void TwoDots_InAScriptOrAPipe_AreText_AndThreeAlways()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "script.txt"), "input n.md bottom\n..\n.\n");
+
+        Run("input n.md bottom\n..\n.\n");
+        Assert.Equal("one\n..\n", Text("n.md"));
+        Run("run script.txt\n", terminal: true);
+        Assert.Equal("one\n..\n..\n", Text("n.md"));
+        Run("input n.md bottom\n...\n ..\n.\ninsert n.md bottom ..\n", terminal: true);
+        Assert.Equal("one\n..\n..\n...\n ..\n..\n", Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData(true, "one\n..\n")]
+    [InlineData(false, "one\n")]
+    public void TwoDots_Pasted_AreText(bool pasted, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var session = new ShellSession(new StringReader("input n.md bottom\n..\n.\n"), new StringWriter(), new StringWriter(), In("work"), true)
+        {
+            KeyPasted = () => pasted
+        };
+
+        Shell.Run(session);
+
+        Assert.Equal(text, Text("n.md"));
+    }
+
+    [Fact]
+    public void TwoDots_AtALineBroughtBack_EndAndPeek_AndALineThatIsThemStays()
+    {
+        // (get: the line left as it was; Ctrl+U takes the text at the prompt away)
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\nthree\n");
+        var output = new StringWriter();
+        Shell.Markers = true;
+        AtLineEditor("get n.md 2-3<CR><C-u>..<CR>exit<CR>", output);
+        Assert.Equal("one\ntwo\nthree\n", Text("n.md"));
+        Assert.Contains("-> n.md", output.ToString());
+        // (.e: the line typed stays, and input ends)
+        AtLineEditor("input n.md bottom<CR>four<CR>.e<CR><C-u>..<CR>exit<CR>", output);
+        Assert.Equal("one\ntwo\nthree\nfour\n", Text("n.md"));
+        // (Enter on a line that is ".." in the file keeps it, and input goes on)
+        File.WriteAllText(In("work", "n.md"), "..\n");
+        AtLineEditor("input -e n.md +1<CR><CR>X<CR>.<CR>exit<CR>");
+        Assert.Equal("..\nX\n", Text("n.md"));
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

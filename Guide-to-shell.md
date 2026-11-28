@@ -1020,6 +1020,7 @@ $file:16> .
 - The prompt always shows `$file`, never the name of the file, so it stays short: `input other.md` makes `other.md` the `$file` at once, and `echo $file` tells the path
 - Each line is written when you press `Enter`, so nothing is lost when the window is closed. All the lines of one `input` are one step of `undo`. If the file is changed meanwhile (by another program) or deleted, the line is not put in and `input` stops, so nothing is written over
 - The lines go in as you type them: blanks, quotes and `$5` stay as they are (`$date` stays `$date`: no value is put in), and an empty line is a blank line. They are not kept with the commands typed (`Up`, `again`, `commandhistory.txt`), nor written to the log
+- A line with only `..` ends `input` as `.` does, and shows the lines you typed, as a peek with two lines above them (more at the end of the file, and the last of the lines when there are many). It is the last peek, so `.`, `+` and `Enter` go on from it, also in a file you had not peeked before, and `$line` is the last line typed. It works in `c`, `get` and `input -e` too. Only typed: in a script for `run`, and in text you paste, `..` is a line of text. To type a line of only `..`, use `insert @ ..`
 - A line with only `.` ends `input` (blanks after it too; a line that starts with a blank, ` .`, is put in), and so does `Ctrl+D` on an empty line. `Ctrl+C` drops the line you are typing, and you go on with the next one. As in `ed`, a line of only `.` cannot be put in this way: use `insert` for it
 - `Up` does nothing while you type a line, as the lines are text, not commands. In Normal mode (`Esc`), `k` and `j` go up and down the lines you typed instead: see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)
 - `Tab` puts in a tab, shown up to the next tab stop, 4 columns apart (the setting `tabspaces`, 1 to 8: `set tabspaces 2`). When you press `Enter`, the tabs you typed or pasted are made blanks up to those tab stops, so the file gets the line as you saw it, with blanks, not tab characters. A line taken back to edit (`input -e`, `.e`) keeps the tabs it had: only the part you changed gets blanks, so a file indented with tabs (a Makefile) keeps them. Lines of a script for `run` are put in as they are, tabs too
@@ -1117,6 +1118,7 @@ After `.u`, `The ferry was ` is back at the prompt, and you type only `late`.
 | `.p` | Show the lines typed in this `input`, numbered |
 | `.e 13`, `.d 13`, `.u 13` | The same for line 13, as `.p` numbers it: bring it back whole or without the last word, or delete it (the lines below move up). A line that is not one of this input is refused, with the lines that are |
 | `.k` | Bring the line above the prompt back, as `.e`. At a line brought back, `.k` goes one line up and `.j` one line down. With the keys of Vim, `Esc` and `k` or `j` do the same, and keep the line you changed (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
+| `..` | End, as `.` does, and peek the lines typed |
 | `.?` | List the dot commands |
 
 - After `.u` or `.e`, `Enter` writes the line in place of the old one, and `Ctrl+C` leaves it as it was. A `.` alone there ends `input`, with the line as it was: clear the line first (`Esc`), as a `.` typed after the text is part of the line
@@ -1186,7 +1188,7 @@ Here three lines were pasted, an empty one among them, and `.` typed after them.
 
 - The lines go in as they are: empty lines and the blanks at the start of a line are kept, and a tab becomes blanks up to the next tab stop, as a tab typed does (the setting `tabspaces`). A line break pasted as CR or as CR LF (as some programs on Windows copy it) is one line break.
 - Copy the text with the line break after the last line, or press `Enter` after pasting, so the last line goes in too. Then type `.` to end `input`, or go on typing
-- **A pasted line that is only `.` ends `input`**, as a typed one does, and the lines pasted after it are then read as commands. A line that is a dot command (`.u`, `.e`, `.d`, `.p`, `.?`) does what the command does instead of going in. Look through the text for such lines before you paste it
+- **A pasted line that is only `.` ends `input`**, as a typed one does, and the lines pasted after it are then read as commands. A line that is a dot command (`.u`, `.e`, `.d`, `.p`, `.?`) does what the command does instead of going in. (`..` is put in as text when it is pasted.) Look through the text for such lines before you paste it
 - Each line is written as it comes, as a typed line is, and all the lines of one `input` are one step of `undo`
 - To copy lines the other way, out of a file to paste in another program, use `clip lines` (`clip lines notes.md 41-43`) or `clip text` for the whole file. See [Clipboard](#clipboard)
 

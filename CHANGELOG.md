@@ -2,6 +2,7 @@
 
 ## v0.4.1 (not released)
 
+- **`..` ends input and peeks**: while you type lines (`input`, `a`, `i`, `c`, `get`), a line with only `..` ends as `.` does, and shows the lines typed as a peek, also in a new file and with `autopeek` off. In scripts and pasted text `..` is a line of text. See [Typing lines in](Guide-to-shell.md#typing-lines-in)
 - **Find words in a line**: `words @ /keep*` shows the words of the line with the words found in color, and tells which they are (`found: #10`), ready for `word`. `words /` uses the last search of `peek`. See [Words in a line](Guide-to-shell.md#words-in-a-line)
 - **Colors for `words`**: the numbers and columns of the words (`#2:6`) are cyan, so they stand apart from the words
 - **All the matches of a search**: after `peek notes.md /storm`, the other lines with the text have a gray `>`, also when you move the window, so you see what `/` goes to. `/` and `?` go on from `$line`, the line found or the line you have worked on since, so they are right also after lines are put in above. See [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)

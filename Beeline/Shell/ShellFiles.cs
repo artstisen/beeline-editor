@@ -527,9 +527,9 @@ internal sealed partial class ShellSession
     // leaves the last list, $file and $peek as the command before it left them, and tells nothing that goes wrong
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
     // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
-    // window is, when the words do not tell
+    // window is, when the words do not tell; "into": a line the window is moved on to, so it is in it
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
-        int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null)
+        int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null, int into = 0)
     {
         Item item;
         if (auto)
@@ -646,7 +646,7 @@ internal sealed partial class ShellSession
             var rows = kind == PeekSize.Rows ? Math.Min(rowsThere, asked) : rowsThere;
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
-            var fit = FitPeek(lines, text, rows, asked, first, mark, numbered,
+            var fit = FitPeek(lines, text, rows, asked, first, Math.Max(mark, Math.Min(into, lines.Count)), numbered,
                 place is not null || again, place?.Place == PeekPlace.Bottom, place?.Place == PeekPlace.Middle);
             if (fit is { } fitted)
             {

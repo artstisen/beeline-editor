@@ -79,6 +79,7 @@ internal sealed partial class ShellSession
         ("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
         ("input before", Lang.T("Type lines into a file before $line; a line with . ends")),
         ("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after it (a -e too)")),
+        ("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
         ("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show them")),
         ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
         // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
