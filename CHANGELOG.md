@@ -2,6 +2,7 @@
 
 ## v0.4.1 (not released)
 
+- **`status`**: the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline in a separate section, the tags and their files, the saved peeks and the hotlist. See [Values at a glance](Guide-to-shell.md#values-at-a-glance)
 - **A frame drawn in the cells**: `set frame canvas` replaces the title bar and border of the system with a frame drawn in the cells of the window, with the title (Beeline and the directory you are in) and buttons to minimize, maximize and close. `framestyle` chooses how it looks: `box` (a box around the window, the default), `bar` (a plain title row) or `line` (a title row drawn as a line). Drag the title to move the window; full screen hides the frame. See [Window](Guide-to-settings-file.md#window)
 - **`input` with a first line**: a text after the place is the first line, put at the prompt to change before `Enter` puts it in: `a +45 some text` gives `$file:45> some text`. It works with `a`, `i` and `input`, after `+line`, `@`, `top`, `bottom` or a file and a place; in a script it is put in as the first line. See [Typing lines in](Guide-to-shell.md#typing-lines-in)
 - **`autopeek` is off from the start**: a change shows only its message, and `.` shows the window when you want it. `set autopeek true` shows the window again after each change, as before

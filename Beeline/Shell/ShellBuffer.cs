@@ -84,18 +84,24 @@ internal sealed partial class ShellSession
     // What the buffer is: its lines, its file, and whether it has changes not written
     private void TellBuffer()
     {
-        if (Buffers.Of(Buffers.Main) is not { } buffer)
-        {
-            Line(DialogText.NoBuffer);
-            return;
-        }
+        foreach (var line in BufferLines()) Line(line);
+    }
 
+    // What the buffer is, as buffer alone tells it (and status): its lines and the file it is written to, and any
+    // changes not written
+    private List<string> BufferLines()
+    {
+        if (Buffers.Of(Buffers.Main) is not { } buffer) return [DialogText.NoBuffer];
         var count = LineCount(buffer.Path).Count ?? 0;
-        Line(buffer.Source is { } source
-            ? count == 1 ? Lang.F("$buffer: 1 line, to be written to {0}", source) : Lang.F("$buffer: {0} lines, to be written to {1}", count, source)
-            : count == 1 ? Lang.T("$buffer: 1 line, with no file yet (write notes.md gives it one)")
-            : Lang.F("$buffer: {0} lines, with no file yet (write notes.md gives it one)", count));
-        if (Buffers.HasChanges(buffer)) Line(Lang.T("It has changes not written: write writes them, drop throws them away"));
+        List<string> lines =
+        [
+            buffer.Source is { } source
+                ? count == 1 ? Lang.F("$buffer: 1 line, to be written to {0}", source) : Lang.F("$buffer: {0} lines, to be written to {1}", count, source)
+                : count == 1 ? Lang.T("$buffer: 1 line, with no file yet (write notes.md gives it one)")
+                : Lang.F("$buffer: {0} lines, with no file yet (write notes.md gives it one)", count)
+        ];
+        if (Buffers.HasChanges(buffer)) lines.Add(Lang.T("It has changes not written: write writes them, drop throws them away"));
+        return lines;
     }
 
     // The buffer may be replaced: it has no changes not written, or the user chose to write them first (to its file)

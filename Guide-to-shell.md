@@ -203,6 +203,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take it off |
 | `log [n]` | Show the last lines of the log (20, or as many as you give): what Beeline did with files, and the commands by name, never the text of a file. It is also `log.txt` in the data directory |
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
+| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and their files, the saved peeks and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, how to find the commands (`help`, `help -t`), and that the guides tell more; `about license` shows the license |
 | `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `shift`, `lines`, `word`, `replace`, `trim`), or the last `n`. See [Undo](#undo) |
@@ -1691,6 +1692,39 @@ insert todo.md bottom $notes[2-4]   lines 2 to 4, put in as three lines
 - An index past the end is refused, and the command is not run: `$notes[5] is past the end: $notes has 3 lines`. So are `$notes[0]` and `$notes[4-2]`, and an index without the `]` (`$notes[2`): the whole register is not put in for it
 - Where one line is taken (a path, a line number), `$notes[2]` is one line even when `$notes` has several; `$notes[2-4]` is more than one line, and is taken only by `insert`, `change`, `reg`, `run` and `echo`
 - `$$notes[2]` is the text `$notes[2]`, as `$$` is a `$`. A `$name` that is no register stays as typed, the index too
+
+### Values at a glance
+`status` shows everything Beeline keeps for you, one section after another:
+
+```
+~/novel> status
+Where you are:
+  dir  /home/anna/novel
+  @    chapter-3.md:12
+  &    insert todo.md +7
+  pb   storm
+  No buffer: buffer new makes one, buffer notes.md reads a file into it
+Registers:
+  $note Buy ink
+  $plan Ask the harbour master  (3 lines)
+Set by Beeline:
+  $peek ## The storm  (5 lines, the last peek)
+  $pwd  /home/anna/novel
+  $file /home/anna/novel/chapter-3.md
+  $line 12
+  $date 2026-11-28
+Tags:
+  draft  /home/anna/novel/chapter-2.md, /home/anna/novel/chapter-4.md
+Saved peeks:
+  storm  8-12  /home/anna/novel/chapter-3.md
+Hotlist:
+  -  /home/anna/novel/
+```
+
+- Your own registers and the values Beeline sets (`$file`, `$line`, `$peek`, `$out`, `$clip`, `$date` ...) are in separate sections, so you can tell them apart
+- A value with several lines shows the first line and how many there are: `reg plan` shows it all. `tags -f`, `peek saved` and `hotlist` show each list in full, numbered
+- A section with nothing in it says `(none)`
+- `status` only shows: the rows are not numbered, and `open 3` still takes a row of the list shown before it
 
 ## Calculating
 ![A word target worked out with calc, put in the outline, and a task made from $calc](docs/screenshots/shell-calc.png)

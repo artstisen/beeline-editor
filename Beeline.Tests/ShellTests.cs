@@ -10263,6 +10263,53 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Status_ShowsTheValuesKept_InSections_TheBuiltInApartFromTheRegisters()
+    {
+        var (before, _, _, _) = Run("reg note Buy ink\ntag add plot.md draft\ntag add Ending.md draft\npeek plot.md 1-2\n" +
+                                     "peek save opening\nhot add notes\n");
+
+        var (all, errors, _, _) = Run("peek plot.md 1-2\nstatus\n");
+
+        Assert.NotEmpty(before);
+        Assert.Equal(string.Empty, errors);
+        var output = all[all.IndexOf(Lang.T("Where you are:"), StringComparison.Ordinal)..];
+        var sections = new[] { "Where you are:", "Registers:", "Set by Beeline:", "Tags:", "Saved peeks:", "Hotlist:" }
+            .Select(heading => output.IndexOf(Lang.T(heading), StringComparison.Ordinal)).ToList();
+        Assert.All(sections, at => Assert.True(at >= 0));
+        Assert.Equal(sections.Order(), sections);
+        // (a register you made is under Registers, and $file, set by Beeline, under its section)
+        var registers = output[sections[1]..sections[2]];
+        var builtIn = output[sections[2]..sections[3]];
+        Assert.Contains("$note", registers);
+        Assert.Contains("Buy ink", registers);
+        Assert.DoesNotContain("$file", registers);
+        Assert.Contains("$file", builtIn);
+        Assert.Contains("  dir", output[sections[0]..sections[1]]);
+        Assert.Contains(In("work"), output[sections[0]..sections[1]]);
+        Assert.Matches(@"draft +.*plot\.md.*Ending\.md|draft +.*Ending\.md.*plot\.md", output[sections[3]..sections[4]]);
+        Assert.Matches(@"opening +1-2 +.*plot\.md", output[sections[4]..sections[5]]);
+        Assert.Contains(In("work", "notes"), output[sections[5]..]);
+    }
+
+    [Fact]
+    public void Status_WithNothingKept_SaysNoneInEachSection_AndLeavesTheLastList()
+    {
+        var (output, _, _, session) = Run("ls\nstatus\n");
+
+        Assert.Equal(4, output.Split('\n').Count(line => line == "  " + Lang.T("(none)")));
+        // (ls made the last list: status only shows, and open 3 still takes a row of ls)
+        Assert.Equal(4, session.LastList.Count);
+    }
+
+    [Fact]
+    public void Status_WithAWordAfterIt_IsRefused()
+    {
+        var (_, errors, _, _) = Run("status tags\n");
+
+        Assert.Contains(Lang.T("status takes nothing after it"), errors);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

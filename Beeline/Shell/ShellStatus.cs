@@ -1,0 +1,78 @@
+﻿namespace Beeline;
+
+/// <summary>
+/// "status": the values Beeline keeps, at a glance: where you are (the directory, @, &amp;, pb and the buffer), the
+/// registers, the values set by Beeline, the tags and their files, the saved peeks and the hotlist
+/// </summary>
+internal sealed partial class ShellSession
+{
+    // "status": one section after another, a row for each value, the rows not numbered: status only shows, and leaves
+    // the last list as it was (open 3 still takes a row of the list before it). A register with several lines shows
+    // the first and the count, as reg does; reg name shows it all
+    private void Status(string argument)
+    {
+        if (argument.Trim().Length > 0)
+        {
+            Error(Lang.T("status takes nothing after it"));
+            return;
+        }
+
+        // Where you are: the directory, and what @, & and pb stand for, as the info line shows them, and the buffer
+        Line(Lang.T("Where you are:"));
+        // (English: the names of the values are the same in all languages)
+        StatusRows([
+            ("dir", Directory),
+            ("@", AtShown()),
+            ("&", RepeatShown()),
+            ("pb", _lastWindow is null ? "--" : _lastWindow.Length == 0 ? Lang.T("(default)") : _lastWindow)
+        ]);
+        foreach (var line in BufferLines()) TextLine("  " + line);
+
+        // The registers you made, then the values Beeline sets, apart from them
+        Line(Lang.T("Registers:"));
+        var width = ShellRegisters.All.Keys.Concat(Listed).DefaultIfEmpty("$").Max(key => key.Length) + 1;
+        if (ShellRegisters.All.Count == 0) StatusNone();
+        foreach (var (key, value) in ShellRegisters.All) TextLine("  $" + key.PadRight(width) + RegisterShown(value));
+        Line(Lang.T("Set by Beeline:"));
+        ClipRow(width);
+        PeekRow(width);
+        OutRow(width);
+        foreach (var reserved in Listed.Where(reserved => !ShellRegisters.HoldsLines(reserved)))
+        {
+            if (ShellRegisters.Get(reserved) is { } value) Line("  $" + reserved.PadRight(width) + ControlsAsMarks(value));
+        }
+
+        // The tags, each with the files it is on
+        Line(Lang.T("Tags:"));
+        FileTags.Load();
+        StatusRows([.. FileTags.All().Select(tag =>
+            (tag.Tag, string.Join(", ", FileTags.FilesWith(tag.Tag).Select(path => Shown(path, false)))))]);
+
+        // The windows of peek kept: the name ("-" for the one without a name), the lines and the file
+        Line(Lang.T("Saved peeks:"));
+        PeekMarks.Load();
+        StatusRows([.. PeekMarks.Saved.Select(saved =>
+            (saved.Name.Length > 0 ? saved.Name : "-", RangeText(saved.Window) + "  " + Shown(saved.Window.Path, false)))]);
+
+        // The directories of the hotlist, with any name
+        Line(Lang.T("Hotlist:"));
+        DirectoryHotlist.Load();
+        StatusRows([.. DirectoryHotlist.Items.Select(entry =>
+            (entry.Name.Length > 0 ? entry.Name : "-", Shown(entry.Path, true)))]);
+    }
+
+    // The rows of a section: a name and a value, the values lined up; "(none)" for a section with none
+    private void StatusRows(IReadOnlyList<(string Name, string Value)> rows)
+    {
+        if (rows.Count == 0)
+        {
+            StatusNone();
+            return;
+        }
+
+        var width = rows.Max(row => row.Name.Length) + 2;
+        foreach (var (name, value) in rows) TextLine("  " + name.PadRight(width) + ControlsAsMarks(value));
+    }
+
+    private void StatusNone() => Line("  " + Lang.T("(none)"));
+}
