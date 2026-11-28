@@ -1,5 +1,5 @@
 # Beeline
-Beeline is a line editor in a window. You change files by typing commands at a prompt, as in `ed`: no full screen, no cursor to move around in the text, only lines. A _beeline_ is the straightest way to a place.
+Beeline is a modern line editor, drawn on a fluid character-cell canvas. You change files by typing commands at a prompt, as in `ed`: no full screen, no cursor to move around in the text, only lines. A _beeline_ is the straightest way to a place.
 
 The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console: what the commands show scrolls in the upper part, and the line you type stays at the bottom, with the keys of Vim to edit it. The window shows the lines of a peek in colors by the kind of file, with long lines broken at a blank, and paints a texture of dark shades behind the text that fades out to the left (see [Window](Guide-to-settings-file.md#window)).
 

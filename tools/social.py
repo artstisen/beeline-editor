@@ -1,12 +1,13 @@
 """Draws the social preview of the repository on GitHub (Settings, Social preview): 1280 by 640 pixels, in the colors
-of the icon, with the splash screen of Beeline (the bee and the name, as ShellSession.ShowLogo draws them),
-"LINE EDITOR", what Beeline is, and the link. It is uploaded by hand: GitHub does not read it from the repository.
+of the icon, on the texture of the window of Beeline (as AsciiCanvas paints it, fainter and in cyan), with the splash screen of Beeline (the bee and the name, as ShellSession.ShowLogo draws them), "LINE EDITOR",
+what Beeline is, and the link. It is uploaded by hand: GitHub does not read it from the repository.
 
     python tools/social.py [file]
 
 writes docs/social-preview.png, or the file given.
 Needs Pillow (pip install pillow), and a monospace font: Fira Mono if it is installed, else Cascadia Mono or Consolas.
 """
+import math
 import os
 import re
 import sys
@@ -24,11 +25,16 @@ YELLOW = (249, 241, 165)
 TEXT = (204, 204, 204)
 DIM = (140, 140, 140)
 
-DESCRIPTION = ["Edit and manage files with commands and scripts –",
-               "Beeline is a modern line editor in a window."]
+DESCRIPTION = ["A modern line editor, drawn on", "a fluid character-cell canvas."]
 PLATFORMS = "Windows  Linux  macOS  \u2013  free and open source"
 LINK = "beeline-editor.com"
 TITLE = "LINE EDITOR"
+
+# The texture: the cells of a window 100 columns wide, and the settings texturestrength 4, texturefade 60,
+# texturecolor cyan and texturedither true, as WindowTexture gives them to AsciiCanvas
+COLUMNS, ROWS = 100, 27
+STRENGTH, FADE, TINT = 4, 60, (0x22, 0xDD, 0xEE)
+BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
 
 def font(size):
@@ -57,6 +63,35 @@ def splash():
     return rows
 
 
+def shade_at(column, row):
+    """The shade of a cell, 0 to STRENGTH: CanvasTexture.ShadeAt of AsciiCanvas (a frozen plasma pattern, measured
+    from the right edge and fading out to the left, dithered between neighboring shades)"""
+    time = 2.4
+    x = COLUMNS - 1 - column
+    v = (math.sin(x * 0.09 + time) + math.sin(row * 0.17 - time * 1.3) + math.sin((x + row) * 0.05 + time * 0.7)
+         + math.sin(math.sqrt(x * x / 4.0 + row * row) * 0.2 - time))
+    n = (v + 4) / 8
+    weight = min(max(1 - x / COLUMNS / (FADE / 100.0), 0), 1)
+    level = n * weight * weight * STRENGTH
+    shade = int(level) + (1 if level - int(level) > (BAYER[(row & 3) * 4 + (column & 3)] + 0.5) / 16 else 0)
+    return min(max(shade, 0), STRENGTH)
+
+
+def texture(draw):
+    """The texture behind everything, a rectangle for each cell: the background mixed toward the tint, 10/255 a shade
+    (CanvasTexture.ColorOf)"""
+    for row in range(ROWS):
+        for column in range(COLUMNS):
+            shade = shade_at(column, row)
+            if shade == 0:
+                continue
+            amount = shade * 10.0 / 255
+            color = tuple(round(b + (t - b) * amount) for b, t in zip(BG, TINT))
+            x0, y0 = round(column * W / COLUMNS), round(row * H / ROWS)
+            x1, y1 = round((column + 1) * W / COLUMNS), round((row + 1) * H / ROWS)
+            draw.rectangle([x0, y0, x1 - 1, y1 - 1], fill=color)
+
+
 def centered(draw, y, text, f, color, spacing=0):
     """A line of text with its middle in the middle of the picture (spacing: extra pixels between the letters)"""
     widths = [draw.textlength(c, font=f) for c in text]
@@ -82,6 +117,7 @@ def dashed_frame(draw, box, dash=10, gap=6):
 
 img = Image.new('RGB', (W, H), BG)
 d = ImageDraw.Draw(img)
+texture(d)
 dashed_frame(d, (48, 43, 1232, 597))
 
 # The splash screen: the bee and the name, in teal, the rows lined up as Beeline shows them
