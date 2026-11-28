@@ -507,7 +507,8 @@ internal sealed partial class ShellSession
             found++;
         }
 
-        if (found == 0) Line(Lang.F("No commands with {0} in them", filter ?? string.Empty));
+        if (found > 0) _otherList = "again";
+        else Line(Lang.F("No commands with {0} in them", filter ?? string.Empty));
     }
 
     // The commands that take a value of more than one line: insert and change put in its lines, reg keeps them, run
@@ -1609,8 +1610,12 @@ internal sealed partial class ShellSession
     }
 
     // A row that is not in the last list: told with how many rows it has (a list of one row: the file a command worked on)
+    // After a numbered list that is not of files: what takes a row of that list
     private string NoRow(string row) =>
-        !_listShown ? Lang.F("No row {0}: no list has been shown", row)
+        _otherList == "peek saved" ? Lang.F("No row {0}: peek saved lists windows (peek back {0} shows one)", row)
+        : _otherList == "again" ? Lang.F("No row {0}: again lists commands (again {0} runs one)", row)
+        : _otherList == "changes" ? Lang.F("No row {0}: changes lists changes (undo takes back the newest)", row)
+        : !_listShown ? Lang.F("No row {0}: no list has been shown", row)
         : LastList.Count == 1 ? Lang.F("No row {0}: the last list has 1 row", row)
         : Lang.F("No row {0}: the last list has {1} rows", row, LastList.Count);
 

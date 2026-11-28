@@ -10602,6 +10602,39 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void ARowOfAListThatIsNotOfFiles_IsToldWhatTakesIt()
+    {
+        Run("peek plot.md 1-2\npeek save opening\n");
+        // (nothing of it kept: no list shown in these shells)
+        foreach (var command in new[] { "peek 1", "open 1", "info 1", "reg here #1" })
+        {
+            var (_, errors, _, _) = Run("peek saved\n" + command + "\n");
+            Assert.Contains(Lang.F("No row {0}: peek saved lists windows (peek back {0} shows one)", "1"), errors);
+        }
+
+        CommandHistory.Clear();
+        CommandHistory.Add("ls");
+        Assert.Contains(Lang.F("No row {0}: again lists commands (again {0} runs one)", "1"), Run("again\nopen 1\n").Errors);
+        // (the file changed is the last list, of one row)
+        Assert.Contains(Lang.F("No row {0}: changes lists changes (undo takes back the newest)", "2"),
+            Run("insert plot.md bottom x\nchanges\nopen 2\n").Errors);
+    }
+
+    [Fact]
+    public void ARowOfTheLastList_IsTakenAsBefore_AlsoAfterAListThatIsNotOfFiles()
+    {
+        Run("peek plot.md 1-2\npeek save opening\n");
+
+        var (_, errors, _, session) = Run("ls\npeek saved\nopen 4\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(In("work", "plot.md"), session.LastList.Single().Path);
+        // A list of files after it: told by that list again
+        Assert.Contains(Lang.F("No row {0}: the last list has {1} rows", "9", 4), Run("peek saved\nls\nopen 9\n").Errors);
+        Assert.Contains(Lang.F("No row {0}: no list has been shown", "1"), Run("open 1\n").Errors);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

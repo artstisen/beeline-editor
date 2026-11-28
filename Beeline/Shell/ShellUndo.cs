@@ -304,6 +304,7 @@ internal sealed partial class ShellSession
             return;
         }
 
+        if (_undo.Count > 0) _otherList = "changes";
         var width = Math.Max(_undo.Count, 1).ToString().Length;
         for (var i = 0; i < _undo.Count; i++)
         {

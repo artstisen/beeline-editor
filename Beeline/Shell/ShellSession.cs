@@ -60,6 +60,7 @@ internal sealed partial class ShellSession
             // (a line found is a row of find -t only: a command that works on the file makes it a file again)
             _lastList = [.. value.Select(item => item.Found is null ? item : item with { Found = null })];
             _listShown = true;
+            _otherList = null;
             // One file: one a command worked on (peek, insert, new ...): $file, and $line the line it worked on. A
             // command on the same file without a line (format, trim, undo) keeps the line; another file without one
             // (made, copied) has none
@@ -78,6 +79,7 @@ internal sealed partial class ShellSession
     {
         _lastList = rows;
         _listShown = true;
+        _otherList = null;
     }
 
     // $file: the file the last command worked on (null: none yet)
@@ -113,6 +115,11 @@ internal sealed partial class ShellSession
 
     private List<Item> _lastList = [];
     private bool _listShown; // A list has been shown (its rows can be empty)
+
+    // The command that showed a numbered list since the last list, when its rows are not files ("peek saved", "again",
+    // "changes"; null: none). The rows of the last list are still taken: it only tells what takes a row, when a number is
+    // not a row of the last list
+    private string? _otherList;
 
     /// <summary>
     /// Clears the screen of the terminal ("clear"): set by the shell of the terminal (a test, or commands read from a

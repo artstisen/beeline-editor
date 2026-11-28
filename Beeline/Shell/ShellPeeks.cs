@@ -274,6 +274,7 @@ internal sealed partial class ShellSession
             return;
         }
 
+        _otherList = "peek saved";
         var width = saved.Count.ToString(CultureInfo.InvariantCulture).Length;
         var nameWidth = rows.Max(row => Math.Max(row.Name.Length, 1));
         var placeWidth = rows.Max(row => Place(row.Window, row.Found).Length);

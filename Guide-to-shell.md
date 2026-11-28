@@ -75,6 +75,7 @@ The last list stays until another command replaces it, however long that takes (
 - So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `insert`, `change`, `shift` and `trim` (the file, at the line worked on), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip`, `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about` and `clear`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. When a number is not a row of the list you meant (after `peek 2`, the last list is that file), show the list again
+- `peek saved`, `again` and `changes` number the rows too, but not as files: `peek back 1` and `again 1` take a row, and `undo` takes back the newest changes. These lists leave the last list as it was. When a number is not a row of the last list, Beeline says which command takes it
 
 A control character of a file (an escape sequence, a carriage return in the middle of a line) is shown as `?`, so what is shown is always the text. When a command fails unexpectedly, Beeline says so (`The command failed: ...`) and goes on.
 
