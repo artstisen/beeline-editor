@@ -57,20 +57,81 @@ internal sealed partial class ShellSession
 
     // The words of a line, numbered, a row at a time ("blanks": all between blanks, "-p"). With the setting
     // markers, between "-> notes.md, line 12" and "<- 9 words" (the whole line: the markers of the top and the end)
-    private void ShowWords(string path, int number, string line, bool blanks)
+    // "found": the words searched for, in color in the window and told under the words (null: no search)
+    private void ShowWords(string path, int number, string line, bool blanks, List<(int First, int Last)>? found = null)
     {
+        var all = LineWords.Find(line, blanks);
+        var next = 0;
         if (Shell.Markers) MarkerLine(TopMarker + Lang.F("{0}, line {1}", Path.GetFileName(path), number));
         foreach (var (row, numbers) in LineWords.NumberedRows(line, WordsWidth(), blanks))
         {
             // (in the window the numbers in the color of the markers of a list, so they stand apart from the words)
             var styles = new SyntaxStyle[row.Length];
-            foreach (var (start, length) in numbers) Array.Fill(styles, SyntaxStyle.ListMarker, start, length);
+            foreach (var (start, length) in numbers)
+            {
+                Array.Fill(styles, SyntaxStyle.ListMarker, start, length);
+                var word = ++next;
+                // (the word is after its number and a blank)
+                if (found is not null && found.Any(match => word >= match.First && word <= match.Last))
+                {
+                    Array.Fill(styles, SyntaxStyle.Match, start + length + 1, all[word - 1].Length);
+                }
+            }
+
             StyledTextLine(new StyledLine("  " + row, 2, styles));
         }
 
         if (!Shell.Markers) return;
-        var count = LineWords.Find(line, blanks).Count;
-        MarkerLine(EndMarker + (count == 1 ? Lang.T("1 word") : Lang.F("{0} words", count)));
+        MarkerLine(EndMarker + WithFound(all.Count == 1 ? Lang.T("1 word") : Lang.F("{0} words", all.Count), found));
+    }
+
+    // How many words there are, with those found by a search: "13 words, found: #3 #10-#11"
+    private static string WithFound(string words, List<(int First, int Last)>? found) =>
+        found is null ? words
+        : found.Count == 0 ? Lang.F("{0}, none found", words)
+        : Lang.F("{0}, found: {1}", words, string.Join(' ', found.Select(match =>
+            match.First == match.Last ? "#" + match.First : "#" + match.First + "-#" + match.Last)));
+
+    // "words @ /storm", "words 12 /the keep*", "words /storm": what comes before the phrase, and the phrase as typed (null:
+    // none). In the place of the file, a word with "/" first is a path when it is there or has another "/" in it, as in
+    // peek ("/" alone is the phrase of the last search)
+    private (string Before, string? Phrase) WordsPhrase(string argument)
+    {
+        var words = Words(argument);
+        var file = words is ["-p", ..] ? 1 : 0;
+        var at = words.FindIndex(word => word.StartsWith('/'));
+        if (at < 0) return (argument, null);
+        if (at <= file && words[at].Length > 1 &&
+            (words[at].IndexOfAny(['/', '\\'], 1) > 0 || File.Exists(PathOf(words[at])) || System.IO.Directory.Exists(PathOf(words[at]))))
+        {
+            at = words.FindIndex(at + 1, word => word.StartsWith('/'));
+            if (at < 0) return (argument, null);
+        }
+
+        var phrase = AfterWords(argument, at).Trim();
+        return (argument.TrimEnd()[..^phrase.Length].Trim(), phrase);
+    }
+
+    // The words a phrase of "words" finds ("/storm", in quotes or not; "/" alone: the search of the last peek). Null, and
+    // told, when nothing has been searched for
+    private List<(int First, int Last)>? FoundWords(string phrase, string line, bool blanks)
+    {
+        var text = (Unquoted(phrase) ?? phrase)[1..].Trim();
+        text = (Unquoted(text) ?? text).Trim();
+        if (text.Length > 0) return LineWords.Matching(line, text, blanks);
+        if (_lastSearch is not { } last)
+        {
+            Error(Lang.T("Nothing searched yet: peek notes.md /storm"));
+            return null;
+        }
+
+        if (FileSearch.SearchPattern(last.Text, last.Expression, out var problem) is { } pattern)
+        {
+            return LineWords.Covered(line, pattern, blanks);
+        }
+
+        Error(problem);
+        return null;
     }
 
     /// <summary>
@@ -177,6 +238,9 @@ internal sealed partial class ShellSession
         var words = Words(argument);
         if (BlanksOption(words) is not { } blanks) return;
         var usage = Lang.T("Give a file and a line: words notes.md 12");
+        // ("words notes.md 12 /storm": the words with a text)
+        var phrase = words.Count > 2 && words[2].StartsWith('/') ? AfterWords(argument, blanks ? 3 : 2).Trim() : null;
+        if (phrase is not null) words = words[..2];
         if (words.Count != 2)
         {
             // ("words notes.md 12 9 replace wish": word was meant, a letter away)
@@ -188,6 +252,8 @@ internal sealed partial class ShellSession
 
         if (LineOf(words[0], words[1], usage) is not { } at) return;
         var text = at.Lines[at.Line - 1];
+        List<(int First, int Last)>? found = null;
+        if (phrase is not null && (found = FoundWords(phrase, text, blanks)) is null) return;
         LastList = [new(at.Item.Path, false, (at.Line, 1))];
         _wordsShown = (Path.GetFullPath(at.Item.Path), at.Line, blanks);
         var count = LineWords.Find(text, blanks).Count;
@@ -197,12 +263,12 @@ internal sealed partial class ShellSession
             return;
         }
 
-        ShowWords(at.Item.Path, at.Line, text, blanks);
+        ShowWords(at.Item.Path, at.Line, text, blanks, found);
         // (the markers tell the file, the line and the words)
         if (Shell.Markers) return;
-        Line(count == 1
+        Line(WithFound(count == 1
             ? Lang.F("{0}, line {1}: 1 word", at.Item.Path, at.Line)
-            : Lang.F("{0}, line {1}: {2} words", at.Item.Path, at.Line, count));
+            : Lang.F("{0}, line {1}: {2} words", at.Item.Path, at.Line, count), found));
     }
 
     // "word notes.md 12 9 replace wish", "word notes.md 12 14 before handful of", "word notes.md 12 5-6 delete",

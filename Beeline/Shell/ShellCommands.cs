@@ -116,6 +116,7 @@ internal sealed partial class ShellSession
         ("replace -i", Lang.T("Replace in any letter case")),
         ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
         ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
+        ("words [file|n] [line] /text", Lang.T("Color words with a text (keep, keep*); / alone: text of peek")),
         ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
         ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
         ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
@@ -295,13 +296,16 @@ internal sealed partial class ShellSession
         // refused; in a run the script stops)
         _inputExpected = !Terminal && _runNext is null && ReadsLines(name, argument);
         // ("word @ 9 replace wish": @ is $file at $line)
+        // ("words @ /storm": the phrase is put back after the file and the line)
+        string? phrase = null;
+        if (name == "words") (argument, phrase) = WordsPhrase(argument);
         if (WithAt(name, argument) is not { } atPutIn)
         {
             NewPage();
             return true;
         }
 
-        argument = atPutIn;
+        argument = phrase is null ? atPutIn : atPutIn + " " + phrase;
         // (what was typed, before the $names are put in: "run $tidy" is a register, "run $pwd/t.txt" a file; "reg
         // notes += $peek" of an empty $peek is not "reg notes +=" with nothing)
         _typedArgument = argument;

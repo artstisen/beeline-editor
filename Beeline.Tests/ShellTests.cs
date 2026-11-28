@@ -10922,6 +10922,80 @@ public class ShellTests : IDisposable
         Assert.Contains("  #1:1 Take  #2:6 #2:6  #3:11 text,", Run("words -p w.md 1\n").Output);
     }
 
+    [Theory]
+    [InlineData("words k.md 1 /keep", "found: #4")]
+    [InlineData("words k.md 1 /KEEP*", "found: #4")]
+    [InlineData("words k.md 1 /keep?", "none found")]
+    [InlineData("words k.md 1 /*e", "found: #1 #3 #5 #6")]
+    [InlineData("words k.md 1 /keeper's cot*", "found: #4-#5")]
+    [InlineData("words k.md 1 \"/keeper's cot*\"", "found: #4-#5")]
+    [InlineData("words k.md 1 /\"keeper's cot*\"", "found: #4-#5")]
+    [InlineData("words k.md 1 /cottage keeper's", "none found")]
+    [InlineData("words k.md 1 /storm", "none found")]
+    [InlineData("words -p k.md 1 /(*", "found: #6")]
+    [InlineData("words k.md 1 /(*", "none found")]
+    [InlineData("words k.md +1 /keep", "found: #4")]
+    [InlineData("peek k.md\nwords 1 /keep", "found: #4")]
+    [InlineData("peek k.md\nwords /keep", "found: #4")]
+    [InlineData("peek k.md\nwords -p /keep", "found: #4")]
+    [InlineData("peek k.md\nwords @ /keep", "found: #4")]
+    [InlineData("reg who keeper's cot*\nwords k.md 1 /$who", "found: #4-#5")]
+    [InlineData("peek k.md /keep\nwords /", "found: #4")]
+    [InlineData("peek k.md /keep\nwords @ /", "found: #4")]
+    [InlineData("peek k.md /the*cot\nwords @ /", "found: #3-#5")]
+    [InlineData("peek -x k.md /x*\nwords @ /", "none found")]
+    [InlineData("peek -x k.md /c.tt\nwords @ /", "found: #5")]
+    public void Words_WithAPhrase_TellTheWordsFound(string script, string told)
+    {
+        File.WriteAllText(In("work", "k.md"), "Take in the keeper's cottage (here)\n");
+
+        var (output, errors, _, _) = Run(script + "\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("6 words, " + told + "\n", output);
+        // (with the markers too)
+        Shell.Markers = true;
+        Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
+    }
+
+    [Fact]
+    public void Words_WithAPhrase_InTheWindow_ColorsTheWords_AndNotTheNumbers()
+    {
+        File.WriteAllText(In("work", "k.md"), "Take in the keeper's cottage, keeper's and more of it\n");
+
+        var (shown, _, _) = InWindow("words k.md 1 /keep*\n", (40, 30));
+
+        var rows = shown.Where(line => line.Text.StartsWith("  #", StringComparison.Ordinal)).ToList();
+        Assert.True(rows.Count > 1);
+        var found = string.Concat(rows.Select(line =>
+            string.Concat(line.Text[2..].Select((c, i) => line.Styles![i] == SyntaxStyle.Match ? c : ' ')) + " "));
+        Assert.Equal(["keeper's", "keeper's"], found.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        // (after a change by word the words are numbered again, without the color)
+        (shown, _, _) = InWindow("words k.md 1 /keep*\nword k.md 1 1 replace Bring\n", (200, 30));
+        Assert.DoesNotContain(SyntaxStyle.Match, shown.Last(line => line.Text.StartsWith("  #", StringComparison.Ordinal)).Styles!);
+    }
+
+    [Fact]
+    public void Words_WithAPhrase_WithoutASearchOrALine_AreTold()
+    {
+        Assert.Contains(Lang.T("Nothing searched yet: peek notes.md /storm"), Run("words plot.md 1 /\n").Errors);
+        Assert.Contains(Lang.T("Give a file and a line: words notes.md 12"), Run("words plot.md /storm\n").Errors);
+        // (a path stays a path: by "/" in it, or a file that is there)
+        Assert.DoesNotContain("found", Run("words /no/such.md 1\n").Output);
+        // (a phrase that takes long to match is none, and nothing goes wrong)
+        File.WriteAllText(In("work", "a.md"), new string('a', 5000) + "\n");
+        Assert.Contains("1 word, none found", Run("words a.md 1 /*a*a*a*a*a*a*b\n").Output);
+    }
+
+    [UnixFact]
+    public void Words_AFileByItsFullPath_IsTheFile_WithAPhraseToo()
+    {
+        File.WriteAllText(In("work", "k.md"), "the keeper\n");
+
+        Assert.Contains("2 words, found: #2", Run("words " + In("work", "k.md") + " 1 /keep\n").Output);
+        Assert.Contains("2 words\n", Run("words " + In("work", "k.md") + " 1\n").Output);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

@@ -170,6 +170,62 @@ internal static partial class LineWords
         return rows;
     }
 
+    // How long matching a word with wildcards may take
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// The words of a line a phrase fits (from 1, the first and the last), letter case alike, word by word: a part of the
+    /// word ("keep"), or with wildcards the whole word ("keep*", "c?t"). A phrase of several is as many words, next to
+    /// each other ("the keep*")
+    /// </summary>
+    internal static List<(int First, int Last)> Matching(string line, string phrase, bool blanks = false)
+    {
+        var words = Find(line, blanks).ConvertAll(word => line.Substring(word.Start, word.Length));
+        var parts = phrase.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Part).ToList();
+        var found = new List<(int, int)>();
+        if (parts.Count == 0) return found;
+        for (var i = 0; i + parts.Count <= words.Count; i++)
+        {
+            if (parts.Select((part, n) => part(words[i + n])).All(fits => fits)) found.Add((i + 1, i + parts.Count));
+        }
+
+        return found;
+
+        static Func<string, bool> Part(string text)
+        {
+            if (!text.Contains('*') && !text.Contains('?')) return word => word.Contains(text, StringComparison.OrdinalIgnoreCase);
+            var pattern = new Regex("^" + Regex.Escape(text).Replace("\\*", ".*").Replace("\\?", ".") + "\\z",
+                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeout);
+            return word => FileSearch.Matches(pattern, word);
+        }
+    }
+
+    /// <summary>
+    /// The words of a line that the matches of a pattern cover, or a part of them (from 1, the first and the last of
+    /// each): a search of a peek, which looks at the line as a whole. None when the pattern takes too long
+    /// </summary>
+    internal static List<(int First, int Last)> Covered(string line, Regex pattern, bool blanks = false)
+    {
+        var words = Find(line, blanks);
+        var found = new List<(int, int)>();
+        try
+        {
+            // (a match of nothing, as "x*" where there is no x, covers no word)
+            foreach (var match in pattern.Matches(line).Where(match => match.Length > 0))
+            {
+                var first = words.FindIndex(word => word.Start + word.Length > match.Index && word.Start < match.Index + match.Length);
+                var last = words.FindLastIndex(word => word.Start + word.Length > match.Index && word.Start < match.Index + match.Length);
+                if (first >= 0) found.Add((first + 1, last + 1));
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return [];
+        }
+
+        return [.. found.Distinct()];
+    }
+
     /// <summary>
     /// A word with the first letter capital, the rest as it is ("the" is "The", "NASA" stays "NASA"; with marks
     /// before it, as a word between blanks has them: "**bold**" is "**Bold**"); "title" of "word" and "lines"

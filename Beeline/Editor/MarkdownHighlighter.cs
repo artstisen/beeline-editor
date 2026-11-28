@@ -33,7 +33,8 @@ internal enum SyntaxStyle
     DiffAdded, // A line added ("+")
     PeekTop, // The marker of a peek at the first line of a file ("->")
     PeekEnd, // The marker of a peek at the last line ("<-")
-    PeekMore // The markers of a peek with more lines above or below ("-^", "-v")
+    PeekMore, // The markers of a peek with more lines above or below ("-^", "-v")
+    Match // A word that was searched for ("words @ /storm")
 }
 
 /// <summary>

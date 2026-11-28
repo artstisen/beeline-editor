@@ -307,6 +307,8 @@ internal sealed class SplitWindow
         SyntaxStyle.PeekEnd => CellColor.BrightRed,
         // (the yellow of the palette: its bright yellow is too pale to tell from white)
         SyntaxStyle.PeekMore => CellColor.Yellow,
+        // A word found, in the color of the mark of a line found
+        SyntaxStyle.Match => MarkStyle.Foreground,
         // 6: comments, quotes, web addresses and rules
         _ => CellColor.BrightBlack
     };
