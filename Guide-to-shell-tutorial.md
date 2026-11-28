@@ -109,7 +109,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - `peek +` moves the last peek 1 line further down, and `peek ++` 5 lines (`set peekstep 2` and `set peekbigstep 10` change the steps); `peek -` and `peek --` go back up. Each one moves from the last window, so `peek +`, `peek +` goes on down the file. Shorter still: `+`, `++`, `-` and `--` alone on the line, even after an `insert` in between. The keys of Vim work too: `j`, `jj`, `k` and `kk`, and `gg` and `G` for the top and the end of the file
 - `+ 20` moves the window 20 lines, and `peek bottom`, `peek top`, `peek middle` or `peek 75%` move the window to that place in the file peeked last
 - `peek all` shows the whole file peeked last, in pages, and leaves the window where it was: `.` and `+` go on from there
-- `.` (or `peek` alone) shows the last peek again, as the file is now: a window into the lines you are changing. After each change to that file it is shown again by itself (the setting `autopeek`; `set autopeek false` turns that off)
+- `.` (or `peek` alone) shows the last peek again, as the file is now: a window into the lines you are changing. With the setting `autopeek` on (`set autopeek true`), it is shown again by itself after each change to that file
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
 - `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file (`set enterstep 10` takes bigger steps)
@@ -645,7 +645,7 @@ In a Markdown file, two spaces at the end of a line of text are a line break, an
 
 The window has settings too:
 
-- `set fontsize 22` makes the text larger, and `set font 2` takes the second font built in
+- `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
 - `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before
@@ -773,9 +773,11 @@ Made: /home/anna/practice/file1.md
 <- lines 1-1 of 1
 ```
 
-**4. Insert another line below the first.** `bottom` puts it after the last line. The file was peeked last, so its window is shown again after the change, as the file is now (the setting `autopeek`):
+**4. Insert another line below the first.** `bottom` puts it after the last line. First turn on the setting `autopeek` (off from the start): the file was peeked last, so its window is then shown again after each change, as the file is now:
 
 ```
+~/practice> set autopeek true
+  autopeek = true
 ~/practice> insert file1.md bottom A second line
 /home/anna/practice/file1.md: line 2 put in
 -> file1.md (peek again)
@@ -870,7 +872,7 @@ The last four steps use a peek as a window into the file while you change it, an
 <- lines 1-3 of 3
 ```
 
-**13. Let the window follow.** The window is shown again after each change to the file peeked last, without `.` (the setting `autopeek`, on from the start; `set autopeek false` turns it off):
+**13. Let the window follow.** The window is shown again after each change to the file peeked last, without `.` (the setting `autopeek`, turned on in step 4; `set autopeek false` turns it off):
 
 ```
 ~/practice> insert file1.md bottom File 3

@@ -218,8 +218,8 @@ backup=
         Assert.Equal("true", settings["completion"]);
         // Tab offers the files changed last first unless that is turned off
         Assert.Equal("true", settings["recentfirst"]);
-        // The window of a peek is shown again after a change to its file unless that is turned off
-        Assert.Equal("true", settings["autopeek"]);
+        // The window of a peek is shown again after a change to its file only when that is turned on
+        Assert.Equal("false", settings["autopeek"]);
         // peek and words show the lines between markers unless that is turned off, and peek shows 15 lines
         Assert.Equal("true", settings["markers"]);
         // peek shows the numbers of the lines unless that is turned off
@@ -397,6 +397,17 @@ backup=
     public void FontSize_IsAWholeNumberFrom8To40_ElseTheDefault(string value, int size)
     {
         Assert.Equal(size, Shell.ParseFontSize(value));
+    }
+
+    [Theory]
+    [InlineData("1", 1, "JetBrains Mono")]
+    [InlineData(" 2 ", 2, "Cascadia Mono")]
+    [InlineData("3", 1, "JetBrains Mono")]
+    [InlineData("", 1, "JetBrains Mono")]
+    public void Font_IsOneOrTwo_ElseJetBrainsMono(string value, int font, string name)
+    {
+        Assert.Equal(font, Shell.ParseFont(value));
+        Assert.Equal(name, Shell.FontName(Shell.ParseFont(value)));
     }
 
     [Theory]

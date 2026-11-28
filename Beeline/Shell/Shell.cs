@@ -38,7 +38,7 @@ internal static class Shell
     /// After a command that changed the file of the last peek, its window is shown again (setting "autopeek",
     /// on unless turned off). Only in the settings file, or with "set"
     /// </summary>
-    internal static bool AutoPeek { get; set; } = true;
+    internal static bool AutoPeek { get; set; }
 
     /// <summary>
     /// peek and words show the lines of a file between two markers: "-&gt; notes.md" above them ("-^": more lines
@@ -164,7 +164,7 @@ internal static class Shell
         ShellSession.IsNumber(value?.Trim(), out var rows) && rows is >= 0 and <= 10000 ? rows : DefaultScrollback;
 
     /// <summary>
-    /// The font of the window, one of the two AsciiCanvas has built in (setting "font"): 1 Cascadia Mono, 2 JetBrains
+    /// The font of the window, one of the two AsciiCanvas has built in (setting "font"): 1 JetBrains Mono, 2 Cascadia
     /// Mono. Only in the settings file, or with "set"
     /// </summary>
     internal static int Font { get; set; } = DefaultFont;
@@ -174,12 +174,17 @@ internal static class Shell
     /// <summary>
     /// The font of a setting: 1 or 2, else the default
     /// </summary>
-    internal static int ParseFont(string? value) => value?.Trim() is "2" ? 2 : DefaultFont;
+    internal static int ParseFont(string? value) => value?.Trim() switch
+    {
+        "1" => 1,
+        "2" => 2,
+        _ => DefaultFont
+    };
 
     /// <summary>
     /// The name of a font of the setting, as AsciiCanvas knows it (English: the names of the fonts)
     /// </summary>
-    internal static string FontName(int font) => font == 2 ? "JetBrains Mono" : "Cascadia Mono";
+    internal static string FontName(int font) => font == 2 ? "Cascadia Mono" : "JetBrains Mono";
 
     /// <summary>
     /// The columns and rows the window opens with, at the size of the font (settings "columns", 40 to 400, and "rows",

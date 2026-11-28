@@ -503,7 +503,7 @@ To find a place, search: the window goes to the first line with the text, with t
 - A row of `find -t` (a line found in a file) is peeked at that line: `find -t storm`, then `peek 2` shows the window around the line found, marked, as `open 2` opens it there. When the file was changed since, the line with the text nearest to it is marked
 
 - `.` and `peek` alone show the window of the last peek again: the same file, the same first line and as many lines, read again. It is the window you peeked, whatever the commands after it worked on (`$file` can be another file by then). A line put in above the window moves the lines in it down, as you see. Before the first peek, Beeline says there is nothing to show
-- With the setting `autopeek` (on from the start; `set autopeek false` turns it off), the window is shown again automatically after each command that changed the file: `insert`, `change`, `lines`, `shift`, `trim` or `undo`. The first marker says so: `-> chapter-3.md (peek again)` (without the markers, `(peek again: chapter-3.md)` is written above the lines). A command that changed another file, or nothing, shows nothing more
+- With the setting `autopeek` (off from the start; `set autopeek true` turns it on), the window is shown again automatically after each command that changed the file: `insert`, `change`, `lines`, `shift`, `trim` or `undo`. The first marker says so: `-> chapter-3.md (peek again)` (without the markers, `(peek again: chapter-3.md)` is written above the lines). A command that changed another file, or nothing, shows nothing more
 - After a peek, `open 1` opens the file at the first line shown, and `$file` is the file. The lines shown are `$peek`: `insert plan.md bottom $peek` puts them in another file (see [Registers](#registers))
 - Control characters of a file are shown as `?`, and a file that is not text (an image, a program) is not shown
 
@@ -1359,7 +1359,7 @@ A peek is a window into the part of a file you are working on: find the place, c
 -v match 1 of 1, lines 8-12 of 14
 ```
 
-**Change the lines, and see them change.** `change`, `insert`, `shift` and `lines` change the file, and after each change the window is shown again, as the file is now (the setting `autopeek`, on from the start):
+**Change the lines, and see them change.** `change`, `insert`, `shift` and `lines` change the file. With the setting `autopeek` on (`set autopeek true`), the window is shown again after each change, as the file is now:
 
 ```
 ~/novel> change chapter-3.md +10 The storm came in from the west.
@@ -1450,7 +1450,7 @@ Undone: change chapter-3.md +12 Anna closed the shutters, one by one.
 ```
 
 - The window keeps the place and the size: a line put in above the window moves the lines in the window down, as you see. `+`, `-`, `top`, `bottom` and a new search move it (see [Peeking into a file](#peeking-into-a-file))
-- `set autopeek false` turns it off, also for the next time Beeline starts (it is kept in the settings file, see [Settings file](Guide-to-settings-file.md)): then a change shows only its message, and `.` shows the window when you want it
+- `autopeek` is off from the start: a change shows only its message, and `.` shows the window when you want it. `set autopeek true` turns it on, also for the next time Beeline starts (it is kept in the settings file, see [Settings file](Guide-to-settings-file.md)), and `set autopeek false` turns it off again
 - `undo` keeps the last 50 changes while Beeline runs (the setting `undosteps`, 10 to 200), and never writes over a change made since by another program (see [Undo](#undo))
 
 ## Tags

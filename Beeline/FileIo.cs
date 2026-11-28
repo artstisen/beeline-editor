@@ -561,7 +561,7 @@ internal static class FileIo
         Shell.Paging = true;
         Shell.Completion = true;
         Shell.RecentFirst = true;
-        Shell.AutoPeek = true;
+        Shell.AutoPeek = false;
         Shell.InfoLine = Shell.DefaultInfoLine;
         Shell.ShortPrompt = Shell.DefaultShortPrompt;
         Shell.PathLine = Shell.DefaultPathLine;
@@ -736,7 +736,7 @@ internal static class FileIo
         Shell.Paging = OnUnlessOff("paging");
         Shell.Completion = OnUnlessOff("completion");
         Shell.RecentFirst = OnUnlessOff("recentfirst");
-        Shell.AutoPeek = OnUnlessOff("autopeek");
+        Shell.AutoPeek = OffUnlessOn("autopeek");
         // (the parts of the info line; a value that is not parts: the default ones)
         Shell.InfoLine = Shell.ParseInfoLine(Get("infoline")) ?? Shell.DefaultInfoLine;
         Shell.ShortPrompt = OnUnlessOff("shortprompt");
