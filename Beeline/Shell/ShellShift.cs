@@ -307,9 +307,10 @@ internal sealed partial class ShellSession
         var editing = name is "input" or "a" && HasEditOption(argument);
         var afterOption = editing ? AfterWords(argument, 1) : argument;
         // ("input +12", "a +12", "i +12", "input -e +12": $file, the lines as line 12, as "input $file +12" puts them;
-        // "input top", "input bottom", "input -e top" and "input -e bottom" too, unless a file of that name is there)
+        // "input top", "input bottom", "input -e top" and "input -e bottom" too, unless a file of that name is there;
+        // also with a text after the place, the first line: "a +12 some text")
         // ("blank +12", "blank +12 3": the same, with a count)
-        if ((input && Words(afterOption) is [var only] && (IsPlusLine(only, out _) ||
+        if ((input && Words(afterOption) is [var only, ..] && (IsPlusLine(only, out _) ||
                 (IsEndWord(only) && !File.Exists(PathOf(only))))) ||
             (name == "blank" && Words(argument) is [var lineWord, ..] and ([_] or [_, _]) && IsPlusLine(lineWord, out _)))
         {
@@ -352,8 +353,9 @@ internal sealed partial class ShellSession
             argument = WithFileWord(argument, blanksFirst, "@");
         }
 
-        var before = name == "i" ? Words(argument) is [] or ["@"] : name == "input" && Words(argument) is ["before"] or ["@", "before"];
-        if (before || (input && argument.Trim().Length == 0)) argument = "@";
+        // ("i @ some text": before $line too, with the text as the first line)
+        var before = name == "i" ? Words(argument) is [] or ["@", ..] : name == "input" && Words(argument) is ["before"] or ["@", "before"];
+        if ((before && Words(argument) is not ["@", _, ..]) || (input && argument.Trim().Length == 0)) argument = "@";
         // ("blank" alone, and "blank 3": after $line, as "blank @" and "blank @ 3")
         if (name == "blank" && Words(argument) is var given && (given is [] || (given is [var many] && IsNumber(many, out _))))
         {

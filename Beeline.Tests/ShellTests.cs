@@ -9243,7 +9243,7 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.Equal("First line\n", File.ReadAllText(In("work", "fresh.md")).Replace("\r\n", "\n"));
         Assert.Equal("input in.md top", Tab(Completion(), "input in.md t"));
-        Assert.Contains("input [+line|top|bottom]", Run("help input\n").Output);
+        Assert.Contains("input [+line|top|bottom [text]]", Run("help input\n").Output);
     }
 
     [Fact]
@@ -9265,6 +9265,56 @@ public class ShellTests : IDisposable
         {
             CommandHistory.Clear();
         }
+    }
+
+    [Fact]
+    public void Input_WithATextAfterThePlace_PutsItInAsTheFirstLine_ThenTheLinesAfterIt()
+    {
+        File.WriteAllText(In("work", "in.md"), "one\ntwo\nthree\n");
+
+        // (a, after a place in $file: the text, then the lines after it up to the "."; i @: before $line, the last line
+        // put in; the blanks in the text kept)
+        var (_, errors, _, _) = Run("peek in.md 1\na +2 Some  text\nmore\n.\ni @ Before\n.\ninput in.md bottom Last\n.\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\nSome  text\nBefore\nmore\ntwo\nthree\nLast\n", Text("in.md"));
+    }
+
+    [Fact]
+    public void Input_WithATextAfterThePlace_InARun_TakesTheTextFirst_AndTheLinesAfterIt()
+    {
+        File.WriteAllText(In("work", "in.md"), "one\n");
+        File.WriteAllText(In("work", "script.txt"), "input in.md bottom Two\nThree\n.\necho done\n");
+
+        var (output, errors, _, _) = Run("run script.txt\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\nTwo\nThree\n", Text("in.md"));
+        Assert.Contains("\ndone\n", output);
+    }
+
+    [Fact]
+    public void Input_WithATextAfterThePlace_AtTheLineEditor_PutsItAtThePrompt_ToEditFirst()
+    {
+        // Enter keeps the text as it is, and what is typed goes after it (the first Enter runs the command)
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        Assert.Equal("one\nDraft\ntwo\n", Text(AtLineEditor("input n.md +2 Draft<CR><CR>.<CR>exit<CR>")));
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Assert.Equal("one\nDraft two\nthree\n", Text(AtLineEditor("a n.md bottom Draft<CR> two<CR>three<CR>.<CR>exit<CR>")));
+        // Ctrl+C clears it: the prompt is empty, and the line typed there is put in
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Assert.Equal("one\nNew\n", Text(AtLineEditor("input n.md bottom Draft<CR><C-c>New<CR>.<CR>exit<CR>")));
+    }
+
+    [Fact]
+    public void Input_WithEditOption_TakesNoText()
+    {
+        File.WriteAllText(In("work", "in.md"), "one\n");
+
+        var (_, errors, _, _) = Run("input -e in.md +1 text\n", terminal: true);
+
+        Assert.Contains(Lang.T("input -e takes a line: input -e, input -e +12, input -e notes.md, input -e notes.md +12"), errors);
+        Assert.Equal("one\n", Text("in.md"));
     }
 
     [Fact]
@@ -9791,7 +9841,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("A place alone is in $file, the file of the last command: none yet (input notes.md bottom)"), errors);
         (_, errors, _, _) = Run("peek n.md 1\ninput ++2\n.\ninput +0\n.\n");
         Assert.Equal(2, errors.Split(Lang.T("Give a file and where, or nothing: input, input notes.md, input notes.md +12")).Length - 1);
-        Assert.Contains("input [+line|top|bottom]", Run("help input\n").Output);
+        Assert.Contains("input [+line|top|bottom [text]]", Run("help input\n").Output);
     }
 
     // ---- 1.6.2: the fixes of the second review of the shell
@@ -9897,7 +9947,7 @@ public class ShellTests : IDisposable
     {
         var output = Run("help i\n").Output;
         Assert.Contains("input before", output);
-        Assert.Contains("input file|n [top|bottom|+line]", output);
+        Assert.Contains("input file|n [top|bottom|+line [text]]", output);
     }
 
     [Fact]

@@ -229,6 +229,16 @@ internal sealed partial class ShellSession
             words.Add(name == "i" ? "top" : "bottom");
         }
 
+        // "a +45 some text", "input notes.md +12 some text": a text after the place is the first line, put at the prompt
+        // to edit before Enter puts it in (in a script, a file or a pipe it is put in as it is). Not with -e, which
+        // brings the line that is there, and not for c and get, which come here without one
+        string? firstText = null;
+        if (!edit && replacing is null && getting is null && words.Count > 2 && InsertPlace(words[1]) is not null)
+        {
+            firstText = AfterWords(argument, 2);
+            words = [words[0], words[1]];
+        }
+
         var place = words.Count == 2 ? InsertPlace(words[1]) : null;
         if (place is null)
         {
@@ -330,7 +340,19 @@ internal sealed partial class ShellSession
         {
             ended = edit && !DotCommand('e');
         }
-        while (!ended && ReadText(PromptAt(next), normalAt) is { } typed)
+        // The next line: the text given after the place first, at the prompt to edit (Ctrl+C clears it, and the prompt
+        // is empty; without line editing it is shown above the prompt, and Enter alone keeps it), then the lines typed
+        string? ReadInputLine()
+        {
+            if (firstText is not { } given) return ReadText(PromptAt(next), normalAt);
+            firstText = null;
+            if (!dots) return given;
+            var read = ReadAtPrompt(PromptAt(next), true, given, out var dropped, normalAt);
+            if (dropped) return ReadText(PromptAt(next), normalAt);
+            return !LineEditing && read is "" ? given : read;
+        }
+
+        while (!ended && ReadInputLine() is { } typed)
         {
             normalAt = null;
             // k and j in Normal mode (the keys of Vim): the line typed is put in, as Enter puts it, and input goes up
