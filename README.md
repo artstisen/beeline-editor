@@ -10,7 +10,7 @@ Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [gi
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.4.0
+Line Editor v0.4.1
 help lists the commands, exit leaves
 ~/Writing>
 ```
@@ -40,6 +40,11 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
 - The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`)
+
+**For writing and code**
+- Beeline edits any text file: prose and notes in Markdown or Typst, web pages, source code, scripts and configuration files
+- `peek` shows the lines in colors by the kind of file (syntax highlighting): Markdown, Typst, HTML, CSS, JavaScript, C#, C and C++, Rust, PHP, Python, PowerShell, Bash and other shell scripts, batch files, JSON, XML (also SVG, XAML and project files), INI and other configuration files, and diffs. A script without an extension is known by the first line (`#!/usr/bin/env python3`)
+- The same commands work on a chapter and on a source file: `find -t` searches the text of a whole project, `replace` and `lines` change many lines at once (`-x` for regular expressions), and `words` and `word` change single words by number
 
 **A file manager**
 - `ls`, `cd`, `find` (by name or by text), `new`, `mkdir`, `rename`, `copy`, `move`, `delete` (to the trash) and `info`
@@ -78,7 +83,7 @@ The screenshots are from a made-up writing project.
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
 
 ## Getting started
-1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.0-win-x64-setup.exe`.
+1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.1-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there: Beeline takes nothing from the command line.
 3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
 
@@ -92,7 +97,7 @@ See the [guide to installation](Guide-to-installation.md) for the builds and the
 
 The guides are also put together as a **user manual**, in two forms:
 - **Markdown** (`Beeline-User-Manual.md`), in every release archive next to the program
-- **PDF** (`Beeline-User-Manual-0.4.0.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
+- **PDF** (`Beeline-User-Manual-0.4.1.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
 
 ## Specifications
 | | |
@@ -102,7 +107,8 @@ The guides are also put together as a **user manual**, in two forms:
 | Application type | A window of lines of text (an embedded console, no full screen) |
 | Core code base | Agnostic: no OS-specific logic, .NET handles the differences between the platforms |
 | Text encoding | UTF-8 |
-| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.0.zip`) |
+| Syntax highlighting | Markdown, Typst, HTML, CSS, JavaScript, C#, C/C++, Rust, PHP, Python, PowerShell, shell scripts, batch files, JSON, XML, INI and diffs |
+| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.1.zip`) |
 | Date/time format | ISO 8601 |
 | Software license | [MIT](LICENSE) |
 

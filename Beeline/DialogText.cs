@@ -6,7 +6,7 @@ internal static class DialogText
     internal const string ApplicationName = "Beeline";
     internal const string ApplicationCopyright = "Copyright (c) 2022-2026 Lars Brandt Stisen";
     internal const string ApplicationBy = "by Lars Brandt Stisen (c) 2022-2026";
-    internal const string ApplicationVersion = "v0.4.0"; // For display: the same as Version in Beeline.csproj
+    internal const string ApplicationVersion = "v0.4.1"; // For display: the same as Version in Beeline.csproj
 
 
     internal static string CaptionsSettings => Lang.T("Settings");
