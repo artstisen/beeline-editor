@@ -10800,6 +10800,11 @@ public class ShellTests : IDisposable
         Assert.Equal("│>51  five", RowOf(canvas, 2).TrimEnd());
         Assert.Equal("│ text", RowOf(canvas, 3).TrimEnd());
         Assert.Equal("> text", RowOf(canvas, 4).TrimEnd());
+        // (the mark of a line found magenta, beside the bar and without it, and the number after it plain)
+        var magenta = SplitWindow.MarkStyle.Foreground;
+        Assert.Equal((magenta, magenta), (canvas.GetCell(1, 2).Style.Foreground, canvas.GetCell(0, 4).Style.Foreground));
+        Assert.NotEqual(magenta, canvas.GetCell(2, 2).Style.Foreground);
+        Assert.NotEqual(magenta, canvas.GetCell(2, 4).Style.Foreground);
     }
 
     [Fact]

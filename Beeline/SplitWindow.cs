@@ -259,13 +259,19 @@ internal sealed class SplitWindow
         var marked = margin.StartsWith('>');
         if (bar is not { } row || margin.Length < 2 || (marked && margin.Length < 3))
         {
-            Output.Write(margin);
+            if (marked) Output.Write(">", MarkStyle);
+            Output.Write(marked ? margin[1..] : margin);
             return;
         }
 
         Output.Write(row.ToString(), row == PeekBar.Thumb ? BarThumbStyle : LineStyle);
-        Output.Write(marked ? ">" + margin[2..] : margin[1..]);
+        if (marked) Output.Write(">", MarkStyle);
+        Output.Write(marked ? margin[2..] : margin[1..]);
     }
+
+    // The mark of a line found, in a color no other part of a peek has in the margin, so it is easy to see
+    // (a full magenta of the 256 colors: that of the 16 colors is too dark to stand out)
+    internal static readonly CellStyle MarkStyle = new(CellColor.FromIndex(201));
 
     // The thumb of the bar of a peek, in the yellow of the markers that tell there is more of the file
     private static readonly CellStyle BarThumbStyle = new(CellColor.Yellow);
