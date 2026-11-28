@@ -10302,6 +10302,25 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Status_InTheWindow_ColorsTheHeadings_TheNames_AndNone()
+    {
+        List<StyledLine> styled = [];
+        var session = new ShellSession(new StringReader("reg note Buy ink\nstatus\n"), new StringWriter(), new StringWriter(),
+            In("work"), false, false)
+        { ShowStyledLine = styled.Add };
+
+        Shell.Run(session);
+
+        // (the headings in the color of the headings of help, the name of a row yellow and its value plain, "(none)" gray)
+        Assert.Contains(styled, line => line.Text == Lang.T("Registers:") && line.Styles![0] == SyntaxStyle.Heading4);
+        var row = Assert.Single(styled, line => line.Text.StartsWith("  $note", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Name, row.Styles![0]);
+        Assert.Equal(SyntaxStyle.Name, row.Styles[4]);
+        Assert.Equal(SyntaxStyle.None, row.Styles[^1]);
+        Assert.Contains(styled, line => line.Text == "  " + Lang.T("(none)") && line.Styles![0] == SyntaxStyle.Comment);
+    }
+
+    [Fact]
     public void Status_WithAWordAfterIt_IsRefused()
     {
         var (_, errors, _, _) = Run("status tags\n");

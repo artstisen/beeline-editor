@@ -1406,32 +1406,33 @@ internal sealed partial class ShellSession
         ? Lang.T("$clip is the text clip copied last: it cannot be set or taken away")
         : Lang.F("${0} is set by Beeline: it is not a register to set or take away", name.ToLowerInvariant());
 
-    // $clip in the list of the registers: the first line of the text clip copied last, and how many lines it has
-    private void ClipRow(int width)
+    // $clip in the list of the registers: the first line of the text clip copied last, and how many lines it has (the
+    // row written as a line, or given to "write": status writes it with the name in color)
+    private void ClipRow(int width, Action<string>? write = null)
     {
         if (ShellRegisters.Clip is not { } clip) return;
         var (shown, lines) = FirstLine(clip);
-        TextLine("  $" + ShellRegisters.ClipName.PadRight(width) + (lines == 1
+        (write ?? TextLine)("  $" + ShellRegisters.ClipName.PadRight(width) + (lines == 1
             ? Lang.F("{0}  (the last clip)", shown)
             : Lang.F("{0}  ({1} lines, the last clip)", shown, lines)));
     }
 
     // $peek in the list of the registers: its first line and how many lines it has, as $clip
-    private void PeekRow(int width)
+    private void PeekRow(int width, Action<string>? write = null)
     {
         if (ShellRegisters.Peek is not { } peek) return;
         var (shown, lines) = FirstLine(peek);
-        TextLine("  $" + ShellRegisters.PeekName.PadRight(width) + (lines == 1
+        (write ?? TextLine)("  $" + ShellRegisters.PeekName.PadRight(width) + (lines == 1
             ? Lang.F("{0}  (the last peek)", shown)
             : Lang.F("{0}  ({1} lines, the last peek)", shown, lines)));
     }
 
     // $out in the list of the registers: its first line and how many lines it has, as $peek
-    private void OutRow(int width)
+    private void OutRow(int width, Action<string>? write = null)
     {
         if (ShellRegisters.Out is not { } written) return;
         var (shown, lines) = FirstLine(written);
-        TextLine("  $" + ShellRegisters.OutName.PadRight(width) + (lines == 1
+        (write ?? TextLine)("  $" + ShellRegisters.OutName.PadRight(width) + (lines == 1
             ? Lang.F("{0}  (the last output)", shown)
             : Lang.F("{0}  ({1} lines, the last output)", shown, lines)));
     }

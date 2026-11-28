@@ -1724,6 +1724,7 @@ Hotlist:
 - Your own registers and the values Beeline sets (`$file`, `$line`, `$peek`, `$out`, `$clip`, `$date` ...) are in separate sections, so you can tell them apart
 - A value with several lines shows the first line and how many there are: `reg plan` shows it all. `tags -f`, `peek saved` and `hotlist` show each list in full, numbered
 - A section with nothing in it says `(none)`
+- In the window the headings are in the color of the headings of `help`, and the names of the rows in yellow, so the sections and the values are easy to tell apart
 - `status` only shows: the rows are not numbered, and `open 3` still takes a row of the list shown before it
 
 ## Calculating
