@@ -10904,6 +10904,25 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Words_InTheWindow_ColorsTheNumbers_AndNotAWordThatLooksLikeOne()
+    {
+        File.WriteAllText(In("work", "w.md"), "Take #2:6 text, and some more of it to fill the rows\n");
+
+        var (shown, _, output) = InWindow("words -p w.md 1\n", (40, 30));
+
+        // (what is colored of each row, the rest made blank)
+        var colored = shown.Where(line => line.Text.StartsWith("  #", StringComparison.Ordinal))
+            .Select(line => string.Concat(line.Text[2..].Select((c, i) => line.Styles![i] == SyntaxStyle.ListMarker ? c : ' '))).ToList();
+        Assert.True(colored.Count > 1);
+        Assert.Equal("#1:1       #2:6       #3:11", colored[0].TrimEnd());
+        Assert.All(string.Join(' ', colored).Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            part => Assert.Matches(@"^#\d+:\d+$", part));
+        // (the text is as before, in the window and without it)
+        Assert.Contains("  #1:1 Take  #2:6 #2:6  #3:11 text,", output);
+        Assert.Contains("  #1:1 Take  #2:6 #2:6  #3:11 text,", Run("words -p w.md 1\n").Output);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

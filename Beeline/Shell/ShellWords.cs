@@ -60,7 +60,14 @@ internal sealed partial class ShellSession
     private void ShowWords(string path, int number, string line, bool blanks)
     {
         if (Shell.Markers) MarkerLine(TopMarker + Lang.F("{0}, line {1}", Path.GetFileName(path), number));
-        foreach (var row in LineWords.Numbered(line, WordsWidth(), blanks)) Line("  " + row);
+        foreach (var (row, numbers) in LineWords.NumberedRows(line, WordsWidth(), blanks))
+        {
+            // (in the window the numbers in the color of the markers of a list, so they stand apart from the words)
+            var styles = new SyntaxStyle[row.Length];
+            foreach (var (start, length) in numbers) Array.Fill(styles, SyntaxStyle.ListMarker, start, length);
+            StyledTextLine(new StyledLine("  " + row, 2, styles));
+        }
+
         if (!Shell.Markers) return;
         var count = LineWords.Find(line, blanks).Count;
         MarkerLine(EndMarker + (count == 1 ? Lang.T("1 word") : Lang.F("{0} words", count)));

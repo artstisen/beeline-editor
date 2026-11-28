@@ -134,27 +134,39 @@ internal static partial class LineWords
     /// The words of a line numbered for the screen, with the column each starts at, "#1:1 This  #2:6 is  #3:9 a ...",
     /// in rows no wider than the width (a word longer than that has a row to itself)
     /// </summary>
-    internal static List<string> Numbered(string line, int width, bool blanks = false)
+    internal static List<string> Numbered(string line, int width, bool blanks = false) =>
+        [.. NumberedRows(line, width, blanks).Select(row => row.Text)];
+
+    /// <summary>
+    /// The rows of Numbered, each with where the numbers in it are ("#2:6": the start and the length), so they can be
+    /// told from a word that looks like one
+    /// </summary>
+    internal static List<(string Text, List<(int Start, int Length)> Numbers)> NumberedRows(string line, int width,
+        bool blanks = false)
     {
-        var rows = new List<string>();
+        var rows = new List<(string, List<(int, int)>)>();
         var row = string.Empty;
+        List<(int, int)> numbers = [];
         var words = Find(line, blanks);
         for (var n = 0; n < words.Count; n++)
         {
             // ("#" before the number: told apart from a word that is a number, "#3:9 5"; word takes "#3" and "#3:9"
             // too. The column after ":", for "lines ... at 9")
-            var part = "#" + (n + 1) + ":" + ColumnOf(line, words[n].Start) + " " +
-                       line.Substring(words[n].Start, words[n].Length);
+            var number = "#" + (n + 1) + ":" + ColumnOf(line, words[n].Start);
+            var part = number + " " + line.Substring(words[n].Start, words[n].Length);
             if (row.Length > 0 && TextMetrics.WidthOf(row) + 2 + TextMetrics.WidthOf(part) > width)
             {
-                rows.Add(row);
+                rows.Add((row, numbers));
                 row = string.Empty;
+                numbers = [];
             }
 
-            row += (row.Length > 0 ? "  " : string.Empty) + part;
+            if (row.Length > 0) row += "  ";
+            numbers.Add((row.Length, number.Length));
+            row += part;
         }
 
-        if (row.Length > 0) rows.Add(row);
+        if (row.Length > 0) rows.Add((row, numbers));
         return rows;
     }
 

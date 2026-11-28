@@ -2,6 +2,7 @@
 
 ## v0.4.1 (not released)
 
+- **Colors for `words`**: the numbers and columns of the words (`#2:6`) are cyan, so they stand apart from the words
 - **All the matches of a search**: after `peek notes.md /storm`, the other lines with the text have a gray `>`, also when you move the window, so you see what `/` goes to. `/` and `?` go on from `$line`, the line found or the line you have worked on since, so they are right also after lines are put in above. See [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)
 - **A bar beside a peek**: at the left of a peek that shows a part of a file, a bar tells where in the file you are, as a scroll bar does. Only the window draws it, so `$peek` and scripts are the same. `set peekbar false` turns it off. The mark `>` of a line found is magenta, so it is easy to see. See [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)
 - **The last list, always in sight**: at the right of the line across the window, `list: recent (20)`, `list: ls novel (9)` or `list: plot.md` tells what a row number (`open 3`) is taken from. `set listline false` turns it off. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists)
