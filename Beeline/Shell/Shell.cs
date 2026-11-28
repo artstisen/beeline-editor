@@ -250,6 +250,39 @@ internal static class Shell
         Tools.TrimToLower(value ?? string.Empty) == PlainEditMode ? PlainEditMode : VimEditMode;
 
     /// <summary>
+    /// The frame of the window (setting "frame"): "system" (the default), the title bar and border of the operating
+    /// system; or "canvas", a frame drawn in the cells of the window, in the style of "framestyle", with the title and
+    /// the buttons to minimize, maximize and close. Only in the settings file, or with "set"; shown at once
+    /// </summary>
+    internal static string Frame { get; set; } = DefaultFrame;
+
+    internal const string SystemFrame = "system";
+    internal const string DrawnFrame = "canvas";
+    internal const string DefaultFrame = SystemFrame;
+
+    /// <summary>
+    /// The frame of a setting: "canvas", or else "system"
+    /// </summary>
+    internal static string ParseFrame(string? value) =>
+        Tools.TrimToLower(value ?? string.Empty) == DrawnFrame ? DrawnFrame : SystemFrame;
+
+    /// <summary>
+    /// How the frame drawn in the cells looks (setting "framestyle", with "frame" canvas): "box" (the default), a box
+    /// around the window with the title in the top line; "bar", a plain title row; "line", a title row drawn as a line
+    /// across. Only in the settings file, or with "set"; shown at once
+    /// </summary>
+    internal static string FrameStyle { get; set; } = DefaultFrameStyle;
+
+    internal static readonly string[] FrameStyles = ["box", "bar", "line"];
+    internal const string DefaultFrameStyle = "box";
+
+    /// <summary>
+    /// The frame style of a setting: "box", "bar" or "line", or else the default
+    /// </summary>
+    internal static string ParseFrameStyle(string? value) =>
+        Tools.TrimToLower(value ?? string.Empty) is var style && FrameStyles.Contains(style) ? style : DefaultFrameStyle;
+
+    /// <summary>
     /// An empty buffer made when Beeline starts at a terminal and there is none (setting "startbuffer", on unless
     /// turned off), ready as a scratchpad: $buffer, e, insert $buffer ... $file and @ stay as they were. A buffer there
     /// (also one with changes not written) is left as it is. Only in the settings file, or with "set"
@@ -497,6 +530,7 @@ internal static class Shell
             ReadKey = ReadKey,
             PromptOutput = window.Input.Out,
             ShowPromptLines = window.ShowLines,
+            ShowDirectory = window.ShowDirectory,
             ShowTyped = window.ShowTyped,
             ShowStyledLine = window.ShowStyledLine,
             ShowLineMode = window.ShowLineMode,

@@ -648,6 +648,7 @@ The window has settings too:
 - `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
 - `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
+- `set frame canvas` draws the frame of the window in its cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before
 
 You can also change settings in the settings file itself. `data` goes to the data directory of Beeline, where the file is (`~/beeline/data` when Beeline is in `~/beeline`). When you edit it in another program, `reload` uses what you saved, without starting Beeline again:

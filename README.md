@@ -59,6 +59,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 
 **Window**
 - The size of the window, the font (two built in), the font size, the colors of the cursor and the texture are settings; `Alt+Enter` or `F11` gives full screen
+- A frame drawn in the cells of the window, in place of that of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
 - 1000 lines to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install

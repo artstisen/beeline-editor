@@ -203,7 +203,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(49, settings.Count);
+        Assert.Equal(51, settings.Count);
         Assert.Equal("en", settings["language"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);
@@ -257,6 +257,9 @@ backup=
         Assert.Equal("true", settings["peekwrap"]);
         // The line typed has the keys of Vim unless editmode is plain
         Assert.Equal("vim", settings["editmode"]);
+        // The frame of the operating system, and a box when the frame is drawn in the cells
+        Assert.Equal("system", settings["frame"]);
+        Assert.Equal("box", settings["framestyle"]);
         // The font of the window at 18 points unless set otherwise
         Assert.Equal("18", settings["fontsize"]);
         // The first of the fonts built in, Cascadia Mono, unless set otherwise
@@ -397,6 +400,27 @@ backup=
     public void FontSize_IsAWholeNumberFrom8To40_ElseTheDefault(string value, int size)
     {
         Assert.Equal(size, Shell.ParseFontSize(value));
+    }
+
+    [Theory]
+    [InlineData("canvas", "BOX", "canvas", "box")]
+    [InlineData(" Canvas ", "line", "canvas", "line")]
+    [InlineData("system", "bar", "system", "bar")]
+    [InlineData("other", "round", "system", "box")]
+    [InlineData("", "", "system", "box")]
+    public void Frame_IsSystemOrCanvas_AndTheStyleBoxBarOrLine(string frame, string style, string parsedFrame, string parsedStyle)
+    {
+        Assert.Equal(parsedFrame, Shell.ParseFrame(frame));
+        Assert.Equal(parsedStyle, Shell.ParseFrameStyle(style));
+    }
+
+    [Fact]
+    public void FrameOf_GivesTheFrameDrawnInTheCells_OnlyForCanvas()
+    {
+        Assert.Null(SplitWindow.FrameOf("system", "box"));
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Box, SplitWindow.FrameOf("canvas", "box")?.Style);
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Bar, SplitWindow.FrameOf("canvas", "bar")?.Style);
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Line, SplitWindow.FrameOf("canvas", "line")?.Style);
     }
 
     [Theory]

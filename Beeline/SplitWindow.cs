@@ -124,6 +124,8 @@ internal sealed class SplitWindow
     internal void ApplySettings()
     {
         _canvas.Texture = WindowTexture.Current();
+        // (the frame: that of the operating system, or one drawn in cells around the grid; the window keeps its size)
+        _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle);
         _canvas.FontSize = Shell.FontSize;
         _canvas.FontName = Shell.FontName(Shell.Font);
         // (the lines written after it start after the gutter; those written before stay where they are)
@@ -136,6 +138,33 @@ internal sealed class SplitWindow
         if (_grid is { } applied && applied != grid) _canvas.RequestGridSize(grid.Columns, grid.Rows);
         _grid = grid;
     }
+
+    /// <summary>
+    /// The frame of the settings "frame" and "framestyle": null for the frame of the operating system, or a frame drawn in
+    /// the cells around the grid (AsciiCanvas draws it), its lines gray and the title green, as the lower part and the line
+    /// typed are
+    /// </summary>
+    internal static CellFrame? FrameOf(string frame, string style) => frame == Shell.DrawnFrame
+        ? new CellFrame
+        {
+            Style = style switch
+            {
+                "bar" => CellFrameStyle.Bar,
+                "line" => CellFrameStyle.Line,
+                _ => CellFrameStyle.Box
+            },
+            LineStyle = LineStyle,
+            TitleStyle = InputStyle
+        }
+        : null;
+
+    /// <summary>
+    /// The directory of the prompt, in the title of the window: "Beeline – C:/../Harbour Lights" (in the frame drawn in the
+    /// cells too)
+    /// </summary>
+    internal void ShowDirectory(string directory) =>
+        // English: the name of the program is the same in all languages
+        _canvas.Title = DialogText.ApplicationName + " – " + directory;
 
     /// <summary>
     /// The mode of the line typed (setting "editmode" vim): a bar for a cursor in Insert mode and a block in Normal and

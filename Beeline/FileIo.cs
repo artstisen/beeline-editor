@@ -529,6 +529,10 @@ internal static class FileIo
         settings += "peekwrap=" + (Shell.PeekWrap ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // How the line typed is edited: vim (Normal, Insert and Visual mode) or plain (the keys of a terminal)
         settings += "editmode=" + Shell.EditMode + '\n';
+        // The frame of the window: system (that of the operating system) or canvas (drawn in the cells), and how the one
+        // drawn looks: box, bar or line
+        settings += "frame=" + Shell.Frame + '\n';
+        settings += "framestyle=" + Shell.FrameStyle + '\n';
         // The color of the cursor in Normal mode (a block) and in Insert mode (a bar): blue, green, cyan, yellow,
         // magenta, red, white or gray
         settings += "cursornormal=" + CursorColors.Normal + '\n';
@@ -585,6 +589,8 @@ internal static class FileIo
         Shell.SyntaxColors = Shell.DefaultSyntaxColors;
         Shell.PeekWrap = Shell.DefaultPeekWrap;
         Shell.EditMode = Shell.DefaultEditMode;
+        Shell.Frame = Shell.DefaultFrame;
+        Shell.FrameStyle = Shell.DefaultFrameStyle;
         Shell.FontSize = Shell.DefaultFontSize;
         Shell.Font = Shell.DefaultFont;
         Shell.Columns = Shell.DefaultColumns;
@@ -761,6 +767,8 @@ internal static class FileIo
         Shell.SyntaxColors = OnUnlessOff("syntaxcolors");
         Shell.PeekWrap = OnUnlessOff("peekwrap");
         Shell.EditMode = Shell.ParseEditMode(Get("editmode"));
+        Shell.Frame = Shell.ParseFrame(Get("frame"));
+        Shell.FrameStyle = Shell.ParseFrameStyle(Get("framestyle"));
         Shell.FontSize = Shell.ParseFontSize(Get("fontsize"));
         Shell.Font = Shell.ParseFont(Get("font"));
         Shell.Columns = Shell.ParseColumns(Get("columns"));
@@ -819,6 +827,16 @@ internal static class FileIo
     /// window opens, so it opens at that size: only these settings are read, and nothing is written. The defaults when
     /// the file is not there or cannot be read
     /// </summary>
+    /// <summary>
+    /// The frame of the window in the settings file ("frame" and "framestyle"), read before the window opens, so it
+    /// opens with it
+    /// </summary>
+    internal static (string Frame, string Style) WindowFrame()
+    {
+        var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
+        return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")));
+    }
+
     internal static (int Columns, int Rows, int FontSize, int Font) WindowSize()
     {
         var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);

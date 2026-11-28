@@ -138,6 +138,11 @@ internal sealed partial class ShellSession
     internal Action<IReadOnlyList<string>>? ShowPromptLines { get; init; }
 
     /// <summary>
+    /// Shows the directory of the prompt where the window keeps it, in its title, at each prompt (null: nowhere)
+    /// </summary>
+    internal Action<string>? ShowDirectory { get; init; }
+
+    /// <summary>
     /// Shows a line typed (with its prompt) in the output after Enter, when the prompt is written apart from it
     /// (PromptOutput). Null: the line typed is already there
     /// </summary>
@@ -584,6 +589,7 @@ internal sealed partial class ShellSession
             lines.Add(PathLineOf(ShortPath(Directory), width));
         }
 
+        ShowDirectory?.Invoke(Shell.ShortPrompt ? PromptPath(Directory) : ShortPath(Directory));
         // (in the window of Beeline: under the line across it, apart from the output)
         if (ShowPromptLines is not null)
         {
