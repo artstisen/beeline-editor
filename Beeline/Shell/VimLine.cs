@@ -112,7 +112,7 @@ internal sealed class VimLine
         Mode = VimMode.Insert;
         _undo.Clear();
         _redo.Clear();
-        _typedFirst = true;
+        _insert = (Text, Cursor);
         Cancel();
     }
 
@@ -122,27 +122,26 @@ internal sealed class VimLine
     internal void Empty()
     {
         Change(() => (Text, Cursor) = (string.Empty, 0));
-        Mode = VimMode.Insert;
-        _typedFirst = true;
+        Insert(0);
         Cancel();
     }
 
-    // The Insert mode the line started in (or was emptied into): what is typed there is kept to undo when it ends, as
-    // the change of i, a or c is when it starts
-    private bool _typedFirst;
+    // The line as it was when Insert mode started: kept to undo when Insert mode ends and something was typed (so Insert
+    // mode left at once is no change). Null in Normal mode, and after c, which has kept the line as it was before it
+    private (string Text, int Cursor)? _insert;
 
     /// <summary>
     /// Esc in Insert mode: Normal mode, on the line as it was typed, the cursor on the char before it (as in Vim)
     /// </summary>
     internal void Begin(string text, int cursor)
     {
-        if (_typedFirst && text != Text)
+        if (_insert is { } before && before.Text != text)
         {
-            _undo.Push((Text, Cursor));
+            _undo.Push(before);
             _redo.Clear();
         }
 
-        _typedFirst = false;
+        _insert = null;
         Text = text;
         Mode = VimMode.Normal;
         Cursor = OnChar(cursor > 0 ? cursor - TextMetrics.PreviousElementLength(text, Math.Min(cursor, text.Length)) : 0);
@@ -160,7 +159,7 @@ internal sealed class VimLine
         Mode = VimMode.Normal;
         _undo.Clear();
         _redo.Clear();
-        _typedFirst = false;
+        _insert = null;
         Cancel();
     }
 
@@ -184,10 +183,12 @@ internal sealed class VimLine
     }
 
     /// <summary>
-    /// Ctrl+R: a change undone with u made again
+    /// Ctrl+R: a change undone with u made again (nothing in Visual mode: what is selected is of the line as it is)
     /// </summary>
     internal void Redo()
     {
+        Cancel();
+        if (Mode is VimMode.Visual or VimMode.VisualLine) return;
         if (_redo.Count == 0) return;
         _undo.Push((Text, Cursor));
         (Text, Cursor) = _redo.Pop();
@@ -347,7 +348,7 @@ internal sealed class VimLine
         switch (c)
         {
             case 'o':
-                (Anchor, Cursor) = (Cursor, Anchor);
+                (Anchor, Cursor) = (Cursor, OnChar(Anchor));
                 break;
             case 'v':
                 Mode = Mode == VimMode.Visual ? VimMode.Normal : VimMode.Visual;
@@ -515,7 +516,11 @@ internal sealed class VimLine
             var end = Math.Max(Cursor, target);
             // (an exclusive motion that stays where it is takes nothing)
             if (inclusive && Text.Length > 0) end = After(Math.Min(end, Text.Length - 1));
-            if (end > start) Apply(_operator, start, end);
+            // (c goes to Insert mode also with nothing to take, when it is a motion that can: cw on an empty line, c0)
+            if (end > start || (_operator == 'c' && motion is ('w' or 'W' or 'e' or 'E' or '0' or '^' or '$' or 'l' or ' ')))
+            {
+                Apply(_operator, start, end);
+            }
             // (y with a motion back: the cursor goes to the start of what was taken)
             else if (motion is 'h' or 'b' or 'B' or '0' or '^') Cursor = OnChar(start);
             Cancel();
@@ -589,8 +594,7 @@ internal sealed class VimLine
     // Insert mode, the cursor at a place in the line (what is typed until Esc is undone with u as one change)
     private void Insert(int at)
     {
-        _undo.Push((Text, Cursor));
-        _redo.Clear();
+        _insert = (Text, Cursor);
         Cursor = Math.Clamp(at, 0, Text.Length);
         Mode = VimMode.Insert;
     }

@@ -350,6 +350,8 @@ internal sealed partial class ShellSession
 
         // (the keys of Vim: the prompt for a new line read in Normal mode at this column, after j went back to it)
         int? normalAt = null;
+        // The line opened with o or O that is at the prompt (0: none)
+        var openedLine = 0;
         // (-e: the line at the prompt first, as .e brings it; Ctrl+C leaves it, "." ends)
         bool ended;
         if (getting is not null)
@@ -381,7 +383,7 @@ internal sealed partial class ShellSession
             }
 
             var read = ReadAtPrompt(PromptAt(next), true, given, out var dropped, normalAt);
-            if (dropped) return ReadText(PromptAt(next), normalAt);
+            if (dropped) return ReadText(PromptAt(next));
             return !LineEditing && read is (null or "") ? given : read;
         }
 
@@ -403,7 +405,7 @@ internal sealed partial class ShellSession
                 break;
             }
 
-            if (move is null && dots && !asText && InputDot(typed) is { } command)
+            if (entered && dots && InputDot(typed) is { } command)
             {
                 if (!DotCommand(command.Command, command.Line)) break;
                 continue;
@@ -422,6 +424,7 @@ internal sealed partial class ShellSession
                 next = number + added.Count;
                 if (openAbove)
                 {
+                    openedLine = number;
                     if (!DotCommand('e', number)) break;
                     continue;
                 }
@@ -505,7 +508,21 @@ internal sealed partial class ShellSession
                         {
                             var edited = ReadEdited(PromptAt(target), start, out var dropped, normalColumn);
                             normalColumn = null;
-                            if (edited is null) return dropped;
+                            if (edited is null)
+                            {
+                                // (a line opened with o or O, and left again: it was not there before)
+                                if (dropped && target == openedLine)
+                                {
+                                    if (!Written(WithLinesChanged(file.Text, target, target, null).Text, target)) return false;
+                                    count--;
+                                    next--;
+                                }
+
+                                openedLine = 0;
+                                return dropped;
+                            }
+
+                            openedLine = 0;
                             // k and j in Normal mode (the keys of Vim): the line kept as it is now, as Enter keeps it,
                             // then the line above or below; below the last line, the prompt for a new line
                             if (LineMove is { } move)
@@ -557,6 +574,7 @@ internal sealed partial class ShellSession
                                 next++;
                                 lines = LinesOfText(file.Text);
                                 target = number;
+                                openedLine = number;
                                 line = string.Empty;
                                 start = line;
                                 adding = false;

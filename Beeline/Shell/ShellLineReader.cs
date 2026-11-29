@@ -9,9 +9,9 @@
 /// line ends the input. Only carriage returns and spaces move about on the row: it works the same in every terminal.
 /// Text pasted into it comes as keys too: each line break ends a line (CR, or CR LF as one), so lines pasted into
 /// input are put in one by one.
-/// With the setting "editmode" vim (the default; plain: as above), the line has the modes of Vim: it starts in Insert mode, as above, and Esc goes to
-/// Normal mode, where the keys of Vim move on the line and change it (VimLine). Esc in Normal mode with nothing waiting
-/// empties the line, and Enter runs it in any mode.
+/// With the setting "editmode" vim (the default; plain: as above), the line has the modes of Vim: it starts in Insert
+/// mode, as above, and Esc goes to Normal mode, where the keys of Vim move on the line and change it (VimLine). Esc in Normal mode with nothing waiting
+/// empties a command, and asks before it leaves a line of text (Leave). Enter ends the line in any mode.
 /// The keys and the size of the window are given (a test gives its own)
 /// </summary>
 internal sealed class ShellLineReader
@@ -159,7 +159,8 @@ internal sealed class ShellLineReader
             };
             // (text pasted in Normal or Visual mode: Insert mode after the cursor, as with a, so it goes in as text and
             // is not taken for the keys of Vim; a line break of the paste ends the line, as it does in Insert mode)
-            if (_vimOn && _vim.Mode != VimMode.Insert && KeyPasted?.Invoke() == true && !char.IsControl(key.KeyChar))
+            if (_vimOn && _vim.Mode != VimMode.Insert && KeyPasted?.Invoke() == true &&
+                (!char.IsControl(key.KeyChar) || (text && pressed == ConsoleKey.Tab)))
             {
                 _vim.Escape();
                 _vim.Key('a');
@@ -290,6 +291,8 @@ internal sealed class ShellLineReader
         }
     }
 
+    private const string LeaveAnswers = "(y/n)"; // English: the keys are the same in all languages
+
     // The key typed at a question that was pasted: read again, as it is text and no answer
     private ConsoleKeyInfo? _unread;
 
@@ -301,7 +304,14 @@ internal sealed class ShellLineReader
             : _text.Length > 0 ? Lang.T("Drop this line? (y/n)")
             : Lang.T("End input? (y/n)");
         var width = Math.Max(3, _width() - 1);
-        question = TextMetrics.StartPart(question, width - 1) + " ";
+        // (in a narrow window the question is cut, and never the answers it takes)
+        if (TextMetrics.WidthOf(question) > width - 1)
+        {
+            question = TextMetrics.StartPart(question, Math.Max(0, width - 2 - LeaveAnswers.Length)).TrimEnd() + " " + LeaveAnswers;
+            question = TextMetrics.StartPart(question.TrimStart(), width - 1);
+        }
+
+        question += " ";
         var blanks = new string(' ', width);
         _output.Write("\r" + blanks + "\r" + question);
         _output.Flush();
@@ -311,7 +321,7 @@ internal sealed class ShellLineReader
         _drawn = 0;
         Draw(prompt);
         if (pasted) _unread = key;
-        return !pasted && key.KeyChar is ('y' or 'Y');
+        return !pasted && key.KeyChar is ('y' or 'Y') && (key.Modifiers & ConsoleModifiers.Alt) == 0;
     }
 
     // Write the row: the prompt (its end, in a narrow window) and the part of the line that fits, blanks over what was

@@ -499,6 +499,8 @@ internal sealed partial class ShellSession
                 line = _lineReader.Read(prompt, text, start ?? string.Empty, normalAt, broughtBack);
                 if (_lineReader.Dropped)
                 {
+                    // (the line dropped, the next one starts anew, in Insert mode)
+                    normalAt = null;
                     if (start is null) continue;
                     dropped = true;
                     return null;

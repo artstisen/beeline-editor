@@ -2302,6 +2302,7 @@ public class ShellTests : IDisposable
             ["C-Left"] = new('\0', ConsoleKey.LeftArrow, false, false, true),
             ["C-Right"] = new('\0', ConsoleKey.RightArrow, false, false, true),
             ["M-b"] = new('b', ConsoleKey.B, false, true, false),
+            ["M-y"] = new('y', ConsoleKey.Y, false, true, false),
             ["M-f"] = new('f', ConsoleKey.F, false, true, false),
             ["C-r"] = new('', ConsoleKey.R, false, false, true)
         };
@@ -11115,14 +11116,22 @@ public class ShellTests : IDisposable
     // ---- 0.4.1: findings of the third review
 
     // The line editor with keys that are pasted or typed, until they end
-    private void AtLineEditorPasted(string keys, bool pasted)
+    private void AtLineEditorPasted(string keys, bool pasted) => AtLineEditorPasted(keys, _ => pasted);
+
+    // (which keys come from a paste, by the number of the key, from 1)
+    private void AtLineEditorPasted(string keys, Func<int, bool> pasted)
     {
+        var read = 0;
         var queue = new Queue<ConsoleKeyInfo>(LineKeys(keys));
         var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true, false)
         {
-            KeyPasted = () => pasted
+            KeyPasted = () => pasted(read)
         };
-        session.ReadLinesWith(() => queue.Dequeue(), () => 80);
+        session.ReadLinesWith(() =>
+        {
+            read++;
+            return queue.Dequeue();
+        }, () => 80);
         Shell.Run(session);
     }
 
@@ -11569,6 +11578,95 @@ public class ShellTests : IDisposable
         Shell.EditMode = Shell.PlainEditMode;
         Assert.DoesNotContain("(y/n)", Asked("input n.md bottom<CR>x<Esc>.<CR>"));
         Assert.Equal("one\ntwo\n", Text("n.md"));
+    }
+
+    [Theory]
+    // Ctrl+R does nothing in Visual mode, also before o goes to the other end of what is selected
+    [InlineData("hello<Esc>0Du$v<C-r>o<Esc><CR>", "hello")]
+    [InlineData("hello<Esc>0Du$V<C-r>o<Esc><CR>", "hello")]
+    [InlineData("hello world<Esc>bDu$v<C-r>o<Esc><CR>", "hello world")]
+    // and an operator waiting is dropped by it
+    [InlineData("hello world<Esc>xd<C-r>b<CR>", "hello worl")]
+    // Insert mode left with nothing typed is no change: no step of undo, and redo stays
+    [InlineData("hello<Esc>i<Esc>u<CR>", "")]
+    [InlineData("hello<Esc>ui<Esc><C-r><CR>", "hello")]
+    [InlineData("hello<Esc>A there<Esc>uA<Esc><C-r><CR>", "hello there")]
+    [InlineData("hello there<Esc>bcwx<Esc>u<CR>", "hello there")]
+    [InlineData("hello there<Esc>bcw<Esc>u<CR>", "hello there")]
+    // c with nothing to take: Insert mode, as in Vim
+    [InlineData("<Esc>cwx<CR>", "x")]
+    [InlineData("hello<Esc>0c0x<CR>", "xhello")]
+    [InlineData("<Esc>c$x<CR>", "x")]
+    [InlineData("hello<Esc>0chx<CR>", "ello")]
+    public void Vim_Line_RedoInsertAndChange_AsInVim(string keys, string expected) =>
+        Assert.Equal(expected, ReadVimLine(keys).Line);
+
+    [Theory]
+    // Dropped after j back to the prompt: the next line starts in Insert mode
+    [InlineData("input n.md bottom<CR>a<CR><Esc>kjix<Esc><Esc>yfour<CR>.<CR>", "one\ntwo\na\nfour\n")]
+    [InlineData("input n.md bottom<CR>a<CR><Esc>kjix<C-c>four<CR>.<CR>", "one\ntwo\na\nfour\n")]
+    // A dot command left with o is text
+    [InlineData("input n.md bottom<CR>a<CR>.d<Esc>ox<CR>.<CR>", "one\ntwo\na\n.d\nx\n")]
+    // A line opened with o or O and left again is taken out
+    [InlineData("get n.md 1-2<CR><Esc>onew<Esc><Esc>y", "one\ntwo\n")]
+    [InlineData("get n.md 1-2<CR><Esc>Onew<C-c>", "one\ntwo\n")]
+    [InlineData("get n.md 1-2<CR><Esc>onew<CR><Esc><Esc>y", "one\nnew\ntwo\n")]
+    [InlineData("get n.md 1-2<CR><Esc>o<CR><Esc><Esc>y", "one\n\ntwo\n")]
+    [InlineData("input n.md bottom<CR>a<CR>b<Esc>O<Esc><Esc>yc<CR>.<CR>", "one\ntwo\na\nb\nc\n")]
+    [InlineData("input n.md bottom<CR>a<CR>b<Esc>kox<Esc><Esc>yc<CR>.<CR>", "one\ntwo\na\nb\nc\n")]
+    // Only y is yes: not Alt+Y
+    [InlineData("input -e n.md +1<CR><Esc><Esc><M-y>x<CR>.<CR>", "on\ntwo\n")]
+    public void Input_AtTheLineEditor_LeavesNoLineThatWasNotTyped(string keys, string expected)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        AtLineEditor(keys + "exit<CR>");
+        Assert.Equal(expected, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(20)]
+    [InlineData(12)]
+    public void Input_InANarrowWindow_TheQuestionEndsWithItsAnswers(int width)
+    {
+        var output = new StringWriter();
+        var queue = new Queue<ConsoleKeyInfo>(LineKeys("<Esc><Esc>n<CR>"));
+        Shell.EditMode = Shell.VimEditMode;
+        var reader = new ShellLineReader(() => queue.Dequeue(), output, () => width, (text, _) => text);
+        Assert.Equal("a line", reader.Read("> ", true, "a line", broughtBack: true));
+        var asked = output.ToString().Split('\r').Single(part => part.Contains("(y/n)", StringComparison.Ordinal));
+        Assert.True(TextMetrics.WidthOf(asked) < width, asked);
+    }
+
+    [Fact]
+    public void AKeyPastedAtTheQuestion_IsText_AndTabsPastedInNormalModeToo()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        var command = "input -e n.md +1<CR><Esc><Esc>";
+        var typed = LineKeys(command).Count();
+        AtLineEditorPasted(command + "yes<CR>.<CR>exit<CR>", key => key > typed && key <= typed + 3);
+        Assert.Equal("oneyes\ntwo\n", Text("n.md"));
+
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        command = "input -e n.md +1<CR><Esc>";
+        typed = LineKeys(command).Count();
+        AtLineEditorPasted(command + "<Tab>x<CR>.<CR>exit<CR>", key => key > typed && key <= typed + 2);
+        Assert.Equal("one x\ntwo\n", Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("a n.md bottom first\nsecond\n.\n", "one\nfirst\nsecond\n")]
+    [InlineData("a n.md bottom\nx\n..\nmkdir ran\n.\n", "one\nx\n..\nmkdir ran\n")]
+    public void InputPasted_WithoutLineEditing_IsText(string pasted, string expected)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var session = new ShellSession(new StringReader(pasted), new StringWriter(), new StringWriter(), In("work"), true)
+        {
+            KeyPasted = () => true
+        };
+        Shell.Run(session);
+        Assert.Equal(expected, Text("n.md"));
+        Assert.False(Directory.Exists(In("work", "ran")));
     }
 
     [Fact]
