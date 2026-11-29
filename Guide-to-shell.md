@@ -19,11 +19,11 @@ When Beeline starts, it shows the splash screen, a bee seen from above (as on th
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.4.1
+Line Editor v0.4.2
 help lists the commands, exit leaves
 ```
 
-- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.1: help lists the commands, exit leaves`
+- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.2: help lists the commands, exit leaves`
 - A window narrower than the bee and the letters (42 columns) does not show it: the rows of the letters are not broken
 
 ## Window

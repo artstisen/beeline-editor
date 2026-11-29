@@ -1,5 +1,7 @@
 # Changes
 
+## v0.4.2 (not released)
+
 ## v0.4.1 (2026-11-29)
 
 - **`..` ends input and peeks**: while you type lines (`input`, `a`, `i`, `c`, `get`), a line with only `..` ends as `.` does, and shows the lines typed as a peek, also in a new file and with `autopeek` off. In scripts and pasted text `..` is a line of text. See [Typing lines in](Guide-to-shell.md#typing-lines-in)

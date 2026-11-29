@@ -86,7 +86,7 @@ The files of the user, and Beeline's own files, must never be left empty or half
 - `SafeWriteTests` reads the source and fails on the ways of writing that empty a file first, and on file operations outside `FileIo`, `FileOperations` and `EventLog`
 
 ## Releases
-- The version is set in `DialogText.ApplicationVersion` and in `Beeline.csproj`: `Version` (the product version, `0.4.1`), `AssemblyVersion` and `FileVersion` (`0.4.1.0`). Change all four together
+- The version is set in `DialogText.ApplicationVersion` and in `Beeline.csproj`: `Version` (the product version, `0.4.2`), `AssemblyVersion` and `FileVersion` (`0.4.2.0`). Change all four together
 - `publish.ps1` builds the `publish` folder: it runs the tests first, and stops if the four versions differ. For `win-x64` and `win-arm64` it also makes the installer (`Beeline-<version>-win-<arch>-setup.exe`) with Inno Setup 6 (`tools/installer.iss`; ISCC is found where Inno Setup installs itself, or by `INNO_SETUP`)
 - Every download has the license (`LICENSE.txt`) and the notices of the software in it (`THIRD-PARTY-NOTICES.txt`), made by `tools/notices.py` from the packages of the build. The notices of Avalonia are kept in `tools/notices` for the version used: when Avalonia is updated, put the `NOTICE.md` of the new version there (the script stops without it, and on a package it has no license for)
 - The pictures of the guides are made by `tools/screenshots.py` from the window of a build (`publish/win-x64`) and a made-up project in `C:\Writing`; the first picture of the README by `tools/hero.py` (the settings, the story and the commands are at the top of the script), run again after a release, as the picture shows the version; the social preview of GitHub by `tools/social.py` (uploaded by hand)
