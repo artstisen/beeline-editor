@@ -92,7 +92,7 @@ internal static class PeekMarks
             var parts = line.TrimEnd('\r').Split('\t', 4);
             if (parts.Length != 4 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var first) ||
                 !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var count) || first < 1 ||
-                count < 1 || (long)first + count - 1 > int.MaxValue || !Path.IsPathFullyQualified(parts[3]))
+                count < 1 || (long)first + count - 1 > int.MaxValue || !FileOperations.IsListedPath(parts[3]))
             {
                 continue;
             }

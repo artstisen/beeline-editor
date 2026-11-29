@@ -263,7 +263,7 @@ internal static class FileIo
     /// </summary>
     internal static void WriteAllBytesSafe(string path, byte[] content)
     {
-        path = LinkedFile(path);
+        path = FileOperations.LinkedFile(path);
         Logged((File.Exists(path) ? "Write: " : "New: ") + Path.GetFullPath(path), () => WriteSafe(path, content));
     }
 
@@ -382,22 +382,6 @@ internal static class FileIo
         }
 
         RestoreCreationTime(path, created);
-    }
-
-    // The file a link points to (through all links), or the path itself when it is not a link (or the link is broken)
-    private static string LinkedFile(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            if (info.LinkTarget is null) return path;
-            var target = info.ResolveLinkTarget(true);
-            return target is { Exists: true } ? target.FullName : path;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return path;
-        }
     }
 
     // Give a file that has replaced another the time the other was created. Only where the time can be set:

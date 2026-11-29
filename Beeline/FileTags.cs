@@ -55,7 +55,7 @@ internal static class FileTags
             var tab = line.IndexOf('\t');
             if (tab <= 0) continue;
             var path = line[..tab];
-            if (!Path.IsPathFullyQualified(path)) continue;
+            if (!FileOperations.IsListedPath(path)) continue;
             foreach (var word in line[(tab + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!IsName(word)) continue;

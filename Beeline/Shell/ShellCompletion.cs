@@ -509,7 +509,7 @@ internal sealed class ShellCompletion
         try
         {
             var path = FileOf?.Invoke(typed) ?? _fullPath(typed.Trim('"'));
-            if (!File.Exists(path) || new FileInfo(path).Length > TextFile.MaxSize) return [];
+            if (!File.Exists(path) || FileOperations.FileLength(path) > TextFile.MaxSize) return [];
             return [.. ShellSession.Headings(TextBuffer.Normalize(File.ReadAllText(path)), ShellSession.IsTypst(path)).Select(h => h.Name)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

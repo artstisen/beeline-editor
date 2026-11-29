@@ -604,15 +604,7 @@ internal sealed partial class ShellSession
     // two names
     private static string LinkedPath(string path)
     {
-        var full = Path.GetFullPath(path);
-        try
-        {
-            return new FileInfo(full).ResolveLinkTarget(true)?.FullName ?? full;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return full;
-        }
+        return FileOperations.RealPath(FileOperations.LinkedFile(Path.GetFullPath(path)));
     }
 
     // The numbers of lines for the log ("4-6" for 4, 5 and 6; "4,7")

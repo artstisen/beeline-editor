@@ -126,7 +126,7 @@ internal static class Buffers
 
             return info.ContainsKey("making")
                 ? new Buffer(name, path, null, string.Empty)
-                : new Buffer(name, path, info.TryGetValue("file", out var source) && source.Length > 0 ? source : null,
+                : new Buffer(name, path, info.TryGetValue("file", out var source) && FileOperations.IsListedPath(source) ? source : null,
                     info.TryGetValue("content", out var baseline) ? baseline : string.Empty);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -162,7 +162,8 @@ internal static class Buffers
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            // (it cannot be read now, as while another program has it open: its changes are not given up unasked)
+            return true;
         }
     }
 

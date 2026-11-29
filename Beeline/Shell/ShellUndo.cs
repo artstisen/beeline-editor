@@ -47,7 +47,7 @@ internal sealed partial class ShellSession
         var tooLarge = false;
         try
         {
-            if (new FileInfo(file.Path).Length <= UndoMaxSize) before = File.ReadAllBytes(file.Path);
+            if (FileOperations.FileLength(file.Path) <= UndoMaxSize) before = File.ReadAllBytes(file.Path);
             else tooLarge = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -282,8 +282,7 @@ internal sealed partial class ShellSession
     {
         try
         {
-            var info = new FileInfo(path);
-            return info.Exists && info.Length == content.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
+            return File.Exists(path) && FileOperations.FileLength(path) == content.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

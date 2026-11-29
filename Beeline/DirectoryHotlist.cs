@@ -66,7 +66,7 @@ internal static class DirectoryHotlist
             var path = FileOperations.ListedPath(tab < 0 ? line : line[..tab]);
             var name = tab < 0 ? string.Empty : line[(tab + 1)..].Trim();
             // (a path of another system, from a data directory moved between them, is skipped: "C:\Writing" on Linux)
-            if (!Path.IsPathFullyQualified(path) || Contains(path)) continue;
+            if (!FileOperations.IsListedPath(path) || Contains(path)) continue;
             List.Add(new Entry(path, name));
             if (List.Count == MaxCount) break;
         }

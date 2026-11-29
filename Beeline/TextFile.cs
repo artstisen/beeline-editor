@@ -102,7 +102,7 @@ internal sealed class TextFile
     /// <exception cref="InvalidDataException">The file is too large or is not a text file</exception>
     internal static TextFile Load(string path)
     {
-        if (new FileInfo(path).Length > MaxSize)
+        if (FileOperations.FileLength(path) > MaxSize)
         {
             throw new InvalidDataException(DialogText.FileTooLarge);
         }

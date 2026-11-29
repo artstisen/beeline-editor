@@ -14,8 +14,27 @@ internal static class FileOperations
     /// </summary>
     internal static long FileLength(string path)
     {
-        var info = new FileInfo(path);
-        return info.LinkTarget is not null && info.ResolveLinkTarget(true) is FileInfo target ? target.Length : info.Length;
+        return new FileInfo(LinkedFile(path)).Length;
+    }
+
+    /// <summary>
+    /// The file a link points to (through all links), or the path itself when it is not a link (or the link is broken).
+    /// On Linux and macOS from the directory the link really is in: ".." in a link goes up from there, and not from a
+    /// linked directory the path goes through
+    /// </summary>
+    internal static string LinkedFile(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.LinkTarget is null) return path;
+            var target = OperatingSystem.IsWindows() ? info.ResolveLinkTarget(true)?.FullName : RealPath(path);
+            return target is not null && File.Exists(target) ? target : path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return path;
+        }
     }
 
     /// <summary>
@@ -125,6 +144,43 @@ internal static class FileOperations
             : null;
     }
 
+    /// <summary>
+    /// True if two paths are the same file: names that differ in letter case only are two files on a drive that tells
+    /// them apart (as one of macOS can), where both can be there
+    /// </summary>
+    internal static bool SameFile(string a, string b)
+    {
+        if (!SamePath(a, b)) return false;
+        var name = Path.GetFileName(Trimmed(b));
+        if (Path.GetFileName(Trimmed(a)) == name) return true;
+        try
+        {
+            return File.Exists(b) && !Directory.EnumerateFiles(Path.GetDirectoryName(Trimmed(b)) ?? string.Empty)
+                .Any(file => Path.GetFileName(file) == name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A path as a list file can have it: full, and of this system (a damaged line can have anything in it)
+    /// </summary>
+    internal static bool IsListedPath(string path) => !path.Contains('\0') && Path.IsPathFullyQualified(path);
+
+    // A directory put into itself, or into a directory in it, also through a link (a junction on Windows)
+    private static bool IsIntoItself(string source, string targetDirectory, bool moved)
+    {
+        // (a link moved is the link, and not what is in the directory it points to)
+        var real = moved && IsLink(source)
+            ? Path.Combine(RealPath(Path.GetDirectoryName(Trimmed(source)) ?? source, 0), Path.GetFileName(Trimmed(source)))
+            : RealPath(source, 0);
+        var target = RealPath(targetDirectory, 0);
+        return SamePath(target, real) || IsInside(target, real) ||
+               SamePath(targetDirectory, source) || IsInside(targetDirectory, source);
+    }
+
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     /// <summary>
@@ -154,7 +210,7 @@ internal static class FileOperations
         try
         {
             var info = new FileInfo(path);
-            return info.LinkTarget is null || info.ResolveLinkTarget(true) is { Exists: true };
+            return info.LinkTarget is null || LinkedFile(path) != path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -168,14 +224,14 @@ internal static class FileOperations
     /// directory is told with the links followed. The parts that are not there are kept as they are. On Windows,
     /// the full path
     /// </summary>
-    internal static string RealPath(string path) => RealPath(path, 0);
+    internal static string RealPath(string path) =>
+        OperatingSystem.IsWindows() ? Path.GetFullPath(path) : RealPath(path, 0);
 
     // (a link to a path with links in it: followed again, up to 40 deep, as the system follows them; a loop of links is
     // left at that depth)
     private static string RealPath(string path, int depth)
     {
         var full = Path.GetFullPath(path);
-        if (OperatingSystem.IsWindows()) return full;
         try
         {
             var root = Path.GetPathRoot(full) ?? string.Empty;
@@ -186,7 +242,7 @@ internal static class FileOperations
                 var next = Path.Combine(current, parts[i]);
                 FileSystemInfo item = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
                 if (!item.Exists) return Path.Combine([current, .. parts[i..]]);
-                current = item.LinkTarget is not null && item.ResolveLinkTarget(true) is { } target
+                current = item.LinkTarget is not null && item.ResolveLinkTarget(false) is { } target
                     ? depth < 40 ? RealPath(target.FullName, depth + 1) : Path.GetFullPath(target.FullName)
                     : next;
             }
@@ -370,7 +426,7 @@ internal static class FileOperations
         var isDirectory = Directory.Exists(source) && !File.Exists(source);
         if (!isDirectory && !File.Exists(source)) return DialogText.FileNotFound;
         if (!Directory.Exists(targetDirectory)) return DialogText.DirectoryNotFound;
-        if (isDirectory && (SamePath(targetDirectory, source) || IsInside(targetDirectory, source)))
+        if (isDirectory && IsIntoItself(source, targetDirectory, false))
         {
             return DialogText.FileIntoItself;
         }
@@ -467,7 +523,7 @@ internal static class FileOperations
         if (!Directory.Exists(targetDirectory)) return DialogText.DirectoryNotFound;
         var sourceDirectory = Path.GetDirectoryName(Trimmed(source)) ?? string.Empty;
         if (SamePath(sourceDirectory, targetDirectory)) return DialogText.FileAlreadyThere;
-        if (isDirectory && (SamePath(targetDirectory, source) || IsInside(targetDirectory, source)))
+        if (isDirectory && IsIntoItself(source, targetDirectory, true))
         {
             return DialogText.FileIntoItself;
         }

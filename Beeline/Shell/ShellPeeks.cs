@@ -60,7 +60,7 @@ internal sealed partial class ShellSession
         if (!Shell.AutoPeek) return 0;
         try
         {
-            return new FileInfo(path).Length > AutoPeekReadLimit ? 0 : TextFile.Load(path).Text.GetHashCode();
+            return FileOperations.FileLength(path) > AutoPeekReadLimit ? 0 : TextFile.Load(path).Text.GetHashCode();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {

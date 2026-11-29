@@ -27,6 +27,79 @@ public class FileManagementTests : IDisposable
     }
 
     [Fact]
+    public void ALineWithANul_InAListFile_IsSkipped()
+    {
+        FileHistory.Parse("2026-11-01T10:00:00Z\t" + In("a\0b.md") + "\n2026-11-01T10:00:00Z\t" + In("c\0d.md") + "\n");
+        Assert.Empty(FileHistory.Items);
+        DirectoryHotlist.Parse(In("a\0b") + "\n" + In("c\0d") + "\n");
+        Assert.Empty(DirectoryHotlist.Items);
+        Assert.False(FileOperations.IsListedPath(In("a\0b.md")));
+        Assert.True(FileOperations.IsListedPath(In("a.md")));
+    }
+
+    [Fact]
+    public void ADirectory_IsNotCopiedOrMovedIntoItself_ThroughALink()
+    {
+        MakeFile("x", "a", "one.md");
+        MakeFile("x", "a", "b", "two.md");
+        MakeDirectoryLink(In("link"), In("a", "b"));
+        Assert.True(Directory.Exists(In("link")));
+        try
+        {
+            Assert.Equal(DialogText.FileIntoItself, FileOperations.Copy(In("a"), In("link"), out _));
+            Assert.Equal(DialogText.FileIntoItself, FileOperations.Move(In("a"), In("link"), out _));
+            Assert.True(File.Exists(In("a", "b", "two.md")));
+            Assert.False(Directory.Exists(In("a", "b", "a")));
+            // A link is moved as a link, also into the directory it points to
+            Assert.Equal(DialogText.Success, FileOperations.Move(In("link"), In("a", "b"), out _));
+        }
+        finally
+        {
+            foreach (var link in new[] { In("link"), In("a", "b", "link") }.Where(Directory.Exists)) Directory.Delete(link);
+        }
+    }
+
+    // (a junction on Windows, which needs no rights, as a symbolic link does)
+    private static void MakeDirectoryLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+
+        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",
+            ["/c", "mklink", "/J", link, target])
+        { CreateNoWindow = true })!;
+        made.WaitForExit();
+    }
+
+    [UnixFact]
+    public void ARelativeLink_InALinkedDirectory_IsTheFileTheSystemOpens()
+    {
+        MakeFile("right", "real", "notes.md");
+        MakeFile("wrong", "notes.md");
+        Directory.CreateDirectory(In("real", "sub"));
+        File.CreateSymbolicLink(In("real", "sub", "link.md"), "../notes.md");
+        Directory.CreateSymbolicLink(In("away"), In("real", "sub"));
+        Assert.Equal("right", File.ReadAllText(In("away", "link.md")));
+        FileIo.WriteAllBytesSafe(In("away", "link.md"), "new"u8.ToArray());
+        Assert.Equal("new", File.ReadAllText(In("real", "notes.md")));
+        Assert.Equal("wrong", File.ReadAllText(In("notes.md")));
+        Assert.Equal(3, FileOperations.FileLength(In("away", "link.md")));
+    }
+
+    [Fact]
+    public void AFileOfTheSameName_IsTheSame_UnlessTheDriveTellsTheCaseApart()
+    {
+        var path = MakeFile("x", "Plot.md");
+        var other = In("plot.md");
+        // (one file under two names, or two: as the drive is)
+        Assert.True(FileOperations.SameFile(path, path));
+        Assert.Equal(File.Exists(other) && FileOperations.NamesIgnoreCase, FileOperations.SameFile(path, other));
+    }
+
+    [Fact]
     public void Paths_AreCompared()
     {
         Assert.True(FileOperations.SamePath(In("a"), In("a") + Path.DirectorySeparatorChar));

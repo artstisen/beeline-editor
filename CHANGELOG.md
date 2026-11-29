@@ -21,6 +21,11 @@
 **Fixed**
 - `Alt+F4` closes the window, as the close button does
 - While you type lines, `.` left with `Esc` and `o` or `O` is a line of text: it ended the input, and what was typed next was read as a command
+- Linux and macOS: a link in a linked folder, with `..` in it, writes the file the system opens, and an edit through a link can be undone
+- A directory is not copied into itself through a link or a junction
+- `$buffer` counts as changed while another program has it locked, so `drop` and `exit` still ask
+- `write` asks before it replaces a file whose name differs in letter case only, on a drive that tells the two apart
+- A damaged line in a list file is skipped
 
 ## v0.4.0 (2026-11-28)
 

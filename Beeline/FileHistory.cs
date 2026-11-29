@@ -72,7 +72,7 @@ internal static class FileHistory
             var path = line[(tab + 1)..];
             path = FileOperations.ListedPath(path[Caret.Match(path).Length..]);
             // (a path of another system, from a data directory moved between them, is skipped: "C:\x.md" on Linux)
-            if (!Path.IsPathFullyQualified(path) || List.Any(entry => FileOperations.SamePath(entry.Path, path))) continue;
+            if (!FileOperations.IsListedPath(path) || List.Any(entry => FileOperations.SamePath(entry.Path, path))) continue;
             if (!IsoDateTime.TryParseStored(line[..tab], TimeFormat, out var opened)) opened = DateTime.MinValue;
 
             List.Add(new Entry(path, opened));

@@ -11217,6 +11217,31 @@ public class ShellTests : IDisposable
         Assert.Contains("5 words, " + told, Run(script).Output);
     }
 
+    [LinksFact]
+    public void ALinkToAFile_IsEditedAndUndone_AsTheFile()
+    {
+        File.WriteAllText(In("work", "real.md"), "one\ntwo\n");
+        File.CreateSymbolicLink(In("work", "link.md"), "real.md");
+        var (_, errors, _, _) = Run("file link.md\nchange +1 ONE\nundo\n");
+        Assert.Empty(errors);
+        Assert.Equal("one\ntwo\n", Text("real.md"));
+        Assert.NotNull(new FileInfo(In("work", "link.md")).LinkTarget);
+    }
+
+    [Fact]
+    public void Buffer_LockedByAnotherProgram_CountsAsChanged()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Run("buffer n.md\n");
+        var buffer = Buffers.Of(Buffers.Main)!;
+        Assert.False(Buffers.HasChanges(buffer));
+        // (on Linux and macOS a lock keeps only .NET programs out, which this is)
+        using (File.Open(buffer.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.True(Buffers.HasChanges(buffer));
+        }
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

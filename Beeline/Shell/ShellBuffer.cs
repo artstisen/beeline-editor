@@ -195,7 +195,7 @@ internal sealed partial class ShellSession
         }
 
         var exists = File.Exists(target);
-        var own = buffer.Source is { } source && FileOperations.SamePath(source, target);
+        var own = buffer.Source is { } source && FileOperations.SameFile(source, target);
         // (its own file, changed meanwhile by another program: not written over)
         if (own && exists && !Buffers.SourceIsAsKept(buffer))
         {

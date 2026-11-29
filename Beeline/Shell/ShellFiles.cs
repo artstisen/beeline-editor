@@ -777,9 +777,8 @@ internal sealed partial class ShellSession
     {
         try
         {
-            var info = new FileInfo(path);
-            var file = info.LinkTarget is not null ? info.ResolveLinkTarget(true) as FileInfo : info;
-            return file is { Exists: true }
+            var file = new FileInfo(FileOperations.LinkedFile(path));
+            return file is { Exists: true, LinkTarget: null }
                 ? IsoDateTime.Local(file.LastWriteTimeUtc, "yyyy-MM-dd HH:mm")
                 : null;
         }
@@ -1029,7 +1028,7 @@ internal sealed partial class ShellSession
     {
         try
         {
-            var info = new FileInfo(path);
+            var info = new FileInfo(FileOperations.LinkedFile(path));
             return info.Exists ? (info.LastWriteTimeUtc, info.Length) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or
