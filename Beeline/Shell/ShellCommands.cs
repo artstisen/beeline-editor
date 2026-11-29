@@ -79,6 +79,9 @@ internal sealed partial class ShellSession
         ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
         ("+12= old new", Lang.T("Replace a text in line 12 (+4-6= too; as lines)")),
         ("+12/text", Lang.T("Color the words of line 12 with the text (as words)")),
+        ("+12> text", Lang.T("Put the text at the end of line 12 (+12<: at the start; as lines)")),
+        ("+12#", Lang.T("Number the words of line 12 (as words)")),
+        ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#")),
         ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
         ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
         ("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),
@@ -306,6 +309,18 @@ internal sealed partial class ShellSession
                 return true;
             }
 
+            // ("+. text": the line at $line, checked as "@" is; told when there is none)
+            if (plus.Lines == PlusCommand.Here)
+            {
+                if (LineHere() is not { } here)
+                {
+                    NewPage();
+                    return true;
+                }
+
+                plus = PlusCommand.Of(PlusCommand.At(line, here))!.Value;
+            }
+
             line = plus.Command;
         }
 
@@ -442,6 +457,12 @@ internal sealed partial class ShellSession
     // The row of help the commands on a line of $file are found by
     private const string PlusHelp = "+12"; // English: a command
 
+    // $line as "@" takes it, checked against the file as it is now (told and null: no line, or past the end). At the
+    // top of an empty file it is 1, where a line can be put in
+    private int? LineHere() =>
+        // (insert takes the line after it)
+        WithAt("insert", "@") is { } at && IsLine(Words(at)[^1], out var next) ? Math.Max(1, next - 1) : null;
+
     // Why a line as "+12 text" is not run (PlusCommand), or null when it is
     private string? PlusProblem(PlusCommand.Read plus) => plus.Slip switch
     {
@@ -449,6 +470,8 @@ internal sealed partial class ShellSession
         PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (+4-6! text and +4-6= old new take several)", plus.Lines),
         PlusCommand.Slip.NoText => Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", plus.Lines),
         PlusCommand.Slip.NoTexts => Lang.F("{0}= takes the old text and the new one: {0}= old new", plus.Lines),
+        PlusCommand.Slip.NoTextAdded => Lang.F("{0}{1} takes a text: {0}{1} text", plus.Lines, plus.Sign),
+        PlusCommand.Slip.NoHeading => Lang.F("{0}# takes nothing after it: {0} # text puts in a heading", plus.Lines),
         PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", plus.Lines, plus.Text),
         PlusCommand.Slip.Blank => Lang.F("Nothing put in: no blank before ! = or / (insert {0} text puts in any text)", plus.Lines),
         _ => _file is null ? Lang.T("No file yet: open, peek, insert, new ... give $file") : null

@@ -12076,6 +12076,47 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void PlusAndALine_AtTheEndAndTheStart_AndTheWordsNumbered()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\nthree\n");
+        var (output, errors, _, _) = Run("open n.md\n+1> more\n+1> \", and more\"\n& .\n+2-3< -\n+3#\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one more, and more .\n- two\n- three\n", Text("n.md"));
+        Assert.Contains("three", output);
+        (_, errors, _, _) = Run("open n.md\n+1>\n+1# Plan\n");
+        Assert.Contains(Lang.F("{0}{1} takes a text: {0}{1} text", "+1", ">"), errors);
+        Assert.Contains(Lang.F("{0}# takes nothing after it: {0} # text puts in a heading", "+1"), errors);
+        Assert.Equal("one more, and more .\n- two\n- three\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void PlusAndADot_WorkOnTheLineYouAreAt()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\nthree\n");
+        var (output, errors, _, _) = Run("open n.md +2\n+. put in\n+.! instead\n+.> more\n+.< -\n+.= more less\n+.#\n+./in*\n+.\nundo\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\n- instead more\ntwo\nthree\n", Text("n.md"));
+        Assert.Contains("found: #1", output);
+        // undo names the line it was
+        Assert.Contains(Lang.F("Undone: {0}", "lines $file 2 replace more less"), output);
+        // +4 makes line 4 $line, and & goes on below the line put in
+        Run("open n.md +2\n+4\n+. A\n& B\n");
+        Assert.Equal("one\n- instead more\ntwo\nA\nB\nthree\n", Text("n.md"));
+        // No file yet, a new file (its first line), and a file made shorter meanwhile
+        (_, errors, _, _) = Run("+. text\n");
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), errors);
+        (_, errors, _, _) = Run("new empty\n+. first\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("first", Text("empty.md").TrimEnd());
+        File.WriteAllText(In("work", "s.md"), "one\ntwo\nthree\n");
+        var reader = new ChangingReader("file s.md 3\n+.! text\n", 2, () => File.WriteAllText(In("work", "s.md"), "only\n"));
+        var told = new StringWriter();
+        Shell.Run(new ShellSession(reader, new StringWriter(), told, In("work"), false));
+        Assert.Contains(Lang.F("@ is line {0}, and {1} has one line: line bottom sets the last", 3, "s.md"), told.ToString());
+        Assert.Equal("only\n", Text("s.md"));
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

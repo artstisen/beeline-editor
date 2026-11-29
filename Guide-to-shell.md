@@ -164,6 +164,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
 | `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
+| `+12> text`, `+12< text` | Put the text at the end or the start of the line (`+4-6>` and `+4-6<`: of each line), as `lines +12 end text` and `start` |
+| `+12#` | Show the words of the line, numbered, as `words +12` |
+| `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
@@ -1378,6 +1381,10 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+4-6! text` | `change $file +4-6 text` | Puts one line in place of lines 4 to 6 |
 | `+12= old new` | `lines $file 12 replace old new` | Replaces a text in line 12 |
 | `+4-6= old new` | `lines $file 4-6 replace old new` | Replaces a text in lines 4 to 6 |
+| `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank (`+4-6> text`: of each line) |
+| `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+4-6< text`: of each line) |
+| `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
+| `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
 
 ```
@@ -1391,8 +1398,11 @@ Undone: change $file +12 Anna closed the shutters.
 ```
 
 - Beeline runs the whole command, so the rules are the same: a text with blanks is in quotes after `=` (and `-x` takes a regular expression), `$name` puts in a value, and `&`, `undo` and `changes` work as after the whole command. `Up` and `again` show the line as you typed it. For another file, use the whole command
-- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign (`+12 = old new`, `+12 /text`) nothing is put in, and Beeline tells you so. `insert +12 = old new` puts in such a text
+- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign (`+12 = old new`, `+12 < text`, `+12 /text`) nothing is put in, and Beeline tells you so. `insert +12 = old new` puts in such a text
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
+- A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
+- `+12> text` and `+12< text` add a blank between the text and the line, as `lines` does. In quotes the text is put as typed: `+12> ", and more"`. `+12> $notes` puts the value of the register at the end of the line; to keep the line in the register, use `lines +12 > $notes`
+- `+. text` puts the text in at the line you are at, and that line goes down. `insert @ text` puts it after the line. After either of them, `& text` goes on below
 - `+12!` without a text does nothing: `change +12` deletes the line (it asks first)
 - `+ 12`, with a blank after the `+`, moves the window of the last peek 12 steps down (see [Peeking into a file](#peeking-into-a-file))
 - `help +12` lists these commands
