@@ -368,16 +368,27 @@ internal sealed partial class ShellSession
         {
             ended = edit && !DotCommand('e');
         }
+        // (the line read is text, whatever it reads as)
+        var asText = false;
         // The next line: the text given after the place first, at the prompt to edit (Ctrl+C clears it, and the prompt
         // is empty; without line editing it is shown above the prompt, and Enter alone keeps it), then the lines typed
         string? ReadInputLine()
         {
+            asText = false;
             if (firstText is not { } given) return ReadText(PromptAt(next), normalAt);
             firstText = null;
-            if (!dots) return given;
+            // (in a script, and when the command was pasted with the lines after it, the text is a line as it is: also
+            // ".", and no line after it is typed on to it)
+            if (!dots || KeyPasted?.Invoke() == true)
+            {
+                asText = true;
+                if (dots) ShowTyped?.Invoke(PromptAt(next) + given);
+                return given;
+            }
+
             var read = ReadAtPrompt(PromptAt(next), true, given, out var dropped, normalAt);
             if (dropped) return ReadText(PromptAt(next), normalAt);
-            return !LineEditing && read is "" ? given : read;
+            return !LineEditing && read is (null or "") ? given : read;
         }
 
         while (!ended && ReadInputLine() is { } typed)
@@ -385,16 +396,20 @@ internal sealed partial class ShellSession
             normalAt = null;
             // k and j in Normal mode (the keys of Vim): the line typed is put in, as Enter puts it, and input goes up
             // to the lines typed, as .k does; below the prompt there is no line, so j stays
-            var move = dots ? LineMove : null;
+            var move = dots && !asText ? LineMove : null;
+            var open = dots && !asText ? LineOpen : null;
             var at = next;
-            if (move is null && IsInputEnd(typed)) break;
-            if (move is null && IsPeekEnd(typed))
+            // ("." and ".." end input when Enter ended the line: left with o or O they are lines of text, as at a line
+            // changed, or what is typed next would be read as a command)
+            var entered = move is null && open is null && !asText;
+            if (entered && IsInputEnd(typed)) break;
+            if (entered && IsPeekEnd(typed))
             {
                 peekAfter = true;
                 break;
             }
 
-            if (move is null && dots && InputDot(typed) is { } command)
+            if (move is null && dots && !asText && InputDot(typed) is { } command)
             {
                 if (!DotCommand(command.Command, command.Line)) break;
                 continue;
@@ -402,9 +417,9 @@ internal sealed partial class ShellSession
 
             // O in Normal mode (the keys of Vim) at the prompt for a new line: the line typed is put in, and a blank line
             // above it, to type in at once (o puts in the line as Enter does, and the prompt for the next is below it)
-            var openAbove = move is null && dots && LineOpen is false;
+            var openAbove = move is null && open is false;
             // (with a move: nothing typed is not a line, and "." or a dot command is not put in as text)
-            if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && !IsPeekEnd(typed) && InputDot(typed) is null))
+            if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && InputDot(typed) is null))
             {
                 List<string> added = openAbove ? [string.Empty, typed] : [typed];
                 var (text, number) = WithLinesAt(file.Text, added, next - 1);

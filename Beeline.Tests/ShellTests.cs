@@ -11110,6 +11110,113 @@ public class ShellTests : IDisposable
         Assert.Equal("..\nX\n", Text("n.md"));
     }
 
+    // ---- 0.4.1: findings of the third review
+
+    // The line editor with keys that are pasted or typed, until they end
+    private void AtLineEditorPasted(string keys, bool pasted)
+    {
+        var queue = new Queue<ConsoleKeyInfo>(LineKeys(keys));
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true, false)
+        {
+            KeyPasted = () => pasted
+        };
+        session.ReadLinesWith(() => queue.Dequeue(), () => 80);
+        Shell.Run(session);
+    }
+
+    [Theory]
+    [InlineData("reg w two words\na n.md bottom say $w, ok\n.\n", "one\nsay two words, ok\n")]
+    [InlineData("reg w two words\na n.md bottom $w\n.\n", "one\ntwo words\n")]
+    [InlineData("reg q say \"hi\"\ninput n.md bottom $q\n.\n", "one\nsay \"hi\"\n")]
+    [InlineData("reg w two words\npeek n.md\ni @ $w\n.\n", "two words\none\n")]
+    [InlineData("reg w two words\ninsert n.md bottom say $w, ok\n", "one\nsay two words, ok\n")]
+    public void InputWithAText_PutsTheValuesInAsTheyAre(string script, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        Run(script);
+
+        Assert.Equal(text, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("a n.md bottom .\nmkdir oops\n.\n", "one\n.\nmkdir oops\n")]
+    [InlineData("a n.md bottom ..\nmkdir oops\n.\n", "one\n..\nmkdir oops\n")]
+    [InlineData("a n.md bottom .u\nmkdir oops\n.\n", "one\n.u\nmkdir oops\n")]
+    public void InputWithAText_ThatIsADot_InAScript_IsText(string script, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Run(script);
+        Assert.Equal(text, Text("n.md"));
+
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "script.txt"), script);
+        Run("run script.txt\n", terminal: true);
+        Assert.Equal(text, Text("n.md"));
+        Assert.False(Directory.Exists(In("work", "oops")));
+    }
+
+    [Theory]
+    [InlineData("a n.md bottom first<CR>second<CR>.<CR>exit<CR>", "one\nfirst\nsecond\n")]
+    [InlineData("a n.md bottom first<CR>.<CR>exit<CR>", "one\nfirst\n")]
+    [InlineData("a n.md bottom .<CR>second<CR>.<CR>exit<CR>", "one\n.\nsecond\n")]
+    public void InputWithAText_Pasted_IsALine_AsInAScript(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        AtLineEditorPasted(keys, true);
+
+        Assert.Equal(text, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("A<CR>..<Esc>omkdir ran<CR>.<CR>", "one\nA\n..\nmkdir ran\n")]
+    [InlineData("A<CR>.<Esc>omkdir ran<CR>.<CR>", "one\nA\n.\nmkdir ran\n")]
+    [InlineData("A<CR>..<Esc>Omkdir ran<CR>.<CR>", "one\nA\nmkdir ran\n..\n")]
+    [InlineData("A<CR>..<Esc>k<CR>.<CR>", "one\nA\n..\n")]
+    [InlineData("A<CR>..<CR>", "one\nA\n")]
+    public void InputDots_WithTheKeysOfVim_EndOnlyWithEnter(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        AtLineEditor("a n.md bottom<CR>" + keys + "exit<CR>");
+
+        Assert.Equal(text, Text("n.md"));
+        Assert.False(Directory.Exists(In("work", "ran")));
+    }
+
+    [Fact]
+    public void InputWithAText_WithoutLineEditing_IsPutIn_AtTheEndOfTheInput()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        Run("a n.md bottom hi\n", terminal: true);
+
+        Assert.Equal("one\nhi\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void InputWithAText_AFileNamedAsALine_IsThatFile_AsBefore()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "+12"), "a\n");
+
+        Run("peek n.md\ninput +12 bottom\nText\n.\n");
+
+        Assert.Equal(("one\n", "a\nText\n"), (Text("n.md"), Text("+12")));
+    }
+
+    [Theory]
+    [InlineData("reg k old keep\nwords n.md 1 /the $k\n", "found: #2-#4")]
+    [InlineData("reg k old keep\nwords n.md 1 /$k\n", "found: #3-#4")]
+    [InlineData("reg f n.md\nwords $f 1 /the $f\n", "none found")]
+    public void Words_APhraseWithARegister_IsAsTyped(string script, string told)
+    {
+        File.WriteAllText(In("work", "n.md"), "in the old keep now\n");
+
+        Assert.Contains("5 words, " + told, Run(script).Output);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

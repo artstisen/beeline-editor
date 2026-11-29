@@ -310,7 +310,9 @@ internal sealed partial class ShellSession
         // "input top", "input bottom", "input -e top" and "input -e bottom" too, unless a file of that name is there;
         // also with a text after the place, the first line: "a +12 some text")
         // ("blank +12", "blank +12 3": the same, with a count)
-        if ((input && Words(afterOption) is [var only, ..] && (IsPlusLine(only, out _) ||
+        // (a file named "+12" with a place after it is that file: "input +12 bottom")
+        if ((input && Words(afterOption) is [var only, .. var more] &&
+                ((IsPlusLine(only, out _) && (more.Count == 0 || !File.Exists(PathOf(only)))) ||
                 (IsEndWord(only) && !File.Exists(PathOf(only))))) ||
             (name == "blank" && Words(argument) is [var lineWord, ..] and ([_] or [_, _]) && IsPlusLine(lineWord, out _)))
         {

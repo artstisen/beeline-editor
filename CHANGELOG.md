@@ -18,6 +18,10 @@
 - **JetBrains Mono is the font from the start**: the fonts have changed numbers, so `font 1` is JetBrains Mono and `font 2` Cascadia Mono (`set font 2` gives Cascadia Mono)
 - **Texture in two colors**: `texturecolor` also takes five mixes of two colors, shown in soft patches where one color takes over from the other: `aurora` (green and purple), `ocean` (blue and teal), `sunset` (amber and magenta), `ember` (red and amber) and `frost` (cyan and white). `set texturecolor aurora` shows it at once. See [Window](Guide-to-settings-file.md#window)
 
+**Fixed**
+- `Alt+F4` closes the window, as the close button does
+- While you type lines, `.` left with `Esc` and `o` or `O` is a line of text: it ended the input, and what was typed next was read as a command
+
 ## v0.4.0 (2026-11-28)
 
 The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, as in `ed`, and Beeline writes lines of text above it.

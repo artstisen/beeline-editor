@@ -339,7 +339,10 @@ internal sealed partial class ShellSession
             argument = ShellRegisters.Expand(argument, name switch
             {
                 // ("c @ text": after @, as change)
-                "insert" or "change" or "c" => 2,
+                // (input: the text after the place, the first line typed)
+                "insert" or "change" or "c" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
+                // (the phrase of "words 12 /the $name" as it is)
+                "words" when phrase is not null => Words(atPutIn).Count,
                 // (the text of "& new text": the values as they are, as in the text of the command it repeats)
                 "&" => 0,
                 // (the text of "word notes.md 12 9 replace ..." as it is)
