@@ -2160,6 +2160,9 @@ internal sealed partial class ShellSession
             ("input, a", Lang.T("Write text into a file or buffer; end with a . on a new line")),
             // (a row without a command: the text goes on, on a line of its own)
             ("", Lang.T("While typing, .? lists line input commands in Insert mode")),
+            ("+12 text", Lang.T("Put text in $file as line 12")),
+            ("+12! text", Lang.T("Put text in place of line 12 (+.! text: where you are)")),
+            ("+12= old new", Lang.T("Replace text in line 12 (more options: help +12)")),
             ("get, g", Lang.T("Edit lines at the prompt: g +12 or 20-37")),
             ("", Lang.T("While editing lines: o, O put in a blank line below or above")),
             ("peek 3, find text", Lang.T("Show lines of a file; find files by name (-t: by text)")),
