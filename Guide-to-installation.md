@@ -31,13 +31,13 @@ Run `Beeline-0.4.1-win-x64-setup.exe` (`win-arm64` on Windows on ARM). It instal
 
 - Started from the start menu or the desktop, Beeline starts in your Documents folder (unless the setting `startdir` names another)
 - Installed for you, Beeline keeps its data in the folder `data` next to the program; installed for all users, in "Beeline/data" in your application data (see [Good to know](#good-to-know)). Uninstalling leaves the data, your settings and lists
-- The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose _More info_, then _Run anyway_. To check that the file is the one released, compare its checksum (see [Check the download](#check-the-download))
+- The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose _More info_, then _Run anyway_. To check that the file is the one released, compare the checksum (see [Check the download](#check-the-download))
 
-### Single file
+### Run Beeline
 Start the program in the folder _Beeline_:
 
 - **Windows**: double-click `Beeline.exe`, or type ```.\Beeline``` in a terminal in that folder
-- **Linux and macOS**: type ```./Beeline``` in a terminal in that folder, or open it from your file manager. If you unpacked it with something other than `tar` (some programs drop the permission to run it), make it executable once with ```chmod +x Beeline```. On macOS the program is not signed: if macOS refuses to open it, allow the folder once with ```xattr -dr com.apple.quarantine .``` in it (the libraries next to the program need it too)
+- **Linux and macOS**: type ```./Beeline``` in a terminal in that folder, or open it from your file manager. If you unpacked it with something other than `tar` (some programs drop the permission to run it), make it executable once with ```chmod +x Beeline```. On macOS the program is not signed: if macOS refuses to open it, type ```xattr -dr com.apple.quarantine .``` once in the folder (the libraries next to the program need it too)
 
 The window of Beeline opens, and everything is typed at the prompt there. To start it from anywhere, make a shortcut to the program, or put the folder on your `PATH`.
 
@@ -78,9 +78,9 @@ What is in the data directory:
 - `trash`: the trash, where `delete` puts what it deletes
 - `temp`: the file that `again edit` puts commands in
 - `paste-bin.txt`: the paste bin, when `clip` writes to it
-- `lang`: any language files of your own (see [Language files](#language-files))
+- `lang`: any language files you add (see [Language files](#language-files))
 
-Beeline does not let `rename`, `move` or `delete` touch the data directory, the folders in it (`buffers`, `trash`, `temp`, `lang`) or the files in it, and the commands that change text (`insert`, `input`, `change`, `lines` ...) do not change those files: the settings, the lists and `log.txt`. Nor the file that tells where the buffer came from (`buffers/buffer.info`) and the list of the trash (`trash/trash.txt`). A path to them through a link is refused too. The paste bin is your text, and is not protected, nor are the files in `trash`, `temp` and `lang`.
+Beeline does not let `rename`, `move` or `delete` touch the data directory, the folders in it (`buffers`, `trash`, `temp`, `lang`) or the files there, and the commands that change text (`insert`, `input`, `change`, `lines` ...) do not change those files: the settings, the lists and `log.txt`. The same goes for the file that tells where the buffer came from (`buffers/buffer.info`) and the list of the trash (`trash/trash.txt`), also through a link. The paste bin is your text, and is not protected, nor are the files in `trash`, `temp` and `lang`.
 
 To test Beeline, or to change Beeline's files with the commands, type `protect off` at the prompt (it asks first): until Beeline ends, or `protect on`, the settings, the lists and the data directory can be changed, renamed, moved and deleted like any other file, and the prompt shows `[unprotected]`. It is never saved, so the next start is protected again. Beeline keeps writing these files while it runs, so a change can be written over: `set` saves the settings, a file changed is added to the history, and the commands typed are saved as you go. `registers.txt` is read again before each command, and `reload` reads the settings file after you have changed it.
 
@@ -118,7 +118,7 @@ pl: "Usuń plik"
 A translation left empty, or missing, is shown in English. Keep the placeholders (`{0}`) and the commands as they are. In the source, `python tools/langfile.py pl path/to/pl.txt` makes a file with all the texts of Beeline (or brings one up to date, keeping the translations), and `python tools/checklang.py pl path/to/pl.txt` checks it.
 
 ## Building from source
-With the .NET 10 SDK installed, get AsciiCanvas, the grid of characters Beeline draws its window on, and build:
+With the .NET 10 SDK installed, get AsciiCanvas, the grid of characters the window is drawn on, and build:
 
 ```
 ./tools/get-asciicanvas.ps1
@@ -127,10 +127,10 @@ dotnet build Beeline.sln -c Release
 
 The program files are then in _Beeline/bin/Release/net10.0_.
 
-To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_, and the lightweight version for all platforms (which needs the .NET runtime, and is started with ```dotnet Beeline.dll```) in _publish/portable_.
+To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_, and the portable version for all platforms (which needs the .NET runtime, and is started with ```dotnet Beeline.dll```) in _publish/portable_.
 
 It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_, and the language file pack (`Beeline-languages-0.4.1.zip`). `./publish.ps1 win-x64,languages` builds only the ones named.
 
 It needs PowerShell 7.3 or later. It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 
-When a build is published again, the earlier archives are replaced, including those made for an earlier version of Beeline, so only the new ones are in _publish/release_.
+When a build is published again, the archives in _publish/release_ are replaced, so only the new ones are there.

@@ -15,13 +15,13 @@ help lists the commands, exit leaves
 ~/Writing>
 ```
 
-Beeline is derived from my editor [Blyant](https://github.com/artstisen/blyant): it is the shell of Blyant, made into a separate program. Blyant itself is derived from my encryption editor [Marbles](https://github.com/artstisen/marbles). The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
+The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
 
 ![Beeline: commands typed at the prompt](docs/screenshots/shell.png)
 
 ## Why a line editor
 
-Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECO-C and SciTECO are character-oriented editors, while Vi, Vim, Emacs and Blyant are screen-oriented. Beeline keeps to what a line editor means:
+Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECO-C and SciTECO are character-oriented editors, while Vi, Vim and Emacs are screen-oriented. Beeline keeps to what a line editor means:
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and `j`, `k` and `G` move a peek, but none is needed.
@@ -32,13 +32,14 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 **A line editor**
 - `@` is the file and the line you are at (`$file` and `$line`): `input` adds the lines you type below it (text pasted at the prompt goes in line by line), `insert @ text` puts in one line, and a line with only `.` ends the typing. While you type, the dot commands fix a line: `.u` takes the last word off, `.e 13` brings line 13 back to change, and `.k` goes back up a line at a time
 - `get 20-37` brings lines to the prompt one by one, to change in place; `get $out` brings the lines a command wrote, to take a part of one
-- Change lines without opening the file: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
-- `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers
+- Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
+- `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked
 - `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
+- `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
 - The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`)
 
 **For writing and code**
@@ -55,12 +56,14 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 **Scripts and registers**
 - Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
 - `run` takes commands from a register or a file, with words for `$1`, `$2` ...; `again edit` puts a command in a file to fix it before it runs
+- `status` shows everything Beeline keeps for you: registers, tags, saved peeks and the hotlist
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
 **Window**
-- The size of the window, the font (two built in), the font size, the colors of the cursor and the texture are settings; `Alt+Enter` or `F11` gives full screen
+- The size of the window, the font (two built in), the font size, the colors of the cursor and the texture (eleven colors and five mixes of two) are settings; `Alt+Enter` or `F11` gives full screen
 - A frame drawn in the cells of the window, in place of that of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
-- 1000 lines to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
+- The line across the window tells what the last list is, so you know what a row number takes (`open 3`)
+- 1000 rows to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install
 - Your files are ordinary text files, written safely: a file is never left empty or half written
@@ -93,7 +96,7 @@ See the [guide to installation](Guide-to-installation.md) for the builds and the
 ## Guides
 - [Download and installation](Guide-to-installation.md)
 - [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)
-- [Settings file](Guide-to-settings-file.md): every setting, with its values and default
+- [Settings file](Guide-to-settings-file.md): every setting, with the values and the default
 - [Changes](CHANGELOG.md)
 
 The guides are also put together as a **user manual**, in two forms:
@@ -123,7 +126,7 @@ dotnet test Beeline.sln
 dotnet run --project Beeline
 ```
 
-`publish.ps1` builds self-contained executables (with the .NET runtime included) for Windows, Linux and macOS, and the lightweight version, which runs on all platforms and needs the .NET runtime.
+`publish.ps1` builds self-contained executables (with the .NET runtime included) for Windows, Linux and macOS, and the portable version, which runs on all platforms and needs the .NET runtime.
 
 `AGENTS.md` has the rules for working on the code (for people and for coding agents).
 

@@ -61,7 +61,7 @@ So a long command with a slip in it is fixed without typing it again: `Esc`, `b`
   4  todo.md
 ```
 
-The numbers are the key to Beeline. A number given to a command means that row of the last list shown, so you seldom need to type a name. The list is kept until another list is shown, or a command works on a file (`open`, `peek`, `insert`, `copy` ...: that file then becomes the list, as row 1); `cd` into a directory, `clip` and `reg` leave the list as it is. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists) for the details:
+The numbers are the key to Beeline. A number given to a command means that row of the last list shown, so you seldom need to type a name. The line across the window tells what the last list is (`list: ls novel (4)`). The list is kept until another list is shown, or a command works on a file (`open`, `peek`, `insert`, `copy` ...: that file then becomes the list, as row 1); `cd` into a directory, `clip` and `reg` leave the list as it is. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists) for the details:
 
 ```
 ~/novel> cd 1
@@ -92,7 +92,7 @@ In /home/anna/novel/chapters (the directory of 02-storm.md)
 A list longer than the window comes in pages: `Enter` or `Space` gives the next page, and `q` stops it.
 
 ## Looking into a file
-`peek` shows the numbered lines of a text file without opening the file (and never changes it):
+`peek` shows the numbered lines of a text file (and never changes the file):
 
 ```
 ~/novel> peek 3
@@ -113,6 +113,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
 - `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file (`set enterstep 10` takes bigger steps)
+- The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a magenta `>`, and the other lines with the text a gray one
 - To read a text without the line numbers, `set peeknumbers false` shows the lines alone, and `peek -n` shows the numbers again for one peek
 - `peek chapters/02-storm.md +3 2` shows 2 lines from line 3. The file then becomes the last list, at that line, so `open 1` opens the file right there:
 
@@ -161,7 +162,7 @@ After working on other things, `find` alone shows the last search again, from wh
 ~/novel> open 3 +12
 ```
 
-`+12` shows the file from line 12, and makes line 12 the line you are at (`@`); in a file with fewer lines, the last line. Without a line, `open` shows the file from the line you worked on last in that file. If the file does not exist, Beeline says so: `new` makes it.
+`+12` shows the file from line 12, and makes line 12 the line you are at (`@`); in a file with fewer lines, the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
 
 Beeline keeps `$file` and `$line` when you leave it, so the next day `~/novel` and `open %` take you back to where you were (`%` is `$file`):
 
@@ -202,7 +203,8 @@ Moved to /home/anna/novel/notes/scene-list.md
 ```
 ~/novel> delete old
 Delete directory: Move "old" to the trash?
-  With all its content (files: 1, directories: 0). It can be found again in the trash (trash in the data directory)
+  With all its content (files: 1, directories: 0). It can be found again in the trash
+  (trash in the data directory)
   Type Yes to go ahead (anything else: no): Yes
 Moved to the trash: /home/anna/novel/old
 ```
@@ -210,7 +212,7 @@ Moved to the trash: /home/anna/novel/old
 The trash is the folder `trash` in the data directory: `data`, then `cd trash` and `ls`. In the trash, the date and time of the delete are put in front of the name (`2026-11-15 14.02.11 old`), and `trash.txt` lists where each one was. To put a file back, `move` it to where it was, and `rename` it to the old name.
 
 ## Adding and changing lines
-`insert` adds a line of text to a file without opening it, for quick notes: at the `top`, at the `bottom`, or as line 12 (`+12`). The text is everything after the place, as you type it:
+`insert` adds a line of text to a file, for quick notes: at the `top`, at the `bottom`, or as line 12 (`+12`). The text is everything after the place, as you type it:
 
 ```
 ~/novel> insert plot.md bottom Then the phone rings.
@@ -276,6 +278,8 @@ $file:7> .
 - Each line is written when you press `Enter`, and `undo` takes them all back in one step
 - `input plot.md` puts the lines at the end of that file instead, after the last line (`input plot.md top` and `input plot.md +12` put them at the top or as line 12)
 - `a` is short for `input`, as in `ed`, and `i` puts the lines in before the line you are at
+- A text after the place is the first line, at the prompt to change: `a +5 The ferryman knows.`
+- `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it
 - `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines, as `c` in `ed`: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
 - `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
@@ -304,6 +308,7 @@ To change one word, without typing the line again, see the words of the line num
 ```
 
 - `@` is the file and the line of the last command: after `words plot.md 4`, `word @ 6 replace aunt` is `word plot.md 4 6 replace aunt`
+- In a long line, `words @ /aunt` colors the words you look for, and tells the numbers: `<- 6 words, found: #6`
 - `word @ 5 before rich` puts a word in front of word 5, `after` after it, and `delete` takes it out
 - `word @ 1-2 upper` makes words 1 and 2 UPPERCASE (`lower`, `title` too)
 - `word @ 4 break` breaks the line in two before word 4: _from her aunt._ starts a new line, with the words numbered (after a break, `@` is the new line: `words plot.md 4` goes back to line 4), so `word @ 3 break` breaks that one again
@@ -331,7 +336,7 @@ Replace: Replace them in plot.md?
 `replace -i` replaces in any letter case (`anna`, `ANNA`).
 
 ## Changing lines in place
-`get` (`g` for short) brings lines to the prompt one by one, with their text, to change where they are. After the `replace` above, `plot.md` is the file you work on, so `g +3` brings line 3:
+`get` (`g` for short) brings lines to the prompt one by one, with the text, to change where they are. After the `replace` above, `plot.md` is the file you work on, so `g +3` brings line 3:
 
 ```
 ~/novel> g +3
@@ -545,13 +550,14 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 - `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek` and the last peek, `$calc`, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
+- `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks and the hotlist
 - A register of several lines gives one line with an index: `find -t storm > $hits` keeps the paths of the files found, and `open $hits[2]` opens the second, also after other lists. `$notes[2-4]` is lines 2 to 4
 - A register makes a scratchpad for quick notes: `reg scratch += Call Anna` adds a line each time, and `reg scratch` shows them. The registers are kept in `registers.txt` in the data directory, so the notes are there the next day
 - A register can collect lines from several places: `peek plot.md 3-4`, then `reg notes += $peek`, and `lines todo.md 6 >> $notes` adds a line from another file. `insert ideas.md bottom $notes` puts all the lines in a file
 - Beeline sets some names itself: `$pwd` is the directory you are in, `$file` the file the last command worked on, `$calc` the result of the last `calc` (`calc 1250 * 1.25`, then `insert budget.md bottom Total: $calc`), and `$date`, `$time` and `$now` the time now. `insert todo.md bottom $date Called the editor` puts in a line with the date, and `peek plot.md` then `insert $file bottom The end` adds to the file you looked at
 
 ## Clipboard
-`clip` copies to the clipboard what you would otherwise select and copy by hand:
+`clip` copies paths, names, lines, words and whole files to the clipboard:
 
 ```
 ~/novel> ls
@@ -649,7 +655,7 @@ The window has settings too:
 - `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
 - `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
-- `set frame canvas` draws the frame of the window in its cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
+- `set frame canvas` draws the frame of the window in the cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before
 
 You can also change settings in the settings file itself. `data` goes to the data directory of Beeline, where the file is (`~/beeline/data` when Beeline is in `~/beeline`). When you edit it in another program, `reload` uses what you saved, without starting Beeline again:
@@ -775,7 +781,7 @@ Made: /home/anna/practice/file1.md
 <- lines 1-1 of 1
 ```
 
-**4. Insert another line below the first.** `bottom` puts it after the last line. First turn on the setting `autopeek` (off from the start): the file was peeked last, so its window is then shown again after each change, as the file is now:
+**4. Insert another line below the first.** `bottom` puts it after the last line. First turn on the setting `autopeek` (off from the start): the file was peeked last, so the window is then shown again after each change, as the file is now:
 
 ```
 ~/practice> set autopeek true
@@ -847,7 +853,7 @@ Copied to the clipboard
 <- lines 1-3 of 3
 ```
 
-That is the whole round: making files, adding, moving, copying and changing lines, without opening an editor. `peek file1.md all` shows the whole result.
+That is the whole round: making files, adding, moving, copying and changing lines, all from the prompt. `peek file1.md all` shows the whole result.
 
 The last four steps use a peek as a window into the file while you change it, and then take a change back.
 

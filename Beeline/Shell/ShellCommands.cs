@@ -72,7 +72,7 @@ internal sealed partial class ShellSession
         ("convert file|n utf8", Lang.T("Convert to UTF-8 (from UTF-16, UTF-32, Windows-1252), asked first")),
         ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
         ("convert file|n lf|crlf", Lang.T("Make all line endings LF or CRLF, asked first")),
-        ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file, without opening it")),
+        ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
         ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
         ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
         ("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),

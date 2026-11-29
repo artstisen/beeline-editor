@@ -197,6 +197,8 @@ def clean(lines):
     for line in lines:
         if line.startswith('```'):
             fenced = not fenced
+        elif line.lstrip().startswith('```'):
+            sys.exit('manual.py: a block of code in a list item (it must start at the edge): ' + line.strip())
         elif not fenced:
             if re.match(r'^\s*!\[[^\]]*\]\([^)]*\)\s*$', line):
                 continue
@@ -367,6 +369,20 @@ def table_cells(line):
     return cells
 
 
+def table_columns(rows):
+    """The widths of the columns: as wide as the text when all of it fits on the page, or else the first columns no wider
+    than they need (and a quarter of the page), and the rest of the page for the last, which tells the most"""
+    def shown(cell):
+        return re.sub(r'\[([^\]]*)\]\([^)]*\)', r' (p. 00)', cell).replace('`', '').replace('**', '')
+    page, quarter = 96, 25
+    widths = [max(len(shown(row[i])) for row in rows if i < len(row)) for i in range(len(rows[0]))]
+    if sum(widths) <= page:
+        return '(%s,)' % ', '.join(['auto'] * len(widths))
+    # (a name in the font of code is wider than text)
+    first = [min(width + width // 4 + 2, quarter) for width in widths[:-1]]
+    return '(%s,)' % ', '.join('%dfr' % width for width in first + [page - sum(first)])
+
+
 def block(lines, guide, targets):
     """The text of a section (Markdown) as Typst markup"""
     out, i = [], 0
@@ -393,7 +409,10 @@ def block(lines, guide, targets):
             for row in rows:
                 row = (row + [''] * len(header))[:len(header)]
                 cells += ['[' + inline(c, guide, targets) + ']' for c in row]
-            out.append('#table(columns: %d, %s)' % (len(header), ', '.join(cells)))
+            # (the heading of a table is shown again on each page the table goes on to)
+            head, body = cells[:len(header)], cells[len(header):]
+            out.append('#table(columns: %s, table.header(%s), %s)' % (
+                table_columns([header] + rows), ', '.join(head), ', '.join(body)))
             i = j
             continue
         m = re.match(r'^(\s*)([-*]|\d+\.) (.*)$', line)
@@ -424,6 +443,7 @@ TYPST_HEAD = r'''#set document(title: "Beeline User Manual")
 #show heading.where(level: 2): set text(size: 14pt)
 #show link: set text(fill: rgb("#1d4f91"))
 #set table(stroke: 0.5pt + luma(180), inset: 5pt)
+#show table: set par(justify: false)
 // A link to a part of the manual, with the page it is on
 #let see(target, body) = [#link(target, body) (p.~#context counter(page).at(target).first())]
 
