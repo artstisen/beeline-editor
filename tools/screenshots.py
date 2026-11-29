@@ -6,8 +6,9 @@ Beeline is copied from its build (publish/win-x64, made by publish.ps1 win-x64, 
 folder) into a folder of its own in the temp folder, with a data directory made for the screenshots, so nothing of the
 user's is shown or changed. The demo project is a made-up writing project in C:\\Writing. Each scene starts the window
 in the project, types the commands (pasted, so the layout of the keyboard does not matter) and keys, and saves the
-window as a PNG in docs/screenshots. Run it again after a change of the screens. Leave the computer alone meanwhile:
-the window must stay in front while it is typed in and taken.
+window as a PNG in docs/screenshots, with one of a few textures behind the text (LOOKS and LOOK_OF). Run it again
+after a change of the screens. Leave the computer alone meanwhile: the window must stay in front while it is typed in
+and taken.
 
 Needs Windows, and the Python package Pillow (pip install pillow). The texts of the demo project are made up for it.
 """
@@ -21,7 +22,7 @@ import sys
 import tempfile
 import time
 
-from PIL import ImageGrab
+from PIL import Image, ImageDraw, ImageGrab
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'screenshots')
@@ -369,10 +370,30 @@ def grab(hwnd):
     return ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
 
 
+def without_behind(image):
+    """The picture without what is behind the window: Windows draws the border of one pixel half transparent, and the
+    corners round. The border is painted, and the corners outside it are transparent"""
+    scale = 8
+    size = image.width * scale, image.height * scale
+    radius = 8
+
+    def rounded(inset):
+        mask = Image.new('L', size, 0)
+        box = [inset * scale, inset * scale, size[0] - 1 - inset * scale, size[1] - 1 - inset * scale]
+        ImageDraw.Draw(mask).rounded_rectangle(box, (radius - inset) * scale, fill=255)
+        return mask.resize(image.size, Image.Resampling.BOX)
+
+    framed = Image.new('RGB', image.size, (63, 63, 63))
+    # (a pixel more than the border at the corners, where it is mixed with what is behind)
+    framed.paste(image.convert('RGB'), (0, 0), rounded(1).point(lambda value: 255 if value == 255 else 0))
+    framed.putalpha(rounded(0))
+    return framed
+
+
 def picture(hwnd, path):
     to_front(hwnd)
     time.sleep(0.5)
-    grab(hwnd).save(path, optimize=True)
+    without_behind(grab(hwnd)).save(path, optimize=True)
 
 
 def run(work, steps, path, project=PROJECT, take=picture):
@@ -544,6 +565,56 @@ SCENES = [
 ]
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The texture behind the text: a few combinations, so the pictures are not all alike. To change a texture everywhere,
+# change it in LOOKS; to give a scene another, change LOOK_OF (the settings of the scene, in SCENES, come first)
+
+def texture(color, strength, fade, dither):
+    return {'texture': 'true', 'texturecolor': color, 'texturestrength': str(strength), 'texturefade': str(fade),
+            'texturedither': 'true' if dither else 'false', 'texturerows': 'all'}
+
+
+LOOKS = {
+    'sunset': texture('sunset', 8, 80, False),
+    'ocean': texture('ocean', 8, 80, True),
+    'aurora': texture('aurora', 8, 80, True),
+    'ember': texture('ember', 8, 70, False),
+    'frost': texture('frost', 7, 60, True),
+    'purple': texture('purple', 8, 80, False),
+    # (as Beeline is from the start)
+    'default': {},
+}
+
+# In the order the pictures have in the tutorial and the guide, so two after each other differ. The README shows input,
+# peeks, repeat, convert and fix-lines together: these five differ too
+LOOK_OF = {
+    'shell-todo': 'aurora',
+    'shell': 'sunset',
+    'shell-start': 'default',
+    'shell-infoline': 'ocean',
+    'shell-dates': 'ember',
+    'shell-peek-enter': 'aurora',
+    'shell-peeks': 'sunset',
+    'shell-repeat': 'ocean',
+    'shell-convert': 'aurora',
+    'shell-join': 'frost',
+    'shell-replace': 'ember',
+    'shell-regex': 'sunset',
+    'shell-words': 'ocean',
+    'shell-break': 'purple',
+    'shell-input': 'ember',
+    'shell-edit-line': 'frost',
+    'shell-fix-line': 'sunset',
+    'shell-fix-lines': 'purple',
+    'shell-at': 'ocean',
+    'shell-buffer': 'ember',
+    'shell-window': 'aurora',
+    'shell-tags': 'sunset',
+    'shell-calc': 'frost',
+    'shell-again': 'purple',
+}
+
+
 def install(program, work):
     """Beeline copied into a folder of its own (its data directory is the folder data next to it)"""
     if os.path.exists(work):
@@ -559,6 +630,9 @@ def main():
     options = parser.parse_args()
     if not os.path.exists(os.path.join(options.program, 'Beeline.exe')):
         sys.exit('Beeline is not there: ' + options.program + ' (run publish.ps1 win-x64, or give --program)')
+    without = [scene[0] for scene in SCENES if LOOK_OF.get(scene[0]) not in LOOKS]
+    if without:
+        sys.exit('Give a texture in LOOK_OF to: ' + ', '.join(without))
     os.makedirs(OUT, exist_ok=True)
     work = os.path.join(tempfile.gettempdir(), 'beeline-screenshots')
     for name, title, settings, args, steps, show_cursor in SCENES:
@@ -566,7 +640,7 @@ def main():
             continue
         # (the demo made again for each scene: a scene that changes a file does not change the next one)
         make_demo()
-        settings = dict(settings)
+        settings = {**LOOKS[LOOK_OF[name]], **settings}
         here = settings.pop(WORK_IN, work)
         install(options.program, here)
         make_data(here, settings)
