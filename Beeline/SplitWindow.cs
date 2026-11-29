@@ -138,16 +138,17 @@ internal sealed class SplitWindow
     }
 
     /// <summary>
-    /// The settings of the window: the texture behind the text, the frame, the font and its size, the gutter at the left of
+    /// The settings of the window: the colors, the texture behind the text, the frame, the font and its size, the gutter at the left of
     /// the upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at
     /// them). At the start, when the settings are read, and at each prompt, so a setting changed with "set" shows there (the canvas does nothing when it is the
     /// same). A font made larger or smaller keeps the window as large: it gets fewer or more columns and rows
     /// </summary>
     internal void ApplySettings()
     {
+        _canvas.Palette = ColorSchemes.Current.Palette;
         _canvas.Texture = WindowTexture.Current();
         // (the frame: that of the operating system, or one drawn in cells around the grid; the window keeps its size)
-        _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle);
+        _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle, ColorSchemes.Current);
         _canvas.FontSize = Shell.FontSize;
         _canvas.FontName = Shell.FontName(Shell.Font);
         // (the lines written after it start after the gutter; those written before stay where they are)
@@ -163,10 +164,10 @@ internal sealed class SplitWindow
 
     /// <summary>
     /// The frame of the settings "frame" and "framestyle": null for the frame of the operating system, or a frame drawn in
-    /// the cells around the grid (AsciiCanvas draws it), its lines gray and the title green, as the lower part and the line
-    /// typed are
+    /// the cells around the grid (AsciiCanvas draws it), its lines in the color the scheme has for it (gray in classic) and the title
+    /// green, as the line typed is
     /// </summary>
-    internal static CellFrame? FrameOf(string frame, string style) => frame == Shell.DrawnFrame
+    internal static CellFrame? FrameOf(string frame, string style, ColorSchemes.Scheme scheme) => frame == Shell.DrawnFrame
         ? new CellFrame
         {
             Style = style switch
@@ -175,7 +176,7 @@ internal sealed class SplitWindow
                 "line" => CellFrameStyle.Line,
                 _ => CellFrameStyle.Box
             },
-            LineStyle = LineStyle,
+            LineStyle = new CellStyle(scheme.Frame),
             TitleStyle = InputStyle
         }
         : null;
@@ -284,8 +285,8 @@ internal sealed class SplitWindow
     }
 
     // The mark of a line found, in a color no other part of a peek has in the margin, so it is easy to see
-    // (a full magenta of the 256 colors: that of the 16 colors is too dark to stand out)
-    internal static readonly CellStyle MarkStyle = new(CellColor.FromIndex(201));
+    // (a color of the 256: the magenta of the 16 colors is too dark to stand out. A scheme has its own for it)
+    internal static readonly CellStyle MarkStyle = new(CellColor.FromIndex(ColorSchemes.MarkIndex));
 
     // The thumb of the bar of a peek, in the yellow of the markers that tell there is more of the file
     private static readonly CellStyle BarThumbStyle = new(CellColor.Yellow);

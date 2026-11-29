@@ -90,9 +90,26 @@ These settings change the window (see [Window](Guide-to-shell.md#window) in the 
 | `editmode` | **vim**, plain | How the line you type is edited: vim, with Insert, Normal and Visual mode, `Esc` going to Normal mode, and asking before it leaves a line of text; plain, with the editing keys alone (`Left`, `Ctrl+W`, `Esc` empties the line) (see [Editing the line with Vim keys](Guide-to-shell.md#editing-the-line-with-vim-keys)). Changed with `set editmode plain` |
 | `frame` | **system**, canvas | The frame of the window: system, the title bar and border of the operating system; canvas, a frame drawn in the cells of the window, in the style of `framestyle`, with the title (Beeline and the directory you are in) and buttons to minimize, maximize and close. Drag the title to move the window, and double-click it to maximize it; the edges resize it. Full screen (`F11`) hides it. A very narrow window (under 16 columns) has no room for the buttons: `Alt+F4` or `exit` closes it. Changed with `set frame canvas`, shown at once |
 | `framestyle` | **box**, bar, line | How the frame drawn in the cells looks (with `frame` canvas): box, a box around the window with the title in the top line; bar, a plain title row; line, a title row drawn as a line across. Changed with `set framestyle line`, shown at once |
+| `colorscheme` | **classic**, dracula, tokyonight, nord, monokai, ayu | The colors of the window: the background, all the text, and the frame drawn in the cells (see [Color schemes](#color-schemes)). Changed with `set colorscheme nord`, shown at once, also in the text shown before |
 | `texture` | **true**, false | The texture behind the text; false: a plain background. Changed with `set texture false` |
 | `texturecolor` | **gray**, green, amber, blue, darkblue, purple, magenta, pink, red, teal, cyan; or a mix of two colors: aurora (green and purple), ocean (blue and teal), sunset (amber and magenta), ember (red and amber), frost (cyan and white) | The color of the shades, mixed from the background toward it: `set texturecolor amber`. A mix shows the two colors in soft patches, where one takes over from the other: `set texturecolor aurora` |
-| `texturestrength` | **7**, 1 to 8 | How strong the texture is at the right edge: 1 is faint, 8 the strongest |
+| `texturestrength` | **7**, 1 to 8 | How strong the texture is at the right edge: 1 is faint, 8 the strongest. Behind a color scheme other than classic it is painted a little weaker, so the text is read as well |
 | `texturefade` | **60**, 10 to 100 | How much of the width, in percent from the right edge, the texture fades out over: 100 reaches the left edge |
 | `texturedither` | **true**, false | A fine grain of checkered steps between the shades; false: the shades in bands |
 | `texturerows` | **all**, upper | all: behind all the rows; upper: behind what the commands show only, not behind the line across the window, the lines under it and the line typed |
+
+### Color schemes
+`set colorscheme dracula` changes all the colors of the window at once. The frame follows when it is drawn in the cells (`set frame canvas`).
+
+| Scheme | Background | Frame |
+|---|---|---|
+| classic | near black (the colors of Windows Terminal) | gray |
+| dracula | dark purple-gray, with pink, purple and green | purple |
+| tokyonight | deep blue, with soft blue and violet | blue |
+| nord | slate blue, muted and calm | light blue |
+| monokai | warm dark gray, with vivid yellow, pink and green | gray |
+| ayu | blue-black, with orange and gold (the dark variant) | orange |
+
+- The colors of the cursor (`cursornormal`, `cursorinsert`) and of the texture are separate settings. The cursor colors are those of the scheme (`magenta` is pink in `dracula`)
+- The built-in looks have a scheme each: `classic` has classic, `harbor` dracula and `dusk` tokyonight (see [Presets](Guide-to-shell.md#presets)). `set colorscheme` afterwards gives a look another scheme
+- The schemes follow these works, with some colors changed so that the gray text is seen well, and colors that stand side by side are told apart: [Dracula](https://draculatheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme) by Enkia, [Nord](https://www.nordtheme.com) by Sven Greb, Monokai by Wimer Hazenberg, and [ayu](https://github.com/dempfi/ayu) by Ike Ku. Thanks to the authors. Beeline is not made or endorsed by them

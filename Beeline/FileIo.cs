@@ -525,6 +525,8 @@ internal static class FileIo
         // magenta, red, white or gray
         settings += "cursornormal=" + CursorColors.Normal + '\n';
         settings += "cursorinsert=" + CursorColors.Insert + '\n';
+        // The colors of the window: classic, dracula, tokyonight, nord, monokai or ayu
+        settings += "colorscheme=" + ColorSchemes.Current.Name + '\n';
         // A texture of dark shades behind the text, strongest at the right edge and fading out to the left (off: none)
         settings += "texture=" + (WindowTexture.On ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // Its color: gray, green, amber, blue, darkblue, purple, magenta, pink, red, teal or cyan, or a mix of two:
@@ -589,6 +591,7 @@ internal static class FileIo
         Shell.Gutter = Shell.DefaultGutter;
         Shell.Scrollback = Shell.DefaultScrollback;
         CursorColors.SetDefaults();
+        ColorSchemes.Current = ColorSchemes.Parse(ColorSchemes.Default);
         WindowTexture.SetDefaults();
         SaveSettings();
     }
@@ -772,6 +775,7 @@ internal static class FileIo
         Shell.Scrollback = Shell.ParseScrollback(Get("scrollback"));
         CursorColors.Normal = CursorColors.Parse(Get("cursornormal"), CursorColors.DefaultNormal);
         CursorColors.Insert = CursorColors.Parse(Get("cursorinsert"), CursorColors.DefaultInsert);
+        ColorSchemes.Current = ColorSchemes.Parse(Get("colorscheme"));
         WindowTexture.On = OnUnlessOff("texture");
         WindowTexture.Color = WindowTexture.ParseColor(Get("texturecolor"));
         WindowTexture.Strength = WindowTexture.ParseStrength(Get("texturestrength"));
@@ -827,6 +831,12 @@ internal static class FileIo
         var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
         return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")));
     }
+
+    /// <summary>
+    /// The colors of the window in the settings file, read before it opens, so it opens in them
+    /// </summary>
+    internal static ColorSchemes.Scheme WindowScheme() =>
+        ColorSchemes.Parse(ParseSettings(ReadSettingsFile(out _) ?? string.Empty).GetValueOrDefault("colorscheme"));
 
     /// <summary>
     /// The size of the window in the settings file (columns, rows, the size of the font and the font), read before the

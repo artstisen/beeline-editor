@@ -654,6 +654,7 @@ The window has settings too:
 
 - `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
+- `set colorscheme nord` changes all the colors (`dracula`, `tokyonight`, `nord`, `monokai`, `ayu`, or `classic` back)
 - `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
 - `set frame canvas` draws the frame of the window in the cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before
@@ -662,12 +663,12 @@ Presets change many settings at once. `preset` lists them, and three looks are b
 
 ```
 ~/novel> preset dusk
-dusk: 8 settings changed (preset back undoes it)
+dusk: 9 settings changed (preset back undoes it)
 ~/novel> preset back
-preset back: 8 settings changed (preset back undoes it)
+preset back: 9 settings changed (preset back undoes it)
 ```
 
-A built-in look changes the font, the frame, the cursor and the texture, and nothing else. `preset save mine` keeps all your settings as a preset, `preset mine` loads it, and `preset mine look` takes only the look of it (see [Presets](Guide-to-shell.md#presets)).
+A built-in look changes the font, the frame, the colors and the texture, and nothing else. `preset save mine` keeps all your settings as a preset, `preset mine` loads it, and `preset mine look` takes only the look of it (see [Presets](Guide-to-shell.md#presets)).
 
 You can also change settings in the settings file itself. `data` goes to the data directory of Beeline, where the file is (`~/beeline/data` when Beeline is in `~/beeline`). When you edit it in another program, `reload` uses what you saved, without starting Beeline again:
 

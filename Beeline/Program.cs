@@ -14,6 +14,7 @@ internal static class Program
         // opens)
         var (columns, rows, fontSize, font) = FileIo.WindowSize();
         var (frame, frameStyle) = FileIo.WindowFrame();
+        var scheme = FileIo.WindowScheme();
         return CanvasApp.Run(RunAsync, new CanvasAppOptions
         {
             Title = DialogText.ApplicationName,
@@ -24,7 +25,9 @@ internal static class Program
             FontFamily = CanvasFonts.FromName(Shell.FontName(font)),
             // (a frame drawn in the cells, setting "frame" canvas: the window opens with it, not with the frame of the
             // system first)
-            CellFrame = SplitWindow.FrameOf(frame, frameStyle),
+            CellFrame = SplitWindow.FrameOf(frame, frameStyle, scheme),
+            // (the colors of the setting colorscheme, from the first picture of the window)
+            Palette = scheme.Palette,
             Sizing = CanvasSizing.FillWithCells,
             // (the lines that leave the top can be scrolled back to, with the wheel or Shift+PageUp)
             ScrollbackLines = CanvasApp.DefaultTerminalScrollbackLines,

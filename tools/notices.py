@@ -109,6 +109,15 @@ def main():
                 texts.append(text)
     part('.NET runtime %s (https://github.com/dotnet/runtime), in the builds for a system' % version, *texts)
 
+    # The color schemes (Beeline/ColorSchemes.cs): the colors follow these works, with changes
+    part('The color schemes (Beeline has the colors of these works, with changes)',
+         'Monokai: the color scheme was created by Wimer Hazenberg.',
+         *['%s (%s)\n\n%s' % (name, home, mit(line)) for name, home, line in (
+             ('Dracula', 'https://draculatheme.com', 'Copyright (c) 2023 Dracula Theme'),
+             ('Tokyo Night', 'https://github.com/enkia/tokyo-night-vscode-theme', 'Copyright (c) 2018-present Enkia'),
+             ('Nord', 'https://www.nordtheme.com', 'Copyright (c) 2016-present Sven Greb (https://www.svengreb.de)'),
+             ('ayu', 'https://github.com/dempfi/ayu', 'Copyright (c) 2016 Ike Kurghinyan (Ike Ku)'))])
+
     if left:
         sys.exit('notices.py: no license is told for: ' + ', '.join(sorted(left)))
     head = ('Beeline is made with the software below, which comes with it. Beeline itself is under the MIT License, in\n'

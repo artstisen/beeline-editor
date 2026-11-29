@@ -62,8 +62,8 @@ internal sealed partial class ShellSession
             {
                 _ when preset.Saved is { } saved => Lang.F("saved {0}", IsoDateTime.Local(saved, HistoryTime)),
                 "classic" => Lang.T("built in: the look Beeline starts with"),
-                "harbor" => Lang.T("built in: blue and teal, a box around the window, larger text"),
-                _ => Lang.T("built in: amber and magenta, a line at the top, Cascadia Mono")
+                "harbor" => Lang.T("built in: the colors of Dracula, a box around the window, larger text"),
+                _ => Lang.T("built in: the colors of Tokyo Night, a line at the top, Cascadia Mono")
             };
             Row(i + 1, width, preset.Name.PadRight(nameWidth) + "  " + about);
         }

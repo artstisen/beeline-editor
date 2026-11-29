@@ -192,7 +192,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
 | `preset` | List the presets, numbered: the built-in looks, and the settings you saved. See [Presets](#presets) |
-| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, cursor and texture of it: `preset mine look` |
+| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, colors and texture of it: `preset mine look` |
 | `preset save name` | Save all the settings as a preset (asks before it replaces one) |
 | `preset show name\|n [look]` | Show what loading a preset would change |
 | `preset delete name\|n` | Delete a preset you saved (asks first) |
@@ -655,21 +655,21 @@ A preset keeps settings under a name. Three are built in, and change only the lo
 ```
 ~/novel> preset
   1  classic  built in: the look Beeline starts with
-  2  harbor   built in: blue and teal, a box around the window, larger text
-  3  dusk     built in: amber and magenta, a line at the top, Cascadia Mono
+  2  harbor   built in: the colors of Dracula, a box around the window, larger text
+  3  dusk     built in: the colors of Tokyo Night, a line at the top, Cascadia Mono
 ~/novel> preset harbor
-harbor: 6 settings changed (preset back undoes it)
+harbor: 7 settings changed (preset back undoes it)
 ~/novel> preset save mine
-Preset mine saved: 50 settings
+Preset mine saved: 51 settings
 ```
 
-| Built-in look | Font | Frame | Texture | Cursor in Insert mode |
-|---|---|---|---|---|
-| `classic` | JetBrains Mono, 18 | that of the system | gray | green |
-| `harbor` | JetBrains Mono, 20 | a box around the window | ocean (blue and teal) | magenta |
-| `dusk` | Cascadia Mono, 18 | a line at the top | sunset (amber and magenta) | yellow |
+| Built-in look | Colors | Font | Frame | Texture | Cursor in Insert mode |
+|---|---|---|---|---|---|
+| `classic` | classic | JetBrains Mono, 18 | that of the system | gray | green |
+| `harbor` | dracula | JetBrains Mono, 20 | a purple box around the window | ocean (blue and teal) | magenta |
+| `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
-- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
+- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
 - `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
 - `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` still takes a row of the last list

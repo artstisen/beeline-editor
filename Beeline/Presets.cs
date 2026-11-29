@@ -29,7 +29,7 @@ internal static class Presets
     /// </summary>
     internal static readonly string[] Look =
     [
-        "font", "fontsize", "frame", "framestyle", "cursornormal", "cursorinsert", "texture", "texturecolor",
+        "font", "fontsize", "frame", "framestyle", "colorscheme", "cursornormal", "cursorinsert", "texture", "texturecolor",
         "texturestrength", "texturefade", "texturedither", "texturerows"
     ];
 
@@ -43,20 +43,20 @@ internal static class Presets
     /// </summary>
     internal sealed record Preset(string Name, string? Path, DateTime? Saved);
 
-    private static readonly (string Name, (string Name, string Value)[] Settings)[] BuiltIn =
+    private static (string Name, (string Name, string Value)[] Settings)[] BuiltIn => field ??=
     [
         // (the look Beeline starts with)
         ("classic", LookOf(Shell.DefaultFont, Shell.DefaultFontSize, Shell.DefaultFrame, Shell.DefaultFrameStyle,
-            CursorColors.DefaultInsert, WindowTexture.DefaultColor, WindowTexture.DefaultStrength, WindowTexture.DefaultFade,
+            ColorSchemes.Default, CursorColors.DefaultInsert, WindowTexture.DefaultColor, WindowTexture.DefaultStrength, WindowTexture.DefaultFade,
             WindowTexture.DefaultDither)),
-        ("harbor", LookOf(1, 20, Shell.DrawnFrame, "box", "magenta", "ocean", 8, 80, true)),
-        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "yellow", "sunset", 8, 80, false))
+        ("harbor", LookOf(1, 20, Shell.DrawnFrame, "box", "dracula", "magenta", "ocean", 8, 80, true)),
+        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "tokyonight", "yellow", "sunset", 8, 80, false))
     ];
 
     private static (string Name, string Value)[] LookOf(int font, int fontSize, string frame, string frameStyle,
-        string cursorInsert, string color, int strength, int fade, bool dither) =>
+        string scheme, string cursorInsert, string color, int strength, int fade, bool dither) =>
     [
-        ("font", Text(font)), ("fontsize", Text(fontSize)), ("frame", frame), ("framestyle", frameStyle),
+        ("font", Text(font)), ("fontsize", Text(fontSize)), ("frame", frame), ("framestyle", frameStyle), ("colorscheme", scheme),
         ("cursornormal", CursorColors.DefaultNormal), ("cursorinsert", cursorInsert), ("texture", DialogText.BTrue),
         ("texturecolor", color), ("texturestrength", Text(strength)), ("texturefade", Text(fade)),
         ("texturedither", dither ? DialogText.BTrue : DialogText.BFalse), ("texturerows", WindowTexture.DefaultRows)

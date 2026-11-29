@@ -679,6 +679,7 @@ internal sealed class ShellCompletion
             "editmode" => [Shell.VimEditMode, Shell.PlainEditMode],
             "frame" => [Shell.SystemFrame, Shell.DrawnFrame],
             "framestyle" => [.. Shell.FrameStyles],
+            "colorscheme" => [.. ColorSchemes.All.Select(scheme => scheme.Name)],
             "texturecolor" => [.. WindowTexture.Names],
             "cursornormal" or "cursorinsert" => [.. CursorColors.Colors.Keys],
             "gutter" => ["0", "1", "2", "3", "4"],

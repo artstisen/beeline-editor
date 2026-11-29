@@ -11861,17 +11861,21 @@ public class ShellTests : IDisposable
         var before = SettingsNow();
         var (output, errors, code, _) = Run("preset HARBOR\n");
         Assert.Equal((string.Empty, 0), (errors, code));
-        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "harbor", 7), output);
+        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "harbor", 8), output);
         var after = SettingsNow();
         Assert.Equal(("canvas", "box", "20", "magenta"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
         Assert.Equal(("true", "ocean", "8", "80"), (after["texture"], after["texturecolor"], after["texturestrength"], after["texturefade"]));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
+        Assert.Equal("dracula", after["colorscheme"]);
+        Assert.Equal("set colorscheme nord", Tab(Completion(), "set colorscheme n"));
+        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "colorscheme", "pink", "dracula"), Run("set colorscheme pink\n").Errors);
         // The settings file is written
         Assert.Equal("ocean", FileIo.ParseSettings(File.ReadAllText(Path.Combine(_data, "settings.ini")))["texturecolor"]);
         Run("preset dusk\n");
         after = SettingsNow();
         Assert.Equal(("2", "18", "line", "sunset", "false", "yellow"),
             (after["font"], after["fontsize"], after["framestyle"], after["texturecolor"], after["texturedither"], after["cursorinsert"]));
+        Assert.Equal("tokyonight", after["colorscheme"]);
         // classic is the look of the start
         Run("preset classic\n");
         after = SettingsNow();

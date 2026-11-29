@@ -130,7 +130,7 @@ internal sealed partial class ShellSession
         ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
         ("set [name [value]]", Lang.T("Show the settings, or change one")),
         ("preset", Lang.T("List presets: built-in looks and settings you saved")),
-        ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, cursor and texture alone)")),
+        ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, colors and texture alone)")),
         ("preset save name", Lang.T("Save all settings as a preset")),
         ("preset show name|n [look]", Lang.T("Show what loading a preset would change")),
         ("preset delete name|n", Lang.T("Delete a preset you saved (asks first)")),
@@ -144,6 +144,7 @@ internal sealed partial class ShellSession
         ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
         ("set separator false", Lang.T("No line across the window above the info line")),
+        ("set colorscheme nord", Lang.T("Colors of the window: classic, dracula, tokyonight, nord, monokai, ayu")),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
         ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),

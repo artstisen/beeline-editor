@@ -87,7 +87,8 @@ internal static class WindowTexture
         {
             Tint = Mixes.TryGetValue(Color, out var mix) ? mix.First : Colors[Color],
             SecondTint = Mixes.ContainsKey(Color) ? mix.Second : null,
-            Strength = Strength,
+            // (a scheme with a lighter background has a weaker texture, so the text is read as well)
+            Strength = Math.Max(1, (int)Math.Round(Strength * ColorSchemes.Current.MaxTexture / (double)CanvasTexture.MaxStrength)),
             Fade = Fade,
             Dither = Dither,
             CoverPinnedRows = Rows == "all"

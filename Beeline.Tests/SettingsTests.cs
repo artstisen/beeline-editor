@@ -233,13 +233,13 @@ backup=
         Assert.DoesNotContain("KEY MAPPING", saved);
         var settings = FileIo.ParseSettings(saved);
         // The settings of the full screen of Blyant, and of the data files of Marbles, are gone
-        foreach (var gone in new[] { "linewidth", "linecount", "autosize", "logo", "logotxt", "colorscheme", "startshell",
+        foreach (var gone in new[] { "linewidth", "linecount", "autosize", "logo", "logotxt", "startshell",
                      "file", "subdir", "favoritelist", "modulejump", "indent", "spelllang", "clipboardyank" })
         {
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(53, settings.Count);
+        Assert.Equal(54, settings.Count);
         Assert.Equal("en", settings["language"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);
@@ -312,6 +312,8 @@ backup=
         // The cursor blue in Normal mode and green in Insert mode unless set otherwise
         Assert.Equal("blue", settings["cursornormal"]);
         Assert.Equal("green", settings["cursorinsert"]);
+        // The colors of Windows Terminal unless set otherwise
+        Assert.Equal("classic", settings["colorscheme"]);
         // The texture of the window, in gray, strength 7, fading out over 60 % of the width, dithered, behind all rows
         Assert.Equal("true", settings["texture"]);
         Assert.Equal("gray", settings["texturecolor"]);
@@ -477,10 +479,10 @@ backup=
     [Fact]
     public void FrameOf_GivesTheFrameDrawnInTheCells_OnlyForCanvas()
     {
-        Assert.Null(SplitWindow.FrameOf("system", "box"));
-        Assert.Equal(AsciiCanvas.CellFrameStyle.Box, SplitWindow.FrameOf("canvas", "box")?.Style);
-        Assert.Equal(AsciiCanvas.CellFrameStyle.Bar, SplitWindow.FrameOf("canvas", "bar")?.Style);
-        Assert.Equal(AsciiCanvas.CellFrameStyle.Line, SplitWindow.FrameOf("canvas", "line")?.Style);
+        Assert.Null(SplitWindow.FrameOf("system", "box", ColorSchemes.All[0]));
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Box, SplitWindow.FrameOf("canvas", "box", ColorSchemes.All[0])?.Style);
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Bar, SplitWindow.FrameOf("canvas", "bar", ColorSchemes.All[0])?.Style);
+        Assert.Equal(AsciiCanvas.CellFrameStyle.Line, SplitWindow.FrameOf("canvas", "line", ColorSchemes.All[0])?.Style);
     }
 
     [Theory]
@@ -504,6 +506,16 @@ backup=
     public void ColumnsAndRows_AreWholeNumbersInTheirRange_ElseTheDefaults(string columns, string rows, int expectedColumns, int expectedRows)
     {
         Assert.Equal((expectedColumns, expectedRows), (Shell.ParseColumns(columns), Shell.ParseRows(rows)));
+    }
+
+    [Fact]
+    public void WindowScheme_IsReadFromTheSettingsFile_BeforeTheWindowOpens()
+    {
+        File.WriteAllText(SettingsFile, "[SETTINGS]\ncolorscheme=AYU\n");
+
+        Assert.Equal("ayu", FileIo.WindowScheme().Name);
+        File.Delete(SettingsFile);
+        Assert.Equal("classic", FileIo.WindowScheme().Name);
     }
 
     [Fact]
