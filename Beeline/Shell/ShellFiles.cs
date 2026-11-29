@@ -658,6 +658,7 @@ internal sealed partial class ShellSession
         var below = false;
         int? seen = null;
         int? rowsGiven = null;
+        int? digits = null;
         if (room is { } rowsThere && lines.Count > 0)
         {
             var rows = kind == PeekSize.Rows ? Math.Min(rowsThere, asked) : rowsThere;
@@ -671,7 +672,7 @@ internal sealed partial class ShellSession
                 // (a window shorter than asked for, by the rows: kept so by peek save)
                 var whole = (int)Math.Min((long)fitted.First + asked - 1, lines.Count);
                 shownLines = fitted.Last < whole ? fitted.Last - fitted.First + 1 : null;
-                (first, last, cut, below, seen) = (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen);
+                (first, last, cut, below, seen, digits) = fitted;
             }
         }
 
@@ -734,7 +735,7 @@ internal sealed partial class ShellSession
             MarkerLine((first > 1 ? AboveMarker : TopMarker) + top);
         }
 
-        ShowPeekLines(item.Path, lines, text, (first, last), mark, numbered, cut, all, below);
+        ShowPeekLines(item.Path, lines, text, (first, last), mark, numbered, cut, all, below, digits ?? DigitsOf(last));
         // $peek: the lines shown, as they are now (to put them in another file: insert plan.md bottom $peek)
         if (!auto && !commands) ShellRegisters.Peek = string.Join("\n", lines.GetRange(first - 1, last - first + 1));
         // (where the window is: also at the end, when it was put or moved there; with the markers always)
@@ -755,11 +756,11 @@ internal sealed partial class ShellSession
     }
 
     // The lines of a window of peek: numbered, colored, with the bar and the marks of the window beside them ("cut": the
-    // rows of the last line, when it is cut; "all": the whole file, which has no bar; "below": more of it below)
+    // rows of the last line, when it is cut; "all": the whole file, which has no bar; "below": more of it below; "width":
+    // how wide the numbers are)
     private void ShowPeekLines(string path, List<string> lines, string text, (int First, int Last) shown, int mark, bool numbered,
-        int? cut, bool all, bool below)
+        int? cut, bool all, bool below, int width)
     {
-        var width = shown.Last.ToString(CultureInfo.InvariantCulture).Length;
         // The kind of text, for the colors of the window (setting "syntaxcolors"): the lines above the
         // window are read for the state the first line starts in (inside a block of code, a comment ...). Not with
         // the blank space shown, where the marks take the place of the blanks
@@ -773,9 +774,10 @@ internal sealed partial class ShellSession
         }
 
         // The bar of the window: the rows of each line, and the part of the bar beside them
-        var rowsOf = ShowStyledLine is not null && Shell.PeekBarShown && !all
-            ? RowsShown(lines, text, shown.First, shown.Last, width, numbered, cut)
-            : [];
+        // (with peekwrap off a line goes on at the left edge of the window, where there is no bar: a part for each line)
+        var rowsOf = ShowStyledLine is null || !Shell.PeekBarShown || all ? []
+            : !WrapsAtBlanks ? [.. Enumerable.Repeat(1, shown.Last - shown.First + 1)]
+            : RowsShown(lines, text, shown.First, shown.Last, width, numbered, cut);
         var bar = PeekBar.Of(rowsOf.Sum(), shown.First, shown.Last, lines.Count, shown.Last < lines.Count || below);
         var barAt = 0;
         var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)

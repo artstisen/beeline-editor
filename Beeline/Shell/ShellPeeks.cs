@@ -44,13 +44,10 @@ internal sealed partial class ShellSession
         PeekMarks.Load();
         if (PeekMarks.Last is not { } window || !File.Exists(window.Path)) return;
         _lastPeek = (window.Path, window.First, window.Count, StampOf(window.Path), HashOf(window.Path));
-        // (as high as the room there was: as high as the setting peeklines is now. Only the lines are kept in peeks.txt:
-        // as many as the setting is a window of that height)
+        // (as high as the room there was: as high as the setting peeklines is now)
         var auto = window.Count == AutoCount(window.First);
         if (auto) _lastPeek = _lastPeek.Value with { Count = Shell.PeekLines };
-        _peekSize = window.Rows ? PeekSize.Rows : auto || (!Shell.PeekLinesAuto && window.Count == Shell.PeekLines)
-            ? DefaultPeekSize
-            : PeekSize.Lines;
+        _peekSize = window.Rows ? PeekSize.Rows : auto ? DefaultPeekSize : PeekSize.Lines;
     }
 
     // A hash of the text of a file, as the last peek keeps it for autopeek (0 when it cannot be read, or the
@@ -128,6 +125,12 @@ internal sealed partial class ShellSession
         var kept = LastPeekWindow;
         if (_peekShownLines is { } shownLines) kept = kept! with { Count = shownLines };
         else if (kept is not null && _peekSize == PeekSize.Auto) kept = kept with { Count = HeightNow(kept.Path, kept.Count) };
+        // (never past the end of the file: those lines are not there)
+        if (kept is not null && LineCount(kept.Path).Count is { } there && (long)kept.First + kept.Count - 1 > there)
+        {
+            kept = kept with { Count = Math.Max(1, there - kept.First + 1) };
+        }
+
         if (kept is not { } window)
         {
             Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));

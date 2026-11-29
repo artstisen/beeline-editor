@@ -64,6 +64,24 @@ internal static class TextMetrics
     }
 
     /// <summary>
+    /// The length (in chars) of the start of a text element that fits in a number of cells: at least one character, with
+    /// those that take no cell after it
+    /// </summary>
+    internal static int StartLength(string s, int index, int length, int cells)
+    {
+        var (taken, used) = (0, 0);
+        foreach (var rune in s.AsSpan(index, length).EnumerateRunes())
+        {
+            var width = CharWidth.Of(rune);
+            if (taken > 0 && used + width > cells) break;
+            used += width;
+            taken += rune.Utf16SequenceLength;
+        }
+
+        return taken;
+    }
+
+    /// <summary>
     /// The number of terminal cells used by the chars from start and up to (not including) end
     /// </summary>
     internal static int WidthOfRange(string s, int start, int end)

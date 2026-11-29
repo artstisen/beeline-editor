@@ -53,8 +53,9 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
                 return rows;
             }
 
-            // (at least one char a row, also a char wider than the room)
-            if (end == start) end += TextMetrics.ElementLength(Text, end);
+            // (an element wider than the room, as several emoji joined: broken between its characters, as the window
+            // writes it. At least one char a row, also a char wider than the room)
+            if (end == start) end += TextMetrics.StartLength(Text, end, TextMetrics.ElementLength(Text, end), room);
             else if (afterBlank > start) end = afterBlank;
             rows.Add((start, end));
             start = end;

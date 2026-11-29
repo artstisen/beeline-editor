@@ -38,15 +38,14 @@ internal sealed partial class ShellSession
         fresh = false;
         if (!Terminal || _runDepth > 0 || WindowSize?.Invoke() is not { Width: > 0, Height: > 2 } size) return null;
         // (below the lines where they are, "match 1 of 2, lines 3-17 of 40": in a narrow window on more than one row)
-        var around = (BelowWidth + size.Width - 1) / size.Width + (Shell.Markers ? TextMetrics.RowsOf(TopMarker + top, size.Width) : 0);
+        // (and above them the name of the file, broken at blanks as the window breaks it)
+        var around = TextMetrics.RowsOf(BelowMarker + Lang.F("match {0} of {1}, lines {2}-{3} of {4}", 99999, 99999, 99999, 99999, 99999), size.Width) +
+                     (Shell.Markers ? new StyledLine(Buffers.Shown(TopMarker + top), 0, null).RowCount(size.Width, WrapsAtBlanks) : 0);
         // (the last row is left for the pause, as for other output)
         var room = size.Height - 1 - around;
         fresh = Math.Max(1, _rows) > room / 2;
         return Math.Max(1, fresh ? room - 1 : room - Math.Max(1, _rows));
     }
-
-    // The room kept for the line below a peek, also in a language with longer words
-    private const int BelowWidth = 60;
 
     // A line of a peek: the margin with the number, and the text as it is shown. The line found has ">" in the margin.
     // Without numbers (the setting peeknumbers off) the text is after two blanks, so it is still told apart from the lines
@@ -55,6 +54,8 @@ internal sealed partial class ShellSession
         SyntaxStyle[]? styles)
     {
         var margin = numbered ? number.ToString().PadLeft(width + 2) + "  " : "  ";
+        // (a window as narrow as the numbers, with no room for the text: without them)
+        if (WindowSize?.Invoke() is { Width: > 0 } size && size.Width < margin.Length + 2) margin = "  ";
         if (marked) margin = ">" + margin[1..];
         var line = lines[number - 1];
         // (a last line without a line break has no "$"; the window shows the marks gray)
@@ -81,14 +82,27 @@ internal sealed partial class ShellSession
 
     // The lines of a window of peek that there are rows for, from "first" (moved up to the end of the file when it is
     // past it, or on so a line found is in it): the first and the last, the rows of the last when it is cut, whether
-    // there is more of the file below, and the last line seen to its end. Null: no line there
-    private (int First, int Last, int? Cut, bool Below, int? Seen)? FitPeek(IReadOnlyList<string> lines, string text,
+    // there is more of the file below, the last line seen to its end, and how wide the numbers are: the rows are counted
+    // with numbers as wide as they are shown (as a wider margin can take more rows, and in a narrow window fewer). Null:
+    // no line there
+    private (int First, int Last, int? Cut, bool Below, int? Seen, int Width)? FitPeek(IReadOnlyList<string> lines, string text,
         int rows, int asked, int first, int mark, bool numbered, bool movable, bool bottom, bool middle)
     {
+        for (var width = DigitsOf(Math.Min(first, lines.Count)); ; width++)
+        {
+            var fit = FitPeek(lines, text, rows, asked, first, mark, numbered, movable, bottom, middle, width);
+            if (fit is not { } fitted) return null;
+            if (DigitsOf(fitted.Last) <= width) return (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen, width);
+        }
+    }
+
+    private static int DigitsOf(int number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+
+    // (with numbers of a width)
+    private (int First, int Last, int? Cut, bool Below, int? Seen)? FitPeek(IReadOnlyList<string> lines, string text,
+        int rows, int asked, int first, int mark, bool numbered, bool movable, bool bottom, bool middle, int width)
+    {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return null;
-        // (the numbers as wide as the last of the lines can be, also when the window is moved on to the mark or the middle)
-        var width = Math.Min(lines.Count, (long)Math.Max(first, Math.Max(mark, middle ? (lines.Count + 1) / 2 : 0)) + asked)
-            .ToString().Length;
         Dictionary<int, int> counted = [];
 
         // (the first line of the window that ends at the end of the file, whole)

@@ -10562,7 +10562,7 @@ public class ShellTests : IDisposable
         Assert.Contains("  dir", output[sections[0]..sections[1]]);
         Assert.Contains(In("work"), output[sections[0]..sections[1]]);
         Assert.Matches(@"draft +.*plot\.md.*Ending\.md|draft +.*Ending\.md.*plot\.md", output[sections[3]..sections[4]]);
-        Assert.Matches(@"opening +1-2 +.*plot\.md", output[sections[4]..sections[5]]);
+        Assert.Matches(@"opening +1-1 +.*plot\.md", output[sections[4]..sections[5]]);
         Assert.Contains(In("work", "notes"), output[sections[5]..]);
     }
 
@@ -11293,11 +11293,12 @@ public class ShellTests : IDisposable
         LongFile();
         Shell.AutoPeek = true;
         // (the message with the path takes most of the rows of so narrow a window)
-        var (_, output, pauses) = InAutoWindow("peek long.md\nchange long.md +3 CHANGED\n", (14, 14));
+        var message = (In("work", "long.md") + ": line 3 changed").Length / 14 + 1;
+        var (_, output, pauses) = InAutoWindow("peek long.md\nchange long.md +3 CHANGED\n", (14, message + 8));
         Assert.Equal(1, pauses);
         var after = output[output.LastIndexOf("(pause)", StringComparison.Ordinal)..];
         Assert.Contains("CHANGED", after);
-        Assert.InRange(after.Split('\n').Count(line => line.Contains("  Line ", StringComparison.Ordinal)), 4, 12);
+        Assert.InRange(after.Split('\n').Count(line => line.Contains("  Line ", StringComparison.Ordinal)), message - 4, message + 4);
     }
 
     [Fact]
@@ -11702,6 +11703,79 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "real.md"), "12345\n");
         File.CreateSymbolicLink(In("work", "link.md"), "real.md");
         Assert.Contains(FileSizeFormatter.FormatSize(6), Run("info link.md\n").Output);
+    }
+
+    [Fact]
+    public void Peek_Save_AtTheEndOfTheFile_KeepsNoLinesThatAreNotThere()
+    {
+        File.WriteAllText(In("work", "s3.md"), "Line 1\nLine 2\nLine 3\n");
+        InAutoWindow("peek s3.md\npeek save short\n", (80, 20));
+        Assert.Equal((1, 3), PeekMarks.Saved.Where(saved => saved.Name == "short").Select(saved => (saved.Window.First, saved.Window.Count)).Single());
+        InWindow("peek s3.md 2-9\npeek save given\n", (80, 20));
+        Assert.Equal((2, 2), PeekMarks.Saved.Where(saved => saved.Name == "given").Select(saved => (saved.Window.First, saved.Window.Count)).Single());
+        WrappingFile();
+        InAutoWindow("peek wrap.md bottom\npeek save end\n", (30, 20));
+        var window = PeekMarks.Saved.Single(saved => saved.Name == "end").Window;
+        Assert.Equal(ShellSession.LinesOfText(Text("wrap.md")).Count, window.First + window.Count - 1);
+    }
+
+    [Fact]
+    public void Peek_LinesGiven_AsManyAsPeekLines_AreLinesAfterARestartToo()
+    {
+        WrappingFile();
+        InWindow("peek wrap.md 3-17\n", (30, 90));
+        var (shown, _, _) = InWindow(".\n", (30, 90));
+        Assert.Equal(15, shown.Count(line => line.Text.Contains("Line ", StringComparison.Ordinal)));
+        Assert.True(RowsOf(shown, 30) > 15);
+        Assert.Contains(File.ReadAllLines(PeekMarks.FilePath), line => line.StartsWith("*\t", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PeekBar_WithPeekWrapOff_HasAPartForEachLine()
+    {
+        WrappingFile();
+        Shell.PeekWrap = false;
+        var (shown, _, _) = InAutoWindow("peek wrap.md\n", (30, 24));
+        var bar = string.Concat(shown.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal)).Select(line => line.Bar[..1]));
+        Assert.Contains(PeekBar.Thumb, bar);
+        Assert.Contains(PeekBar.Track, bar);
+        Assert.All(shown, line => Assert.True(line.Bar.Length <= 1));
+    }
+
+    [Theory]
+    [InlineData(30, 22)]
+    [InlineData(31, 20)]
+    [InlineData(40, 12)]
+    public void Peek_OfAFileWithALongName_IsNotPaged(int width, int height)
+    {
+        var name = "aaaaaaaaaaaa bbbbbbbbbbbbbbb cccccccccccccccccc dddddddddddddddddddd eeeeeeeeee.md";
+        File.WriteAllText(In("work", name), string.Concat(Enumerable.Range(1, 60).Select(n => "Line " + n + "\n")));
+        Assert.Equal(0, InAutoWindow("peek \"" + name + "\"\n", (width, height)).Pauses);
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(12)]
+    public void AClusterWiderThanTheRow_IsCountedAsTheWindowWritesIt(int width)
+    {
+        var family = string.Join('‍', Enumerable.Repeat("\U0001F468", 12));
+        using var canvas = new AsciiCanvas.CellCanvas(width, 60);
+        var window = new SplitWindow(canvas);
+        foreach (var line in new StyledLine[] { new("  " + family, 2, null), new("  ab " + family + " c", 2, null), new(family, 0, null) })
+        {
+            var before = window.Output.CursorRow;
+            window.ShowStyledLine(line);
+            Assert.Equal(window.Output.CursorRow - before, line.RowCount(width, true));
+        }
+    }
+
+    [Fact]
+    public void Peek_InAWindowAsNarrowAsTheNumbers_LeavesThemOut()
+    {
+        LongFile();
+        var (shown, _, _) = InAutoWindow("peek long.md +50\n", (6, 30));
+        Assert.DoesNotContain(shown, line => line.TextStart >= 5);
     }
 
     [Fact]
