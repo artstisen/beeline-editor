@@ -11828,6 +11828,191 @@ public class ShellTests : IDisposable
         Assert.False(File.Exists(In("work", "gone.md")));
     }
 
+    private string PresetFile(string name) => Path.Combine(_data, "presets", name + ".ini");
+
+    private static Dictionary<string, string> SettingsNow() => FileIo.ParseSettings(FileIo.SettingsText());
+
+    [Fact]
+    public void Preset_ListsTheBuiltInOnesAndThoseSaved_Numbered_AndLeavesTheLastList()
+    {
+        FileIo.SaveSettings();
+        var (output, errors, _, session) = Run("ls\npreset save mine\npreset\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  1  classic  " + Lang.T("built in: the look Beeline starts with") + "\n", output);
+        Assert.Contains("  2  harbor   ", output);
+        Assert.Contains("  3  dusk     ", output);
+        Assert.Contains("  4  mine     saved 2", output);
+        Assert.Contains(Lang.F("Preset {0} saved: {1} settings", "mine", SettingsNow().Count - 3), output);
+        Assert.Equal(4, session.LastList.Count);
+        // A number is a row of preset, also right after another list; one it does not have is told
+        (_, errors, _, _) = Run("preset\nopen 99\npreset 99\npreset nothing\n");
+        Assert.Contains(Lang.F("No row {0}: preset lists presets (preset {0} loads one)", 99), errors);
+        Assert.Contains(Lang.F("No preset {0} (preset lists them)", 99), errors);
+        Assert.Contains(Lang.F("No preset {0} (preset lists them)", "nothing"), errors);
+        Run("ls\npreset 2\n");
+        Assert.Equal("ocean", WindowTexture.Color);
+    }
+
+    [Fact]
+    public void Preset_ABuiltInOne_ChangesTheLookAlone()
+    {
+        FileIo.SaveSettings();
+        Run("set texture false\nset peeklines 7\nset columns 90\nset autopeek true\nset gutter 2\nset syntaxcolors false\n");
+        var before = SettingsNow();
+        var (output, errors, code, _) = Run("preset HARBOR\n");
+        Assert.Equal((string.Empty, 0), (errors, code));
+        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "harbor", 7), output);
+        var after = SettingsNow();
+        Assert.Equal(("canvas", "box", "20", "magenta"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
+        Assert.Equal(("true", "ocean", "8", "80"), (after["texture"], after["texturecolor"], after["texturestrength"], after["texturefade"]));
+        foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
+        // The settings file is written
+        Assert.Equal("ocean", FileIo.ParseSettings(File.ReadAllText(Path.Combine(_data, "settings.ini")))["texturecolor"]);
+        Run("preset dusk\n");
+        after = SettingsNow();
+        Assert.Equal(("2", "18", "line", "sunset", "false", "yellow"),
+            (after["font"], after["fontsize"], after["framestyle"], after["texturecolor"], after["texturedither"], after["cursorinsert"]));
+        // classic is the look of the start
+        Run("preset classic\n");
+        after = SettingsNow();
+        FileIo.ApplyDefaultSettings();
+        var defaults = SettingsNow();
+        foreach (var name in Presets.Look) Assert.Equal(defaults[name], after[name]);
+        Assert.Contains(Lang.F("{0}: no settings changed", "classic"), Run("preset classic\n").Output);
+    }
+
+    [Fact]
+    public void Preset_Back_UndoesTheLastLoad_AndAgainRedoesIt()
+    {
+        FileIo.SaveSettings();
+        Assert.Contains(Lang.T("No preset loaded yet (preset lists them)"), Run("preset back\n").Errors);
+        var before = SettingsNow();
+        // A setting changed since, which the load did not touch, stays
+        Run("preset harbor\nset peekstep 9\npreset back\n");
+        before["peekstep"] = "9";
+        Assert.Equal(before, SettingsNow());
+        Run("preset back\n");
+        Assert.Equal("ocean", WindowTexture.Color);
+        // A load that changes nothing keeps it
+        Run("preset harbor\npreset back\n");
+        Assert.Equal("gray", WindowTexture.Color);
+    }
+
+    [Fact]
+    public void Preset_SavedByTheUser_HasAllSettings_ButNotWhereBeelineWasLeft_AndLookTakesTheLookAlone()
+    {
+        FileIo.SaveSettings();
+        Shell.LastFile = In("work", "plot.md");
+        Run("set peekstep 4\nset texturecolor teal\nset fontsize 25\npreset save Mine\n");
+        var saved = File.ReadAllText(PresetFile("mine"));
+        foreach (var name in Presets.NotSaved) Assert.DoesNotContain(name, saved);
+        Assert.Contains("peekstep=4\n", saved);
+        Run("set peekstep 1\nset texturecolor gray\nset fontsize 18\n");
+        var (output, _, _, _) = Run("preset show mine\npreset show mine look\n");
+        Assert.Contains("  peekstep     = 1 -> 4\n", output);
+        Assert.Equal(2, output.Split("= gray -> teal\n").Length - 1);
+        Assert.Equal("1", SettingsNow()["peekstep"]);
+        Run("preset mine look\n");
+        Assert.Equal(("1", "teal", "25"), (SettingsNow()["peekstep"], SettingsNow()["texturecolor"], SettingsNow()["fontsize"]));
+        Assert.Contains(Lang.F("{0}: 1 setting changed (preset back undoes it)", "mine"), Run("preset mine\n").Output);
+        Assert.Equal("4", SettingsNow()["peekstep"]);
+        Assert.Contains(Lang.F("{0}: the settings are like this now", "mine"), Run("preset show mine\n").Output);
+    }
+
+    [Fact]
+    public void Preset_WithSettingsThatCanLoseSomething_AsksFirst()
+    {
+        FileIo.SaveSettings();
+        Run("set deletetotrash false\nset commandhistory 0\nset undosteps 10\nset pastebin true\npreset save risky\n");
+        FileIo.ApplyDefaultSettings();
+        // Not typed: not asked, and nothing done
+        var before = SettingsNow();
+        var (_, errors, code, _) = Run("preset risky\n");
+        Assert.Contains("deletetotrash = false, pastebin = true, undosteps = 10, commandhistory = 0", errors);
+        Assert.Equal(1, code);
+        Assert.Equal(before, SettingsNow());
+        Assert.False(File.Exists(PresetFile("$back")));
+        // Enter alone is no
+        Assert.Contains(Lang.T("Settings unchanged"), Run("preset risky\n\n", terminal: true).Output);
+        Assert.Equal(before, SettingsNow());
+        Run("preset risky\ny\n", terminal: true);
+        Assert.False(FileOperations.DeleteToTrash);
+        // The other way nothing can be lost, and the look alone has none of them
+        Assert.DoesNotContain("?", Run("preset back\n").Output);
+        Assert.True(FileOperations.DeleteToTrash);
+        Run("preset risky look\n");
+        Assert.True(FileOperations.DeleteToTrash);
+    }
+
+    [Fact]
+    public void Preset_FromElsewhere_KeepsTheSettingsItLacks_AndLeavesWhatCannotBeUsed()
+    {
+        FileIo.SaveSettings();
+        Run("set peekstep 3\nset gutter 2\n");
+        Directory.CreateDirectory(Path.Combine(_data, "presets"));
+        File.WriteAllText(PresetFile("other"), "; a comment\n[SETTINGS]\nGUTTER = 4\npeekstep=never\nnosuch=1\nlastfile=/x\nstartdir=" +
+            In("work", "gone") + "\npastebinfile=" + In("work", "gone", "bin.txt") + "\ntexturecolor=red\n");
+        var (output, errors, _, _) = Run("preset other\n");
+        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "other", 2), output);
+        Assert.Contains(Lang.F("Not taken, as they cannot be used here: {0}", "pastebinfile, startdir, peekstep"), errors);
+        var now = SettingsNow();
+        Assert.Equal(("4", "3", "red", "", "paste-bin.txt"), (now["gutter"], now["peekstep"], now["texturecolor"], now["startdir"], now["pastebinfile"]));
+        Run("preset back\n");
+        Assert.Equal(("2", "3", "gray"), (SettingsNow()["gutter"], SettingsNow()["peekstep"], SettingsNow()["texturecolor"]));
+        // Nothing that can be used: what preset back goes to stays
+        File.WriteAllText(PresetFile("bad"), "peekstep=never\n");
+        Run("preset bad\npreset back\n");
+        Assert.Equal("4", SettingsNow()["gutter"]);
+        // A language without a file here is kept, as set keeps it; a directory there is taken
+        File.WriteAllText(PresetFile("there"), "startdir=" + In("work", "notes") + "\n");
+        Run("preset there\n");
+        Assert.Equal(In("work", "notes"), SettingsNow()["startdir"]);
+    }
+
+    [Fact]
+    public void Preset_Names_AndWordsAfterIt_AreChecked()
+    {
+        FileIo.SaveSettings();
+        foreach (var name in (string[])["classic", "Harbor", "save", "look", "back"])
+            Assert.Contains(Lang.F("{0} is a name of Beeline: give the preset another name", name), Run("preset save " + name + "\n").Errors);
+        foreach (var name in (string[])["2x", "a/b", "../x", "$back", "con"])
+            Assert.Contains(Lang.F("Not a name for a preset: {0} (a letter first, then letters, digits, - and _)", name),
+                Run("preset save " + name + "\n").Errors);
+        foreach (var words in (string[])["save", "save a b", "delete", "show", "back x", "harbor x", "harbor look x", "show a b"])
+            Assert.Contains(Lang.T("preset lists them: preset harbor, preset mine look, preset save mine, preset back"),
+                Run("preset " + words + "\n").Errors);
+        Assert.False(Directory.Exists(Path.Combine(_data, "presets")));
+    }
+
+    [Fact]
+    public void Preset_Save_AsksBeforeItReplacesOne_AndDelete_AsksFirst()
+    {
+        FileIo.SaveSettings();
+        Run("preset save mine\nset peekstep 8\n");
+        Assert.Contains(Lang.F("Preset {0} unchanged", "mine"), Run("preset save MINE\nn\n", terminal: true).Output);
+        Assert.Contains("peekstep=1\n", File.ReadAllText(PresetFile("mine")));
+        Run("preset save MINE\ny\n", terminal: true);
+        Assert.Contains("peekstep=8\n", File.ReadAllText(PresetFile("mine")));
+        Assert.Contains(Lang.F("{0} is built in, and cannot be deleted", "dusk"), Run("preset delete 3\n").Errors);
+        Run("preset delete mine\n\n", terminal: true);
+        Assert.True(File.Exists(PresetFile("mine")));
+        Assert.Contains(Lang.F("Preset {0} deleted", "mine"), Run("preset delete 4\ny\n", terminal: true).Output);
+        Assert.False(File.Exists(PresetFile("mine")));
+    }
+
+    [Fact]
+    public void Preset_FilesAreProtected_AndTabCompletesTheNames()
+    {
+        FileIo.SaveSettings();
+        Run("preset save mine\n");
+        Assert.NotNull(FileRules.ProtectionOf(PresetFile("mine"), false));
+        Assert.NotNull(FileRules.ProtectionOf(Path.Combine(_data, "presets"), true));
+        Assert.Equal("preset harbor", Tab(Completion(), "preset h"));
+        Assert.Equal("preset mine look", Tab(Completion(), "preset mine l"));
+        Assert.Equal("preset show dusk", Tab(Completion(), "preset show d"));
+        Assert.Equal("preset delete mine", Tab(Completion(), "preset delete "));
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

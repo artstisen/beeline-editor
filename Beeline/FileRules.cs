@@ -27,7 +27,7 @@ internal static class FileRules
     // True for a file or directory that Beeline uses: the data directory, the directories it is in and those in it (the
     // buffers, the trash), the files in it (the settings, the history, the hotlist, the tags, the registers, the commands
     // typed, the windows of peek, the log; not the paste bin, which is the user's text), the file that tells where each
-    // buffer came from, and the list of the trash. Reached through a link too (on Linux and macOS: the links in the path
+    // buffer came from, the presets, and the list of the trash. Reached through a link too (on Linux and macOS: the links in the path
     // followed)
     private static bool UsedByBeeline(string path, bool isDirectory, bool itself)
     {
@@ -57,6 +57,8 @@ internal static class FileRules
             return true;
         }
 
+        // (the presets of the settings)
+        if (folder is not null && FileOperations.SamePath(folder, FileOperations.RealPath(Presets.Folder))) return true;
         var trashList = Path.Combine(FileOperations.TrashDirectory, FileOperations.TrashListName);
         return FileOperations.SamePath(path, FileOperations.RealPath(trashList)) ||
                FileOperations.SamePath(path, Path.Combine(dataDirectory, FileIo.SettingsFileName)) ||

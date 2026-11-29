@@ -360,6 +360,28 @@ backup=
         Assert.Empty(documented.Except(written));
     }
 
+    // A setting added is in a look, in a preset saved, or in none: this list says which, so it is decided for a new one
+    [Fact]
+    public void EverySetting_IsInALook_InAPresetSaved_OrInNone()
+    {
+        string[] saved =
+        [
+            "language", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
+            "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "separator", "listline",
+            "shortprompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
+            "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
+            "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode"
+        ];
+        string[] all = [.. saved, .. Presets.Look, .. Presets.NotSaved];
+        Assert.Equal(all.Order(StringComparer.Ordinal), FileIo.ParseSettings(FileIo.SettingsText()).Keys.Order(StringComparer.Ordinal));
+        // The built-in presets have the settings of a look, all of them and no other
+        foreach (var preset in Presets.All())
+        {
+            Assert.Null(preset.Path);
+            Assert.Equal(Presets.Look.Order(StringComparer.Ordinal), Presets.Read(preset, out _)!.Keys.Order(StringComparer.Ordinal));
+        }
+    }
+
     [Fact]
     public void TextureSettings_AreRead_AndValuesTheyCannotHaveGetDefaults()
     {

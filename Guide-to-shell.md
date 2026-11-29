@@ -191,6 +191,12 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
+| `preset` | List the presets, numbered: the built-in looks, and the settings you saved. See [Presets](#presets) |
+| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, cursor and texture of it: `preset mine look` |
+| `preset save name` | Save all the settings as a preset (asks before it replaces one) |
+| `preset show name\|n [look]` | Show what loading a preset would change |
+| `preset delete name\|n` | Delete a preset you saved (asks first) |
+| `preset back` | Undo the last load of a preset; again: redo it |
 | `reset` | Put all the settings back to the defaults (asks first). The language stays as it is |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
 | `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, `$out`, `$calc`, the last search and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
@@ -642,6 +648,34 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 `reset` puts all the settings back to the defaults (`paging` on, `startdir` empty ...): your lists and files are kept, and the language stays as it is. It asks first, and only `y` (or `Yes`) goes ahead: `Enter` alone answers no. The names and values are those of the settings file: [Settings file](Guide-to-settings-file.md) lists them all, with the defaults and what each does.
 
 `reload` reads the settings file again after you have edited it in another program (or with the commands of Beeline after `protect off`: `data`, then `lines settings.ini ...`), and uses it as Beeline does when it starts: `Settings and registers read again`. An invalid value is reported (`paging cannot be often: it is true`), and the setting gets the default, as when Beeline starts. The language changes at once. The directory you are in, the last list and the commands typed before stay as they were. `reload` also reads the registers again.
+
+### Presets
+A preset keeps settings under a name. Three are built in, and change only the look of the window. Those you save have all the settings, so you can switch between two ways of working:
+
+```
+~/novel> preset
+  1  classic  built in: the look Beeline starts with
+  2  harbor   built in: blue and teal, a box around the window, larger text
+  3  dusk     built in: amber and magenta, a line at the top, Cascadia Mono
+~/novel> preset harbor
+harbor: 6 settings changed (preset back undoes it)
+~/novel> preset save mine
+Preset mine saved: 50 settings
+```
+
+| Built-in look | Font | Frame | Texture | Cursor in Insert mode |
+|---|---|---|---|---|
+| `classic` | JetBrains Mono, 18 | that of the system | gray | green |
+| `harbor` | JetBrains Mono, 20 | a box around the window | ocean (blue and teal) | magenta |
+| `dusk` | Cascadia Mono, 18 | a line at the top | sunset (amber and magenta) | yellow |
+
+- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
+- `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
+- `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
+- A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` still takes a row of the last list
+- A preset has all the settings except `lastdir`, `lastfile` and `lastline`, which tell where you were. A setting that is missing from a preset stays as it is, and so does one whose value cannot be used (a directory that is not there): Beeline tells which
+- When a preset you saved changes a setting that can cost you something, Beeline shows it and asks first: `deletetotrash` off, fewer commands, undo steps or rows kept, or text copied going to a paste bin file
+- The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. In a script the questions are answered no
 
 ## Encodings and line endings
 ![An old letter in Windows-1252 refused by insert, converted to UTF-8 after a look at the lines outside ASCII, and the line endings made LF](docs/screenshots/shell-convert.png)

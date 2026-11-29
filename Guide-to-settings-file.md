@@ -16,6 +16,7 @@ filetype=md
 - `set` lists the settings as they are in the file, `set peeklines 30` changes one, and `set startdir ""` empties one (see the [guide to the line editor](Guide-to-shell.md#text-and-settings)). `reload` reads the file again after another program has changed it
 - `true` and `false` turn a setting on and off. A setting with an invalid value gets the default, and so does a setting that is missing from the file
 - Beeline writes the whole file each time `set` or `reset` changes a setting: comments and lines you added are not kept, and unknown names are left out. When you leave Beeline, only the lines of `lastdir`, `lastfile` and `lastline` are changed
+- `preset save mine` keeps all the settings under a name, in `presets/mine.ini` in the data directory, and `preset mine` loads them (see [Presets](Guide-to-shell.md#presets))
 - `reset` puts the settings back to the defaults, after asking. The language stays as it is, and so do your lists and files
 - A file that cannot be read when Beeline starts is kept as `settings.ini.bad` before a new one is written, so the settings in it are not lost
 

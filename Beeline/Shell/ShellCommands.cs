@@ -129,6 +129,12 @@ internal sealed partial class ShellSession
         ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
         ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
         ("set [name [value]]", Lang.T("Show the settings, or change one")),
+        ("preset", Lang.T("List presets: built-in looks and settings you saved")),
+        ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, cursor and texture alone)")),
+        ("preset save name", Lang.T("Save all settings as a preset")),
+        ("preset show name|n [look]", Lang.T("Show what loading a preset would change")),
+        ("preset delete name|n", Lang.T("Delete a preset you saved (asks first)")),
+        ("preset back", Lang.T("Undo the last load of a preset (again: redo it)")),
         ("reset", Lang.T("Reset all settings to the defaults (asks first)")),
         ("reload", Lang.T("Read the settings file and the registers again, after editing them")),
         ("forget", Lang.T("Forget commands typed, $clip, $peek, $out, $calc, last search, undo (asks)")),
@@ -1522,6 +1528,9 @@ internal sealed partial class ShellSession
             case "set":
                 Set(argument);
                 break;
+            case "preset":
+                Preset(argument);
+                break;
             case "reset":
                 Reset();
                 break;
@@ -1628,6 +1637,7 @@ internal sealed partial class ShellSession
         _otherList == "peek saved" ? Lang.F("No row {0}: peek saved lists windows (peek back {0} shows one)", row)
         : _otherList == "again" ? Lang.F("No row {0}: again lists commands (again {0} runs one)", row)
         : _otherList == "changes" ? Lang.F("No row {0}: changes lists changes (undo takes back the newest)", row)
+        : _otherList == "preset" ? Lang.F("No row {0}: preset lists presets (preset {0} loads one)", row)
         : !_listShown ? Lang.F("No row {0}: no list has been shown", row)
         : LastList.Count == 1 ? Lang.F("No row {0}: the last list has 1 row", row)
         : Lang.F("No row {0}: the last list has {1} rows", row, LastList.Count);

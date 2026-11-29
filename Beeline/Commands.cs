@@ -10,7 +10,7 @@ internal static class Commands
 {
     // The commands that are completed to, in alphabetical order
     private static readonly string[] Offered =
-        [.. ("pwd ls cd up home data protect open peek find new buffer write drop mkdir rename copy move delete info convert insert input blank change get replace shift shift! lines words word trim trim! set reset reload reg clip history " +
+        [.. ("pwd ls cd up home data protect open peek find new buffer write drop mkdir rename copy move delete info convert insert input blank change get replace shift shift! lines words word trim trim! set preset reset reload reg clip history " +
          "recent hotlist tag tags log clear status version about again undo redo changes run echo calc forget path name file line help exit quit")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal)];
 

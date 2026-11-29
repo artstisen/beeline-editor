@@ -11,11 +11,11 @@ namespace Beeline;
 internal static class WindowTexture
 {
     private const bool DefaultOn = true;
-    private const string DefaultColor = "gray";
+    internal const string DefaultColor = "gray";
     internal const int DefaultStrength = 7;
     internal const int DefaultFade = 60;
-    private const bool DefaultDither = true;
-    private const string DefaultRows = "all";
+    internal const bool DefaultDither = true;
+    internal const string DefaultRows = "all";
 
     /// <summary>
     /// The colors the shades are mixed toward, by the name of the setting "texturecolor"

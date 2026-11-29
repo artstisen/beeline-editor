@@ -426,6 +426,12 @@ internal sealed class ShellCompletion
                 // The names of the settings, then the values the setting can have, when it has a few to choose from
                 if (position == 0) return (Kind.Words, FileIo.ParseSettings(FileIo.SettingsText()).Keys);
                 return position == 1 && SettingValues(after[0]) is { } values ? (Kind.Words, values) : (Kind.None, none);
+            case "preset":
+                // The words and the names; after show and delete the names, and "look" after a name
+                if (position == 0) return (Kind.Words, Presets.Words.Concat(Presets.All().Select(preset => preset.Name)));
+                if (after[0] == "delete") return (position == 1 ? Kind.Words : Kind.None, Presets.All().Where(preset => preset.Path is not null).Select(preset => preset.Name));
+                if (after[0] == "show" && position == 1) return (Kind.Words, Presets.All().Select(preset => preset.Name));
+                return (position == (after[0] == "show" ? 2 : 1) && after[0] is not ("save" or "back") ? Kind.Words : Kind.None, [Presets.LookWord]);
             case "clip":
                 // The kind, or a path ("clip 3" copies the path)
                 if (position == 0) return (Kind.PathOrWords, ClipKinds);
