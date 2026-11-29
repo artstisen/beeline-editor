@@ -20,7 +20,8 @@ CANVAS = os.path.join(ROOT, 'external', 'AsciiCanvas')
 RULE = '=' * 100
 
 # The packages that are tools of the build, or for systems Beeline has no build for: no part of a release
-NOT_RELEASED = ('avalonia.buildservices', 'skiasharp.nativeassets.webassembly', 'harfbuzzsharp.nativeassets.webassembly')
+NOT_RELEASED = ('avalonia.buildservices', 'microsoft.net.illink.tasks',
+                'skiasharp.nativeassets.webassembly', 'harfbuzzsharp.nativeassets.webassembly')
 
 
 def read(path):
