@@ -13,6 +13,8 @@ Keep the folder _lang_ next to the program: it holds the languages other than En
 
 Next to the program is also the user manual, _Beeline-User-Manual.md_ (all the guides of Beeline in one file). The manual is also on the releases page as a PDF (`Beeline-User-Manual-0.4.1.pdf`), to read or print.
 
+_LICENSE.txt_ there is the license of Beeline (MIT), and _THIRD-PARTY-NOTICES.txt_ has the licenses of the software that comes with Beeline: AsciiCanvas, the fonts, Avalonia, Skia, HarfBuzz and .NET.
+
 | Platform | Download |
 |---|---|
 | Windows (most PCs) | `Beeline-0.4.1-win-x64-setup.exe` (installer) or `Beeline-0.4.1-win-x64.zip` |

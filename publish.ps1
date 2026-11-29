@@ -176,6 +176,7 @@ foreach ($platform in $Platforms) {
         New-Item -ItemType Directory -Force (Join-Path $staging "lang") | Out-Null
         Copy-Item (Join-Path $lang "External/*.txt") (Join-Path $staging "lang")
         Copy-Item (Join-Path $lang "Pack/README.txt") $staging
+        Copy-Item (Join-Path $PSScriptRoot "LICENSE") (Join-Path $staging "LICENSE.txt")
         New-Item -ItemType Directory -Force $folder | Out-Null
         $pack = Join-Path $folder "Beeline-languages-$version.zip"
         Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $pack
@@ -198,8 +199,11 @@ foreach ($platform in $Platforms) {
             -o (Join-Path $output $platform) --nologo -v quiet
     }
     if ($LASTEXITCODE -ne 0) { throw "Publishing $platform failed" }
-    # The user manual next to the program
+    # The user manual next to the program, with the license and the notices of the software in the build
     Copy-Item (Join-Path $manual "Beeline-User-Manual.md") $folder
+    Copy-Item (Join-Path $PSScriptRoot "LICENSE") (Join-Path $folder "LICENSE.txt")
+    python (Join-Path $PSScriptRoot "tools/notices.py") (Join-Path $folder "THIRD-PARTY-NOTICES.txt")
+    if ($LASTEXITCODE -ne 0) { throw "The notices could not be made: nothing was packed" }
     # No path of this computer in the files, the manual too (a debug symbol path or a source path would name the
     # user): the folder of the project and the home folder are looked for, as UTF-8 and UTF-16, and nothing is packed
     # when one is found. (Each file is read once as Latin-1, where every byte is one character, so the bytes of a

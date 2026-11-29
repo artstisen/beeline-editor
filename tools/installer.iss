@@ -2,7 +2,7 @@
 ;
 ;   ISCC.exe /DAppVersion=0.4.1 /DArch=x64 /DSourceDir=publish\win-x64 /DOutputDir=publish\release tools\installer.iss
 ;
-; It installs the program and the files next to it (lang, the user manual) for the user who runs it, or, when asked
+; It installs the program and the files next to it (lang, the user manual, the licenses) for the user who runs it, or, when asked
 ; for, for all users (in Program Files, where the program folder cannot be written to: the data then goes to
 ; "Beeline/data" in the user's application data). A start menu entry, a desktop icon if wanted, and an uninstaller.
 ; The data folder that Beeline makes next to the program is left when Beeline is uninstalled: it holds the settings

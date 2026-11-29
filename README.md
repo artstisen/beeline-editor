@@ -114,7 +114,7 @@ The guides are also put together as a **user manual**, in two forms:
 | Syntax highlighting | Markdown, Typst, HTML, CSS, JavaScript, C#, C/C++, Rust, PHP, Python, PowerShell, shell scripts, batch files, JSON, XML, INI and diffs |
 | Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.1.zip`) |
 | Date/time format | ISO 8601 |
-| Software license | [MIT](LICENSE) |
+| Software license | [MIT](LICENSE). The licenses of the software that comes with Beeline are in `THIRD-PARTY-NOTICES.txt`, next to the program |
 
 ## Building from source
 Beeline has one dependency besides .NET: [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), which draws the window (with the Avalonia packages it brings). Clone it into the source folder first:

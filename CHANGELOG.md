@@ -19,6 +19,7 @@
 - **Texture in two colors**: `texturecolor` also takes five mixes of two colors, shown in soft patches where one color takes over from the other: `aurora` (green and purple), `ocean` (blue and teal), `sunset` (amber and magenta), `ember` (red and amber) and `frost` (cyan and white). `set texturecolor aurora` shows it at once. See [Window](Guide-to-settings-file.md#window)
 - **Leave a line with `Esc`**: in `input`, `a`, `i`, `c` and `get`, `Esc` in Normal mode asks before it leaves the line (as it was), drops a new line, or ends `input` at an empty prompt. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - **The guide to the line editor** has a part on the [window](Guide-to-shell.md#window), and tells `peek`, `open` and `file` apart
+- **Licenses in every download**: `LICENSE.txt`, and `THIRD-PARTY-NOTICES.txt` with the licenses of the software that comes with Beeline
 
 **Fixed**
 - `u` in Normal mode takes back also what was typed before the first `Esc`, in `input` and `get` too, and brings back a line emptied with `Esc`
