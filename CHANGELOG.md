@@ -3,6 +3,7 @@
 ## v0.4.2 (not released)
 
 - **Presets**: `preset` lists three built-in looks, `classic`, `harbor` and `dusk`, which change the font, frame, cursor and texture alone. `preset save mine` keeps all your settings, `preset mine` loads them, and `preset mine look` only the look. `preset show` tells what would change, and `preset back` undoes the last load
+- **The window fits the text**: after a change of the font, the font size or the frame (also with a preset), the window gets as large as the whole rows and columns in it, so no strip is left at the bottom and the right. A maximized window and full screen stay as they are
 - **`open` alone**: `open` without a file shows `$file`, where you are in it, also after another list or in another directory. `open +12` shows it from line 12
 
 ## v0.4.1 (2026-11-29)

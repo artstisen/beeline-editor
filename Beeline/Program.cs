@@ -32,7 +32,9 @@ internal static class Program
             CloseWindowWhenProgramEnds = true,
             // (Alt+Enter, as in the terminals of Windows, and F11, as in most programs of Linux: full screen and back,
             // at any time, also while a long output is paged or a question is asked)
-            AllowFullScreenToggle = true
+            AllowFullScreenToggle = true,
+            // (a font, size or frame changed: the window keeps its size, less the part of a cell left at the edges)
+            SnapToCells = true
         });
     }
 
