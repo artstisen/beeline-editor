@@ -164,18 +164,18 @@ After working on other things, `find` alone shows the last search again, from wh
 
 `+12` shows the file from line 12, and makes line 12 the line you are at (`@`); in a file with fewer lines, the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
 
-Beeline keeps `$file` and `$line` when you leave it, so the next day `~/novel` and `open %` take you back to where you were (`%` is `$file`):
+Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alone takes you back to where you were:
 
 ```
 ~/novel> insert chapters/02-storm.md bottom She opened the letter.
 /home/anna/novel/chapters/02-storm.md: line 5 put in
-~/novel> open %
+~/novel> open
 -^ 02-storm.md
   5  She opened the letter.
 <- lines 5-5 of 5
 ```
 
-Here `open %` shows `02-storm.md` at the line just put in.
+Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
 
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.

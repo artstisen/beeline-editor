@@ -2,6 +2,8 @@
 
 ## v0.4.2 (not released)
 
+- **`open` alone**: `open` without a file shows `$file`, where you are in it, also after another list or in another directory. `open +12` shows it from line 12
+
 ## v0.4.1 (2026-11-29)
 
 - **`..` ends input and peeks**: while you type lines (`input`, `a`, `i`, `c`, `get`), a line with only `..` ends as `.` does, and shows the lines typed as a peek, also in a new file and with `autopeek` off. In scripts and pasted text `..` is a line of text. See [Typing lines in](Guide-to-shell.md#typing-lines-in)

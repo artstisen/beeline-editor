@@ -11779,6 +11779,56 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Open_Alone_ShowsFile_AtTheLine()
+    {
+        File.WriteAllText(In("work", "long.md"), string.Join("\n", Enumerable.Range(1, 50).Select(n => "Line " + n)) + "\n");
+        // The file is $file, at $line, also after another list and in another directory
+        var (output, errors, _, session) = Run("file long.md 40\nls\ncd Draft\nopen\necho $line\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(" 40  Line 40\n", output);
+        Assert.DoesNotContain(" 39  Line 39\n", output);
+        Assert.EndsWith("\n40\n", output);
+        Assert.Equal(In("work", "long.md"), session.WorkedFile);
+        Assert.Equal(In("work", "long.md"), session.LastList.Single().Path);
+        // From a line, which is then $line; joined too
+        foreach (var command in (string[])["open +30", "open+30"])
+        {
+            (output, errors, _, _) = Run("file long.md 40\n" + command + "\necho $line\n");
+            Assert.Equal(string.Empty, errors);
+            Assert.Contains(" 30  Line 30\n", output);
+            Assert.EndsWith("\n30\n", output);
+        }
+
+        // A number is still a row of the last list
+        (output, _, _, session) = Run("file long.md 40\nls plot*\nls\nopen 999\n");
+        Assert.DoesNotContain(" 40  Line 40\n", output);
+        // The buffer, when it is $file
+        (output, errors, _, _) = Run("buffer new\na\nThe first line\n.\nopen\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(" 1  The first line\n", output);
+    }
+
+    [Fact]
+    public void Open_Alone_WithoutAFile_OrWithOneThatIsGone_IsTold()
+    {
+        const string what = "Open what? open notes.md, or open 3 (a row of the last list)";
+        foreach (var command in (string[])["open", "open +12", "open \"\""])
+            Assert.Contains(what, Run(command + "\n").Errors);
+        // An empty name is not $file
+        File.WriteAllText(In("work", "gone.md"), "One\n");
+        Assert.Contains(what, Run("file gone.md\nopen \"\"\n").Errors);
+        Assert.NotEqual(string.Empty, Run("file gone.md\nopen $peek\n").Errors);
+        var (_, errors, _, _) = Run("file gone.md\nrename gone.md other.md\nopen\n");
+        Assert.Equal(string.Empty, errors);
+        File.Delete(In("work", "other.md"));
+        File.WriteAllText(In("work", "gone.md"), "One\n");
+        // ($file is kept: told, and not made again)
+        (_, errors, _, _) = Run("file gone.md\ndelete gone.md\nopen\n", yes: true);
+        Assert.Contains("gone.md", errors);
+        Assert.False(File.Exists(In("work", "gone.md")));
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

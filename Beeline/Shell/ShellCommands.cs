@@ -24,6 +24,7 @@ internal sealed partial class ShellSession
         ("protect [on|off]", Lang.T("Let the commands change Beeline's own files, until it ends (off)")),
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
+        ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -2379,13 +2380,22 @@ internal sealed partial class ShellSession
     }
 
     // "open notes.md", "open 3", "open notes.md +12": the file is $file (at the line given, else the line of the row,
-    // else $line when it is $file already), and its lines are shown there, as peek shows them. A directory: gone to
+    // else $line when it is $file already), and its lines are shown there, as peek shows them. A directory: gone to.
+    // "open" alone, "open +12": $file
     private void Open(string argument)
     {
         // (a name in quotes as it is: "a  b.md" keeps its blanks)
         var words = Words(argument);
         var line = words.Select(word => IsLine(word, out var n) ? Math.Max(1, n) : (int?)null).LastOrDefault(n => n is not null);
         var name = string.Join(' ', words.Where(word => !IsLine(word)));
+        // (an empty name, "open """ or a register without text, is not $file)
+        var fileLeftOut = words.Count == 0 ? string.IsNullOrWhiteSpace(_typedArgument) : words.All(word => IsLine(word));
+        if (fileLeftOut && _file is not null)
+        {
+            OpenFile(new Item(_file, false), line);
+            return;
+        }
+
         if (name.Length == 0)
         {
             Error(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"));

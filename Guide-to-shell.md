@@ -122,7 +122,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `home` | Go to your home directory (as `cd` alone) |
 | `data` | Go to Beeline's [data directory](Guide-to-installation.md#good-to-know), with the settings, lists and log. `cd data` still goes to a directory named _data_ |
 | `protect [on\|off]` | `protect off` lets the commands change, rename, move and delete Beeline's own files (the settings, the lists, the data directory), until Beeline ends or `protect on`; it asks first, and is never saved. The prompt shows `[unprotected]` meanwhile, and `protect` alone tells whether the files are protected. For testing and tweaking Beeline. See [Good to know](Guide-to-installation.md#good-to-know) |
-| `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`), else at `$line` when the file is `$file` already (`open %` goes back to where you are). On a directory, go to it. A file that is not there is told: `new` makes it |
+| `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`), else at `$line` when the file is `$file` already. On a directory, go to it. A file that is not there is told: `new` makes it |
+| `open [+line]` | Show `$file` again, at `$line`: `open` alone goes back to where you are, also after other lists and in another directory, and `open +12` goes to line 12 of it |
 | `peek file\|n [lines]` | Show the lines of a text file, numbered: from the top, as many as fit (the setting `peeklines`), `peek plot.md 40` the first 40, `peek plot.md 100-120` lines 100 to 120, `peek plot.md +100` as many as fit from line 100, and `peek plot.md +100 30` 30 lines from line 100. Read-only. After a peek from a line, `open 1` shows the file at that line again. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] top\|middle\|bottom\|50%` | Put the window of the last peek (same number of lines) at the top, in the middle, at the end, or at a point in the file (`peek 50%`: from halfway). Without a file: the file peeked last. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] all` | Show the whole file, in pages when it is longer than the window. The window of the last peek stays where it was, as large, so `.` and `+` go on from there. See [Peeking into a file](#peeking-into-a-file) |
@@ -418,7 +419,7 @@ Three commands pick a file to work on (`$file`), and differ in what they do with
 | Command | Shows | The line you are at |
 |---|---|---|
 | `peek plot.md` | the lines from the top, or those you ask for | stays, when you already work on the file: a peek is a look. In another file it is the first line shown |
-| `open plot.md +12` | the lines from line 12 (without a line: from where you are in the file) | becomes line 12 |
+| `open plot.md +12` | the lines from line 12 (without a line: from where you are in the file; `open` alone: `$file`) | becomes line 12 |
 | `file plot.md 12` | nothing | becomes line 12 |
 
 ```
@@ -1318,12 +1319,13 @@ word 12 9 replace wish               = word $file 12 9 replace wish
 word 9 replace wish                  = word @ 9 replace wish ($line)
 clip text, clip lines 4-6            = clip text $file, clip lines $file 4-6
 clip words 12 6-9                    = clip words $file 12 6-9
+open, open +12                       = open $file, open $file +12
 ```
 
 - A plain number is a row of the last list (`lines 3 4-6 upper` is row 3), so a single line of `$file` is written with `+`: `lines +12 upper`, `shift +12 up`. A range as `4-6` is always lines. `words 12` and `word 12 9 ...` are lines, as the words after them tell
 - A word that is a file here is the file: with a file named `top`, `insert top ...` is that file. `replace notes.md draft` (the new text left out) is told, not a `replace` of `notes.md` in `$file`
 - `c`, `get`, `input` and `blank` take `$file` the same way (see [Typing lines in](#typing-lines-in))
-- Not left out: `rename`, `copy`, `move` and `delete` (they take directories too, so give `%`), `info` (alone: the directory you are in), `open`, `peek` and `find` (they take a file first), and `shift -s` (a heading can be several words)
+- Not left out: `rename`, `copy`, `move` and `delete` (they take directories too, so give `%`), `info` (alone: the directory you are in), `peek` and `find` (they take a file first), and `shift -s` (a heading can be several words)
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)
