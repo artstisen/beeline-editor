@@ -17,7 +17,7 @@ help lists the commands, exit leaves
 
 The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
 
-![Beeline: commands typed at the prompt](docs/screenshots/shell.png)
+![Beeline: the start, a search in a chapter with the lines found marked, and the words of the line found, numbered](docs/screenshots/hero.png)
 
 ## Why a line editor
 

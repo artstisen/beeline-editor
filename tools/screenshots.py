@@ -292,6 +292,7 @@ kernel32.GlobalLock.argtypes = [wt.HGLOBAL]
 kernel32.GlobalUnlock.argtypes = [wt.HGLOBAL]
 user32.SetClipboardData.restype = wt.HANDLE
 user32.SetClipboardData.argtypes = [wt.UINT, wt.HANDLE]
+user32.GetForegroundWindow.restype = wt.HWND
 user32.OpenClipboard.argtypes = [wt.HWND]
 CF_UNICODETEXT, GMEM_MOVEABLE = 13, 0x0002
 KEYEVENTF_KEYUP = 0x0002
@@ -356,22 +357,28 @@ def to_front(hwnd):
     user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
     user32.SetForegroundWindow(hwnd)
     time.sleep(0.3)
+    if user32.GetForegroundWindow() != hwnd:
+        sys.exit('The window of Beeline is not in front: leave the computer alone while the script runs')
 
 
-def picture(hwnd, path):
+def grab(hwnd):
+    """The window as it is on the screen"""
     rect = wt.RECT()
     # (DWMWA_EXTENDED_FRAME_BOUNDS: the window without its invisible border)
     dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(rect), ctypes.sizeof(rect))
+    return ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
+
+
+def picture(hwnd, path):
     to_front(hwnd)
     time.sleep(0.5)
-    image = ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
-    image.save(path, optimize=True)
+    grab(hwnd).save(path, optimize=True)
 
 
-def run(work, steps, path):
-    """Start Beeline in the project, type the steps, and take the window"""
+def run(work, steps, path, project=PROJECT, take=picture):
+    """Start Beeline in a project, type the steps, and take the window"""
     import subprocess
-    proc = subprocess.Popen([os.path.join(work, 'Beeline.exe')], cwd=PROJECT)
+    proc = subprocess.Popen([os.path.join(work, 'Beeline.exe')], cwd=project)
     try:
         hwnd = window_of(proc.pid)
         time.sleep(4)
@@ -389,7 +396,7 @@ def run(work, steps, path):
                     time.sleep(0.4)
             time.sleep(1.2)
         time.sleep(1.5)
-        picture(hwnd, path)
+        take(hwnd, path)
     finally:
         proc.kill()
         proc.wait()
