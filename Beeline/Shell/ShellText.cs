@@ -208,7 +208,7 @@ internal sealed partial class ShellSession
         var line = _line;
         var from = Math.Max(1, first - 2);
         // (without a window to tell the rows: as many lines as a peek has)
-        if (PeekRoom(string.Empty) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
+        if (PeekRoom(string.Empty, out _) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
         PeekWindow(
         [
             path, "+" + from.ToString(System.Globalization.CultureInfo.InvariantCulture),

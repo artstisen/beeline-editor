@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text;
+using AsciiCanvas;
 
 namespace Beeline;
 
@@ -55,12 +56,11 @@ internal static class TextMetrics
     /// </summary>
     internal static int Width(string s, int index, int length)
     {
-        var c = s[index];
-        // An emoji variation selector makes the element wide (also "1" + selector + keycap: 1️⃣)
-        if (length > 1 && s.AsSpan(index, length).Contains('️')) return 2;
-        if (c < FirstCombiningChar) return 1; // Control characters are displayed as a blank space
-        if (!Rune.TryGetRuneAt(s, index, out var rune)) return 1;
-        return RuneWidth(rune);
+        if (length == 1 && s[index] < FirstCombiningChar) return 1; // Control characters are displayed as a blank space
+        // (the window writes the characters of an element one after the other, each as wide as it is)
+        var cells = 0;
+        foreach (var rune in s.AsSpan(index, length).EnumerateRunes()) cells += CharWidth.Of(rune);
+        return cells;
     }
 
     /// <summary>
@@ -77,6 +77,23 @@ internal static class TextMetrics
         }
 
         return cells;
+    }
+
+    /// <summary>
+    /// How many rows a text takes in a window "width" cells wide, going on where a row is full (a character of two cells
+    /// with one left goes on the next row)
+    /// </summary>
+    internal static int RowsOf(string s, int width)
+    {
+        var (rows, column) = (1, 0);
+        foreach (var rune in s.EnumerateRunes())
+        {
+            var cells = Rune.IsControl(rune) ? 1 : CharWidth.Of(rune);
+            if (column + cells > width && column > 0) (rows, column) = (rows + 1, 0);
+            column += cells;
+        }
+
+        return rows;
     }
 
     internal static int WidthOf(string s)
@@ -132,51 +149,6 @@ internal static class TextMetrics
         }
 
         return s[start..];
-    }
-
-    // The symbols below U+3000 that are shown as emoji, two columns wide (East Asian Width W): ⌚ ⏰ ☕ ⚡ ✅ ❌ ⭐ ...
-    private static bool IsWideSymbol(int value)
-    {
-        return value is 0x231A or 0x231B or 0x2329 or 0x232A or >= 0x23E9 and <= 0x23EC or 0x23F0 or 0x23F3
-            or 0x25FD or 0x25FE or 0x2614 or 0x2615 or >= 0x2648 and <= 0x2653 or 0x267F or 0x2693 or 0x26A1
-            or 0x26AA or 0x26AB or 0x26BD or 0x26BE or 0x26C4 or 0x26C5 or 0x26CE or 0x26D4 or 0x26EA or 0x26F2
-            or 0x26F3 or 0x26F5 or 0x26FA or 0x26FD or 0x2705 or 0x270A or 0x270B or 0x2728 or 0x274C or 0x274E
-            or >= 0x2753 and <= 0x2755 or 0x2757 or >= 0x2795 and <= 0x2797 or 0x27B0 or 0x27BF or 0x2B1B
-            or 0x2B1C or 0x2B50 or 0x2B55;
-    }
-
-    private static int RuneWidth(Rune rune)
-    {
-        var value = rune.Value;
-        if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format) return 0; // Zero width space, joiners etc.
-        if (value < 0x1100) return 1;
-        if (value <= 0x115F || // Hangul Jamo
-            value is >= 0x2E80 and <= 0x303E || // CJK radicals and punctuation
-            value is >= 0x3041 and <= 0x33FF || // Hiragana, Katakana, CJK symbols
-            value is >= 0x3400 and <= 0x4DBF || // CJK extension A
-            value is >= 0x4E00 and <= 0x9FFF || // CJK unified ideographs
-            value is >= 0xA000 and <= 0xA4CF || // Yi
-            value is >= 0xAC00 and <= 0xD7A3 || // Hangul syllables
-            value is >= 0xF900 and <= 0xFAFF || // CJK compatibility ideographs
-            value is >= 0xFE30 and <= 0xFE4F || // CJK compatibility forms
-            value is >= 0xFF00 and <= 0xFF60 || // Fullwidth forms
-            value is >= 0xFFE0 and <= 0xFFE6 ||
-            IsWideSymbol(value) || // Symbols shown as emoji
-            value is >= 0x16FE0 and <= 0x18CFF || // Tangut, Khitan
-            value is >= 0x1B000 and <= 0x1B2FF || // Kana supplement and extensions
-            value is 0x1F004 or 0x1F0CF or 0x1F18E || // Mahjong, joker, AB button
-            value is >= 0x1F191 and <= 0x1F19A || // Squared CL ... VS
-            value is >= 0x1F200 and <= 0x1F2FF || // Enclosed ideographs
-            value is >= 0x1F300 and <= 0x1F64F || // Emoji
-            value is >= 0x1F680 and <= 0x1F6FF ||
-            value is >= 0x1F7E0 and <= 0x1F7F0 || // Colored circles and squares
-            value is >= 0x1F900 and <= 0x1FAFF ||
-            value is >= 0x20000 and <= 0x3FFFD) // CJK extensions
-        {
-            return 2;
-        }
-
-        return 1;
     }
 
     /// <summary>

@@ -66,7 +66,7 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     /// How many rows the line takes in a window "width" cells wide: broken at blanks (wrap), or where a row is full
     /// </summary>
     internal int RowCount(int width, bool wrap) =>
-        wrap ? Rows(width).Count : Math.Max(1, (TextMetrics.WidthOf(Text) + width - 1) / width);
+        wrap ? Rows(width).Count : TextMetrics.RowsOf(Text, width);
 
     /// <summary>
     /// The line cut to a number of rows, with "…" at the end of the last of them (the line as it is when it fits)
@@ -122,13 +122,14 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal static StyledLine BlanksMarked(string margin, string line, int tabSize, bool lineBreak)
     {
         var shown = TextMetrics.BlanksMarked(line, tabSize, lineBreak);
+        var columns = TextMetrics.Columns(line, tabSize);
         List<SyntaxStyle> styles = new(shown.Length);
         for (var i = 0; i < line.Length;)
         {
             var length = TextMetrics.ElementLength(line, i);
             // (as BlanksMarked: a tab up to the next tab stop, other blank space as wide as it is, the rest as it is)
             var (count, style) = line[i] == '\t'
-                ? (tabSize - TextMetrics.ColumnAt(line, i, tabSize) % tabSize, SyntaxStyle.Comment)
+                ? (tabSize - columns[i] % tabSize, SyntaxStyle.Comment)
                 : char.IsWhiteSpace(line[i])
                     ? (Math.Max(1, TextMetrics.Width(line, i, length)), SyntaxStyle.Comment)
                     : (length, SyntaxStyle.None);
@@ -155,11 +156,12 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
         if (styles is null || styles.Length != line.Length) return new StyledLine(margin + shown, margin.Length, null);
         if (shown.Length == line.Length) return new StyledLine(margin + shown, margin.Length, styles);
         // (each blank of a tab gets the style of the tab: as many as the tab takes up to the next tab stop)
+        var columns = TextMetrics.Columns(line, tabSize);
         var spread = new SyntaxStyle[shown.Length];
         var at = 0;
         for (var i = 0; i < line.Length && at < shown.Length; i++)
         {
-            var count = line[i] == '\t' ? tabSize - TextMetrics.ColumnAt(line, i, tabSize) % tabSize : 1;
+            var count = line[i] == '\t' ? tabSize - columns[i] % tabSize : 1;
             count = Math.Min(count, shown.Length - at);
             Array.Fill(spread, styles[i], at, count);
             at += count;

@@ -11242,6 +11242,222 @@ public class ShellTests : IDisposable
         }
     }
 
+    // A script in a window, with peeklines auto, and how many times a page waited for a key
+    private (List<StyledLine> Shown, string Output, int Pauses) InAutoWindow(string script, (int Width, int Height) size, bool markers = true)
+    {
+        (Shell.PeekLines, Shell.PeekLinesAuto, Shell.PeekEnter, Shell.Markers) = (Shell.DefaultPeekLines, true, true, markers);
+        List<StyledLine> shown = [];
+        var output = new StringWriter();
+        var pauses = 0;
+        var session = new ShellSession(new StringReader(script), output, new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => size,
+            ReadKey = () =>
+            {
+                pauses++;
+                output.WriteLine("(pause)");
+                return new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false);
+            },
+            ShowStyledLine = line =>
+            {
+                shown.Add(line);
+                output.WriteLine(line.Text);
+            }
+        };
+        try
+        {
+            Shell.Run(session);
+        }
+        finally
+        {
+            Shell.PeekLinesAuto = false;
+        }
+
+        return (shown, output.ToString().Replace("\r\n", "\n"), pauses);
+    }
+
+    [Fact]
+    public void AutoPeek_AfterALongOutput_HasAPageForItself_AfterAPause()
+    {
+        LongFile();
+        Shell.AutoPeek = true;
+        // (the message with the path takes most of the rows of so narrow a window)
+        var (_, output, pauses) = InAutoWindow("peek long.md\nchange long.md +3 CHANGED\n", (14, 14));
+        Assert.Equal(1, pauses);
+        var after = output[output.LastIndexOf("(pause)", StringComparison.Ordinal)..];
+        Assert.Contains("CHANGED", after);
+        Assert.InRange(after.Split('\n').Count(line => line.Contains("  Line ", StringComparison.Ordinal)), 4, 12);
+    }
+
+    [Fact]
+    public void Peek_InAWindowOfFourRows_IsNotPaged()
+    {
+        LongFile();
+        Assert.Equal(0, InAutoWindow("peek long.md\n", (80, 4)).Pauses);
+    }
+
+    [Fact]
+    public void PeekHeight_StartsFromTheHeightShown()
+    {
+        LongFile();
+        // (20 lines asked for, room for fewer: 5 fewer than those shown)
+        var (first, _, _) = InWindow("peek long.md\n", (80, 12));
+        var (both, _, _) = InWindow("peek long.md\npeek -= 2\n", (80, 12));
+        Assert.Equal(RowsOf(first, 80) * 2 - 2, RowsOf(both, 80));
+    }
+
+    [Fact]
+    public void Enter_AfterAPeekOfOneLine_SkipsNoLine()
+    {
+        LongFile();
+        (Shell.PeekLines, Shell.PeekEnter) = (5, true);
+        var (shown, _, _) = InWindow("peek long.md 5-5\n\n", (80, 30));
+        Assert.Contains(shown, line => line.Text.EndsWith("Line 6", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Enter_AfterPeekAllOfANewFile_TellsTheEnd()
+    {
+        LongFile();
+        var (shown, _, output) = InWindow("peek long.md all\n\n", (80, 90));
+        Assert.Equal(60, RowsOf(shown, 80));
+        Assert.Contains(Lang.F("The end of {0}", "long.md"), output);
+    }
+
+    [Fact]
+    public void ASearch_FollowsARenamedFile()
+    {
+        FourStorms();
+        // (after rename, $file is the file renamed, and $line its line 5: "/" goes on from there)
+        var (output, errors, _, _) = Run("peek s.md /storm\nrename s.md t.md\n/\necho at $line\n");
+        Assert.Empty(errors);
+        Assert.Contains("at 7", output);
+    }
+
+    [Fact]
+    public void APeekMovedInAScript_IsAsHighAsPeekLines_AlsoAfterAWindowAsHighAsTheRoom()
+    {
+        LongFile();
+        File.WriteAllText(In("work", "script.txt"), "peek +\n");
+        foreach (var height in new[] { 30, 50 })
+        {
+            Shell.Paging = false;
+            try
+            {
+                InAutoWindow("peek long.md\nrun script.txt\n", (80, height));
+            }
+            finally
+            {
+                Shell.Paging = true;
+            }
+
+            Assert.Equal(15, ShellRegisters.Peek!.Split('\n').Length);
+        }
+    }
+
+    [Fact]
+    public void APeekWithLinesMistyped_LeavesTheMarksOfTheSearch()
+    {
+        FourStorms();
+        var (shown, _, _) = InWindow("peek s.md /storm\npeek s.md 5-3\n+\n", (80, 30));
+        Assert.Contains(7, MatchesOf(shown));
+        Assert.True(InWindow("peek s.md /storm\npeek s.md 5-3\n.\n", (80, 30)).Shown.Count(line => line.Match) >= 4);
+    }
+
+    [Fact]
+    public void Peek_MovedOnAcrossLine100_CountsTheRowsWithTheNumbersAsWideAsTheyAre()
+    {
+        // (24 chars fit beside a number of two digits, and take two rows beside one of three)
+        var line = new string('x', 24) + "\n";
+        File.WriteAllText(In("work", "wide.md"), string.Concat(Enumerable.Repeat(line, 120)));
+        var (shown, _, pauses) = InAutoWindow("input wide.md +70\n" + string.Concat(Enumerable.Repeat(line, 36)) + "..\n", (30, 20));
+        Assert.Equal(0, pauses);
+        Assert.Contains(shown, row => row.Text.StartsWith("  105  ", StringComparison.Ordinal));
+        Assert.True(shown.Count(row => row.Text.Contains('x')) <= 9);
+    }
+
+    [Fact]
+    public void PeekHeight_AfterARestart_StartsFromTheRoom()
+    {
+        LongFile();
+        var (shown, _, _) = InAutoWindow("peek long.md\n", (80, 40));
+        var rows = RowsOf(shown, 80);
+        (shown, _, _) = InAutoWindow("peek -= 4\n", (80, 40));
+        Assert.Equal(rows - 4, RowsOf(shown, 80));
+        InAutoWindow("peek long.md\n", (80, 40));
+        InAutoWindow("peek save kept\n", (80, 40));
+        Assert.Equal(rows, PeekMarks.Saved.Single(saved => saved.Name == "kept").Window.Count);
+    }
+
+    [Fact]
+    public void APeekOfAHeightInRows_IsThatAfterARestart()
+    {
+        WrappingFile();
+        var (shown, _, _) = InWindow("peek wrap.md\npeek = 5\n", (30, 40));
+        var (again, _, _) = InWindow(".\n", (30, 40));
+        Assert.Equal(5, RowsOf(again, 30));
+        Assert.True(RowsOf(shown, 30) > 5);
+        // (in the buffer of the list: an older Beeline skips a name it does not know)
+        Assert.Contains(File.ReadAllLines(PeekMarks.FilePath), line => line.StartsWith("*=\t", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SearchAgain_GoesOnFromARowOfFind()
+    {
+        FourStorms();
+        var (output, errors, _, _) = Run("find -t storm\npeek 1\n/\necho at $line\n");
+        Assert.Empty(errors);
+        Assert.Contains("at 7", output);
+    }
+
+    [Fact]
+    public void PeekAtTheEndOfTheNumbers_MovesOn()
+    {
+        LongFile();
+        var (shown, _, _) = InWindow("peek long.md +1 2147483647\n+\n", (80, 90));
+        Assert.Contains(shown, line => line.Text.EndsWith("Line 60", StringComparison.Ordinal));
+        shown = InAutoWindow("peek long.md +1 2147483647\n+\n", (80, 20)).Shown;
+        Assert.Equal(2, shown.Count(line => line.Text.EndsWith("  Line 2", StringComparison.Ordinal)));
+        Assert.Single(shown, line => line.Text.EndsWith("  Line 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ACutLastLine_WithoutMarkers_IsToldByWhereTheLinesAre()
+    {
+        File.WriteAllText(In("work", "cut.md"), "Line 1\n" + string.Concat(Enumerable.Repeat("Line ", 200)));
+        Assert.Contains("(lines 1-2 of 2)", InAutoWindow("peek cut.md\n", (30, 12), false).Output);
+    }
+
+    [Fact]
+    public void PeekBlanks_OfALineOfManyTabs_IsNotSlow()
+    {
+        var line = new string('\t', 60_000);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.NotNull(StyledLine.BlanksMarked("", line, 4, true).Styles);
+        Assert.Equal(240_000, StyledLine.Of("", line, TextMetrics.TabsAsBlanks(line, 4), new SyntaxStyle[60_000], 4).Styles!.Length);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 3_000);
+    }
+
+    [Theory]
+    [InlineData("\U0001F468‍\U0001F469‍\U0001F467", 6)]
+    [InlineData("\U0001F1E9\U0001F1F0", 2)]
+    [InlineData("1️⃣", 1)]
+    [InlineData("é", 1)]
+    [InlineData("日本", 4)]
+    [InlineData("क्षि", 3)]
+    public void TheWidthOfAText_IsTheCellsTheWindowWritesItOn(string text, int cells)
+    {
+        Assert.Equal(cells, TextMetrics.WidthOf(text));
+        Assert.Equal(AsciiCanvas.CharWidth.Of(text), TextMetrics.WidthOf(text));
+    }
+
+    [Fact]
+    public void RowsOfWideChars_AreCountedAsTheWindowBreaksThem()
+    {
+        // (a wide char that has one cell left goes on the next row)
+        Assert.Equal(3, new StyledLine("日本語日本", 0, null).RowCount(5, false));
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

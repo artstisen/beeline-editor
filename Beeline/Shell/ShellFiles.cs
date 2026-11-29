@@ -487,10 +487,11 @@ internal sealed partial class ShellSession
             return;
         }
 
+        var now = HeightNow(previous.Path, previous.Count);
         long height = words[0] switch
         {
-            "+=" => (long)previous.Count + lines,
-            "-=" => (long)previous.Count - lines,
+            "+=" => (long)now + lines,
+            "-=" => (long)now - lines,
             _ => words.Count == 1 ? Shell.PeekLines : lines
         };
         var count = (int)Math.Clamp(height, 1, 1000);
@@ -505,6 +506,13 @@ internal sealed partial class ShellSession
         ], null, 1, true, false, mark, sized: words.Count == 1 ? DefaultPeekSize
             : words[0] != "=" && _peekSize == PeekSize.Lines ? PeekSize.Lines : PeekSize.Rows);
     }
+
+    // How high the last peek is: the rows it was given, when there was no room for all the lines asked for (and the room
+    // there is, when it was as high as that in the shell before)
+    private int HeightNow(string path, int count) =>
+        _peekRows is { } rows ? Math.Min(rows, count)
+        : _peekSize == PeekSize.Auto && PeekRoom(Path.GetFileName(path), out _) is { } room ? room
+        : count;
 
     // The line the last peek marked (a line found), 0 for none
     private int _lastPeekMark;
@@ -552,28 +560,24 @@ internal sealed partial class ShellSession
         // (a step from its top: "peek other.md +" from line 2)
         var path = Path.GetFullPath(item.Path);
         var same = _lastPeek is { } last1 && FileOperations.SamePath(last1.Path, path);
-        // (a peek of its own, or of another file: the marks of the search before it end)
-        if (!auto && !IsCommandsFile(path) &&
-            ((!again && place is null && sized is null) || (_marked is { } marked && !FileOperations.SamePath(marked.Path, path))))
-        {
-            _marked = null;
-        }
-
         // What the height is: lines given (shown whole, in pages when there are many), the window it is moved from or
         // shown again as, or the setting peeklines. And the rows there is room for (null: lines only, as in a script)
         var given = sized is null && !again && place is null &&
                     (words.Count == 3 || (words.Count == 2 && !words[1].StartsWith('+')));
         var kind = sized ?? (given ? PeekSize.Lines : same && (again || place is not null) ? _peekSize : DefaultPeekSize);
         var top = auto ? Lang.F("{0} (peek again)", Path.GetFileName(item.Path)) : Path.GetFileName(item.Path);
-        var room = given || place is { Place: PeekPlace.All } || IsCommandsFile(path) ? null : PeekRoom(top);
-        var size = kind == PeekSize.Auto && room is { } fill ? fill : same ? _lastPeek!.Value.Count : Shell.PeekLines;
+        var fresh = false;
+        var room = given || place is { Place: PeekPlace.All } || IsCommandsFile(path) ? null : PeekRoom(top, out fresh);
+        // (as high as the room, and no room to fit, as in a script: the lines of the setting, the same in any window)
+        var size = kind == PeekSize.Auto && !given ? room ?? Shell.PeekLines
+            : same ? _lastPeek!.Value.Count
+            : Shell.PeekLines;
         var (first, last) = (1, kind == PeekSize.Auto && room is not null ? size : Shell.PeekLines);
         if (place is { Place: PeekPlace.Step } step)
         {
             var from = (same ? _lastPeek!.Value.First : 1) + (long)step.Value * count;
-            // (as large at the end of int too)
-            first = (int)Math.Clamp(from, 1, int.MaxValue - size + 1);
-            last = first + size - 1;
+            first = (int)Math.Clamp(from, 1, int.MaxValue);
+            last = (int)Math.Min((long)first + size - 1, int.MaxValue);
         }
         else if (place is null && words.Count >= 2 && !LinesOf(words[1], words.Count == 3 ? words[2] : null, out first, out last))
         {
@@ -582,7 +586,7 @@ internal sealed partial class ShellSession
         }
 
         // (auto: as many lines as there are rows, from the line asked for)
-        if (kind == PeekSize.Auto && room is not null && !given)
+        if (kind == PeekSize.Auto && !given)
         {
             first = Math.Min(first, int.MaxValue - size);
             last = first + size - 1;
@@ -597,6 +601,13 @@ internal sealed partial class ShellSession
         {
             if (!auto) Error(Lang.F("{0} cannot be read: {1}", item.Path, e.Message));
             return;
+        }
+
+        // (a peek made anew, or of another file: the marks of the search before it end)
+        if (!auto && !IsCommandsFile(path) &&
+            ((!again && place is null && sized is null) || (_marked is { } marked && !FileOperations.SamePath(marked.Path, path))))
+        {
+            _marked = null;
         }
 
         // (counted as change, shift and clip count them: the last line break does not start a line)
@@ -641,9 +652,11 @@ internal sealed partial class ShellSession
         int? cut = null;
         var below = false;
         int? seen = null;
+        int? rowsGiven = null;
         if (room is { } rowsThere && lines.Count > 0)
         {
             var rows = kind == PeekSize.Rows ? Math.Min(rowsThere, asked) : rowsThere;
+            rowsGiven = rows;
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
             var fit = FitPeek(lines, text, rows, asked, first, Math.Max(mark, Math.Min(into, lines.Count)), numbered,
@@ -667,8 +680,9 @@ internal sealed partial class ShellSession
         {
             _lastPeekChanged = true;
             if (!all || !same) _peekSize = kind;
-            if (!all) (_peekShownLines, _peekSeen) = (shownLines, seen);
-            else if (!same) (_peekShownLines, _peekSeen) = (null, null);
+            if (!all) (_peekShownLines, _peekSeen, _peekRows) = (shownLines, seen, rowsGiven);
+            // (all of a file is seen: Enter tells that it is the end)
+            else if (!same) (_peekShownLines, _peekSeen, _peekRows) = (null, Math.Max(1, lines.Count), null);
             // (the line marked, for "peek += 1": the window as high, the same line marked; shown again by autopeek
             // after a change, the line may have moved: none)
             _lastPeekMark = auto ? 0 : mark;
@@ -699,6 +713,13 @@ internal sealed partial class ShellSession
         {
             Line(HasLines(item.Path, lines.Count));
             return;
+        }
+
+        // (too little room was left below what is written already: a page with the peek alone, after a pause)
+        if (fresh && PageSize() is { } page)
+        {
+            if (_rows > 1 && !Pause(page.Width)) _stopped = true;
+            _rows = 0;
         }
 
         var width = last.ToString().Length;
@@ -763,7 +784,7 @@ internal sealed partial class ShellSession
         {
             Line(Lang.F("(match {0} of {1}, lines {2}-{3} of {4})", told.Number, told.Count, first, last, lines.Count));
         }
-        else if (last < lines.Count || place is not null || moved)
+        else if (last < lines.Count || below || place is not null || moved)
         {
             Line(Lang.F("(lines {0}-{1} of {2})", first, last, lines.Count));
         }
@@ -824,7 +845,7 @@ internal sealed partial class ShellSession
         }
 
         // (never past a line not seen yet: a window of long lines can show fewer lines than a step)
-        var step = _peekSeen is { } seen ? Math.Clamp(seen - last.First + 1, 1, Shell.EnterStep) : Shell.EnterStep;
+        var step = (int)Math.Clamp((_peekSeen ?? (long)last.First + last.Count - 1) - last.First + 1, 1, Shell.EnterStep);
         PeekWindow([last.Path, "+"], (PeekPlace.Step, step), 1, false, false);
     }
 
@@ -898,6 +919,7 @@ internal sealed partial class ShellSession
 
         var found = Enumerable.Range(1, lines.Count).Where(i => FileSearch.Matches(pattern, lines[i - 1])).ToList();
         var target = found.Count == 0 ? 0 : found.MinBy(i => Math.Abs(i - line));
+        if (target > 0) _lastSearch = (Path.GetFullPath(path), searched, target, expression);
         PeekAtLine(path, target > 0 ? target : line, target > 0, null, text);
     }
 
@@ -905,7 +927,11 @@ internal sealed partial class ShellSession
     // as large as the last window of the file (15 lines for another, setting peeklines), the line marked
     private void PeekAtLine(string path, int line, bool mark, (int Number, int Count)? match, string text)
     {
-        var size = _lastPeek is { } before && FileOperations.SamePath(before.Path, path) ? before.Count : Shell.PeekLines;
+        var same = _lastPeek is { } before && FileOperations.SamePath(before.Path, path);
+        // (as high as the room there is, or as the last window)
+        var size = (same ? _peekSize : DefaultPeekSize) == PeekSize.Auto && PeekRoom(Path.GetFileName(path), out _) is { } room ? room
+            : same ? _lastPeek!.Value.Count
+            : Shell.PeekLines;
         var first = size < 3 ? line : Math.Max(1, line - 2);
         PeekWindow(
         [
@@ -1079,6 +1105,12 @@ internal sealed partial class ShellSession
     // it
     private void PeekFollows(string from, string to)
     {
+        // (the search too, so "/" goes on from the line found)
+        if (_lastSearch is { } last && FileOperations.FollowedPath(last.Path, from, to) is { } searched)
+        {
+            _lastSearch = last with { Path = searched };
+        }
+
         if (_lastPeek is { } previous && FileOperations.FollowedPath(previous.Path, from, to) is { } path)
         {
             _lastPeek = previous with { Path = path };

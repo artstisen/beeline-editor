@@ -23,19 +23,26 @@ internal sealed partial class ShellSession
     // The lines the last peek showed, when the rows had no room for all of its window (null: all shown)
     private int? _peekShownLines;
 
+    // The rows the last peek was given (null: not in a window, or lines that were given)
+    private int? _peekRows;
+
     // The last line of the last peek seen to its end (null: the last of its window)
     private int? _peekSeen;
 
     // The rows there are for the lines of a peek, after what is written already (the command, a message) and its
     // markers. Null: not in a window, or in a script (its peeks are as many lines in any window, and so is $peek)
-    private int? PeekRoom(string top)
+    // "fresh": little room is left below what is written already (less than half a page): the room of a whole page, which
+    // the peek then has for itself
+    private int? PeekRoom(string top, out bool fresh)
     {
+        fresh = false;
         if (!Terminal || _runDepth > 0 || WindowSize?.Invoke() is not { Width: > 0, Height: > 2 } size) return null;
         // (below the lines where they are, "match 1 of 2, lines 3-17 of 40": in a narrow window on more than one row)
         var around = RowsOfWidth(BelowWidth) + (Shell.Markers ? RowsOfWidth(TextMetrics.WidthOf(TopMarker + top)) : 0);
         // (the last row is left for the pause, as for other output)
         var room = size.Height - 1 - around;
-        return Math.Max(1, _rows < room ? room - Math.Max(1, _rows) : room - 1);
+        fresh = Math.Max(1, _rows) > room / 2;
+        return Math.Max(1, fresh ? room - 1 : room - Math.Max(1, _rows));
 
         int RowsOfWidth(int width) => Math.Max(1, (width + size.Width - 1) / size.Width);
     }
@@ -79,25 +86,27 @@ internal sealed partial class ShellSession
         int rows, int asked, int first, int mark, bool numbered, bool movable, bool bottom, bool middle)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return null;
-        var width = Math.Min(lines.Count, (long)first + asked).ToString().Length;
+        // (the numbers as wide as the last of the lines can be, also when the window is moved on to the mark or the middle)
+        var width = Math.Min(lines.Count, (long)Math.Max(first, Math.Max(mark, middle ? (lines.Count + 1) / 2 : 0)) + asked)
+            .ToString().Length;
         Dictionary<int, int> counted = [];
 
         // (the first line of the window that ends at the end of the file, whole)
-        var end = Above(lines.Count, rows - RowsOf(lines.Count), Math.Max(1, lines.Count - asked + 1));
+        var end = Above(lines.Count, rows - RowsTaken(lines.Count), Math.Max(1, lines.Count - asked + 1));
         if (bottom || (movable && first > end)) first = end;
         if (first > lines.Count) return null;
         if (middle) first = Math.Max(first, Above((lines.Count + 1) / 2, rows / 2, 1));
-        if (mark >= first) first = Math.Max(first, Above(mark, rows - RowsOf(mark), 1));
+        if (mark >= first) first = Math.Max(first, Above(mark, rows - RowsTaken(mark), 1));
 
         var last = first;
-        var used = RowsOf(first);
+        var used = RowsTaken(first);
         var most = Math.Min((long)first + asked - 1, lines.Count);
-        while (last < most && used < rows) used += RowsOf(++last);
-        int? cut = used > rows ? rows - (used - RowsOf(last)) : null;
+        while (last < most && used < rows) used += RowsTaken(++last);
+        int? cut = used > rows ? rows - (used - RowsTaken(last)) : null;
         var below = last < lines.Count || (cut is not null && first < end);
         return (first, last, cut, below, below && cut is not null ? last - 1 : last);
 
-        int RowsOf(int number)
+        int RowsTaken(int number)
         {
             if (!counted.TryGetValue(number, out var count))
             {
@@ -112,7 +121,7 @@ internal sealed partial class ShellSession
         // The first line of those above a line (and not before "from") that fit in the room, the line included
         int Above(int line, int space, int from)
         {
-            while (line > from && (space -= RowsOf(line - 1)) >= 0) line--;
+            while (line > from && (space -= RowsTaken(line - 1)) >= 0) line--;
             return line;
         }
     }

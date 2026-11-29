@@ -27,7 +27,9 @@ internal sealed partial class ShellSession
     /// so it is as high as the window of the next shell has room for
     /// </summary>
     internal PeekMarks.Window? LastPeekKept =>
-        LastPeekWindow is { } window && _peekSize == PeekSize.Auto ? window with { Count = AutoCount(window.First) } : LastPeekWindow;
+        LastPeekWindow is not { } window ? null
+        : _peekSize == PeekSize.Auto ? window with { Count = AutoCount(window.First) }
+        : window with { Rows = _peekSize == PeekSize.Rows };
 
     /// <summary>
     /// The window of the last peek was changed in this shell (a peek, forget): it is kept for the next shell when it is
@@ -48,7 +50,7 @@ internal sealed partial class ShellSession
         // as many as the setting is a window of that height)
         var auto = window.Count == AutoCount(window.First);
         if (auto) _lastPeek = _lastPeek.Value with { Count = Shell.PeekLines };
-        _peekSize = auto || (!Shell.PeekLinesAuto && window.Count == Shell.PeekLines)
+        _peekSize = window.Rows ? PeekSize.Rows : auto || (!Shell.PeekLinesAuto && window.Count == Shell.PeekLines)
             ? DefaultPeekSize
             : PeekSize.Lines;
     }
@@ -125,7 +127,10 @@ internal sealed partial class ShellSession
         }
 
         // (the lines shown, when there was no room for all of the window)
-        if ((_peekShownLines is { } shownLines ? LastPeekWindow! with { Count = shownLines } : LastPeekWindow) is not { } window)
+        var kept = LastPeekWindow;
+        if (_peekShownLines is { } shownLines) kept = kept! with { Count = shownLines };
+        else if (kept is not null && _peekSize == PeekSize.Auto) kept = kept with { Count = HeightNow(kept.Path, kept.Count) };
+        if (kept is not { } window)
         {
             Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));
             return;

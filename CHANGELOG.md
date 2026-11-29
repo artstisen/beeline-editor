@@ -26,6 +26,10 @@
 - `$buffer` counts as changed while another program has it locked, so `drop` and `exit` still ask
 - `write` asks before it replaces a file whose name differs in letter case only, on a drive that tells the two apart
 - A damaged line in a list file is skipped
+- `Enter` after a peek of a few lines skips no line, and tells the end of the file after `peek all` of a new file
+- `/` goes on from a row of `find -t`, and after the file is renamed. A range mistyped (`peek notes.md 5-3`) leaves the marks of the search
+- Emoji of several characters, flags and Devanagari are measured as wide as the window draws them
+- `peek -w` of a line with thousands of tabs is quick
 
 ## v0.4.0 (2026-11-28)
 

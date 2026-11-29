@@ -710,7 +710,7 @@ internal sealed partial class ShellSession
         if (PageSize() is { } size)
         {
             // (a line wider than the window takes more rows; so do the lines of a text of several)
-            var rows = text.Split('\n').Sum(part => Math.Max(1, (TextMetrics.WidthOf(part) + size.Width - 1) / size.Width));
+            var rows = text.Split('\n').Sum(part => TextMetrics.RowsOf(part, size.Width));
             if (_rows > 0 && _rows + rows > size.Height - 1 && !Pause(size.Width))
             {
                 _stopped = true;

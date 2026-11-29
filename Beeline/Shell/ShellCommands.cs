@@ -1276,6 +1276,7 @@ internal sealed partial class ShellSession
         _peekShownLines = null;
         _marked = null;
         _peekSeen = null;
+        _peekRows = null;
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
         _lastPeekChanged = true;
         // (also in peeks.txt at once: a terminal closed before the shell is left does not keep it)
