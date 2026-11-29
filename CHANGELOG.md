@@ -24,7 +24,10 @@
 - `Alt+F4` closes the window, as the close button does
 - While you type lines, `.` left with `Esc` and `o` or `O` is a line of text: it ended the input, and what was typed next was read as a command
 - Linux and macOS: a link in a linked folder, with `..` in it, writes the file the system opens, and an edit through a link can be undone
-- A directory is not copied into itself through a link or a junction
+- A directory is not copied or moved into itself under another name: through a link, a junction or a drive letter made with `subst`
+- `lines ... cut` to the same file under another name (a junction) is refused before the lines are copied
+- `info` of a link tells the size and the dates of the file
+- A setting written with a blank before `=` in the settings file is changed by `set`
 - `$buffer` counts as changed while another program has it locked, so `drop` and `exit` still ask
 - `write` asks before it replaces a file whose name differs in letter case only, on a drive that tells the two apart
 - A damaged line in a list file is skipped
@@ -32,8 +35,12 @@
 - `/` goes on from a row of `find -t`, and after the file is renamed. A range mistyped (`peek notes.md 5-3`) leaves the marks of the search
 - Emoji of several characters, flags and Devanagari are measured as wide as the window draws them
 - `peek -w` of a line with thousands of tabs is quick
-- `set frame canvas`: a click, a drag or the wheel on the frame stays there, the buttons can be pressed almost to the edge of the window, and a title with wide characters is cut before the buttons
+- `set frame canvas`: a click or a drag on the frame stays there, the buttons can be pressed almost to the edge of the window, and a title with wide characters is cut before the buttons
 - `..` with nothing typed leaves the last list as it was
+- The keys of Vim on the line: `Ctrl+R` in Visual mode could end Beeline, `cw` on an empty line goes to Insert mode, Insert mode left with nothing typed is no step of undo, and tabs pasted in Normal mode are kept
+- `peek save` at the end of a file keeps no lines that are not there, and a window of lines given (`peek notes.md 3-8`) stays one when Beeline is started again
+- The bar beside a peek is whole with `peekwrap` off, and a peek fits very narrow windows and long file names too
+- With `set completion false`, a command pasted with lines after it keeps the first text, and a pasted `..` is text
 
 ## v0.4.0 (2026-11-28)
 

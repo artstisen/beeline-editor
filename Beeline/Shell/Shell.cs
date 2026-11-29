@@ -560,7 +560,8 @@ internal static class Shell
             ShowTyped = window.ShowTyped,
             ShowStyledLine = window.ShowStyledLine,
             ShowLineMode = window.ShowLineMode,
-            KeyPasted = () => TerminalConsole.LastKeyPasted
+            // (also of a line read whole, with the setting completion off)
+            KeyPasted = () => window.Input.LastKeyPasted
         };
         SystemClipboard.Window = () => canvas.Clipboard;
         session.ReadLinesWith(ReadKey, () => canvas.Columns > 0 ? canvas.Columns : 80);
