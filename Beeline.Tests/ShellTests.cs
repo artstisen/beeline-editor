@@ -12018,6 +12018,64 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void PlusAndALine_WorkOnThatLineOfTheFile()
+    {
+        File.WriteAllText(In("work", "my notes.md"), "one\ntwo\nthree\nfour\n");
+        // Without a file it is told
+        var (_, errors, _, _) = Run("+2 text\n");
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), errors);
+        // Put in, gone on with &, put in place, replaced (the file has a blank in the name)
+        (_, errors, _, _) = Run("open \"my notes.md\"\n+2 delete \"it\"\n& B\n+1! uno\n+4-6= o 0\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("uno\ndelete \"it\"\nB\ntw0\nthree\nf0ur\n", Text("my notes.md"));
+        // The line is $line then, and lines become one
+        (_, errors, _, _) = Run("open \"my notes.md\"\n+2-3! both\ninsert @ after\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("uno\nboth\nafter\ntw0\nthree\nf0ur\n", Text("my notes.md"));
+        // undo tells the whole command
+        var (output, _, _, _) = Run("open \"my notes.md\"\n+1 first\nundo\n");
+        Assert.Contains(Lang.F("Undone: {0}", "insert $file +1 first"), output);
+        Assert.StartsWith("uno\n", Text("my notes.md"));
+        // Shown: from the line, lines, and the words found
+        (output, errors, _, _) = Run("open \"my notes.md\"\n+3\n+1-2\n+2/bo*\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("3  after", output);
+        Assert.Contains("found: #1", output);
+    }
+
+    [Fact]
+    public void PlusAndALine_Refused_ChangesNothing()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        var (_, errors, _, _) = Run("open n.md\n+1!\n+1= one\n+1 20\n+1 = one two\n+1 /one\n+1-2 text\n+0 text\n+ 1 text\n+1! $calc\n+1, text\n");
+        Assert.Equal("one\ntwo\n", Text("n.md"));
+        Assert.Contains(Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", "+1"), errors);
+        Assert.Contains(Lang.F("{0}= takes the old text and the new one: {0}= old new", "+1"), errors);
+        Assert.Contains(Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", "+1", "20"), errors);
+        Assert.Contains(Lang.F("Nothing put in: no blank before ! = or / (insert {0} text puts in any text)", "+1"), errors);
+        Assert.Contains(Lang.F("{0} takes one line here, as +12 (+4-6! text and +4-6= old new take several)", "+1-2"), errors);
+        Assert.Contains(Lang.F("Not lines: {0} (as +12 or +4-6)", "+0"), errors);
+    }
+
+    [Fact]
+    public void PlusAndALine_InARunAndARegister_AndInHelp()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "c.txt"), "open n.md\n+1 $1\n");
+        var (_, errors, _, _) = Run("reg tops +1 =>\nrun c.txt zero\n$tops first\n", yes: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("=> first\nzero\none\n", Text("n.md"));
+        // help tells of these together, and the steps of peek with peek
+        var (output, _, _, _) = Run("help +12\n");
+        Assert.Contains("+12= old new", output);
+        Assert.DoesNotContain("+ n, - n", output);
+        (output, _, _, _) = Run("help +\n");
+        Assert.DoesNotContain("+12= old new", output);
+        // Tab has no files to put in a text
+        Assert.Equal("+1! n", Tab(Completion(), "+1! n"));
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

@@ -74,6 +74,11 @@ internal sealed partial class ShellSession
         ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
         ("convert file|n lf|crlf", Lang.T("Make all line endings LF or CRLF, asked first")),
         ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
+        ("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
+        ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
+        ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
+        ("+12= old new", Lang.T("Replace a text in line 12 (+4-6= too; as lines)")),
+        ("+12/text", Lang.T("Color the words of line 12 with the text (as words)")),
         ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
         ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
         ("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),
@@ -236,7 +241,7 @@ internal sealed partial class ShellSession
 
                 // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run)
                 var first = CommandLine.Name(value.Trim());
-                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!'))
+                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!') && !PlusCommand.Is(value.Trim()))
                 {
                     NewPage();
                     Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
@@ -291,6 +296,19 @@ internal sealed partial class ShellSession
 
         // By name only (never what follows it: a path, a name, the value of a register)
         EventLog.AddCommand(DialogText.LogShell, line);
+        // "+12 text": insert $file +12 text (PlusCommand tells which commands)
+        if (PlusCommand.Of(line) is { } plus)
+        {
+            if (PlusProblem(plus) is { } slip)
+            {
+                NewPage();
+                Error(slip);
+                return true;
+            }
+
+            line = plus.Command;
+        }
+
         // (the file of the registers edited by hand since: read again, so $name and reg use what is in it)
         ShellRegisters.Refresh();
         // $name: the value of the register, or of a name set by Beeline ($clip, $peek, $pwd, $file, $date ...): in the
@@ -420,6 +438,21 @@ internal sealed partial class ShellSession
         if (going && _runDepth == 0) AutoPeek(name);
         return going;
     }
+
+    // The row of help the commands on a line of $file are found by
+    private const string PlusHelp = "+12"; // English: a command
+
+    // Why a line as "+12 text" is not run (PlusCommand), or null when it is
+    private string? PlusProblem(PlusCommand.Read plus) => plus.Slip switch
+    {
+        PlusCommand.Slip.NotLines => Lang.F("Not lines: {0} (as +12 or +4-6)", plus.Lines),
+        PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (+4-6! text and +4-6= old new take several)", plus.Lines),
+        PlusCommand.Slip.NoText => Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", plus.Lines),
+        PlusCommand.Slip.NoTexts => Lang.F("{0}= takes the old text and the new one: {0}= old new", plus.Lines),
+        PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", plus.Lines, plus.Text),
+        PlusCommand.Slip.Blank => Lang.F("Nothing put in: no blank before ! = or / (insert {0} text puts in any text)", plus.Lines),
+        _ => _file is null ? Lang.T("No file yet: open, peek, insert, new ... give $file") : null
+    };
 
     /// <summary>
     /// The number of the command a line runs again: "!!" (1, the last), "!3", "again 3"; 0 for "again" with a word
@@ -2205,6 +2238,8 @@ internal sealed partial class ShellSession
                 "$calc" => "calc",
                 "$out" => "get",
                 _ when name.StartsWith('!') => "again",
+                // ("+12", "+12!": the commands on a line of $file)
+                _ when PlusCommand.Is(name) => PlusHelp,
                 _ => name
             };
             // ("i": input before, told with input)
@@ -2216,9 +2251,11 @@ internal sealed partial class ShellSession
             // ("peek, .": the command before a comma)
             // ("get: Esc, o, O", "input: Esc, k, j": the keys of Vim with the command, before a colon)
             // ("help esc", "help enter": the rows of keys are written Esc and Enter)
-            var found = rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
+            // (the commands on a line of $file, "+12 text", with each other: help +12)
+            var found = full == PlusHelp ? rows.Where(r => PlusCommand.Is(r.Command)).ToList()
+                : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "change" && r.Command.StartsWith("c ", StringComparison.Ordinal)) ||
-                                        (full == "peek" && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, ")))).ToList();
+                                        (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
             if (found.Count == 0)
             {
                 Error(Lang.F("Unknown command: {0} (help lists the commands)", name));

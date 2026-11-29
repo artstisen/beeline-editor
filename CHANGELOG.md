@@ -2,6 +2,7 @@
 
 ## v0.4.2 (not released)
 
+- **Commands that start with a line**: `+12 text` puts a line in `$file` as line 12, `+12! text` puts the text in place of it, `+12= old new` replaces a text in it, `+12/text` finds words in it, and `+12` alone shows the file from there. `+4-6`, `+4-6!` and `+4-6=` take several lines. See [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line)
 - **Color schemes**: `set colorscheme` changes all the colors of the window at once: `classic` (as before), `dracula`, `tokyonight`, `nord`, `monokai` or `ayu`. A frame drawn in the cells gets a color of the scheme, and the built-in looks have a scheme each
 - **Presets**: `preset` lists three built-in looks, `classic`, `harbor` and `dusk`, which change the font, frame, colors and texture alone. `preset save mine` keeps all your settings, `preset mine` loads them, and `preset mine look` only the look. `preset show` tells what would change, and `preset back` undoes the last load
 - **The window fits the text**: after a change of the font, the font size or the frame (also with a preset), the window gets as large as the whole rows and columns in it, so no strip is left at the bottom and the right. A maximized window and full screen stay as they are

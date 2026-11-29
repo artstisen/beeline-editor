@@ -160,6 +160,11 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `.u`, `.e`, `.d`, `.p`, `.?` | While you type lines with `input`: bring the last line back without the last word (`.u`) or whole (`.e`), delete it (`.d`), show the lines typed (`.p`), or list these commands (`.?`). See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `.e n`, `.d n`, `.u n`, `.k`, `.j` | While you type lines with `input`: change or delete line 13 of the lines typed (`.e 13`, `.d 13`, `.u 13`, the numbers `.p` shows), or go up a line at a time with `.k` and down with `.j`. See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `insert file\|n top\|bottom\|+line text` | Put a line of text in a file: before the first line, after the last, or as line 12 (`+12`). See [Text and settings](#text-and-settings) |
+| `+12` | Show `$file` from line 12, as `open +12`; `+4-6` shows those lines. See [Commands that start with a line](#commands-that-start-with-a-line) |
+| `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
+| `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
+| `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
+| `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
 | `c [file\|n] [+line\|from-to] [text]` | As the `c` of `ed`: type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
@@ -1360,6 +1365,37 @@ open, open +12                       = open $file, open $file +12
 - A word that is a file here is the file: with a file named `top`, `insert top ...` is that file. `replace notes.md draft` (the new text left out) is told, not a `replace` of `notes.md` in `$file`
 - `c`, `get`, `input` and `blank` take `$file` the same way (see [Typing lines in](#typing-lines-in))
 - Not left out: `rename`, `copy`, `move` and `delete` (they take directories too, so give `%`), `info` (alone: the directory you are in), `peek` and `find` (they take a file first), and `shift -s` (a heading can be several words)
+
+### Commands that start with a line
+A line that starts with `+` and a number is a command on that line of `$file`. The sign after the number tells what to do:
+
+| Typed | Runs | What it does |
+|---|---|---|
+| `+12` | `open $file +12` | Shows the file from line 12, which becomes `$line` |
+| `+4-6` | `peek $file 4-6` | Shows lines 4 to 6 (`$line` stays) |
+| `+12 text` | `insert $file +12 text` | Puts the text in as line 12. The line that was there goes down |
+| `+12! text` | `change $file +12 text` | Puts the text in place of line 12 |
+| `+4-6! text` | `change $file +4-6 text` | Puts one line in place of lines 4 to 6 |
+| `+12= old new` | `lines $file 12 replace old new` | Replaces a text in line 12 |
+| `+4-6= old new` | `lines $file 4-6 replace old new` | Replaces a text in lines 4 to 6 |
+| `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
+
+```
+~/novel> open chapter-3.md
+~/novel> +11 The first drops hit the glass.
+~/novel> & Anna looked up.
+~/novel> +11= "first drops" rain
+~/novel> +12! Anna closed the shutters.
+~/novel> undo
+Undone: change $file +12 Anna closed the shutters.
+```
+
+- Beeline runs the whole command, so the rules are the same: a text with blanks is in quotes after `=` (and `-x` takes a regular expression), `$name` puts in a value, and `&`, `undo` and `changes` work as after the whole command. `Up` and `again` show the line as you typed it. For another file, use the whole command
+- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign (`+12 = old new`, `+12 /text`) nothing is put in, and Beeline tells you so. `insert +12 = old new` puts in such a text
+- A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
+- `+12!` without a text does nothing: `change +12` deletes the line (it asks first)
+- `+ 12`, with a blank after the `+`, moves the window of the last peek 12 steps down (see [Peeking into a file](#peeking-into-a-file))
+- `help +12` lists these commands
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)
