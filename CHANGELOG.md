@@ -30,6 +30,8 @@
 - `/` goes on from a row of `find -t`, and after the file is renamed. A range mistyped (`peek notes.md 5-3`) leaves the marks of the search
 - Emoji of several characters, flags and Devanagari are measured as wide as the window draws them
 - `peek -w` of a line with thousands of tabs is quick
+- `set frame canvas`: a click, a drag or the wheel on the frame stays there, the buttons can be pressed almost to the edge of the window, and a title with wide characters is cut before the buttons
+- `..` with nothing typed leaves the last list as it was
 
 ## v0.4.0 (2026-11-28)
 

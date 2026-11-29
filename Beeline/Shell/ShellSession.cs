@@ -647,7 +647,7 @@ internal sealed partial class ShellSession
             : _lastList is [var only] ? NameShown(only.Path, only.IsDirectory)
             : Lang.F("{0} files", _lastList.Count);
         // (on one row: a name can have a line break in it on Linux and macOS)
-        return Lang.F("list: {0}", ControlsAsMarks(name).Replace('\n', '?').Replace('\t', '?'));
+        return Lang.F("list: {0}", OnOneLine(name));
     }
 
     // The name of a file or directory ("novel/"; the root of a drive has none: its path)
@@ -826,6 +826,12 @@ internal sealed partial class ShellSession
 
         static bool IsControl(char c) => char.IsControl(c) && c is not ('\n' or '\t');
     }
+
+    /// <summary>
+    /// A text shown on one line where a tab has no meaning (the title of the window, the name of a list): its control
+    /// characters, line breaks and tabs as "?"
+    /// </summary>
+    internal static string OnOneLine(string text) => ControlsAsMarks(text).Replace('\n', '?').Replace('\t', '?');
 
     /// <summary>
     /// Show a list: each row numbered from 1 (the numbers lined up), and kept as the last list

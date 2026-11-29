@@ -11459,6 +11459,19 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Input_EndedWithTwoDots_LeavesTheLastListAsInputLeftIt()
+    {
+        Assert.Equal(ListsShown("ls\ninput plot.md bottom\nA line\n.\npwd\n")[^1], ListsShown("ls\ninput plot.md bottom\nA line\n..\npwd\n")[^1]);
+        Assert.Equal(ListsShown("ls\ninput plot.md bottom\n.\npwd\n")[^1], ListsShown("ls\ninput plot.md bottom\n..\npwd\n")[^1]);
+    }
+
+    [Fact]
+    public void TheTitle_OfADirectoryWithControlCharacters_IsOnOneLine()
+    {
+        Assert.Equal("Beeline – a?[31m?b?c", SplitWindow.TitleOf("a\u001b[31m\nb\tc"));
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

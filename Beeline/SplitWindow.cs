@@ -186,7 +186,14 @@ internal sealed class SplitWindow
     /// </summary>
     internal void ShowDirectory(string directory) =>
         // English: the name of the program is the same in all languages
-        _canvas.Title = DialogText.ApplicationName + " – " + directory;
+        _canvas.Title = TitleOf(directory);
+
+    /// <summary>
+    /// The title of the window: the program and the directory, in which a control character (a name can have one on
+    /// Linux and macOS) is shown as "?"
+    /// </summary>
+    internal static string TitleOf(string directory) =>
+        DialogText.ApplicationName + " – " + ShellSession.OnOneLine(directory);
 
     /// <summary>
     /// The mode of the line typed (setting "editmode" vim): a bar for a cursor in Insert mode and a block in Normal and

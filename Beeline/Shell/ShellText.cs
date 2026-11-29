@@ -204,8 +204,7 @@ internal sealed partial class ShellSession
     // not all fit. It is the last peek, and $peek
     private void PeekTyped(string path, int first, int last)
     {
-        var list = _lastList;
-        var line = _line;
+        var (list, name, shown, other, line) = (_lastList, _listName, _listShown, _otherList, _line);
         var from = Math.Max(1, first - 2);
         // (without a window to tell the rows: as many lines as a peek has)
         if (PeekRoom(string.Empty, out _) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
@@ -214,8 +213,7 @@ internal sealed partial class ShellSession
             path, "+" + from.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Shell.PeekLines.ToString(System.Globalization.CultureInfo.InvariantCulture)
         ], null, 1, true, false, sized: DefaultPeekSize, into: last);
-        _lastList = list;
-        _line = line;
+        (_lastList, _listName, _listShown, _otherList, _line) = (list, name, shown, other, line);
     }
 
     // The lines of input, get and c: the file and the lines typed, when ".." ended them (null: not to be shown)

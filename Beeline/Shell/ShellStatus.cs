@@ -80,6 +80,8 @@ internal sealed partial class ShellSession
     private void NamedRow(string row, int nameLength)
     {
         const int indent = 2;
+        // (a path with a line break in it, as Linux and macOS allow)
+        row = row.Replace('\n', '?');
         StyledTextLine(new StyledLine(row, indent, Styled(row.Length - indent, nameLength, SyntaxStyle.Name)));
     }
 
