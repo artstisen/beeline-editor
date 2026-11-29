@@ -809,7 +809,7 @@ internal static class FileIo
         {
             var line = name + "=" + value;
             // (a setting that is there twice: the last is the one taken)
-            var at = lines.FindLastIndex(l => l.TrimStart().StartsWith(name + "=", StringComparison.OrdinalIgnoreCase));
+            var at = lines.FindLastIndex(l => ParseSettings(l).ContainsKey(name));
             if (at >= 0) lines[at] = line;
             // (before the empty piece after the last line break)
             else lines.Insert(lines.Count > 0 && lines[^1].Length == 0 ? lines.Count - 1 : lines.Count, line);

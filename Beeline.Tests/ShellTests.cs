@@ -11670,6 +11670,41 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Write_TheFileOfTheBufferInOtherLetterCase_IsItsOwn_WhereTheDriveTakesThemAlike()
+    {
+        File.WriteAllText(In("work", "Pl.md"), "one\n");
+        if (!File.Exists(In("work", "pl.md"))) return;
+        Run("buffer pl.md\nchange +1 two\nwrite Pl.md\n");
+        Assert.Equal("two\n", Text("Pl.md"));
+        Run("buffer Pl.md\nchange +1 three\nwrite pl.md\n");
+        Assert.Equal("three\n", Text("Pl.md"));
+    }
+
+    [Fact]
+    public void Lines_CutToTheSameFileThroughALink_IsRefusedFirst()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
+        FileManagementTests.MakeDirectoryLink(In("link"), In("work"));
+        try
+        {
+            Run("lines n.md 1 > " + In("link", "n.md") + " bottom cut\n");
+            Assert.Equal("a\nb\nc\n", Text("n.md"));
+        }
+        finally
+        {
+            Directory.Delete(In("link"));
+        }
+    }
+
+    [LinksFact]
+    public void Info_OfALink_TellsTheSizeOfTheFile()
+    {
+        File.WriteAllText(In("work", "real.md"), "12345\n");
+        File.CreateSymbolicLink(In("work", "link.md"), "real.md");
+        Assert.Contains(FileSizeFormatter.FormatSize(6), Run("info link.md\n").Output);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

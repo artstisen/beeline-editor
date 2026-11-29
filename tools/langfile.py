@@ -149,6 +149,7 @@ if __name__ == '__main__':
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    if not re.fullmatch(r'[a-z]{2,3}(-[a-z0-9]{2,8})?', sys.argv[1]):
+    if not re.fullmatch(r'[a-z]{2,3}(-[a-z0-9]{2,8})?', sys.argv[1]) or \
+            sys.argv[1] in ('con', 'prn', 'aux', 'nul'):  # (names Windows keeps for devices)
         sys.exit('Not a language code: ' + sys.argv[1] + ' (as de or pt-br)')
     make(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

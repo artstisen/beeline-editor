@@ -172,6 +172,8 @@ internal static class FileRules
                                            (size >= 1024 ? " (" + Lang.F("{0} bytes", size.ToString("N0")) + ")" : "")));
         }
 
+        // (of a link: the dates of the file, as the size)
+        if (!isDirectory) info = new FileInfo(FileOperations.LinkedFile(path));
         rows.Add((DialogText.InfoCreated, IsoDateTime.Local(info.CreationTimeUtc, "yyyy-MM-dd HH:mm:ss")));
         rows.Add((DialogText.InfoChanged, IsoDateTime.Local(info.LastWriteTimeUtc, "yyyy-MM-dd HH:mm:ss")));
         rows.Add((DialogText.InfoPath, path));

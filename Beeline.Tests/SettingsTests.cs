@@ -82,6 +82,21 @@ backup=
     }
 
     [Theory]
+    [InlineData("peekstep = 5\n")]
+    [InlineData("PEEKSTEP=5\n")]
+    [InlineData("peekstep=4\n  peekstep  =5\n")]
+    [InlineData("peekstep=5\n;peekstep=6\n")]
+    public void ASettingWrittenWithBlanks_IsChangedWhereItIsTaken(string lines)
+    {
+        FileIo.SaveSettings();
+        File.AppendAllText(SettingsFile, lines);
+        FileIo.SaveSettingValues([("peekstep", "7")]);
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Equal("7", FileIo.ParseSettings(text)["peekstep"]);
+        Assert.Equal(lines.Contains(';'), text.Contains(";peekstep=6", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("frame=canvas\nframestyle=line\n", "canvas", "line")]
     [InlineData("frame=nonsense\nframestyle=nonsense\n", Shell.DefaultFrame, Shell.DefaultFrameStyle)]
     [InlineData("", Shell.DefaultFrame, Shell.DefaultFrameStyle)]

@@ -35,6 +35,10 @@ public class FileManagementTests : IDisposable
         Assert.Empty(DirectoryHotlist.Items);
         Assert.False(FileOperations.IsListedPath(In("a\0b.md")));
         Assert.True(FileOperations.IsListedPath(In("a.md")));
+        // (a path longer than any system takes)
+        FileHistory.Parse("2026-11-01 10:00Z\t" + In("a.md") + "\n2026-11-01 10:00Z\t" + In(new string('a', 40000)) + "\n");
+        Assert.Single(FileHistory.Items);
+        FileHistory.Parse(string.Empty);
     }
 
     [Fact]
@@ -60,7 +64,7 @@ public class FileManagementTests : IDisposable
     }
 
     // (a junction on Windows, which needs no rights, as a symbolic link does)
-    private static void MakeDirectoryLink(string link, string target)
+    internal static void MakeDirectoryLink(string link, string target)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -72,6 +76,73 @@ public class FileManagementTests : IDisposable
             ["/c", "mklink", "/J", link, target])
         { CreateNoWindow = true })!;
         made.WaitForExit();
+    }
+
+    // A drive letter for a folder (subst): the directory is inside itself under another root
+    [Fact]
+    public void ADirectory_IsNotCopiedOrMovedIntoItself_ThroughAnotherDriveLetter()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var letter = "ZYXWVUTSRQ".FirstOrDefault(c => !Directory.Exists(c + ":\\"));
+        if (letter == default) return;
+        MakeFile("x", "s", "one.md");
+        MakeFile("x", "s", "b", "two.md");
+        // (the drive is a folder in the directory, so no part of its path is that of the directory)
+        Command("subst", letter + ":", In("s", "b"));
+        try
+        {
+            if (!Directory.Exists(letter + ":\\")) return;
+            var copied = 0;
+            bool Progress(string name) => ++copied < 50;
+            Assert.Equal(DialogText.FileIntoItself, FileOperations.Copy(In("s"), letter + ":\\", out _, Progress));
+            Assert.Equal(DialogText.FileIntoItself, FileOperations.Move(In("s"), letter + ":\\", out _, Progress));
+            Assert.Equal(0, copied);
+            Assert.Equal(["two.md"], Directory.EnumerateFileSystemEntries(In("s", "b")).Select(Path.GetFileName));
+            Assert.True(File.Exists(In("s", "one.md")));
+            // (another directory of the same drive is copied there, and no mark is left in it)
+            MakeFile("y", "t", "three.md");
+            Assert.Equal(DialogText.Success, FileOperations.Copy(In("t"), letter + ":\\", out var copy));
+            Assert.Equal(["three.md"], Directory.EnumerateFileSystemEntries(copy).Select(Path.GetFileName));
+        }
+        finally
+        {
+            Command("subst", letter + ":", "/d");
+        }
+    }
+
+    private static void Command(params string[] words)
+    {
+        using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",
+            ["/c", .. words])
+        { CreateNoWindow = true })!;
+        run.WaitForExit();
+    }
+
+    [UnixFact]
+    public void ALinkWithALinkedFolderBeforeTheDots_IsTheFileTheSystemOpens()
+    {
+        MakeFile("right", "other", "notes.md");
+        MakeFile("wrong", "notes.md");
+        Directory.CreateDirectory(In("other", "x"));
+        Directory.CreateSymbolicLink(In("sub"), In("other", "x"));
+        File.CreateSymbolicLink(In("link.md"), "sub/../notes.md");
+        Assert.Equal("right", File.ReadAllText(In("link.md")));
+        FileIo.WriteAllBytesSafe(In("link.md"), "new"u8.ToArray());
+        Assert.Equal("new", File.ReadAllText(In("other", "notes.md")));
+        Assert.Equal("wrong", File.ReadAllText(In("notes.md")));
+    }
+
+    [UnixFact]
+    public void LinksThatPointToEachOther_AreNoFile()
+    {
+        File.CreateSymbolicLink(In("a.md"), "b.md");
+        File.CreateSymbolicLink(In("b.md"), "a.md");
+        File.CreateSymbolicLink(In("self.md"), "self.md");
+        foreach (var name in new[] { "a.md", "b.md", "self.md" })
+        {
+            Assert.False(FileOperations.IsFileThere(In(name)));
+            Assert.Equal(In(name), FileOperations.LinkedFile(In(name)));
+        }
     }
 
     [UnixFact]
@@ -96,6 +167,7 @@ public class FileManagementTests : IDisposable
         var other = In("plot.md");
         // (one file under two names, or two: as the drive is)
         Assert.True(FileOperations.SameFile(path, path));
+        Assert.Equal(FileOperations.SameFile(path, other), FileOperations.SameFile(other, path));
         Assert.Equal(File.Exists(other) && FileOperations.NamesIgnoreCase, FileOperations.SameFile(path, other));
     }
 

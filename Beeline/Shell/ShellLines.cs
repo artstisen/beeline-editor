@@ -604,7 +604,7 @@ internal sealed partial class ShellSession
     // two names
     private static string LinkedPath(string path)
     {
-        return FileOperations.RealPath(FileOperations.LinkedFile(Path.GetFullPath(path)));
+        return FileOperations.LinksFollowed(path);
     }
 
     // The numbers of lines for the log ("4-6" for 4, 5 and 6; "4,7")

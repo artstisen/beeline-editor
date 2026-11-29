@@ -1203,7 +1203,7 @@ internal sealed partial class ShellSession
         {
             var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(item.Path));
             rows = FileRules.InfoRows(name.Length > 0 ? name : item.Path, item.Path, item.IsDirectory,
-                item.IsDirectory ? 0 : new FileInfo(item.Path).Length);
+                item.IsDirectory ? 0 : FileOperations.FileLength(item.Path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

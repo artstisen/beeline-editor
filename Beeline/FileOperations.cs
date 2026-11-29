@@ -29,7 +29,8 @@ internal static class FileOperations
             var info = new FileInfo(path);
             if (info.LinkTarget is null) return path;
             var target = OperatingSystem.IsWindows() ? info.ResolveLinkTarget(true)?.FullName : RealPath(path);
-            return target is not null && File.Exists(target) ? target : path;
+            // (File.Exists is true for a link that leads nowhere on Linux and macOS: not one of a loop)
+            return target is not null && File.Exists(target) && new FileInfo(target).LinkTarget is null ? target : path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -146,17 +147,19 @@ internal static class FileOperations
 
     /// <summary>
     /// True if two paths are the same file: names that differ in letter case only are two files on a drive that tells
-    /// them apart (as one of macOS can), where both can be there
+    /// them apart (as one of macOS can) when both are there
     /// </summary>
     internal static bool SameFile(string a, string b)
     {
         if (!SamePath(a, b)) return false;
-        var name = Path.GetFileName(Trimmed(b));
-        if (Path.GetFileName(Trimmed(a)) == name) return true;
+        var (name, other) = (Path.GetFileName(Trimmed(a)), Path.GetFileName(Trimmed(b)));
+        if (name == other) return true;
         try
         {
-            return File.Exists(b) && !Directory.EnumerateFiles(Path.GetDirectoryName(Trimmed(b)) ?? string.Empty)
-                .Any(file => Path.GetFileName(file) == name);
+            // (on a drive that takes them alike only one of the names is in the directory, and leads to the file)
+            return File.Exists(a) && File.Exists(b) &&
+                   Directory.EnumerateFiles(Path.GetDirectoryName(Trimmed(b)) ?? string.Empty)
+                       .Count(file => Path.GetFileName(file) is var there && (there == name || there == other)) < 2;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -167,16 +170,20 @@ internal static class FileOperations
     /// <summary>
     /// A path as a list file can have it: full, and of this system (a damaged line can have anything in it)
     /// </summary>
-    internal static bool IsListedPath(string path) => !path.Contains('\0') && Path.IsPathFullyQualified(path);
+    internal static bool IsListedPath(string path) =>
+        path.Length <= LongestPath && !path.Contains('\0') && Path.IsPathFullyQualified(path);
+
+    // (Windows takes no longer path, and Linux and macOS much shorter ones)
+    private const int LongestPath = 32000;
 
     // A directory put into itself, or into a directory in it, also through a link (a junction on Windows)
     private static bool IsIntoItself(string source, string targetDirectory, bool moved)
     {
         // (a link moved is the link, and not what is in the directory it points to)
         var real = moved && IsLink(source)
-            ? Path.Combine(RealPath(Path.GetDirectoryName(Trimmed(source)) ?? source, 0), Path.GetFileName(Trimmed(source)))
-            : RealPath(source, 0);
-        var target = RealPath(targetDirectory, 0);
+            ? Path.Combine(LinksFollowed(Path.GetDirectoryName(Trimmed(source)) ?? source), Path.GetFileName(Trimmed(source)))
+            : LinksFollowed(source);
+        var target = LinksFollowed(targetDirectory);
         return SamePath(target, real) || IsInside(target, real) ||
                SamePath(targetDirectory, source) || IsInside(targetDirectory, source);
     }
@@ -225,26 +232,45 @@ internal static class FileOperations
     /// the full path
     /// </summary>
     internal static string RealPath(string path) =>
-        OperatingSystem.IsWindows() ? Path.GetFullPath(path) : RealPath(path, 0);
+        OperatingSystem.IsWindows() ? Path.GetFullPath(path) : LinksFollowed(path);
 
-    // (a link to a path with links in it: followed again, up to 40 deep, as the system follows them; a loop of links is
-    // left at that depth)
-    private static string RealPath(string path, int depth)
+    /// <summary>
+    /// A path with all the links in it followed, on Windows too (RealPath leaves them there): the links of directories
+    /// (junctions) and of files. Part by part, as the system does it: ".." in a link goes up from the directory reached,
+    /// also one reached through another link. The full path when the links go round in a loop
+    /// </summary>
+    internal static string LinksFollowed(string path)
     {
         var full = Path.GetFullPath(path);
         try
         {
-            var root = Path.GetPathRoot(full) ?? string.Empty;
-            var current = root;
-            var parts = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-            for (var i = 0; i < parts.Length; i++)
+            var current = Path.GetPathRoot(full) ?? string.Empty;
+            var parts = new Stack<string>(Parts(full, current).Reverse());
+            // (as many links as the systems follow)
+            var links = 0;
+            while (parts.TryPop(out var part))
             {
-                var next = Path.Combine(current, parts[i]);
+                if (part == ".") continue;
+                if (part == "..")
+                {
+                    current = Path.GetDirectoryName(current) ?? current;
+                    continue;
+                }
+
+                var next = Path.Combine(current, part);
                 FileSystemInfo item = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-                if (!item.Exists) return Path.Combine([current, .. parts[i..]]);
-                current = item.LinkTarget is not null && item.ResolveLinkTarget(false) is { } target
-                    ? depth < 40 ? RealPath(target.FullName, depth + 1) : Path.GetFullPath(target.FullName)
-                    : next;
+                if (!item.Exists) return Path.GetFullPath(Path.Combine([next, .. parts]));
+                if (item.LinkTarget is not { } target)
+                {
+                    current = next;
+                    continue;
+                }
+
+                if (++links > 40) return full;
+                var root = Path.GetPathRoot(target) ?? string.Empty;
+                // (a target that starts at the root of the drive, without the drive, is on the drive of the link)
+                if (Path.IsPathRooted(target)) current = Path.IsPathFullyQualified(target) ? root : Path.GetPathRoot(current)!;
+                foreach (var of in Parts(target, root).Reverse()) parts.Push(of);
             }
 
             return current;
@@ -253,6 +279,9 @@ internal static class FileOperations
         {
             return full;
         }
+
+        static string[] Parts(string path, string root) => path[root.Length..].Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
     }
 
     /// <summary>
@@ -442,7 +471,7 @@ internal static class FileOperations
             {
                 File.Copy(source, target, false);
             }
-            else if (!CopyDirectory(source, target, progress))
+            else if (!CopyTree(source, target, progress))
             {
                 // Canceled: remove what was copied
                 Directory.Delete(target, true);
@@ -466,6 +495,27 @@ internal static class FileOperations
 
         newPath = target;
         return DialogText.Success;
+    }
+
+    // A directory copied to a new one. Not into itself under another name that no path tells (a drive letter for a folder
+    // with subst, a share of it, a drive mounted twice): it would be copied without end, and a move would then delete the
+    // copy with the original. The new directory gets a mark, which must not be found in the directory to copy
+    private static bool CopyTree(string source, string target, Func<string, bool>? progress)
+    {
+        Directory.CreateDirectory(target);
+        var mark = ".beeline-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(Path.Combine(target, mark));
+        try
+        {
+            var inIt = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            if (Directory.EnumerateDirectories(source, mark, inIt).Any()) throw new IOException(DialogText.FileIntoItself);
+        }
+        finally
+        {
+            Directory.Delete(Path.Combine(target, mark));
+        }
+
+        return CopyDirectory(source, target, progress);
     }
 
     private static bool CopyDirectory(string source, string target, Func<string, bool>? progress)
@@ -737,7 +787,7 @@ internal static class FileOperations
                     bool copied;
                     try
                     {
-                        copied = CopyDirectory(path, target, progress);
+                        copied = CopyTree(path, target, progress);
                     }
                     catch
                     {
