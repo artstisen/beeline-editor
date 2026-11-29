@@ -155,6 +155,10 @@ function New-ReleaseArchive([string]$platform, [string]$folder) {
     }
 }
 
+# Everything is built anew: a library left from an ordinary Release build has the path of its debug symbols in it
+dotnet clean $project -c Release --nologo -v quiet
+if ($LASTEXITCODE -ne 0) { throw "The Release build made before could not be cleaned: nothing was published" }
+
 foreach ($platform in $Platforms) {
     Write-Host "Publishing $platform..."
     $folder = Join-Path $output $platform
