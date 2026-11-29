@@ -922,8 +922,8 @@ en: "Names set by Beeline, put in any command (reg lists them with their values)
 es: "Nombres que pone Beeline, para cualquier comando (reg los lista con sus valores):"
 en: "Editing the line with the keys of Vim (help keys; set editmode plain: off):"
 es: "Editar la línea con las teclas de Vim (help keys; set editmode plain: no):"
-en: "Normal mode (Esc again: the line emptied, Insert mode)"
-es: "Modo Normal (Esc otra vez: línea vacía, modo Insert)"
+en: "Normal mode (again: empties the line; in input, get: asks to leave)"
+es: "Modo Normal (otra vez: vacía la línea; en input, get: pregunta)"
 en: "Insert mode: before or after the cursor, at the start, at the end"
 es: "Modo Insert: antes o después del cursor, al inicio, al final"
 en: "Left, right, the start, the first word, the end"
@@ -1146,6 +1146,14 @@ en: "Not in the hotlist: {0}"
 es: "No está en la lista rápida: {0}"
 en: "Taken off the hotlist: {0}"
 es: "Quitado de la lista rápida: {0}"
+
+# Shell/ShellLineReader.cs
+en: "Leave this line as it was? (y/n)"
+es: "¿Dejar la línea como estaba? (y/n)"
+en: "Drop this line? (y/n)"
+es: "¿Descartar esta línea? (y/n)"
+en: "End input? (y/n)"
+es: "¿Terminar input? (y/n)"
 
 # Shell/ShellLines.cs
 en: "After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join or break"

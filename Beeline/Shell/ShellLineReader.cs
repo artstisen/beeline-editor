@@ -86,10 +86,12 @@ internal sealed class ShellLineReader
     /// Read a line after a prompt. "text": a line of text (input), not a command: Tab puts in a tab (shown up to the
     /// next tab stop), and Up and Down do nothing.
     /// "start": the line to start from (a line taken back to edit), the cursor at its end. "normalAt": with the keys of
-    /// Vim, the line starts in Normal mode, the cursor at that column (a line of input gone to with k or j)
+    /// Vim, the line starts in Normal mode, the cursor at that column (a line of input gone to with k or j).
+    /// "broughtBack": a line of text that is there already, brought to the prompt to edit (Esc in Normal mode asks if it is
+    /// to be left as it was, and not dropped)
     /// </summary>
     /// <returns>The line (empty after Ctrl+C), or null at the end of the input (Ctrl+D on an empty line)</returns>
-    internal string? Read(string prompt, bool text = false, string start = "", int? normalAt = null)
+    internal string? Read(string prompt, bool text = false, string start = "", int? normalAt = null, bool broughtBack = false)
     {
         Dropped = false;
         Moved = 0;
@@ -110,7 +112,8 @@ internal sealed class ShellLineReader
         var first = true;
         while (true)
         {
-            var key = _readKey();
+            var key = _unread ?? _readKey();
+            _unread = null;
             // (a terminal that pastes a line break as CR LF: the LF after the CR that ended the line before is not an
             // empty line)
             var pair = first && _afterReturn && key.KeyChar == '\n';
@@ -167,6 +170,24 @@ internal sealed class ShellLineReader
             // The keys of Vim: Esc in Insert mode goes to Normal mode, and Normal and Visual mode take the keys
             if (_vimOn && (_vim.Mode != VimMode.Insert || pressed == ConsoleKey.Escape))
             {
+                // (Esc in Normal mode with nothing to drop, on a line of text: never emptied, as Enter would then write a
+                // blank line, but left, when yes is answered)
+                if (text && pressed == ConsoleKey.Escape && _vim.Mode != VimMode.Insert)
+                {
+                    if (_vim.Escape())
+                    {
+                        _cursor = _vim.Cursor;
+                        Draw(prompt);
+                        continue;
+                    }
+
+                    if (!Leave(prompt, broughtBack)) continue;
+                    _output.WriteLine();
+                    if (!broughtBack && _text.Length == 0) return null;
+                    Dropped = true;
+                    return string.Empty;
+                }
+
                 var moved = false;
                 if (_vim.Mode == VimMode.Insert) _vim.Begin(_text, _cursor);
                 else moved = VimKey(key, pressed, control, alt, text, recall);
@@ -269,6 +290,30 @@ internal sealed class ShellLineReader
         }
     }
 
+    // The key typed at a question that was pasted: read again, as it is text and no answer
+    private ConsoleKeyInfo? _unread;
+
+    // Esc in Normal mode on a line of text: asked on the row of the prompt, answered with one key. Only y is yes, so Esc
+    // pressed twice leaves nothing; with another key the line is as it was, in Normal mode
+    private bool Leave(string prompt, bool broughtBack)
+    {
+        var question = broughtBack ? Lang.T("Leave this line as it was? (y/n)")
+            : _text.Length > 0 ? Lang.T("Drop this line? (y/n)")
+            : Lang.T("End input? (y/n)");
+        var width = Math.Max(3, _width() - 1);
+        question = TextMetrics.StartPart(question, width - 1) + " ";
+        var blanks = new string(' ', width);
+        _output.Write("\r" + blanks + "\r" + question);
+        _output.Flush();
+        var key = _readKey();
+        var pasted = KeyPasted?.Invoke() == true;
+        _output.Write("\r" + blanks);
+        _drawn = 0;
+        Draw(prompt);
+        if (pasted) _unread = key;
+        return !pasted && key.KeyChar is ('y' or 'Y');
+    }
+
     // Write the row: the prompt (its end, in a narrow window) and the part of the line that fits, blanks over what was
     // written before, and the cursor put in its place by writing the row again up to it
     private void Draw(string prompt)
@@ -326,7 +371,7 @@ internal sealed class ShellLineReader
         if (pressed == ConsoleKey.Escape)
         {
             // (Esc with nothing waiting: the line emptied, as Esc does without the keys of Vim, and Insert mode)
-            if (!_vim.Escape()) _vim.Reset(string.Empty, 0);
+            if (!_vim.Escape()) _vim.Empty();
         }
         else if (control && pressed == ConsoleKey.R)
         {

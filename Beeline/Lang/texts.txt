@@ -471,7 +471,7 @@ en: "Line commands also work without blanks: a%+6 is a % +6"
 en: "All the commands:"
 en: "Names set by Beeline, put in any command (reg lists them with their values):"
 en: "Editing the line with the keys of Vim (help keys; set editmode plain: off):"
-en: "Normal mode (Esc again: the line emptied, Insert mode)"
+en: "Normal mode (again: empties the line; in input, get: asks to leave)"
 en: "Insert mode: before or after the cursor, at the start, at the end"
 en: "Left, right, the start, the first word, the end"
 en: "The next word, the word before, its end (W ...: between blanks)"
@@ -585,6 +585,11 @@ en: "The hotlist is full"
 en: "Added to the hotlist: {0}"
 en: "Not in the hotlist: {0}"
 en: "Taken off the hotlist: {0}"
+
+# Shell/ShellLineReader.cs
+en: "Leave this line as it was? (y/n)"
+en: "Drop this line? (y/n)"
+en: "End input? (y/n)"
 
 # Shell/ShellLines.cs
 en: "After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join or break"

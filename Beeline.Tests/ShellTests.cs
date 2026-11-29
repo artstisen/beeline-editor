@@ -10472,8 +10472,8 @@ public class ShellTests : IDisposable
     {
         var output = new StringWriter();
 
-        // (Esc twice empties the line, and Enter on it ends get $out with nothing at the prompt)
-        AtLineEditor("echo alpha beta<CR>get $out<CR><Esc>kwyiw<Esc><CR>reg w <Esc>p<CR>exit<CR>", output);
+        // (Esc and y leave the line, and get $out ends with nothing at the prompt)
+        AtLineEditor("echo alpha beta<CR>get $out<CR><Esc>kwyiw<Esc>yreg w <Esc>p<CR>exit<CR>", output);
 
         Assert.Equal("beta", ShellRegisters.Get("w"));
         Assert.Contains("No line above: this is the first line of $out", output.ToString());
@@ -11480,6 +11480,95 @@ public class ShellTests : IDisposable
         CommandHistory.Add("ls");
         var (_, errors, _, _) = Run("ls\nagain\nforget\nopen 9\n", yes: true);
         Assert.Contains(Lang.F("No row {0}: the last list has {1} rows", 9, 4), errors);
+    }
+
+    [Theory]
+    // What is typed before the first Esc is one change
+    [InlineData("hello there<Esc>u<CR>", "")]
+    [InlineData("hello there<Esc>u<C-r><CR>", "hello there")]
+    [InlineData("hello<Esc>xu<CR>", "hello")]
+    [InlineData("hello<Esc>xuu<CR>", "")]
+    [InlineData("hello<Esc>A there<Esc>u<CR>", "hello")]
+    [InlineData("hello<Esc>A there<Esc>uu<C-r><C-r><CR>", "hello there")]
+    [InlineData("hello<Esc>ccnew<Esc>u<CR>", "hello")]
+    // Nothing typed is no change
+    [InlineData("<Esc>u<CR>", "")]
+    // A line emptied with Esc comes back, also after another was typed in its place
+    [InlineData("hello<Esc><Esc><Esc>u<CR>", "hello")]
+    [InlineData("hello<Esc><Esc>other<Esc>u<CR>", "")]
+    [InlineData("hello<Esc><Esc>other<Esc>uu<CR>", "hello")]
+    [InlineData("hello<Esc><Esc>other<Esc>uuu<CR>", "")]
+    public void Vim_UndoOnTheLine_TakesBackAlsoWhatWasTypedFirst(string keys, string expected) =>
+        Assert.Equal(expected, ReadVimLine(keys).Line);
+
+    [Theory]
+    // A line brought back: u gives it as it came, and Enter writes nothing else
+    [InlineData("input -e n.md +1<CR> more<Esc>u<CR>.<CR>", "one\ntwo\n")]
+    [InlineData("input -e n.md +1<CR> more<Esc>u<C-r><CR>.<CR>", "one more\ntwo\n")]
+    [InlineData("get n.md +2<CR> more<Esc>u<CR>", "one\ntwo\n")]
+    [InlineData("input n.md bottom<CR>three<Esc>uifour<CR>.<CR>", "one\ntwo\nfour\n")]
+    // A first text comes back with u as it was given
+    [InlineData("input n.md bottom three<CR> more<Esc>u<CR>.<CR>", "one\ntwo\nthree\n")]
+    // Gone to with k: the history is that of the line
+    [InlineData("input n.md bottom<CR>a<CR>b<Esc>kxu<CR>.<CR>", "one\ntwo\na\nb\n")]
+    public void Vim_UndoOnTheLine_WorksInInputAndGet(string keys, string expected)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        AtLineEditor(keys + "exit<CR>");
+        Assert.Equal(expected, Text("n.md"));
+    }
+
+    [Theory]
+    // A line brought back: y leaves it as it was, and input goes on at the prompt for a new line
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc>ythree<CR>.<CR>", "one\nthree\ntwo\n")]
+    [InlineData("input -e n.md +1<CR><Esc><Esc>y.<CR>", "one\ntwo\n")]
+    // n, Enter, Esc and Ctrl+C stay on the line in Normal mode, as it is
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc>n<CR>.<CR>", "one more\ntwo\n")]
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc><CR><CR>.<CR>", "one more\ntwo\n")]
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc><Esc><CR>.<CR>", "one more\ntwo\n")]
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc><C-c>x<CR>.<CR>", "one mor\ntwo\n")]
+    [InlineData("input -e n.md +1<CR> more<Esc><Esc>nu<CR>.<CR>", "one\ntwo\n")]
+    // The whole line taken out, then left: as it was, and never a blank line
+    [InlineData("input -e n.md +1<CR><Esc>dd<Esc>y.<CR>", "one\ntwo\n")]
+    // A new line: dropped, and the prompt is empty
+    [InlineData("input n.md bottom<CR>three<Esc><Esc>yfour<CR>.<CR>", "one\ntwo\nfour\n")]
+    [InlineData("input n.md bottom three<CR><Esc><Esc>Yfour<CR>.<CR>", "one\ntwo\nfour\n")]
+    // An empty prompt: input ends, and what comes next is a command
+    [InlineData("input n.md bottom<CR>three<CR><Esc><Esc>yinsert n.md bottom four<CR>", "one\ntwo\nthree\nfour\n")]
+    [InlineData("input n.md bottom<CR>three<CR><Esc><Esc><Esc>ifour<CR>.<CR>", "one\ntwo\nthree\nfour\n")]
+    // get: y ends it, the lines already changed stay changed
+    [InlineData("get n.md 1-2<CR> more<CR> more<Esc><Esc>yinsert n.md bottom x<CR>", "one more\ntwo\nx\n")]
+    // Gone to with k, changed, and left
+    [InlineData("input n.md bottom<CR>a<CR>b<Esc>kccX<Esc><Esc>yc<CR>.<CR>", "one\ntwo\na\nb\nc\n")]
+    // c: ended at once, the file as it was
+    [InlineData("c n.md +1<CR><Esc><Esc>y", "one\ntwo\n")]
+    // A command not finished, and Visual mode: dropped first, without a question
+    [InlineData("input -e n.md +1<CR><Esc>d<Esc>x<CR>.<CR>", "on\ntwo\n")]
+    [InlineData("input -e n.md +1<CR><Esc>v<Esc>x<CR>.<CR>", "on\ntwo\n")]
+    public void Input_EscInNormalMode_AsksBeforeTheLineIsLeft(string keys, string expected)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        AtLineEditor(keys + "exit<CR>");
+        Assert.Equal(expected, Text("n.md"));
+    }
+
+    [Fact]
+    public void Input_EscInNormalMode_AsksWhatItWouldDo_AndPlainKeysAskNothing()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        string Asked(string keys)
+        {
+            var output = new StringWriter();
+            AtLineEditor(keys + "exit<CR>", output);
+            return output.ToString();
+        }
+
+        Assert.Contains("Leave this line as it was? (y/n)", Asked("get n.md +1<CR><Esc><Esc>y"));
+        Assert.Contains("Drop this line? (y/n)", Asked("input n.md bottom<CR>x<Esc><Esc>y.<CR>"));
+        Assert.Contains("End input? (y/n)", Asked("input n.md bottom<CR><Esc><Esc>y"));
+        Shell.EditMode = Shell.PlainEditMode;
+        Assert.DoesNotContain("(y/n)", Asked("input n.md bottom<CR>x<Esc>.<CR>"));
+        Assert.Equal("one\ntwo\n", Text("n.md"));
     }
 
     [Fact]

@@ -922,8 +922,8 @@ en: "Names set by Beeline, put in any command (reg lists them with their values)
 nb: "Navn satt av Beeline, til bruk i enhver kommando (reg viser dem med verdier):"
 en: "Editing the line with the keys of Vim (help keys; set editmode plain: off):"
 nb: "Rediger linjen med Vims taster (help keys; set editmode plain: av):"
-en: "Normal mode (Esc again: the line emptied, Insert mode)"
-nb: "Normal-modus (Esc igjen: linjen tømt, Insert-modus)"
+en: "Normal mode (again: empties the line; in input, get: asks to leave)"
+nb: "Normal-modus (igjen: tømmer linjen; i input, get: spør)"
 en: "Insert mode: before or after the cursor, at the start, at the end"
 nb: "Insert-modus: før eller etter markøren, i starten, på slutten"
 en: "Left, right, the start, the first word, the end"
@@ -1146,6 +1146,14 @@ en: "Not in the hotlist: {0}"
 nb: "Ikke i hotlisten: {0}"
 en: "Taken off the hotlist: {0}"
 nb: "Fjernet fra hotlisten: {0}"
+
+# Shell/ShellLineReader.cs
+en: "Leave this line as it was? (y/n)"
+nb: "La linjen være som den var? (y/n)"
+en: "Drop this line? (y/n)"
+nb: "Forkast denne linjen? (y/n)"
+en: "End input? (y/n)"
+nb: "Avslutt input? (y/n)"
 
 # Shell/ShellLines.cs
 en: "After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join or break"

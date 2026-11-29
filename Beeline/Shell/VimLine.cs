@@ -112,14 +112,37 @@ internal sealed class VimLine
         Mode = VimMode.Insert;
         _undo.Clear();
         _redo.Clear();
+        _typedFirst = true;
         Cancel();
     }
+
+    /// <summary>
+    /// The line emptied (Esc in Normal mode), and Insert mode: u brings it back
+    /// </summary>
+    internal void Empty()
+    {
+        Change(() => (Text, Cursor) = (string.Empty, 0));
+        Mode = VimMode.Insert;
+        _typedFirst = true;
+        Cancel();
+    }
+
+    // The Insert mode the line started in (or was emptied into): what is typed there is kept to undo when it ends, as
+    // the change of i, a or c is when it starts
+    private bool _typedFirst;
 
     /// <summary>
     /// Esc in Insert mode: Normal mode, on the line as it was typed, the cursor on the char before it (as in Vim)
     /// </summary>
     internal void Begin(string text, int cursor)
     {
+        if (_typedFirst && text != Text)
+        {
+            _undo.Push((Text, Cursor));
+            _redo.Clear();
+        }
+
+        _typedFirst = false;
         Text = text;
         Mode = VimMode.Normal;
         Cursor = OnChar(cursor > 0 ? cursor - TextMetrics.PreviousElementLength(text, Math.Min(cursor, text.Length)) : 0);
@@ -137,6 +160,7 @@ internal sealed class VimLine
         Mode = VimMode.Normal;
         _undo.Clear();
         _redo.Clear();
+        _typedFirst = false;
         Cancel();
     }
 

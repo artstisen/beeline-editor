@@ -2253,7 +2253,7 @@ internal sealed partial class ShellSession
     /// </summary>
     private static List<(string Command, string Text)> KeyRows() =>
     [
-        ("Esc", Lang.T("Normal mode (Esc again: the line emptied, Insert mode)")),
+        ("Esc", Lang.T("Normal mode (again: empties the line; in input, get: asks to leave)")),
         ("i, a, I, A", Lang.T("Insert mode: before or after the cursor, at the start, at the end")),
         ("h, l, 0, ^, $", Lang.T("Left, right, the start, the first word, the end")),
         ("w, b, e (W, B, E)", Lang.T("The next word, the word before, its end (W ...: between blanks)")),

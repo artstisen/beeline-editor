@@ -17,8 +17,10 @@
 - **`autopeek` is off from the start**: a change shows only its message, and `.` shows the window when you want it. `set autopeek true` shows the window again after each change, as before
 - **JetBrains Mono is the font from the start**: the fonts have changed numbers, so `font 1` is JetBrains Mono and `font 2` Cascadia Mono (`set font 2` gives Cascadia Mono). A settings file of v0.4.0 keeps the number, so the font it shows is the other one
 - **Texture in two colors**: `texturecolor` also takes five mixes of two colors, shown in soft patches where one color takes over from the other: `aurora` (green and purple), `ocean` (blue and teal), `sunset` (amber and magenta), `ember` (red and amber) and `frost` (cyan and white). `set texturecolor aurora` shows it at once. See [Window](Guide-to-settings-file.md#window)
+- **Leave a line with `Esc`**: in `input`, `a`, `i`, `c` and `get`, `Esc` in Normal mode asks before it leaves the line (as it was), drops a new line, or ends `input` at an empty prompt. It emptied the line, and `Enter` then wrote a blank line. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 
 **Fixed**
+- `u` in Normal mode takes back also what was typed before the first `Esc`, in `input` and `get` too, and brings back a line emptied with `Esc`
 - `Alt+F4` closes the window, as the close button does
 - While you type lines, `.` left with `Esc` and `o` or `O` is a line of text: it ended the input, and what was typed next was read as a command
 - Linux and macOS: a link in a linked folder, with `..` in it, writes the file the system opens, and an edit through a link can be undone

@@ -269,13 +269,13 @@ The line you type has the modes of Vim (setting `editmode`, `vim` from the start
 | `dd`, `cc`, `yy`, `D`, `C`, `s`, `S` | The whole line; `D` and `C` to the end; `s` the char and Insert mode; `S` the whole line and Insert mode |
 | `iw`, `aw`, `i"`, `a"`, `i(`, `a(` ... | After `d`, `c`, `y` or in Visual mode: the word (`aw`: with the blank after it), the text in quotes or brackets (`a"`: with them); also `'`, `` ` ``, `[`, `{`, `<`, `b` and `B` |
 | `p`, `P` | Put what was taken last after the cursor, or before it: what `y` copied or `clip` copied (`$clip`), or what `d`, `c`, `x` or `s` took, whichever came last |
-| `u`, `Ctrl+R` | Undo, redo (what was typed in Insert mode is one change) |
+| `u`, `Ctrl+R` | Undo, redo (what was typed in Insert mode is one change, also before the first `Esc`). The changes are those of the line at the prompt: `undo` takes back what a command wrote |
 | `o`, `O` | While you edit lines with `get` or `input`: a blank line below or above the line, to type in (see [Editing lines in place](#editing-lines-in-place)) |
 | `v`, `V` | Visual mode: select from the cursor (`viw` selects a word), or the whole line; then `d`, `c`, `y`, `p`, `r`, `~`, `u`, `U`, and `o` for the other end |
 | `k`, `j` | The command typed before, and after it, as `Up` and `Down`. While you type lines with `input`: the line above and below (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
 | A number | The count: `3w`, `2dw`, `d3w`, `5x` |
 
-- `Esc` in Normal mode drops a command not finished (`d` alone), ends Visual mode, and with nothing to drop empties the line, as `Esc` does without the keys of Vim, and goes to Insert mode
+- `Esc` in Normal mode drops a command not finished (`d` alone), ends Visual mode, and with nothing to drop empties the line, as `Esc` does without the keys of Vim, and goes to Insert mode (`u` in Normal mode brings it back). On a line of text (`input`, `a`, `i`, `c`, `get`) it asks before you leave the line: see [Leaving a line](#leaving-a-line)
 - `Left`, `Right`, `Home`, `End`, `Backspace` and `Delete` work in Normal mode too (as `h`, `l`, `0`, `$`, `h` and `x`), and `Up` and `Down` as `k` and `j`. `Tab` completes in Insert mode only
 - `y` also puts what it copies in `$clip`, as `clip` does, so there is one text copied for the line and the commands: `clip lines notes.md 4` and then `p` puts that line on the line you type (its line breaks as blanks, as the line has one row), and what `y` copied can go in a command as `$clip`. What `d`, `c`, `x` and `s` take is kept apart, as in Vim, so deleting a letter never replaces `$clip`; `p` puts it when it was taken after `$clip` was copied. `y` does not write the system clipboard: `clip` does that
 - `Ctrl+V` pastes the system clipboard in any mode: in Normal mode the text goes in after the cursor, as with `a`, and you are in Insert mode, so pasted text is never taken for the keys of Vim. A line break in it ends the line, as in Insert mode
@@ -1121,7 +1121,7 @@ After `.u`, `The ferry was ` is back at the prompt, and you type only `late`.
 | `..` | End, as `.` does, and peek the lines typed |
 | `.?` | List the dot commands |
 
-- After `.u` or `.e`, `Enter` writes the line in place of the old one, and `Ctrl+C` leaves it as it was. A `.` alone there ends `input`, with the line as it was: clear the line first (`Esc`), as a `.` typed after the text is part of the line
+- After `.u` or `.e`, `Enter` writes the line in place of the old one, and `Ctrl+C` leaves it as it was. A `.` alone there ends `input`, with the line as it was: clear the line first (`dd` in Normal mode), as a `.` typed after the text is part of the line
 - The dot commands work at the line brought back too: `.u` takes off another word, `.e` brings all of the line back again, and `.d` deletes it. Type them after the line as it is, or alone on the line. `.d` typed right after the text, with no blank, is taken as text (`Next.d` stays a line): type a blank before it (`Next .d`) to delete the line
 - After a line is changed or deleted further up, you go on typing at the end of the lines typed:
 
@@ -1171,6 +1171,20 @@ Here `Maren waited at the rail` is typed, but not yet put in. `Esc` and `k` put 
 - `Enter` on a line you went to writes it and goes back to the prompt for a new line, at the end of the lines typed
 - Only the lines of this `input` are reached, as with the dot commands; the lines of the file around them are not
 - With `set editmode plain` there is no Normal mode: use `.k` and `.j`
+
+### Leaving a line
+`Esc` in Normal mode (so `Esc` twice from Insert mode) asks before it leaves a line of `input`, `a`, `i`, `c` or `get`, and one key answers:
+
+```
+Leave this line as it was? (y/n)
+```
+
+- A line brought back to edit (`get`, `input -e`, `.e`, `k`): `y` leaves it as it was, and nothing is written. `input` goes on at the prompt for a new line, and `get` ends
+- A new line with text: `Drop this line? (y/n)`, and `y` gives an empty prompt
+- An empty prompt: `End input? (y/n)`, and `y` ends it, as `.` does
+- Any other key than `y` (`Esc` and `Enter` too) stays on the line, in Normal mode, with the text and the undo history as they were
+- The lines already written stay, and `undo` takes back the whole `input`. `Ctrl+C` leaves a line at once, without a question
+- With `set editmode plain`, `Esc` empties the line and asks nothing
 
 ### Pasting lines in
 Text copied in another program can be pasted while `input` runs, with `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`). Each line of the text goes in as a line you typed, so a paragraph, a list or a part of another file goes in at once:
