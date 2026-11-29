@@ -54,7 +54,7 @@ The prompt shows the directory you are in, from `~` in your home directory, with
 Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file and the line of `@` (see [Working on one line](#working-on-one-line)), the window of `peek` saved or brought back last (see [Come back to a peek](#come-back-to-a-peek)), and the command `&` repeats, without the text typed (see [Text and settings](#text-and-settings)):
 
 ```
-____________________________________________
+──────────────────────── list: ls novel (4) ──
 @ plot.md:4 | pb storm | & insert todo.md +7
 ~/../novel>
 ```
@@ -479,7 +479,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - `peek += 1` makes the window of the last peek one line taller, and `peek -= 5` five lines shorter, from the same first line; `peek = 20` makes it 20 lines high, and `peek =` as high as the setting `peeklines`. A window has 1 to 1000 lines. The window is shown again at once, and `+`, `-`, `/text` and `.` keep the height. It is only this window, kept while Beeline runs: the setting does not change, and the next file you peek at has the height of `peeklines`. To come back later to a window with the height you gave it, keep it with `peek save` (`peek notes.md 43-57`, then `peek save intro`, and later `peek back intro`; see [Come back to a peek](#come-back-to-a-peek))
 - `j`, `jj`, `k` and `kk` do the same as `+`, `++`, `-` and `--`, and `gg` and `G` go to the top and the end, as in Vim. They are typed in small letters, but for `G`: `J` and `GG` are not commands, so a key typed in the wrong case never moves the window. `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`.` or `Ctrl+C` leaves it, and nothing is written for a line left as it was). After a file they work as `+` does (`peek notes.md jj`, `peek notes.md G`)
 - `top`, `middle`, `bottom` and a percentage (`50%`, `0%` to `100%`) put the window of the last peek there, with the same number of lines (3 after `peek chapter-3.md 10-12`). After a file (`peek chapter-3.md bottom`) they put a window there in that file: the size of the last peek if it was of that file, otherwise as many as fit (the setting `peeklines`). `peek +120` alone goes to line 120 in the file peeked last; `+ 20` and `- 20` move the window 20 steps from where it is, and `++ 3` and `-- 3` 3 big steps. At the ends the window stops, as it does for `+` and `-`. `Tab` after `peek` completes `top`, `middle`, `bottom` and `all`
-- `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top, as high as `peeklines` makes it, so `+` shows lines 2 to 16. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
+- `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top, as high as `peeklines` makes it, so `+` goes on from line 2. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
 
 To find a place, search: the window goes to the first line with the text, with two lines above it, and the line found is marked with `>`. `/` goes on to the next match, and `?` back:
 
@@ -1723,6 +1723,7 @@ Registers:
   $plan Ask the harbour master  (3 lines)
 Set by Beeline:
   $peek ## The storm  (5 lines, the last peek)
+  $out  -> chapter-3.md  (7 lines, the last output)
   $pwd  /home/anna/novel
   $file /home/anna/novel/chapter-3.md
   $line 12

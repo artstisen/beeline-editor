@@ -44,6 +44,29 @@ public class SplitWindowTests
     }
 
     [Fact]
+    public void TheTitleAndTheFrame_AreGivenToTheCanvas()
+    {
+        using var canvas = new CellCanvas(20, 6);
+        var window = new SplitWindow(canvas);
+        (Shell.Frame, Shell.FrameStyle) = (Shell.DrawnFrame, "line");
+        try
+        {
+            window.ShowDirectory("C:/Writing");
+            window.ApplySettings();
+
+            Assert.EndsWith("C:/Writing", canvas.Title);
+            Assert.Equal(CellFrameStyle.Line, canvas.Frame?.Style);
+            Shell.Frame = Shell.DefaultFrame;
+            window.ApplySettings();
+            Assert.Null(canvas.Frame);
+        }
+        finally
+        {
+            (Shell.Frame, Shell.FrameStyle) = (Shell.DefaultFrame, Shell.DefaultFrameStyle);
+        }
+    }
+
+    [Fact]
     public void TheSettingScrollback_SetsTheRowsKept()
     {
         using var canvas = new CellCanvas(20, 6);

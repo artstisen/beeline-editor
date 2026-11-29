@@ -450,7 +450,7 @@ internal static class FileIo
         settings += "; LINE EDITOR" + '\n';
         // A long output in pages
         settings += "paging=" + (Shell.Paging ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // The line read key by key, with Tab and Up (off: as the terminal reads it)
+        // The line read key by key, with Tab and Up (off: read as a whole line)
         settings += "completion=" + (Shell.Completion ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // Tab with nothing typed offers the files changed last first (off: all names in order)
         settings += "recentfirst=" + (Shell.RecentFirst ? DialogText.BTrue : DialogText.BFalse) + '\n';
@@ -462,7 +462,7 @@ internal static class FileIo
         settings += "separator=" + (Shell.Separator ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The last list told at the right of that line
         settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // The prompt with the directory shortened, "~\..\Folder>" (off: the whole path)
+        // The prompt with the directory shortened, "~/../Folder>" (off: the whole path)
         settings += "shortprompt=" + (Shell.ShortPrompt ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
         settings += "pathline=" + (Shell.PathLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
@@ -808,7 +808,8 @@ internal static class FileIo
         foreach (var (name, value) in values)
         {
             var line = name + "=" + value;
-            var at = lines.FindIndex(l => l.TrimStart().StartsWith(name + "=", StringComparison.OrdinalIgnoreCase));
+            // (a setting that is there twice: the last is the one taken)
+            var at = lines.FindLastIndex(l => l.TrimStart().StartsWith(name + "=", StringComparison.OrdinalIgnoreCase));
             if (at >= 0) lines[at] = line;
             // (before the empty piece after the last line break)
             else lines.Insert(lines.Count > 0 && lines[^1].Length == 0 ? lines.Count - 1 : lines.Count, line);
@@ -817,11 +818,6 @@ internal static class FileIo
         TellIfNotSaved(WriteSettingsFile(string.Join("\n", lines)));
     }
 
-    /// <summary>
-    /// The size of the window in the settings file (columns, rows, the size of the font and the font), read before the
-    /// window opens, so it opens at that size: only these settings are read, and nothing is written. The defaults when
-    /// the file is not there or cannot be read
-    /// </summary>
     /// <summary>
     /// The frame of the window in the settings file ("frame" and "framestyle"), read before the window opens, so it
     /// opens with it
@@ -832,6 +828,11 @@ internal static class FileIo
         return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")));
     }
 
+    /// <summary>
+    /// The size of the window in the settings file (columns, rows, the size of the font and the font), read before the
+    /// window opens, so it opens at that size: only these settings are read, and nothing is written. The defaults when
+    /// the file is not there or cannot be read
+    /// </summary>
     internal static (int Columns, int Rows, int FontSize, int Font) WindowSize()
     {
         var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);

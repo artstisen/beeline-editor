@@ -28,11 +28,6 @@ internal static class IsoDateTime
         Local(time).ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Today, as the user's calendar has it
-    /// </summary>
-    internal static DateTime Today => DateTime.UtcNow.ToLocalTime().Date;
-
-    /// <summary>
     /// A time for a list kept in a file: in UTC, with "Z" after it ("2026-11-22 09:05Z"). A time of no kind is local
     /// time, as Local takes it. An unknown time (DateTime.MinValue) is written as it is: converted, it would be
     /// another time west of UTC ("0001-01-01 05:00Z"), and no longer be unknown when it is read

@@ -126,7 +126,7 @@ public class FileSearchTests : IDisposable
     [Fact]
     public void Text_AsRegularExpression()
     {
-        Assert.Equal(new[] { "notes.md", "Plan.txt" }, Find("", @"^(# Title|The plan)$", regex: true));
+        Assert.Equal(new[] { "notes.md", "Plan.txt" }, Find("", "^(# Title|The plan)$", regex: true));
         Assert.Equal(new[] { "Plan.txt" }, Find("", @"has \w+ in", regex: true));
     }
 

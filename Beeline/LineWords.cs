@@ -194,7 +194,7 @@ internal static partial class LineWords
         static Func<string, bool> Part(string text)
         {
             if (!text.Contains('*') && !text.Contains('?')) return word => word.Contains(text, StringComparison.OrdinalIgnoreCase);
-            var pattern = new Regex("^" + Regex.Escape(text).Replace("\\*", ".*").Replace("\\?", ".") + "\\z",
+            var pattern = new Regex("^" + FileSearch.Escaped(text, true) + "\\z",
                 RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeout);
             return word => FileSearch.Matches(pattern, word);
         }

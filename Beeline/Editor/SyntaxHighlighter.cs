@@ -81,7 +81,7 @@ internal static class SyntaxHighlighter
     /// <summary>
     /// The kind of text in a file, from the extension of its name
     /// </summary>
-    internal static SyntaxType TypeOfFile(string fileName)
+    private static SyntaxType TypeOfFile(string fileName)
     {
         return Path.GetExtension(fileName).ToLowerInvariant() switch
         {

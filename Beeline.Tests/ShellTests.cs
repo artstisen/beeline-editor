@@ -84,6 +84,8 @@ public class ShellTests : IDisposable
         PeekMarks.FilePathOverride = null;
         PeekMarks.Clear();
         ShellSession.ForgetTag();
+        ShellSession.ForgetPreviousDirectory();
+        CommandHistory.Clear();
         SystemClipboard.WriteOverride = null;
         FileHistory.Parse(string.Empty);
         DirectoryHotlist.Parse(string.Empty);
@@ -286,8 +288,7 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.Equal("a b c\nD e F\n", Text("w.md"));
         // clip text, lines and words
-        string output;
-        (output, errors, _, _) = Run("file w.md\nclip lines 2\necho [$clip]\nclip words 1 2-3\necho [$clip]\nclip text\n");
+        (var output, errors, _, _) = Run("file w.md\nclip lines 2\necho [$clip]\nclip words 1 2-3\necho [$clip]\nclip text\n");
         Assert.Equal(string.Empty, errors);
         Assert.Contains("[D e F]", output);
         Assert.Contains("[b c]", output);
@@ -693,8 +694,7 @@ public class ShellTests : IDisposable
             Assert.Contains(Lang.T("Beeline's own files are protected: protect off lets the commands change them"), output);
             Assert.NotNull(FileRules.ProtectionOf(settings, false));
             // With --yes: off until protect on, and the prompt says so
-            ShellSession session;
-            (output, _, _, session) = Run("protect off\nprotect\n", yes: true);
+            (output, _, _, var session) = Run("protect off\nprotect\n", yes: true);
             Assert.Contains(Lang.T("Beeline's own files are not protected until Beeline ends: protect on protects them again"), output);
             Assert.Null(FileRules.ProtectionOf(settings, false));
             Assert.Contains("[unprotected]", session.Prompt());
@@ -1737,9 +1737,9 @@ public class ShellTests : IDisposable
     [InlineData("a\nb", 1, "new\na\nb", 1)]
     [InlineData("", int.MaxValue, "new\n", 1)]
     [InlineData("", 5, "new\n", 1)]
-    public void WithLine_PutsTheLineInItsPlace(string text, int at, string expected, int line)
+    public void WithLinesAt_PutsTheLineInItsPlace(string text, int at, string expected, int line)
     {
-        Assert.Equal((expected, line), ShellSession.WithLine(text, "new", at));
+        Assert.Equal((expected, line), ShellSession.WithLinesAt(text, ShellSession.LinesPutIn("new"), at - 1));
     }
 
     [Fact]
@@ -3521,9 +3521,9 @@ public class ShellTests : IDisposable
     // (each line break starts a line: a blank line at the end of $clip is put in)
     [InlineData("a\nb\n", "x\ny\n", 9, "a\nb\nx\ny\n\n", 3)]
     [InlineData("", "x\r\ny", 1, "x\ny\n", 1)]
-    public void WithLine_ATextOfLines_PutsInEachLine(string text, string line, int at, string expected, int number)
+    public void WithLinesAt_ATextOfLines_PutsInEachLine(string text, string line, int at, string expected, int number)
     {
-        Assert.Equal((expected, number), ShellSession.WithLine(text, line, at));
+        Assert.Equal((expected, number), ShellSession.WithLinesAt(text, ShellSession.LinesPutIn(line), at - 1));
     }
 
     [Fact]
@@ -8516,7 +8516,7 @@ public class ShellTests : IDisposable
     public void CommandsFiles_LeftBehind_AreDeleted_WhenNoBeelineRunsWithTheNumber_AndAreNotCmd()
     {
         var temp = CommandsTemp();
-        System.IO.Directory.CreateDirectory(temp);
+        Directory.CreateDirectory(temp);
         // A number of the system (4 on Windows, 1 on Linux and macOS): a process that is not a Beeline, which a user
         // may not open; and a temporary file of a save that was cut off
         var system = Path.Combine(temp, "beeline-commands-" + (OperatingSystem.IsWindows() ? 4 : 1) + ".txt");
@@ -8527,7 +8527,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(Path.Combine(temp, "beeline-commands-" + Environment.ProcessId + ".txt"), "pwd\n");
         var (_, errors, _, _) = Run("echo $cmd\n");
         Assert.Contains(Lang.T("No $cmd yet: again edit puts the commands typed in it"), errors);
-        Assert.Empty(System.IO.Directory.GetFiles(temp));
+        Assert.Empty(Directory.GetFiles(temp));
     }
 
     [Fact]
@@ -10285,7 +10285,7 @@ public class ShellTests : IDisposable
     {
         var queue = new Queue<ConsoleKeyInfo>(LineKeys(keys));
         var session = new ShellSession(new StringReader(string.Empty), output ?? new StringWriter(), new StringWriter(), In("work"),
-            true, false);
+            true);
         session.ReadLinesWith(() => queue.Dequeue(), () => 80);
         Shell.Run(session);
         return "n.md";
@@ -10539,12 +10539,12 @@ public class ShellTests : IDisposable
     [Fact]
     public void Status_ShowsTheValuesKept_InSections_TheBuiltInApartFromTheRegisters()
     {
-        var (before, _, _, _) = Run("reg note Buy ink\ntag add plot.md draft\ntag add Ending.md draft\npeek plot.md 1-2\n" +
+        var (_, refused, _, _) = Run("reg note Buy ink\ntag add plot.md draft\ntag add Ending.md draft\npeek plot.md 1-2\n" +
                                      "peek save opening\nhot add notes\n");
 
         var (all, errors, _, _) = Run("peek plot.md 1-2\nstatus\n");
 
-        Assert.NotEmpty(before);
+        Assert.Equal(string.Empty, refused);
         Assert.Equal(string.Empty, errors);
         var output = all[all.IndexOf(Lang.T("Where you are:"), StringComparison.Ordinal)..];
         var sections = new[] { "Where you are:", "Registers:", "Set by Beeline:", "Tags:", "Saved peeks:", "Hotlist:" }
@@ -10580,7 +10580,7 @@ public class ShellTests : IDisposable
     {
         List<StyledLine> styled = [];
         var session = new ShellSession(new StringReader("reg note Buy ink\nstatus\n"), new StringWriter(), new StringWriter(),
-            In("work"), false, false)
+            In("work"), false)
         { ShowStyledLine = styled.Add };
 
         Shell.Run(session);
@@ -10981,10 +10981,12 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Nothing searched yet: peek notes.md /storm"), Run("words plot.md 1 /\n").Errors);
         Assert.Contains(Lang.T("Give a file and a line: words notes.md 12"), Run("words plot.md /storm\n").Errors);
         // (a path stays a path: by "/" in it, or a file that is there)
-        Assert.DoesNotContain("found", Run("words /no/such.md 1\n").Output);
+        Assert.Contains(Lang.F("Not found: {0}", string.Empty).Trim(), Run("words /no/such.md 1\n").Errors);
         // (a phrase that takes long to match is none, and nothing goes wrong)
         File.WriteAllText(In("work", "a.md"), new string('a', 5000) + "\n");
-        Assert.Contains("1 word, none found", Run("words a.md 1 /*a*a*a*a*a*a*b\n").Output);
+        var (output, errors, _, _) = Run("words a.md 1 /*a*a*a*a*a*a*b\n");
+        Assert.Contains("1 word, none found", output);
+        Assert.Equal(string.Empty, errors);
     }
 
     [UnixFact]
@@ -11469,6 +11471,15 @@ public class ShellTests : IDisposable
     public void TheTitle_OfADirectoryWithControlCharacters_IsOnOneLine()
     {
         Assert.Equal("Beeline – a?[31m?b?c", SplitWindow.TitleOf("a\u001b[31m\nb\tc"));
+    }
+
+    [Fact]
+    public void Forget_AfterAgain_LetsARowBeOneOfTheLastList()
+    {
+        CommandHistory.Clear();
+        CommandHistory.Add("ls");
+        var (_, errors, _, _) = Run("ls\nagain\nforget\nopen 9\n", yes: true);
+        Assert.Contains(Lang.F("No row {0}: the last list has {1} rows", 9, 4), errors);
     }
 
     [Fact]

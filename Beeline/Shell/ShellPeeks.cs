@@ -12,10 +12,8 @@ internal sealed partial class ShellSession
     // that name is "./save")
     internal static readonly string[] PeekMarkWords = ["save", "back", "saved"];
 
-    /// <summary>
-    /// The window of the last peek of this shell, as PeekMarks keeps it (null: none)
-    /// </summary>
-    internal PeekMarks.Window? LastPeekWindow =>
+    // The window of the last peek of this shell, as PeekMarks keeps it (null: none)
+    private PeekMarks.Window? LastPeekWindow =>
         _lastPeek is { } last ? new PeekMarks.Window(last.Path, last.First, last.Count) : null;
 
     // A window kept for the next shell that was as high as the window of Beeline had room for (peeklines auto): from its
@@ -212,11 +210,7 @@ internal sealed partial class ShellSession
         // (the window to go back to, on the info line)
         _lastWindow = PeekMarks.KeyOf(name);
         // (as the window of the last peek is shown again: at the end of a file that got shorter)
-        PeekWindow(
-        [
-            window.Path, "+" + window.First.ToString(CultureInfo.InvariantCulture),
-            window.Count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, false, sized: PeekSize.Lines);
+        PeekLinesFrom(window.Path, window.First, window.Count, sized: PeekSize.Lines);
     }
 
     // "peek saved": the windows kept, numbered for "peek back 2": the name ("-" for the one without a name), the lines

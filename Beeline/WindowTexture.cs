@@ -20,7 +20,7 @@ internal static class WindowTexture
     /// <summary>
     /// The colors the shades are mixed toward, by the name of the setting "texturecolor"
     /// </summary>
-    internal static readonly IReadOnlyDictionary<string, uint> Colors = new Dictionary<string, uint>
+    private static readonly IReadOnlyDictionary<string, uint> Colors = new Dictionary<string, uint>
     {
         ["gray"] = 0xFFFFFF,
         ["green"] = 0x33FF66,
@@ -38,7 +38,7 @@ internal static class WindowTexture
     /// <summary>
     /// The mixes of two colors, by the name of the setting "texturecolor": the two tints AsciiCanvas mixes in soft patches
     /// </summary>
-    internal static readonly IReadOnlyDictionary<string, (uint First, uint Second)> Mixes =
+    private static readonly IReadOnlyDictionary<string, (uint First, uint Second)> Mixes =
         new Dictionary<string, (uint First, uint Second)>
         {
             ["aurora"] = (0x33FF66, 0x9955FF),
@@ -86,7 +86,7 @@ internal static class WindowTexture
         ? new CanvasTexture
         {
             Tint = Mixes.TryGetValue(Color, out var mix) ? mix.First : Colors[Color],
-            SecondTint = Mixes.TryGetValue(Color, out var second) ? second.Second : null,
+            SecondTint = Mixes.ContainsKey(Color) ? mix.Second : null,
             Strength = Strength,
             Fade = Fade,
             Dither = Dither,

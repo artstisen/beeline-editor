@@ -38,19 +38,19 @@ internal sealed partial class ShellSession
         fresh = false;
         if (!Terminal || _runDepth > 0 || WindowSize?.Invoke() is not { Width: > 0, Height: > 2 } size) return null;
         // (below the lines where they are, "match 1 of 2, lines 3-17 of 40": in a narrow window on more than one row)
-        var around = RowsOfWidth(BelowWidth) + (Shell.Markers ? RowsOfWidth(TextMetrics.WidthOf(TopMarker + top)) : 0);
+        var around = (BelowWidth + size.Width - 1) / size.Width + (Shell.Markers ? TextMetrics.RowsOf(TopMarker + top, size.Width) : 0);
         // (the last row is left for the pause, as for other output)
         var room = size.Height - 1 - around;
         fresh = Math.Max(1, _rows) > room / 2;
         return Math.Max(1, fresh ? room - 1 : room - Math.Max(1, _rows));
-
-        int RowsOfWidth(int width) => Math.Max(1, (width + size.Width - 1) / size.Width);
     }
 
     // The room kept for the line below a peek, also in a language with longer words
     private const int BelowWidth = 60;
 
-    // A line of a peek: the margin with its number (or the mark of a line found), and the text as it is shown
+    // A line of a peek: the margin with the number, and the text as it is shown. The line found has ">" in the margin.
+    // Without numbers (the setting peeknumbers off) the text is after two blanks, so it is still told apart from the lines
+    // around it
     private StyledLine PeekLine(IReadOnlyList<string> lines, string text, int number, int width, bool numbered, bool marked,
         SyntaxStyle[]? styles)
     {

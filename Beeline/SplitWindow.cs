@@ -138,9 +138,9 @@ internal sealed class SplitWindow
     }
 
     /// <summary>
-    /// The settings of the window: the texture behind the text, the font and its size, the gutter at the left of the
-    /// upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at them). At the start, when the settings
-    /// are read, and at each prompt, so a setting changed with "set" shows there (the canvas does nothing when it is the
+    /// The settings of the window: the texture behind the text, the frame, the font and its size, the gutter at the left of
+    /// the upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at
+    /// them). At the start, when the settings are read, and at each prompt, so a setting changed with "set" shows there (the canvas does nothing when it is the
     /// same). A font made larger or smaller keeps the window as large: it gets fewer or more columns and rows
     /// </summary>
     internal void ApplySettings()

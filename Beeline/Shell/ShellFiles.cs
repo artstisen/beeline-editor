@@ -349,7 +349,7 @@ internal sealed partial class ShellSession
     private bool _expressionSearch;
 
     // "peek 3", "peek notes.md 40", "peek notes.md 100-120", "peek notes.md +100", "peek notes.md +100 30": the lines of
-    // a text file, numbered (the first 15 if no lines are given, setting peeklines; from a line: as many, or as
+    // a text file, numbered (as many as fit if no lines are given, setting peeklines; from a line: as many, or as
     // many as given), between the markers "->" and "<-" (setting markers). The file is
     // then the last list, at the first line shown: "open 1" opens it there. Only read, never written. A place after
     // the file (or alone: the file peeked last) puts a window as large as the last one there: "+", "++", "-", "--"
@@ -499,11 +499,7 @@ internal sealed partial class ShellSession
         // The line a search marked stays marked, while the file is as it was then (a line put in above it moves it).
         // "again": a window past the end of the file is fitted to the end, as "+" and "bottom" fit it
         var mark = _lastPeekMark > 0 && TextHashOf(previous.Path) == previous.Hash ? _lastPeekMark : 0;
-        PeekWindow(
-        [
-            previous.Path, "+" + previous.First.ToString(CultureInfo.InvariantCulture),
-            count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, false, mark, sized: words.Count == 1 ? DefaultPeekSize
+        PeekLinesFrom(previous.Path, previous.First, count, mark: mark, sized: words.Count == 1 ? DefaultPeekSize
             : words[0] != "=" && _peekSize == PeekSize.Lines ? PeekSize.Lines : PeekSize.Rows);
     }
 
@@ -529,6 +525,15 @@ internal sealed partial class ShellSession
             return null;
         }
     }
+
+    // A window of a peek shown from a line, as "peek notes.md +100 30" (the words as they would be typed, given as words:
+    // a path with a quote in it is one word)
+    private void PeekLinesFrom(string path, int first, int count, bool auto = false, int mark = 0,
+        (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null, int into = 0) =>
+        PeekWindow(
+        [
+            path, "+" + first.ToString(CultureInfo.InvariantCulture), count.ToString(CultureInfo.InvariantCulture)
+        ], null, 1, true, auto, mark, match, loaded, sized, into);
 
     // The window of a peek shown: the file (words[0]) and its lines or place. "again": the window of the last peek
     // (moved to the last lines when the file got shorter); "auto": shown again by the setting autopeek, which
@@ -556,7 +561,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // The window it is moved from: the last peek of this file, as large; for another file the first lines (15)
+        // The window it is moved from: the last peek of this file, as large; for another file the first lines
         // (a step from its top: "peek other.md +" from line 2)
         var path = Path.GetFullPath(item.Path);
         var same = _lastPeek is { } last1 && FileOperations.SamePath(last1.Path, path);
@@ -722,7 +727,6 @@ internal sealed partial class ShellSession
             _rows = 0;
         }
 
-        var width = last.ToString().Length;
         // (the setting markers: the name of the file above the lines, and where they are below them, so a peek is
         // told apart from the lines around it. Lines of the file always start with a blank)
         if (Shell.Markers)
@@ -730,47 +734,7 @@ internal sealed partial class ShellSession
             MarkerLine((first > 1 ? AboveMarker : TopMarker) + top);
         }
 
-        // (the line found marked with ">" in the margin. Without numbers, the setting peeknumbers off, the text alone,
-        // after two blanks, so it is still told apart from the lines around it)
-        // The kind of text, for the colors of the window (setting "syntaxcolors"): the lines above the
-        // window are read for the state the first line starts in (inside a block of code, a comment ...). Not with
-        // the blank space shown, where the marks take the place of the blanks
-        var syntax = ShowStyledLine is not null && Shell.SyntaxColors && !_blanksShown
-            ? SyntaxHighlighter.TypeOfFile(item.Path, lines.Count > 0 ? lines[0] : null)
-            : SyntaxType.None;
-        var state = 0;
-        if (syntax != SyntaxType.None)
-        {
-            for (var i = 1; i < first; i++) SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state);
-        }
-
-        // The bar of the window: the rows of each line, and the part of the bar beside them
-        var rowsOf = ShowStyledLine is not null && Shell.PeekBarShown && !all
-            ? RowsShown(lines, text, first, last, width, numbered, cut)
-            : [];
-        var bar = PeekBar.Of(rowsOf.Sum(), first, last, lines.Count, last < lines.Count || below);
-        var barAt = 0;
-        var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)
-            ? search.Pattern
-            : null;
-        for (var i = first; i <= last; i++)
-        {
-            var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
-            var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
-            // (the other lines with what was searched for, in the window; without numbers the margin has no room)
-            if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))
-            {
-                line = line with { Match = true };
-            }
-
-            if (bar.Length > 0)
-            {
-                line = line with { Bar = bar.Substring(barAt, rowsOf[i - first]) };
-                barAt += rowsOf[i - first];
-            }
-
-            StyledTextLine(line, i == last ? cut : null);
-        }
+        ShowPeekLines(item.Path, lines, text, (first, last), mark, numbered, cut, all, below);
         // $peek: the lines shown, as they are now (to put them in another file: insert plan.md bottom $peek)
         if (!auto && !commands) ShellRegisters.Peek = string.Join("\n", lines.GetRange(first - 1, last - first + 1));
         // (where the window is: also at the end, when it was put or moved there; with the markers always)
@@ -787,6 +751,53 @@ internal sealed partial class ShellSession
         else if (last < lines.Count || below || place is not null || moved)
         {
             Line(Lang.F("(lines {0}-{1} of {2})", first, last, lines.Count));
+        }
+    }
+
+    // The lines of a window of peek: numbered, colored, with the bar and the marks of the window beside them ("cut": the
+    // rows of the last line, when it is cut; "all": the whole file, which has no bar; "below": more of it below)
+    private void ShowPeekLines(string path, List<string> lines, string text, (int First, int Last) shown, int mark, bool numbered,
+        int? cut, bool all, bool below)
+    {
+        var width = shown.Last.ToString(CultureInfo.InvariantCulture).Length;
+        // The kind of text, for the colors of the window (setting "syntaxcolors"): the lines above the
+        // window are read for the state the first line starts in (inside a block of code, a comment ...). Not with
+        // the blank space shown, where the marks take the place of the blanks
+        var syntax = ShowStyledLine is not null && Shell.SyntaxColors && !_blanksShown
+            ? SyntaxHighlighter.TypeOfFile(path, lines.Count > 0 ? lines[0] : null)
+            : SyntaxType.None;
+        var state = 0;
+        if (syntax != SyntaxType.None)
+        {
+            for (var i = 1; i < shown.First; i++) SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state);
+        }
+
+        // The bar of the window: the rows of each line, and the part of the bar beside them
+        var rowsOf = ShowStyledLine is not null && Shell.PeekBarShown && !all
+            ? RowsShown(lines, text, shown.First, shown.Last, width, numbered, cut)
+            : [];
+        var bar = PeekBar.Of(rowsOf.Sum(), shown.First, shown.Last, lines.Count, shown.Last < lines.Count || below);
+        var barAt = 0;
+        var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)
+            ? search.Pattern
+            : null;
+        for (var i = shown.First; i <= shown.Last; i++)
+        {
+            var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
+            var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
+            // (the other lines with what was searched for, in the window; without numbers the margin has no room)
+            if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))
+            {
+                line = line with { Match = true };
+            }
+
+            if (bar.Length > 0)
+            {
+                line = line with { Bar = bar.Substring(barAt, rowsOf[i - shown.First]) };
+                barAt += rowsOf[i - shown.First];
+            }
+
+            StyledTextLine(line, i == shown.Last ? cut : null);
         }
     }
 
@@ -924,7 +935,7 @@ internal sealed partial class ShellSession
     }
 
     // The window of a peek around a line (two lines of it above; the line at the top of a window of 1 or 2 lines),
-    // as large as the last window of the file (15 lines for another, setting peeklines), the line marked
+    // as large as the last window of the file (for another, the setting peeklines), the line marked
     private void PeekAtLine(string path, int line, bool mark, (int Number, int Count)? match, string text)
     {
         var same = _lastPeek is { } before && FileOperations.SamePath(before.Path, path);
@@ -933,10 +944,7 @@ internal sealed partial class ShellSession
             : same ? _lastPeek!.Value.Count
             : Shell.PeekLines;
         var first = size < 3 ? line : Math.Max(1, line - 2);
-        PeekWindow(
-        [
-            path, "+" + first.ToString(CultureInfo.InvariantCulture), size.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, false, mark ? line : 0, match, text);
+        PeekLinesFrom(path, first, size, mark: mark ? line : 0, match: match, loaded: text);
     }
 
     // "peek notes.md /storm": the window at the first line with the text in it (letter case alike; "*" and "?" as
@@ -1041,12 +1049,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (the words as they would be typed, given as words: a path with a quote in it is one word)
-        PeekWindow(
-        [
-            previous.Path, "+" + previous.First.ToString(CultureInfo.InvariantCulture),
-            previous.Count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, auto);
+        PeekLinesFrom(previous.Path, previous.First, previous.Count, auto);
     }
 
     // When a file was last written, and how long it is (null: it is not there, or cannot be read)
@@ -1129,7 +1132,7 @@ internal sealed partial class ShellSession
         _ => 0
     };
 
-    // "40": the first 40 lines; "100-120": those lines; "+100": 15 lines from line 100 (setting peeklines), and
+    // "40": the first 40 lines; "100-120": those lines; "+100": the lines from line 100 (setting peeklines), and
     // "+100" "30": 30 of them
     internal static bool LinesOf(string text, string? count, out int first, out int last)
     {

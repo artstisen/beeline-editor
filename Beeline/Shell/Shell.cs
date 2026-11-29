@@ -23,7 +23,7 @@ internal static class Shell
 
     /// <summary>
     /// In a terminal the line is read key by key: Tab completes, Up and Down bring back the commands typed before
-    /// (setting "completion", on unless turned off: off, the line is read as the terminal reads it, which some
+    /// (setting "completion", on unless turned off: off, it is read as a whole line, which some
     /// screen readers read best). Only in the settings file, or with "set completion false"
     /// </summary>
     internal static bool Completion { get; set; } = true;
@@ -36,7 +36,7 @@ internal static class Shell
 
     /// <summary>
     /// After a command that changed the file of the last peek, its window is shown again (setting "autopeek",
-    /// on unless turned off). Only in the settings file, or with "set"
+    /// off unless turned on). Only in the settings file, or with "set"
     /// </summary>
     internal static bool AutoPeek { get; set; }
 
@@ -99,7 +99,7 @@ internal static class Shell
     internal static string InfoLineText(IReadOnlyList<string> parts) => parts.Count == 0 ? DialogText.BFalse : string.Join(' ', parts);
 
     /// <summary>
-    /// The prompt shows the directory shortened to the first part and the last: "~\..\Folder&gt;" (setting
+    /// The prompt shows the directory shortened to the first part and the last: "~/../Folder&gt;" (setting
     /// "shortprompt", on unless turned off: off, the whole path). Only in the settings file, or with "set"
     /// </summary>
     internal static bool ShortPrompt { get; set; } = DefaultShortPrompt;
@@ -115,8 +115,8 @@ internal static class Shell
     internal const bool DefaultPathLine = false;
 
     /// <summary>
-    /// A line of "_" above the info line (or the path line, without it), as long as that line: it sets the lines above
-    /// the prompt apart from what the command before showed (setting "separator", on unless turned off). Only in the
+    /// A line across the window above the info line (or the path line, without it): it sets the lines above the prompt
+    /// apart from what the command before showed (setting "separator", on unless turned off). Only in the
     /// settings file, or with "set"
     /// </summary>
     internal static bool Separator { get; set; } = DefaultSeparator;

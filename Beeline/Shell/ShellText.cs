@@ -208,11 +208,7 @@ internal sealed partial class ShellSession
         var from = Math.Max(1, first - 2);
         // (without a window to tell the rows: as many lines as a peek has)
         if (PeekRoom(string.Empty, out _) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
-        PeekWindow(
-        [
-            path, "+" + from.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Shell.PeekLines.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        ], null, 1, true, false, sized: DefaultPeekSize, into: last);
+        PeekLinesFrom(path, from, Shell.PeekLines, sized: DefaultPeekSize, into: last);
         (_lastList, _listName, _listShown, _otherList, _line) = (list, name, shown, other, line);
     }
 
@@ -646,7 +642,6 @@ internal sealed partial class ShellSession
                             line = lines[target - 1];
                             start = line;
                             adding = false;
-                            continue;
                         }
                     }
             }
@@ -1142,19 +1137,11 @@ internal sealed partial class ShellSession
             : text[..^1];
 
     /// <summary>
-    /// A text with a line put in as line "at" (1: before the first; past the end: after the last), and the number it
-    /// got. The lines end in "\n"; a text that ends with a line break keeps it, and one that does not gets none after
-    /// a line put in at the end. A text of more than one line ($clip) is put in as its lines, from "at"
-    /// </summary>
-    internal static (string Text, int Line) WithLine(string text, string line, int at) =>
-        WithLinesAt(text, LinesPutIn(line), at - 1);
-
-    /// <summary>
     /// The lines a text put in a file becomes: one, or the lines of a text of more than one line ($clip), each line
     /// break starting a line, so blank lines at its end are lines too ($clip of a whole file has no line break at its
     /// end: clip leaves it out)
     /// </summary>
-    private static List<string> LinesPutIn(string text) => [.. TextBuffer.Normalize(text).Split('\n')];
+    internal static List<string> LinesPutIn(string text) => [.. TextBuffer.Normalize(text).Split('\n')];
 
     // "notes.md: line 12 changed", "notes.md: lines 12-15 changed"
     private void TellChanged(string path, int first, int last) =>
@@ -1262,9 +1249,7 @@ internal sealed partial class ShellSession
             SkippedRegisters();
             // The names set by Beeline, with their values now ($clip and $file when they have one)
             Line(Lang.T("Set by Beeline:"));
-            ClipRow(width);
-            PeekRow(width);
-            OutRow(width);
+            foreach (var (_, row) in ReservedRows(width)) TextLine(row);
             // (the others than $clip, $peek and $out: one line each)
             foreach (var reserved in Listed.Where(reserved =>
                          !ShellRegisters.HoldsLines(reserved)))
@@ -1467,35 +1452,35 @@ internal sealed partial class ShellSession
         ? Lang.T("$clip is the text clip copied last: it cannot be set or taken away")
         : Lang.F("${0} is set by Beeline: it is not a register to set or take away", name.ToLowerInvariant());
 
-    // $clip in the list of the registers: the first line of the text clip copied last, and how many lines it has (the
-    // row written as a line, or given to "write": status writes it with the name in color)
-    private void ClipRow(int width, Action<string>? write = null)
+    // $clip, $peek and $out in the list of the registers (and in status): the first line of each, and how many lines it has.
+    // Those that have no value are left out
+    private static IEnumerable<(string Name, string Row)> ReservedRows(int width)
     {
-        if (ShellRegisters.Clip is not { } clip) return;
-        var (shown, lines) = FirstLine(clip);
-        (write ?? TextLine)("  $" + ShellRegisters.ClipName.PadRight(width) + (lines == 1
-            ? Lang.F("{0}  (the last clip)", shown)
-            : Lang.F("{0}  ({1} lines, the last clip)", shown, lines)));
-    }
+        if (ShellRegisters.Clip is { } clip)
+        {
+            var (shown, lines) = FirstLine(clip);
+            yield return RowOf(ShellRegisters.ClipName, lines == 1
+                ? Lang.F("{0}  (the last clip)", shown)
+                : Lang.F("{0}  ({1} lines, the last clip)", shown, lines));
+        }
 
-    // $peek in the list of the registers: its first line and how many lines it has, as $clip
-    private void PeekRow(int width, Action<string>? write = null)
-    {
-        if (ShellRegisters.Peek is not { } peek) return;
-        var (shown, lines) = FirstLine(peek);
-        (write ?? TextLine)("  $" + ShellRegisters.PeekName.PadRight(width) + (lines == 1
-            ? Lang.F("{0}  (the last peek)", shown)
-            : Lang.F("{0}  ({1} lines, the last peek)", shown, lines)));
-    }
+        if (ShellRegisters.Peek is { } peek)
+        {
+            var (shown, lines) = FirstLine(peek);
+            yield return RowOf(ShellRegisters.PeekName, lines == 1
+                ? Lang.F("{0}  (the last peek)", shown)
+                : Lang.F("{0}  ({1} lines, the last peek)", shown, lines));
+        }
 
-    // $out in the list of the registers: its first line and how many lines it has, as $peek
-    private void OutRow(int width, Action<string>? write = null)
-    {
-        if (ShellRegisters.Out is not { } written) return;
-        var (shown, lines) = FirstLine(written);
-        (write ?? TextLine)("  $" + ShellRegisters.OutName.PadRight(width) + (lines == 1
-            ? Lang.F("{0}  (the last output)", shown)
-            : Lang.F("{0}  ({1} lines, the last output)", shown, lines)));
+        if (ShellRegisters.Out is { } written)
+        {
+            var (shown, lines) = FirstLine(written);
+            yield return RowOf(ShellRegisters.OutName, lines == 1
+                ? Lang.F("{0}  (the last output)", shown)
+                : Lang.F("{0}  ({1} lines, the last output)", shown, lines));
+        }
+
+        (string, string) RowOf(string name, string value) => (name, "  $" + name.PadRight(width) + value);
     }
 
     // Lines of the file of the registers that are not registers (edited by hand): told, so a register mistyped there is

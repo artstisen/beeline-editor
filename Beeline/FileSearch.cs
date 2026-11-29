@@ -80,12 +80,10 @@ internal static class FileSearch
         if (name.Length == 0) return null;
         var regexOptions = RegexOptions.CultureInvariant | (options.MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
         if (options.IsRegex) return new Regex(name, regexOptions, MatchTimeout);
-        var pattern = Regex.Escape(name);
-        if (name.Contains('*') || name.Contains('?'))
-        {
-            // With wildcards the whole name must match
-            pattern = "^" + pattern.Replace("\\*", ".*").Replace("\\?", ".") + "$";
-        }
+        // With wildcards the whole name must match
+        var wildcards = name.Contains('*') || name.Contains('?');
+        var pattern = Escaped(name, wildcards);
+        if (wildcards) pattern = "^" + pattern + "$";
 
         return new Regex(pattern, regexOptions, MatchTimeout);
     }
@@ -100,7 +98,7 @@ internal static class FileSearch
 
     // A text as a regular expression of itself; with wildcards, "storm*night": "storm", then anything in the same
     // line, then "night" (a part of a line, as without them), and "?" one character
-    private static string Escaped(string text, bool wildcards)
+    internal static string Escaped(string text, bool wildcards)
     {
         var pattern = Regex.Escape(text);
         return wildcards ? pattern.Replace("\\*", ".*").Replace("\\?", ".") : pattern;

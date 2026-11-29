@@ -72,6 +72,27 @@ backup=
     }
 
     [Fact]
+    public void ASettingThatIsInTheFileTwice_IsChangedWhereItIsTaken()
+    {
+        FileIo.SaveSettings();
+        var path = SettingsFile;
+        File.AppendAllText(path, "peekstep=3\n");
+        FileIo.SaveSettingValues([("peekstep", "7")]);
+        Assert.Equal("7", FileIo.ParseSettings(File.ReadAllText(path))["peekstep"]);
+    }
+
+    [Theory]
+    [InlineData("frame=canvas\nframestyle=line\n", "canvas", "line")]
+    [InlineData("frame=nonsense\nframestyle=nonsense\n", Shell.DefaultFrame, Shell.DefaultFrameStyle)]
+    [InlineData("", Shell.DefaultFrame, Shell.DefaultFrameStyle)]
+    public void TheFrame_IsReadBeforeTheWindowOpens(string settings, string frame, string style)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
+        File.WriteAllText(SettingsFile, settings);
+        Assert.Equal((frame, style), FileIo.WindowFrame());
+    }
+
+    [Fact]
     public void ASettingsFileThatCannotBeRead_IsKeptAsACopy_BeforeItIsWritten()
     {
         File.WriteAllText(SettingsFile, LegacySettings);

@@ -564,7 +564,7 @@ internal sealed partial class ShellSession
 
     /// <summary>
     /// The prompt: the directory (in the home directory: from "~"; with the setting shortprompt, the first part and the
-    /// last: "~\..\Folder"), and "[$buffer*]" while the buffer has changes not written. Nothing before it: the window
+    /// last: "~/../Folder"), and "[$buffer*]" while the buffer has changes not written. Nothing before it: the window
     /// tells that it is Beeline, and the line typed has the room
     /// </summary>
     internal string Prompt() =>

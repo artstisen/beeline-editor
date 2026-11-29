@@ -136,7 +136,7 @@ internal sealed partial class ShellSession
         ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
         ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
-        ("set separator false", Lang.T("No line of _ above the info line")),
+        ("set separator false", Lang.T("No line across the window above the info line")),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
         ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
@@ -1283,6 +1283,8 @@ internal sealed partial class ShellSession
         if (Terminal) PeekMarks.SetLast(null);
         _wordsShown = null;
         _lastSearch = null;
+        // (the rows of again and changes are gone; those of peek saved are kept)
+        if (_otherList is "again" or "changes") _otherList = null;
         // (what & repeats: a command typed)
         _repeat = null;
         _undo.Clear();

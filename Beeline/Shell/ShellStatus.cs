@@ -35,9 +35,7 @@ internal sealed partial class ShellSession
         if (ShellRegisters.All.Count == 0) StatusNone();
         foreach (var (key, value) in ShellRegisters.All) NamedRow("  $" + key.PadRight(width) + RegisterShown(value), key.Length + 1);
         HeadingLine(Lang.T("Set by Beeline:"));
-        ClipRow(width, row => NamedRow(row, ShellRegisters.ClipName.Length + 1));
-        PeekRow(width, row => NamedRow(row, ShellRegisters.PeekName.Length + 1));
-        OutRow(width, row => NamedRow(row, ShellRegisters.OutName.Length + 1));
+        foreach (var (name, row) in ReservedRows(width)) NamedRow(row, name.Length + 1);
         foreach (var reserved in Listed.Where(reserved => !ShellRegisters.HoldsLines(reserved)))
         {
             if (ShellRegisters.Get(reserved) is { } value) NamedRow("  $" + reserved.PadRight(width) + value, reserved.Length + 1);

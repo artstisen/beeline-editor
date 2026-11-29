@@ -268,8 +268,8 @@ public class VimLineTests
     // A line with a shared clip, as $clip of the shell: its text and its count of changes
     private sealed class Clip
     {
-        public string? Text { get; set; }
-        public long Version { get; set; }
+        public string? Text { get; private set; }
+        public long Version { get; private set; }
 
         public void Set(string text)
         {

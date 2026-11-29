@@ -58,7 +58,7 @@ internal static class CStyleHighlighter
 {
     // The state a line starts in: inside something that began on an earlier line
     private const int Normal = 0;
-    internal const int InComment = 1; // A /* comment */
+    private const int InComment = 1; // A /* comment */
     private const int InTemplate = 2; // A `template string` (JavaScript)
     private const int InVerbatim = 3; // A @"verbatim string" (C#)
     private const int InRaw = 4; // A """raw string""" (C#)
@@ -176,8 +176,10 @@ internal static class CStyleHighlighter
     internal static int Scan(CStyleLanguage language, string line, int start, int end, int state,
         SyntaxStyle[] styles) => Scan(language, line, start, end, state, styles, out _);
 
-    /// <inheritdoc cref="Scan(CStyleLanguage, string, int, int, int, SyntaxStyle[])"/>
-    /// <param name="stop">Where the code ended: at "?&gt;" in PHP, else at the end of the part</param>
+    /// <summary>
+    /// Find the styles of a part of a line, and where the code in it ended ("stop": at "?&gt;" in PHP, else at the end of
+    /// the part)
+    /// </summary>
     internal static int Scan(CStyleLanguage language, string line, int start, int end, int state,
         SyntaxStyle[] styles, out int stop)
     {
