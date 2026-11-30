@@ -10706,7 +10706,7 @@ public class ShellTests : IDisposable
     {
         (Shell.Separator, Shell.ListLine) = (true, true);
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         window.ShowList("list: recent (20)");
         window.ShowLines([]);
         Assert.Equal(new string('─', 39) + " list: recent (20) " + "──", RowOf(canvas, 8));
@@ -10789,7 +10789,7 @@ public class ShellTests : IDisposable
     public void PeekBar_IsDrawnInTheMargin_AlsoBesideTheRowsOfALongLine_AndAMark()
     {
         using var canvas = new AsciiCanvas.CellCanvas(20, 10);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         window.ShowStyledLine(new StyledLine("  50  one two three four", 6, null) { Bar = "┃│" });
         window.ShowStyledLine(new StyledLine("> 51  five", 6, null) { Bar = "│" });
         window.ShowStyledLine(new StyledLine("  text", 2, null) { Bar = "│" });
@@ -10890,7 +10890,7 @@ public class ShellTests : IDisposable
     public void OtherMatches_AreDrawnGray_BesideTheBarAndWithoutIt()
     {
         using var canvas = new AsciiCanvas.CellCanvas(20, 10);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         window.ShowStyledLine(new StyledLine("  50  one two three four", 6, null) { Bar = "┃│", Match = true });
         window.ShowStyledLine(new StyledLine("  51  five", 6, null) { Match = true });
         window.ShowStyledLine(new StyledLine("> 52  six", 6, null) { Bar = "│", Match = true });
@@ -11086,9 +11086,9 @@ public class ShellTests : IDisposable
 
                 var (above, rows, below) = RowsAround(shown, 80);
                 Assert.Equal(count, rows);
-                // (a line that wraps takes two rows: it is above when all of it has room there)
-                Assert.True(Math.Abs(below - above) <= (wraps ? 3 : 1), height + " " + count + ": " + above + " " + below);
-                Assert.True(below >= above, height + " " + count + ": " + above + " " + below);
+                // (a line that wraps takes two rows: it is above when the window is nearer the middle with it)
+                Assert.True(Math.Abs(below - above) <= (wraps ? 2 : 1), height + " " + count + ": " + above + " " + below);
+                Assert.True(below >= above - (wraps ? 1 : 0), height + " " + count + ": " + above + " " + below);
                 if (peekLines == "9") Assert.Equal(9, above + rows + below);
             }
         }
@@ -11838,7 +11838,7 @@ public class ShellTests : IDisposable
     {
         var family = string.Join('‍', Enumerable.Repeat("\U0001F468", 12));
         using var canvas = new AsciiCanvas.CellCanvas(width, 60);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         foreach (var line in new StyledLine[] { new("  " + family, 2, null), new("  ab " + family + " c", 2, null), new(family, 0, null) })
         {
             var before = window.Output.CursorRow;
@@ -12269,7 +12269,7 @@ public class ShellTests : IDisposable
     public void Open_ARegisterWithoutText_IsNotTheFile_AndAFileNamedAsALineIsThatFile()
     {
         File.WriteAllText(In("work", "n.md"), "a\nb\n");
-        var (_, errors, _, session) = Run("reg e = \"\"\nopen n.md\nopen $e +2\n");
+        var (_, errors, _, _) = Run("reg e = \"\"\nopen n.md\nopen $e +2\n");
         Assert.Contains(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"), errors);
         File.WriteAllText(In("work", "+2"), "named\n");
         var (output, _, _, _) = Run("open n.md\nopen +2\n");
@@ -12343,7 +12343,7 @@ public class ShellTests : IDisposable
         (_, errors, _, _) = Run("preset on\n");
         Assert.Contains("pastebin = true, pastebinfile = " + SystemClipboard.DefaultPasteBinFile, errors);
         // A path in another letter case is another path
-        (_, errors, _, _) = Run("set pastebinfile " + novel + "\n");
+        Run("set pastebinfile " + novel + "\n");
         File.WriteAllText(Path.Combine(Presets.Folder, "case.ini"), "[SETTINGS]\npastebinfile=" + In("work", "NOVEL.md") + "\n");
         var (output, _, _, _) = Run("preset show case\n");
         Assert.Contains("NOVEL.md", output);
@@ -12405,10 +12405,10 @@ public class ShellTests : IDisposable
         {
             PresetFile("mine", "pastebin=true\npastebinappend=true\npastebinfile=" + file + "\npeekstep=4\n");
             Run("set peekstep 1\n");
-            var (output, errors, _, _) = Run("preset show mine\n");
+            var (output, _, _, _) = Run("preset show mine\n");
             Assert.DoesNotContain("pastebin ", output);
             Assert.Contains(Lang.F("Not taken, as they cannot be used here: {0}", "pastebinfile, pastebin, pastebinappend"), output);
-            (_, errors, _, _) = Run("preset mine\n", yes: true);
+            var (_, errors, _, _) = Run("preset mine\n", yes: true);
             Assert.Contains("pastebinfile, pastebin, pastebinappend", errors);
             Assert.DoesNotContain(Lang.F("Load {0}? It also changes:", "mine"), errors);
             Assert.False(SystemClipboard.PasteBin);
@@ -12533,7 +12533,7 @@ public class ShellTests : IDisposable
     public void Open_TakesALineFromARegister_AndARegisterWithATextIsNotRunAlone()
     {
         File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
-        var (output, errors, _, _) = Run("open n.md +2\nline 3\nopen +$line\nreg n = +2\nopen $n\nline\n");
+        var (_, errors, _, _) = Run("open n.md +2\nline 3\nopen +$line\nreg n = +2\nopen $n\nline\n");
         Assert.Equal(string.Empty, errors);
         foreach (var text in (string[])["+1! stolen", "+1= a x", "+1> x", "+1< x", "+1 x"])
         {
@@ -12542,7 +12542,7 @@ public class ShellTests : IDisposable
             Assert.Equal("a\nb\nc\n", Text("n.md"));
         }
 
-        (_, errors, _, _) = Run("reg t = +1! taken\nopen n.md\nrun $t\n", yes: true);
+        Run("reg t = +1! taken\nopen n.md\nrun $t\n", yes: true);
         Assert.Equal("taken\nb\nc\n", Text("n.md"));
     }
 
@@ -12621,9 +12621,9 @@ public class ShellTests : IDisposable
     public void ARefusedLineCommand_ThatChangesNothing_KeepsAmpersand_AndOpenTakesOneRegister()
     {
         File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
-        var (_, errors, _, _) = Run("open n.md\n+1! one\n+0\n& two\n");
+        Run("open n.md\n+1! one\n+0\n& two\n");
         Assert.Equal("two\nb\nc\n", Text("n.md"));
-        (_, errors, _, _) = Run("open n.md\nreg x = +2\nopen $x +3\n");
+        var (_, errors, _, _) = Run("open n.md\nreg x = +2\nopen $x +3\n");
         Assert.Contains(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"), errors);
         // A register set to another again since the line was kept
         CommandHistory.Clear();
@@ -12642,15 +12642,30 @@ public class ShellTests : IDisposable
     // The row of the line typed after some keys, and the column of the cursor
     private static (string Row, int Cursor) RowAfter(string start, int width, string keys, int? normalAt = null)
     {
-        var queue = new Queue<ConsoleKeyInfo>(keys.Select(c =>
-            new ConsoleKeyInfo(c, c == '\u001b' ? ConsoleKey.Escape : ConsoleKey.A, false, false, false)));
+        var queue = new Queue<ConsoleKeyInfo>(keys.Select(KeyOf));
         var output = new StringWriter();
         var reader = new ShellLineReader(() => queue.Count > 0 ? queue.Dequeue() : throw new OperationCanceledException(), output,
             () => width, (line, _) => line);
         Assert.Throws<OperationCanceledException>(() => reader.Read("$file:2> ", true, start, normalAt));
+        return RowAndColumn(output);
+    }
+
+    // The row drawn last by a line reader, and the column of the cursor (the row written again up to it)
+    private static (string Row, int Column) RowAndColumn(StringWriter output)
+    {
         var parts = output.ToString().Split('\r');
         return (parts[^2].TrimEnd(), TextMetrics.WidthOf(parts[^1]));
     }
+
+    // The key of a char of a script of keys: "\n" Enter, "^" Shift+Enter, Esc, Ctrl+C and Ctrl+D by the control chars
+    private static ConsoleKeyInfo KeyOf(char c) => c switch
+    {
+        '\n' or '^' => new ConsoleKeyInfo('\r', ConsoleKey.Enter, c == '^', false, false),
+        '\u001b' => new ConsoleKeyInfo(c, ConsoleKey.Escape, false, false, false),
+        '\u0003' => new ConsoleKeyInfo(c, ConsoleKey.C, false, false, true),
+        '\u0004' => new ConsoleKeyInfo(c, ConsoleKey.D, false, false, true),
+        _ => new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false)
+    };
 
     [Theory]
     [InlineData("x")]
@@ -12679,16 +12694,10 @@ public class ShellTests : IDisposable
         }
     }
 
-    // The keys of a script at a terminal, "\n" Enter and "^" Shift+Enter, in a window
+    // The keys of a script (KeyOf) at a terminal, in a window
     private (string Output, string Errors, ShellSession Session) Keys(string keys, int height = 12, int width = 80)
     {
-        var queue = new Queue<ConsoleKeyInfo>(keys.Select(c => c switch
-        {
-            '\n' or '^' => new ConsoleKeyInfo('\r', ConsoleKey.Enter, c == '^', false, false),
-            '\u001b' => new ConsoleKeyInfo(c, ConsoleKey.Escape, false, false, false),
-            '\u0004' => new ConsoleKeyInfo(c, ConsoleKey.D, false, false, true),
-            _ => new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false)
-        }));
+        var queue = new Queue<ConsoleKeyInfo>(keys.Select(KeyOf));
         var (output, errors) = (new StringWriter(), new StringWriter());
         (Shell.PeekEnter, Shell.Markers) = (true, true);
         var session = new ShellSession(new StringReader(string.Empty), output, errors, In("work"), true) { WindowSize = () => (width, height) };
@@ -12770,40 +12779,19 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("peekstep", Run("help enter\n").Output);
     }
 
-    // A window with the shell in it, for what it shows: the pictures published, each with its rows, from a key typed
-    private async Task<List<string>> Pictures(string line, Func<AsciiCanvas.CellCanvas, bool> done, string before = "")
+    // A window with the shell in it, from the first prompt on: the canvas, the window and the shell, which ends with it.
+    // "shownEvery" long: nothing is shown on the way, so the pictures are those of the reads, on a slow computer too
+    private async Task InTheWindow(int columns, int rows, Func<AsciiCanvas.CellCanvas, SplitWindow, Task, Task> test, int shownEvery = 30)
     {
-        using var canvas = new AsciiCanvas.CellCanvas(90, 30);
+        using var canvas = new AsciiCanvas.CellCanvas(columns, rows);
         canvas.ScrollbackLimit = 1000;
-        // (nothing shown on the way, so the pictures are those of the reads, on a slow computer too)
-        var window = new SplitWindow(canvas) { ShownEvery = 60000 };
-        List<string> pictures = [];
-        var counting = false;
-        canvas.Presented += () =>
-        {
-            lock (pictures)
-            {
-                if (counting) pictures.Add(RowsOf(canvas));
-            }
-        };
+        using var window = new SplitWindow(canvas) { ShownEvery = shownEvery };
         AsciiCanvas.TerminalConsole.Attach(window.Input);
         var shell = Task.Run(() => Shell.Run(window, In("work")));
         try
         {
-            Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
-            foreach (var (text, last) in ((string, bool)[])[(before, false), (line, true)])
-            {
-                if (text.Length == 0) continue;
-                canvas.Input.Post(new AsciiCanvas.TextEvent(text));
-                Assert.True(await Until(() => RowOf(canvas, 29).EndsWith(text, StringComparison.Ordinal)), RowsOf(canvas));
-                lock (pictures) counting = last;
-                canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
-                if (!last) Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
-            }
-
-            Assert.True(await Until(() => done(canvas)), RowsOf(canvas));
-            await Task.Delay(60);
-            lock (pictures) return [.. pictures];
+            Assert.True(await Until(() => AtThePrompt(canvas)), RowsOf(canvas));
+            await test(canvas, window, shell);
         }
         finally
         {
@@ -12811,6 +12799,49 @@ public class ShellTests : IDisposable
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
             AsciiCanvas.TerminalConsole.Detach(window.Input);
         }
+    }
+
+    private static bool AtThePrompt(AsciiCanvas.CellCanvas canvas) =>
+        RowOf(canvas, canvas.Rows - 1).EndsWith("work>", StringComparison.Ordinal);
+
+    private static void TypeLine(AsciiCanvas.CellCanvas canvas, string line)
+    {
+        canvas.Input.Post(new AsciiCanvas.TextEvent(line));
+        canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+    }
+
+    // The pictures a window publishes, each with its rows, from the Enter of a line typed (a line before it is not counted)
+    private async Task<List<string>> Pictures(string line, Func<AsciiCanvas.CellCanvas, bool> done, string before = "")
+    {
+        List<string> pictures = [];
+        await InTheWindow(90, 30, async (canvas, _, _) =>
+        {
+            var counting = false;
+            canvas.Presented += () =>
+            {
+                lock (pictures)
+                {
+                    if (counting) pictures.Add(RowsOf(canvas));
+                }
+            };
+            if (before.Length > 0)
+            {
+                canvas.Input.Post(new AsciiCanvas.TextEvent(before));
+                Assert.True(await Until(() => RowOf(canvas, 29).EndsWith(before, StringComparison.Ordinal)), RowsOf(canvas));
+                canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+                Assert.True(await Until(() => AtThePrompt(canvas)), RowsOf(canvas));
+            }
+
+            canvas.Input.Post(new AsciiCanvas.TextEvent(line));
+            Assert.True(await Until(() => RowOf(canvas, 29).EndsWith(line, StringComparison.Ordinal)), RowsOf(canvas));
+            // (the picture of the line typed is out)
+            await Task.Delay(30);
+            lock (pictures) counting = true;
+            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            Assert.True(await Until(() => done(canvas)), RowsOf(canvas));
+            await Task.Delay(60);
+        }, 60000);
+        lock (pictures) return [.. pictures];
     }
 
     [Theory]
@@ -12822,10 +12853,11 @@ public class ShellTests : IDisposable
         Shell.SyntaxColors = true;
         (Shell.Markers, Shell.PeekLinesAuto) = (true, true);
         File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line **" + n + "** of `code`\n")));
-        var pictures = await Pictures(command, canvas => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal), command);
+        var pictures = await Pictures(command, AtThePrompt, command);
 
-        // (the one before the next key is awaited; the mode of the line typed can be drawn with one more)
+        // (the one before the next key is awaited; the prompt is there in each, so none is of a command at work)
         Assert.InRange(pictures.Count, 1, 2);
+        Assert.All(pictures, picture => Assert.EndsWith("work>", picture));
     }
 
     [Fact]
@@ -12842,25 +12874,14 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task TheWindow_ShowsAllOfIt_WhenBeelineEnds()
     {
-        using var canvas = new AsciiCanvas.CellCanvas(90, 30);
-        var window = new SplitWindow(canvas) { ShownEvery = 60000 };
-        AsciiCanvas.TerminalConsole.Attach(window.Input);
-        var shell = Task.Run(() => Shell.Run(window, In("work")));
-        try
+        await InTheWindow(90, 30, async (canvas, window, shell) =>
         {
-            Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
-            canvas.Input.Post(new AsciiCanvas.TextEvent("exit"));
-            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            TypeLine(canvas, "exit");
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Contains("> exit", RowsOf(canvas));
             window.Output.WriteLine("at once");
             Assert.Contains("at once", RowsOf(canvas));
-        }
-        finally
-        {
-            canvas.Close();
-            AsciiCanvas.TerminalConsole.Detach(window.Input);
-        }
+        }, 60000);
     }
 
     [Fact]
@@ -12877,7 +12898,7 @@ public class ShellTests : IDisposable
     public async Task TheWindow_ShowsWhatIsWrittenMeanwhile_WhenACommandTakesLong()
     {
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         window.Shown(() => 0);
         window.Output.WriteLine("on the way");
         // (nothing yet: it is held back, and shown a moment later, without another write or a key)
@@ -12903,7 +12924,7 @@ public class ShellTests : IDisposable
         (Shell.Markers, Shell.PeekLinesAuto) = (true, true);
         File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
 
-        var pictures = await Pictures("peek n.md +50", canvas => RowsOf(canvas).Contains("50-") && RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal), "peek n.md +50");
+        var pictures = await Pictures("peek n.md +50", canvas => RowsOf(canvas).Contains("50-") && AtThePrompt(canvas), "peek n.md +50");
 
         // (no picture with some of the lines alone)
         Assert.Contains("lines 50-", pictures[^1]);
@@ -12913,11 +12934,15 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task TheWindow_WithoutLineEditing_ShowsWhatIsTyped()
     {
-        Shell.Completion = false;
+        (Shell.Completion, Shell.Paging) = (false, false);
         try
         {
-            var pictures = await Pictures("pwd", canvas => RowsOf(canvas).Contains(Path.GetFileName(_directory)) && RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal));
-            Assert.NotEmpty(pictures);
+            // (what is typed is shown, and what the command writes is one picture here too, not one for each line; the
+            // line read has some too)
+            var pictures = await Pictures("echo typed", canvas => RowsOf(canvas).Contains(" typed\n") && AtThePrompt(canvas));
+            Assert.EndsWith("work>", pictures[^1]);
+            pictures = await Pictures("help", AtThePrompt, "help");
+            Assert.InRange(pictures.Count, 1, 8);
         }
         finally
         {
@@ -12928,13 +12953,7 @@ public class ShellTests : IDisposable
     // The rows of the line at the prompt, as the keys of a script are typed: what is shown, with the cursor as a column
     private (string Row, int Column, string Errors, string Output) AtPrompt(string commands, string keys, int width = 40)
     {
-        var queue = new Queue<ConsoleKeyInfo>((commands + keys).Select(c => c switch
-        {
-            '\n' => new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false),
-            '\u001b' => new ConsoleKeyInfo(c, ConsoleKey.Escape, false, false, false),
-            '\u0003' => new ConsoleKeyInfo(c, ConsoleKey.C, false, false, true),
-            _ => new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false)
-        }));
+        var queue = new Queue<ConsoleKeyInfo>((commands + keys).Select(KeyOf));
         var (output, errors, prompt) = (new StringWriter(), new StringWriter(), new StringWriter());
         var session = new ShellSession(new StringReader(string.Empty), output, errors, In("work"), true) { PromptOutput = prompt };
         session.ReadLinesWith(() => queue.Count > 0 ? queue.Dequeue() : throw new OperationCanceledException(), () => width);
@@ -12946,8 +12965,8 @@ public class ShellTests : IDisposable
         {
         }
 
-        var parts = prompt.ToString().Split('\r');
-        return (parts[^2].TrimEnd(), TextMetrics.WidthOf(parts[^1]), errors.ToString(), output.ToString());
+        var (row, column) = RowAndColumn(prompt);
+        return (row, column, errors.ToString(), output.ToString());
     }
 
     private const string LongLine = "This is some example text that I would like to edit a part of, as it would be too long to see.";
@@ -12990,8 +13009,8 @@ public class ShellTests : IDisposable
         Assert.Equal("one\n" + LongLine.Replace("some", "SOME some") + "\nbelow\nthree\n", Text("n.md"));
         // Without a line: the line you are at
         AtPrompt("open n.md +4\n", "g /ree\nX\na -e /three\nY\n.\n");
-        Assert.EndsWith("YXthree\n", Text("n.md"));
         // (the cursor is at the start of the word, also when the text is a part of it)
+        Assert.EndsWith("YXthree\n", Text("n.md"));
         // Ctrl+C leaves it
         var before = Text("n.md");
         AtPrompt("open n.md\n", "g+2/would\nXXX\u0003");
@@ -13042,8 +13061,8 @@ public class ShellTests : IDisposable
                 var output = new StringWriter();
                 var reader = new ShellLineReader(() => throw new OperationCanceledException(), output, () => width, (line, _) => line);
                 Assert.Throws<OperationCanceledException>(() => reader.Read("> ", true, text, cursorAt: at));
-                var parts = output.ToString().Split('\r');
-                var (row, column, room) = (parts[^2].TrimEnd()[2..], parts[^1].Length - 2, width - 3);
+                var (row, column) = RowAndColumn(output);
+                (row, column, var room) = (row[2..], column - 2, width - 3);
                 if (at < 100) Assert.Equal(text[at], row[column]);
                 Assert.Equal(Math.Min(100, room - 1), row.Length);
                 if (at > room && at < 100 - room) Assert.Equal(room / 2, column);
@@ -13056,7 +13075,7 @@ public class ShellTests : IDisposable
     {
         File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Repeat("before ", 30)) + "would like " +
             string.Concat(Enumerable.Repeat("after ", 30)));
-        var pictures = await Pictures("get n.md +1 /would", canvas => RowOf(canvas, 29).Contains("would"));
+        var pictures = await Pictures("get n.md +1 /would", canvas => RowOf(canvas, 29).Contains("before would like after"));
         var row = pictures[^1].ReplaceLineEndings("|").Split('|').Last(line => line.Trim().Length > 0)["29: ".Length..];
         var prompt = row.IndexOf('>') + 2;
         Assert.True(row.IndexOf("would", StringComparison.Ordinal) == prompt + ((89 - prompt) / 2), "[" + row + "]");
@@ -13077,15 +13096,204 @@ public class ShellTests : IDisposable
     public void ATextThatIsAPath_IsTheFile_AndAValueWithBlanksIsPutInAsItIs()
     {
         File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
-        foreach (var command in (string[])["a -e /not/there.md", "get /not/there.md"])
+        foreach (var command in (string[])["a -e /not/there.md", "a -e /gone.md +1", "a -e /gone.md bottom", "get /not/there.md 1", "get /gone.md +1", "get /gone.md 1-2"])
         {
             var errors = AtPrompt("open n.md\n" + command + "\n", string.Empty).Errors;
-            Assert.NotEqual(string.Empty, errors);
-            Assert.DoesNotContain("is not in line", errors);
+            Assert.Contains("Not found", errors);
         }
 
         var (row, column, _, _) = AtPrompt("open n.md\nreg w = to edit\ng +2 /like $w\n", string.Empty);
         Assert.StartsWith("like to edit", row[column..]);
+    }
+
+    [Theory]
+    [InlineData("say, yes", "peek n.md /,\ng /\n", ", yes")]
+    [InlineData("a ... b", "peek -x n.md /[.]+\ng /\n", "... b")]
+    [InlineData("this and/or that", "open n.md\ng /and/or\n", "and/or")]
+    [InlineData("this and/or that", "open n.md\na-e/and/or\n", "and/or")]
+    [InlineData("in users here", "open n.md\ng /users\n", "users")]
+    [InlineData("one two", "open n.md\ng % /two\n", "two")]
+    [InlineData("one two", "open n.md\ng%/two\n", "two")]
+    [InlineData("one two", "open n.md\nget n.md /two\n", "two")]
+    [InlineData("one two", "open n.md\ng+1/\"two\"\n", "two")]
+    [InlineData("one /two three", "open n.md\ng +1 /two three\n", "two three")]
+    [InlineData("one two", "open n.md\ng /one two\n", "one two")]
+    [InlineData("1 12 tea", "open n.md\ng /1 12 tea\n", "1 12 tea")]
+    [InlineData("a part OF, b", "open n.md\ng+1/\"part of, \"\n", "part OF,")]
+    [InlineData("one two", "peek n.md /two\nopen n.md\ng @ /\" \"\n", "two")]
+    [InlineData("like to edit", "open n.md\nreg w = to edit\na -e /like $w\n", "like to edit")]
+    public void ATextToLookFor_IsFound(string line, string commands, string at)
+    {
+        File.WriteAllText(In("work", "n.md"), line + "\n");
+        var (row, column, errors, _) = AtPrompt(commands, string.Empty, 60);
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("$file:1> ", row);
+        Assert.StartsWith(at, row[column..]);
+    }
+
+    [Fact]
+    public void ATextToLookFor_InALineOfAnotherFile_NeedsTheLine_AndOneLine()
+    {
+        File.WriteAllText(In("work", "n.md"), "see todo.md\n");
+        File.WriteAllText(In("work", "other.md"), "one\nsee two\n");
+        var usage = Lang.T("Give the lines: g, g +12, g 20-37, g notes.md 20-37");
+        Assert.Contains(usage, AtPrompt("open n.md\nget other.md /two\n", string.Empty).Errors);
+        // A text in a register is no text to look for (as for words)
+        Assert.Contains(usage, AtPrompt("open n.md\nreg x = /todo\ng $x\n", string.Empty).Errors);
+        // A range is refused, also when the last line of the file ends it
+        Assert.Contains(Lang.T("A text goes with one line: g +12 /text"), AtPrompt("open other.md\ng 2-99 /two\n", string.Empty).Errors);
+        // A file in a register that is not there is not taken for a text
+        Assert.Contains("Not found", AtPrompt("open n.md\nreg f = /todo.md\nget $f 1\n", string.Empty).Errors);
+        Assert.Contains("Not found", AtPrompt("open n.md\nreg f = /todo.md\na -e $f +1\n", string.Empty).Errors);
+        Assert.Contains(Lang.T("Unknown command"), AtPrompt("open n.md\nG+1\n", string.Empty).Errors);
+        Assert.Equal("see todo.md\n", Text("n.md"));
+        // input without -e: a text, with the value of a register as it is
+        AtPrompt("reg w = to edit\n", "open n.md\na +1 /like $w\n\n.\n");
+        Assert.Equal("/like to edit\nsee todo.md\n", Text("n.md"));
+        // (the text of the command before is not that of the next)
+        AtPrompt("open n.md\n", "g +1 /like\n\na +1 new\n\n.\n");
+        Assert.Equal("new\n/like to edit\nsee todo.md\n", Text("n.md"));
+        // A full path that is there is the file
+        var path = In("work", "other.md");
+        if (Path.GetPathRoot(path) is { Length: > 1 } root) path = "/" + path[root.Length..].Replace('\\', '/');
+        if (!File.Exists(path)) return;
+        Assert.StartsWith("$file:2> ", AtPrompt("open n.md\na -e " + path + " /two\n", string.Empty).Row);
+        Assert.Contains(usage, AtPrompt("open n.md\nget " + path + "\n", string.Empty).Errors);
+    }
+
+    [Fact]
+    public void ATextToLookFor_InTheLastSearch_WithBlanksAlone_IsTold()
+    {
+        File.WriteAllText(In("work", "n.md"), "one two\nthree\n");
+        Assert.Contains(Lang.F("The last search finds nothing in line {0}", 2), AtPrompt("peek n.md /two\ng +2 /\"  \"\n", string.Empty).Errors);
+    }
+
+    [Theory]
+    [InlineData("flag \U0001F1E9\U0001F1F0 end", "\U0001F1F0")]
+    [InlineData("dev \U0001F469\u200D\U0001F4BB end", "\U0001F4BB")]
+    [InlineData("cafe\u0301 end", "\u0301")]
+    public void ATextInsideACharacter_HasTheCursorBeforeTheCharacter(string line, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), line + "\n");
+        AtPrompt("open n.md\n", "g+1/" + text + "\nX\n");
+        var written = Text("n.md").TrimEnd('\n');
+        var at = written.IndexOf('X');
+        Assert.Equal(line, written.Remove(at, 1));
+        Assert.Contains(at, System.Globalization.StringInfo.ParseCombiningCharacters(line));
+    }
+
+    [Fact]
+    public void ALineBroughtWithAText_StaysInPlace_WhileItIsTyped()
+    {
+        File.WriteAllText(In("work", "n.md"), LongLine + "\n");
+        var (row, column, _, _) = AtPrompt("open n.md\n", "g+1/would\n");
+        var (after, next, _, _) = AtPrompt("open n.md\n", "g+1/would\nXX");
+        Assert.Equal(column + 2, next);
+        Assert.Equal(row[..column], after[..column]);
+        // Esc goes one char left, and l is back on the text
+        Assert.StartsWith("$file:1> ", row);
+        AtPrompt("open n.md\n", "g+1/would\n\u001blcwWILL\n");
+        Assert.Equal(LongLine.Replace("would like", "WILL like") + "\n", Text("n.md"));
+    }
+
+    [UnixFact]
+    public void ATextToLookFor_ThatIsTheNameOfADirectory_IsFound_AndAFullPathIsTheFile_Unix()
+    {
+        File.WriteAllText(In("work", "n.md"), "in tmp here\n");
+        Assert.StartsWith("tmp", AtPrompt("open n.md\ng /tmp\n", string.Empty, 60) is var (row, column, _, _) ? row[column..] : string.Empty);
+        var path = In("work", "n.md");
+        Assert.StartsWith("here", AtPrompt("get " + path + " 1 /here\n", string.Empty, 60) is var (full, at, _, _) ? full[at..] : string.Empty);
+        Assert.StartsWith("here", AtPrompt("a -e " + path + " /here\n", string.Empty, 60) is var (edited, place, _, _) ? edited[place..] : string.Empty);
+    }
+
+    [Theory]
+    [InlineData(40, 60)]
+    [InlineData(40, 37)]
+    [InlineData(60, 70)]
+    [InlineData(25, 30)]
+    public void InputEndedWithTwoDots_MoreLinesThanFit_HasTheLastAtTheBottom_OfTheWholeWindow(int height, int typed)
+    {
+        FileIo.SaveSettings();
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
+
+        var (shown, _, _) = InWindow("set peeklines auto\na n.md +100\n" + string.Concat(Enumerable.Range(1, typed).Select(n => "NEW Line " + n + "\n")) + "..\n", (80, height));
+
+        var lines = shown.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal)).ToList();
+        Assert.All(lines, line => Assert.Contains("NEW Line", line.Text));
+        Assert.EndsWith("NEW Line " + typed, lines[^1].Text);
+        Assert.InRange(lines.Count, height - 8, height);
+    }
+
+    [Theory]
+    [InlineData(5, "10-14")]
+    [InlineData(6, "11-15")]
+    [InlineData(7, "12-16")]
+    [InlineData(1, "8-12")]
+    public void InputEndedWithTwoDots_WithoutAWindow_ShowsTheLastLineTyped(int typed, string window)
+    {
+        (Shell.PeekLinesAuto, Shell.PeekLines, Shell.Markers) = (false, 5, true);
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 40).Select(n => "Line " + n + "\n")));
+        Assert.Equal([window], WindowsShown(Keys("a n.md +10\n" + string.Concat(Enumerable.Repeat("new\n", typed)) + "..\n\u0004", 2).Output));
+    }
+
+    [Fact]
+    public void InputEndedWithTwoDots_TakesATallLineAbove_WhenTheWindowIsNearerTheMiddleWithIt()
+    {
+        Shell.Paging = false;
+        FileIo.SaveSettings();
+        var tall = " " + string.Concat(Enumerable.Repeat("word ", 14));
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "Line " + n + (n % 3 == 0 ? tall : string.Empty) + "\n")));
+
+        var output = InWindow("set peeklines auto\na n.md +8\nNEW Line 1\n..\n", (30, 12)).Output;
+
+        // (the tall line too: the rows above and below are nearer alike with it)
+        Assert.Contains("   6  Line 6", output);
+        Assert.DoesNotContain("   5  Line 5", output);
+        Assert.Contains("   9  Line 8", output);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(12)]
+    public void ShiftEnter_WithAStepLargerThanTheWindow_SkipsNoLine(int height)
+    {
+        (Shell.PeekLinesAuto, Shell.PeekLines, Shell.EnterStep) = (false, 5, 9);
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "Line " + n + "\n")));
+        Assert.Equal(["30-34", "25-29", "20-24", "15-19"], WindowsShown(Keys("peek n.md +30\n^^^\u0004", height).Output));
+    }
+
+    [Fact]
+    public async Task TheWindow_PresentsNothing_WhileACommandWorks_AndNotLongAfterItBegan()
+    {
+        Shell.InfoLine = Shell.DefaultInfoLine;
+        using var canvas = new AsciiCanvas.CellCanvas(60, 10);
+        using var window = new SplitWindow(canvas) { ShownEvery = 20 };
+        window.ShowLines(["info"]);
+        var (pictures, first, watch) = (0, 0L, System.Diagnostics.Stopwatch.StartNew());
+        canvas.Presented += () =>
+        {
+            if (Interlocked.Increment(ref pictures) == 1) first = watch.ElapsedMilliseconds;
+        };
+        window.Shown(() =>
+        {
+            (pictures, first) = (0, 0);
+            watch.Restart();
+            return 0;
+        });
+        window.ShowLines(["info", "path"]);
+        window.ShowLineMode(VimMode.Normal, null);
+        // (a moment only: on a slow computer the first picture on the way may be there)
+        if (watch.ElapsedMilliseconds < 100) Assert.Equal(0, pictures);
+        window.Output.WriteLine("more");
+        Assert.True(await Until(() => Volatile.Read(ref pictures) > 0));
+        Assert.True(first >= 100, first + " ms");
+        // Shown: nothing comes on its own after it
+        window.Show();
+        await Task.Delay(60);
+        Interlocked.Exchange(ref pictures, 0);
+        await Task.Delay(120);
+        Assert.Equal(0, pictures);
     }
 
     [Fact]
@@ -14058,14 +14266,8 @@ public class ShellTests : IDisposable
     {
         Shell.InfoLine = Shell.DefaultInfoLine;
         Shell.Separator = true;
-        using var canvas = new AsciiCanvas.CellCanvas(150, 10);
-        canvas.ScrollbackLimit = 100;
-        var window = new SplitWindow(canvas);
-        AsciiCanvas.TerminalConsole.Attach(window.Input);
-        var shell = Task.Run(() => Shell.Run(window, In("work")));
-        try
+        await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
-            Assert.True(await Until(() => RowOf(canvas, 9).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
             Assert.Equal(new string('─', 150), RowOf(canvas, 7));
             // (the mode of the line typed at the start of the info line: the keys of Vim, Insert mode, in green)
             Assert.StartsWith(" INSERT  @ ", RowOf(canvas, 8));
@@ -14097,27 +14299,17 @@ public class ShellTests : IDisposable
             canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
             // (exit ends the shell)
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
-        }
-        finally
-        {
-            canvas.Close();
-            AsciiCanvas.TerminalConsole.Detach(window.Input);
-        }
+        });
     }
 
     [Fact]
     public async Task SplitWindow_ClosedWhileAQuestionWaits_ClosesAtOnce_AndNothingIsDone()
     {
         File.WriteAllText(In("work", "gone.md"), "x\n");
-        using var canvas = new AsciiCanvas.CellCanvas(100, 10);
-        // (the host closes the window when Beeline asks it to: Exit)
-        canvas.ExitRequested += canvas.Close;
-        var window = new SplitWindow(canvas);
-        AsciiCanvas.TerminalConsole.Attach(window.Input);
-        var shell = Task.Run(() => Shell.Run(window, In("work")));
-        try
+        await InTheWindow(100, 10, async (canvas, _, shell) =>
         {
-            Assert.True(await Until(() => RowOf(canvas, 9).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            // (the host closes the window when Beeline asks it to: Exit)
+            canvas.ExitRequested += canvas.Close;
             canvas.Input.Post(new AsciiCanvas.TextEvent("delete gone.md"));
             canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
             Assert.True(await Until(() => RowsOf(canvas).Contains("to the trash?")), RowsOf(canvas));
@@ -14130,12 +14322,7 @@ public class ShellTests : IDisposable
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.True(canvas.Closed.IsCancellationRequested);
             Assert.True(File.Exists(In("work", "gone.md")));
-        }
-        finally
-        {
-            canvas.Close();
-            AsciiCanvas.TerminalConsole.Detach(window.Input);
-        }
+        });
     }
 
     [Fact]
@@ -14143,15 +14330,8 @@ public class ShellTests : IDisposable
     {
         Shell.InfoLine = Shell.DefaultInfoLine;
         Shell.Separator = true;
-        using var canvas = new AsciiCanvas.CellCanvas(150, 10);
-        canvas.ScrollbackLimit = 100;
-        var window = new SplitWindow(canvas);
-        AsciiCanvas.TerminalConsole.Attach(window.Input);
-        var shell = Task.Run(() => Shell.Run(window, In("work")));
-        try
+        await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
-            Assert.True(await Until(() => RowOf(canvas, 9).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
-
             canvas.Resize(150, 14);
 
             Assert.True(await Until(() => RowOf(canvas, 13).EndsWith("work>", StringComparison.Ordinal) &&
@@ -14169,12 +14349,7 @@ public class ShellTests : IDisposable
             canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
             // (exit ends the shell)
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
-        }
-        finally
-        {
-            canvas.Close();
-            AsciiCanvas.TerminalConsole.Detach(window.Input);
-        }
+        });
     }
 
     // Waits (at most 5 seconds) for what the shell in the window shows

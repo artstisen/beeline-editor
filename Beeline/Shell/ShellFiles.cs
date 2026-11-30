@@ -541,11 +541,11 @@ internal sealed partial class ShellSession
     // leaves the last list, $file and $peek as the command before it left them, and tells nothing that goes wrong
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
     // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
-    // window is, when the words do not tell; "around": lines the window is put around, with them in the middle (from 0: it is
-    // only moved on so the last of them is in it)
+    // window is, when the words do not tell; "around": lines the window is put around, with them in the middle; "into": a
+    // line that must be in the window
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
         int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
-        (int First, int Last)? around = null)
+        (int First, int Last)? around = null, int into = 0)
     {
         Item item;
         if (auto)
@@ -668,9 +668,8 @@ internal sealed partial class ShellSession
             rowsGiven = rows;
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
-            var fit = FitPeek(lines, text, rows, asked, first, Math.Max(mark, Math.Min(around?.Last ?? 0, lines.Count)), numbered,
-                place is not null || again, place?.Place == PeekPlace.Bottom, place?.Place == PeekPlace.Middle, around?.First ?? 0);
-            if (fit is { } fitted)
+            var start = new PeekStart(first, place is not null || again, place?.Place, around, Math.Max(mark, into));
+            if (FitPeek(lines, text, rows, asked, start, numbered) is { } fitted)
             {
                 // (a window shorter than asked for, by the rows: kept so by peek save)
                 var whole = (int)Math.Min((long)fitted.First + asked - 1, lines.Count);
@@ -876,9 +875,9 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (the line above the window is in the next one, also when lines that wrap leave room for a few: none is skipped)
-        PeekWindow([last.Path, "-"], (PeekPlace.Step, -Math.Min(Shell.EnterStep, last.First - 1)), 1, false, false,
-            around: (0, last.First - 1));
+        // (the line above the window is in the next one, also when lines that wrap leave room for a few, and when the step
+        // is larger than the window: none is skipped)
+        PeekWindow([last.Path, "-"], (PeekPlace.Step, -Math.Min(Shell.EnterStep, last.Count)), 1, false, false, into: last.First - 1);
     }
 
     // The place a word after peek is ("+": a step of 1 line, as set; "50%": 50), or null

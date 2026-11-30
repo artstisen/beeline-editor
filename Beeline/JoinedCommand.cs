@@ -27,6 +27,7 @@ namespace Beeline;
 /// c+12         c +12           a line of $file, to type lines in place of (c as in ed)
 /// change%+4-6 change % +4-6   the lines 4 to 6, with + (one part, never "+4", "-" and "6")
 /// open$notes+3 open $notes +3  a register, then a line
+/// g+12/some text  g +12 /some text  a text to start at, after the line
 /// </code>
 /// <para>
 /// The rules, so that a line that works now never changes meaning, and a wrong guess never changes files:
@@ -39,12 +40,14 @@ namespace Beeline;
 /// ls.</item>
 /// <item>The rest of the word is made of these parts only: @, %, a $name, a line with + (+12, or the lines +4-6), an option the command
 /// takes (-e), a step (+, ++, -, --), +=, -= or = with a number, and after a file (%, @ or a $name) also lines
-/// without + (2, 2-4, 2,5). Anything else (a letter of a name or a text) and nothing is read apart: the line is
+/// without + (2, 2-4, 2,5), and a text at the end (below). Anything else (a letter of a name or a text) and nothing is read apart: the line is
 /// run as typed, and refused as before.</item>
 /// <item>No number without + right after the command: in "a6", 6 would be a row of the last list, not line 6, so
 /// "a6" is not read apart. The + makes a line clear ("+12 is always line 12", as help says).</item>
-/// <item>After the parts, a text to look for, with get, g, words, and with a and input when -e is one of the parts:
-/// "g+12/some text" is "g +12 /some text".</item>
+/// <item>After the parts, a text to look for, with the commands that take one (TakesText): "g+12/some text" is
+/// "g +12 /some text", and "a-e/some text" is "a -e @ /some text". Not right after a $name, where "/" goes on with a path:
+/// "open$d/notes.md".</item>
+/// <item>"G" is the key of Vim (the bottom of the file), so "G+12" is not "g +12".</item>
 /// </list>
 /// </summary>
 internal static partial class JoinedCommand
@@ -79,21 +82,30 @@ internal static partial class JoinedCommand
         {
             if (first.Length <= name.Length || !first.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
             // (the longest name that starts the word decides: "lines4" is not read as "line s4")
+            if (name == "g" && first[0] == 'G') return line;
             var joined = first[name.Length..];
-            var text = joined.IndexOf('/');
-            if (text > 0 && Parts(joined[..text], options) is { } before &&
-                (name is "get" or "g" or "words" || (name is "a" or "input" && before.Contains("-e"))))
+            var slash = joined.IndexOf('/');
+            var text = slash > 0 ? joined[slash..] : string.Empty;
+            if (Parts(joined[..^text.Length], options) is not { } parts) return line;
+            if (text.Length > 0)
             {
-                return first[..name.Length] + " " + string.Join(' ', before) + " " + joined[text..] + rest;
+                if (!TakesText(name, parts.Contains("-e")) || parts[^1].StartsWith('$')) return line;
+                // (after a line or a file, the text is never taken for a path)
+                if (parts is ["-e"]) parts.Add("@");
+                parts.Add(text);
             }
 
-            return Parts(joined, options) is { } parts
-                ? first[..name.Length] + " " + string.Join(' ', parts) + rest
-                : line;
+            return first[..name.Length] + " " + string.Join(' ', parts) + rest;
         }
 
         return line;
     }
+
+    /// <summary>
+    /// The commands that take a text to look for, after the line: "g +12 /some text", "input -e /some text"
+    /// </summary>
+    internal static bool TakesText(string name, bool edit) =>
+        name is "words" or "get" or "g" || (edit && name is ("input" or "a"));
 
     // The parts of what follows the command in a joined word, or null when something in it is not a part
     private static List<string>? Parts(string text, string options)

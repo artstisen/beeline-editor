@@ -96,7 +96,7 @@ public sealed class PeekFuzzTests : IDisposable
         var script = string.Join('\n', Enumerable.Range(0, 20).Select(_ => Commands[random.Next(Commands.Length)]).Prepend("peek f.md")) + "\n";
 
         using var canvas = new CellCanvas(size.Width, 150);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         window.Output.AutoPresent = false;
         List<StyledLine> shown = [];
         List<string> commands = [];

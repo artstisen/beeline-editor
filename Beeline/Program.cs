@@ -46,7 +46,7 @@ internal static class Program
     // at a terminal
     private static Task RunAsync(CellCanvas canvas)
     {
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         // (the keys are read by the last row, where the line is typed)
         TerminalConsole.Attach(window.Input);
         try

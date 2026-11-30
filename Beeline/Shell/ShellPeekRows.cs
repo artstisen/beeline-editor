@@ -80,17 +80,21 @@ internal sealed partial class ShellSession
         return rows;
     }
 
-    // The lines of a window of peek that there are rows for, from "first" (moved up to the end of the file when it is
-    // past it, or on so a line found is in it): the first and the last, the rows of the last when it is cut, whether
-    // there is more of the file below, the last line seen to its end, and how wide the numbers are: the rows are counted
-    // with numbers as wide as they are shown (as a wider margin can take more rows, and in a narrow window fewer). Null:
-    // no line there
+    // Where a window of a peek goes: from a line ("Movable": it can be moved up to the end of the file), a place of the file
+    // (the middle, the bottom), or with some lines in the middle ("Around"). "Into": a line that must be in it (a line
+    // found), so it is moved on when the rows before are too many
+    private readonly record struct PeekStart(int First, bool Movable, PeekPlace? Place, (int First, int Last)? Around, int Into);
+
+    // The lines of a window of peek that there are rows for, of as many lines as asked for: the first and the last, the
+    // rows of the last when it is cut, whether there is more of the file below, the last line seen to its end, and how wide
+    // the numbers are: the rows are counted with numbers as wide as they are shown (as a wider margin can take more rows,
+    // and in a narrow window fewer). Null: no line there
     private (int First, int Last, int? Cut, bool Below, int? Seen, int Width)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, int first, int mark, bool numbered, bool movable, bool bottom, bool middle, int around)
+        int rows, int asked, PeekStart start, bool numbered)
     {
-        for (var width = DigitsOf(Math.Min(first, lines.Count)); ; width++)
+        for (var width = DigitsOf(Math.Min(start.First, lines.Count)); ; width++)
         {
-            var fit = FitPeek(lines, text, rows, asked, first, mark, numbered, movable, bottom, middle, around, width);
+            var fit = FitPeek(lines, text, rows, asked, start, numbered, width);
             if (fit is not { } fitted) return null;
             if (DigitsOf(fitted.Last) <= width) return (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen, width);
         }
@@ -100,23 +104,28 @@ internal sealed partial class ShellSession
 
     // (with numbers of a width)
     private (int First, int Last, int? Cut, bool Below, int? Seen)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, int first, int mark, bool numbered, bool movable, bool bottom, bool middle, int around, int width)
+        int rows, int asked, PeekStart start, bool numbered, int width)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return null;
         Dictionary<int, int> counted = [];
 
+        var first = start.First;
+        var into = Math.Min(start.Into, lines.Count);
         // (the first line of the window that ends at the end of the file, whole)
         var end = Above(lines.Count, rows - RowsTaken(lines.Count), Math.Max(1, lines.Count - asked + 1));
-        if (bottom || (movable && first > end)) first = end;
+        if (start.Place == PeekPlace.Bottom || (start.Movable && first > end)) first = end;
         if (first > lines.Count) return null;
-        if (middle) first = Math.Max(first, Above((lines.Count + 1) / 2, rows / 2, 1));
-        // (the lines from "around" to the mark in the middle, when they all fit; at the end of the file the window is full)
-        if (around > 0 && around <= mark && RowsBetween(around, mark) is var taken && taken <= rows)
+        if (start.Place == PeekPlace.Middle) first = Math.Max(first, Above((lines.Count + 1) / 2, rows / 2, 1));
+        // (the lines in the middle, when they all fit; at the end of the file the window is full)
+        if (start.Around is { } around)
         {
-            first = Math.Min(end, Above(around, (rows - taken) / 2, 1));
+            into = Math.Max(into, Math.Min(around.Last, lines.Count));
+            first = Math.Min(end, around.First <= into && RowsBetween(around.First, into) is var taken && taken <= rows
+                ? Centered(around.First, rows - taken)
+                : Above(into, rows - RowsTaken(into), 1));
         }
 
-        if (mark >= first) first = Math.Max(first, Above(mark, rows - RowsTaken(mark), 1));
+        if (into >= first) first = Math.Max(first, Above(into, rows - RowsTaken(into), 1));
 
         var last = first;
         var used = RowsTaken(first);
@@ -144,6 +153,17 @@ internal sealed partial class ShellSession
             var sum = 0;
             for (var number = from; number <= to && sum <= rows; number++) sum += RowsTaken(number);
             return sum;
+        }
+
+        // The first line of a window with a line at the half of the rows left (the odd row below it): one line more above
+        // it when that is nearer, as a line above is never cut
+        int Centered(int line, int left)
+        {
+            var top = Above(line, left / 2, 1);
+            if (top == 1) return top;
+            var above = RowsBetween(top, line - 1);
+            var more = above + RowsTaken(top - 1);
+            return Math.Abs(left - 2 * more) < Math.Abs(left - 2 * above) ? top - 1 : top;
         }
 
         // The first line of those above a line (and not before "from") that fit in the room, the line included

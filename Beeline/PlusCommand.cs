@@ -103,7 +103,7 @@ internal static partial class PlusCommand
             "/" => Run("words $file " + lines + " /" + text),
             "#" => text.Length > 0 ? Refused(Slip.NoHeading) : Run("words $file " + lines),
             _ when text.All(char.IsAsciiDigit) => Refused(Slip.Number),
-            _ when text[0] == '/' || text.Split((char[]?)null, 2)[0] is "!" or "=" or "<" => Refused(Slip.Blank),
+            _ when text[0] == '/' || text.Split(null, 2)[0] is "!" or "=" or "<" => Refused(Slip.Blank),
             _ => Run("insert $file " + lines + " " + text)
         };
 

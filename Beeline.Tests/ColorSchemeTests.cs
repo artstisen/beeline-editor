@@ -119,7 +119,7 @@ public class ColorSchemeTests
     public void TheWindow_GetsTheScheme_AndTheTextureItCanHave()
     {
         using var canvas = new CellCanvas(60, 12);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         try
         {
             ColorSchemes.Current = ColorSchemes.Parse("nord");

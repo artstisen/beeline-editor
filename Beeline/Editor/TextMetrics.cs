@@ -28,6 +28,16 @@ internal static class TextMetrics
     }
 
     /// <summary>
+    /// Where the text element a char is in starts
+    /// </summary>
+    internal static int ElementStart(string s, int index)
+    {
+        var start = 0;
+        while (start < index && start + ElementLength(s, start) is var next && next <= index) start = next;
+        return start;
+    }
+
+    /// <summary>
     /// The length (in chars) of the text element ending just before index
     /// </summary>
     internal static int PreviousElementLength(string s, int index)

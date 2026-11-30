@@ -348,7 +348,7 @@ internal static class Shell
 
     /// <summary>
     /// Enter on an empty line, right after a peek, moves the window of the last peek on by EnterStep lines and shows
-    /// it, to read a file on (setting "peekenter", on unless turned off). At a terminal only. Only in the settings
+    /// it, to read a file on, and Shift+Enter moves it up (setting "peekenter", on unless turned off). At a terminal only. Only in the settings
     /// file, or with "set"
     /// </summary>
     internal static bool PeekEnter { get; set; } = DefaultPeekEnter;
@@ -356,7 +356,7 @@ internal static class Shell
     internal const bool DefaultPeekEnter = true;
 
     /// <summary>
-    /// How many lines Enter after a peek moves the window (setting "enterstep", 1 to 1000)
+    /// How many lines Enter (and Shift+Enter, up) after a peek moves the window (setting "enterstep", 1 to 1000)
     /// </summary>
     internal static int EnterStep { get; set; } = DefaultEnterStep;
 
@@ -578,8 +578,8 @@ internal static class Shell
         finally
         {
             CloseRequest = null;
-            window.Show();
             RememberLast(session.Directory, session.WorkedFile, session.WorkedLine);
+            window.Show();
         }
     }
 

@@ -47,9 +47,7 @@ internal static class FileIo
     /// </summary>
     internal static string? DataDirectoryOverride { get; set; }
 
-    private static string? _programDataDirectory;
-
-    private static string ProgramDataDirectory => _programDataDirectory ??= FindProgramDataDirectory();
+    private static string ProgramDataDirectory => field ??= FindProgramDataDirectory();
 
     private static string FindProgramDataDirectory()
     {
@@ -479,7 +477,7 @@ internal static class FileIo
         // How many lines "peek +" and "peek ++" move the window (and "-", "--" back)
         settings += "peekstep=" + Shell.PeekStep + '\n';
         settings += "peekbigstep=" + Shell.PeekBigStep + '\n';
-        // Enter on an empty line right after a peek moves the window on, by enterstep lines (off: Enter does nothing)
+        // Enter on an empty line right after a peek moves the window on, and Shift+Enter up, by enterstep lines (off: nothing)
         settings += "peekenter=" + (Shell.PeekEnter ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += "enterstep=" + Shell.EnterStep + '\n';
         // How far apart the tab stops are: Tab typed in input puts in blanks, and a tab of a file is shown so wide

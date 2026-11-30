@@ -207,8 +207,8 @@ internal sealed partial class ShellSession
     {
         var (list, name, shown, other, line) = (_lastList, _listName, _listShown, _otherList, _line);
         // (without a window to tell the rows: by the lines a peek has)
-        var above = (Shell.PeekLines - (last - first + 1)) / 2;
-        var from = above >= 0 ? Math.Max(1, first - above) : last - Shell.PeekLines + 1;
+        var count = last - first + 1;
+        var from = count <= Shell.PeekLines ? Math.Max(1, first - (Shell.PeekLines - count) / 2) : last - Shell.PeekLines + 1;
         PeekLinesFrom(path, from, Shell.PeekLines, sized: DefaultPeekSize, around: (first, last));
         (_lastList, _listName, _listShown, _otherList, _line) = (list, name, shown, other, line);
     }
@@ -218,8 +218,6 @@ internal sealed partial class ShellSession
         (int First, int Last)? getting, string? phrase)
     {
         // ("input" alone, "input @", "i" and "input +12" are "$file +line", put in before: see WithAt)
-        // ("input -e +12 /text": the cursor on the text, in the line)
-        if (HasEditOption(argument)) (argument, phrase) = WordsPhrase(argument);
         var words = Words(argument);
         // "input -e notes.md +12" ("input -e" alone: $line): line 12 at the prompt to edit first, then the lines typed
         // after it, as always. Only at a terminal: a line cannot be put before you to change in a script or a pipe.
@@ -296,9 +294,9 @@ internal sealed partial class ShellSession
 
         // (where the cursor is in the first line brought to the prompt; a text that is not there: no line is brought)
         int? cursorAt = null;
-        if (phrase is not null && (edit || getting is not null))
+        if (phrase is not null)
         {
-            var number = edit ? editLine : getting!.Value.First;
+            var number = getting?.First ?? editLine;
             cursorAt = PlaceOfText(phrase, fileLines[number - 1], number);
             if (cursorAt is null) return null;
         }
@@ -768,7 +766,7 @@ internal sealed partial class ShellSession
     // ends it at once, Ctrl+C leaves the line at the prompt as it was and ends. With the keys of Vim, k and j go up and
     // down the lines, o and O put in a blank line below or above, and the line left is kept as changed. At a terminal
     // only: the lines cannot be put before you in a script. All of it is one step of undo
-    private void Get(string argument)
+    private void Get(string argument, string? phrase)
     {
         // ("get $out": as typed, before $out is put in)
         if (Words(_typedArgument ?? argument) is [var named, .. var range] && named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase))
@@ -777,14 +775,19 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // ("get +12 /text": the cursor on the text, in the line)
-        (argument, var phrase) = WordsPhrase(argument);
         var words = Words(argument);
         // ("g 20": a number alone could be a row of the last list; a line is given with +)
         if (words is [var number] && number.All(char.IsAsciiDigit))
         {
             Error(Lang.F("A line is given with +: g +{0}", number));
             return;
+        }
+
+        // ("get % /text": the line you are at)
+        if (phrase is not null && words is [var alone] && _file is not null && FileLine is > 0 and var here &&
+            (alone == "%" || FileOperations.SamePath(PathOf(alone), _file)))
+        {
+            words.Add("+" + here.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         if (words.Count != 2)
@@ -814,13 +817,13 @@ internal sealed partial class ShellSession
             return;
         }
 
-        last = Math.Min(last, count);
         if (phrase is not null && last > first)
         {
             Error(Lang.T("A text goes with one line: g +12 /text"));
             return;
         }
 
+        last = Math.Min(last, count);
         Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last), phrase);
     }
 

@@ -314,24 +314,19 @@ internal sealed partial class ShellSession
         // refused; in a run the script stops)
         _inputExpected = !Terminal && _runNext is null && ReadsLines(name, argument);
         // ("word @ 9 replace wish": @ is $file at $line)
-        // ("words @ /storm": the phrase is put back after the file and the line)
-        string? phrase = null;
-        // ("get +12 /text", "input -e /text": the same)
-        if (name is "words" or "get" or "g" || (name is "input" or "a" && HasEditOption(argument)))
-        {
-            (argument, phrase) = WordsPhrase(argument);
-        }
-
+        // ("words @ /storm", "get +12 /text": the text to look for is apart from the file and the line)
+        _phrase = null;
+        if (JoinedCommand.TakesText(name, HasEditOption(argument))) (argument, _phrase) = PhraseOf(name, argument);
         if (WithAt(name, argument) is not { } atPutIn)
         {
             NewPage();
             return true;
         }
 
-        argument = phrase is null ? atPutIn : atPutIn + " " + phrase;
+        argument = atPutIn;
         // (what was typed, before the $names are put in: "run $tidy" is a register, "run $pwd/t.txt" a file; "reg
         // notes += $peek" of an empty $peek is not "reg notes +=" with nothing)
-        _typedArgument = argument;
+        _typedArgument = _phrase is null ? argument : argument + " " + _phrase;
         // (a "> $name" at the end as typed: one in a value put in, or "> $$name", is text)
         _typedTarget = TakesTarget.Contains(name) && TypedTarget().IsMatch(argument);
         var help = name is "help" or "h";
@@ -345,7 +340,7 @@ internal sealed partial class ShellSession
         // ("get $out": $out is not put in, get takes its lines itself, also more than one)
         var getOut = name is "get" or "g" && Words(argument) is [var named, ..] &&
                      named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase);
-        var problem = help || getOut ? null : ExpansionProblem(name, line, argument);
+        var problem = help || getOut ? null : ExpansionProblem(name, line, _phrase is null ? argument : _typedArgument);
         if (problem is not null)
         {
             NewPage();
@@ -363,8 +358,6 @@ internal sealed partial class ShellSession
                 // ("c @ text": after @, as change)
                 // (input: the text after the place, the first line typed)
                 "insert" or "change" or "c" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
-                // (the phrase of "words 12 /the $name" as it is)
-                "words" or "get" or "g" or "input" or "a" when phrase is not null => Words(atPutIn).Count,
                 // (the text of "& new text": the values as they are, as in the text of the command it repeats)
                 "&" => 0,
                 // (the text of "word notes.md 12 9 replace ..." as it is)
@@ -380,6 +373,8 @@ internal sealed partial class ShellSession
                 "replace" => ReplaceWords(argument),
                 _ => int.MaxValue
             });
+            // (the text of "words 12 /the $name": the values as they are)
+            if (_phrase is not null) _phrase = ShellRegisters.Expand(_phrase, 0);
         }
 
         // (the line of the command typed is the first row of its page)
@@ -735,6 +730,10 @@ internal sealed partial class ShellSession
 
     // What followed the command, as typed: before the $names were put in
     private string? _typedArgument;
+
+    // The text to look for of the command run now ("/storm" of "words @ /storm" and "get +12 /storm"), the $names put in.
+    // Null: none
+    private string? _phrase;
 
     // The commands that put their result in a register named at the end ("> $name", ">> $name": added to it)
     private static readonly HashSet<string> TakesTarget =
@@ -1598,7 +1597,7 @@ internal sealed partial class ShellSession
             case "input":
             case "a":
             case "i":
-                Input(argument, name);
+                Input(argument, name, phrase: _phrase);
                 break;
             case "shift":
                 Shift(argument, false);
@@ -1617,7 +1616,7 @@ internal sealed partial class ShellSession
                 break;
             case "get":
             case "g":
-                Get(argument);
+                Get(argument, _phrase);
                 break;
             case "&":
                 Repeat(argument);
@@ -1681,7 +1680,7 @@ internal sealed partial class ShellSession
                 Calc(argument);
                 break;
             case "words":
-                WordsCommand(argument);
+                WordsCommand(argument, _phrase);
                 break;
             case "word":
                 WordCommand(argument);

@@ -9,7 +9,7 @@ namespace Beeline;
 /// it reads as before. Two terminals of AsciiCanvas share the canvas: Output above, Input on the last row. Behind the text,
 /// the window paints a texture (settings "texture" ..., WindowTexture)
 /// </summary>
-internal sealed class SplitWindow
+internal sealed class SplitWindow : IDisposable
 {
     /// <summary>
     /// The line typed, and the commands typed as the upper part shows them
@@ -36,7 +36,9 @@ internal sealed class SplitWindow
     // While a command works, what is written is shown as one picture when the next key is awaited, and not at each write:
     // a peek drawn line by line flickers. A command that takes longer is shown on the way, this often
     private readonly Timer _showing;
-    private bool _held;
+
+    // The first time after longer, so a command that takes a moment (a large file read) is one picture too
+    private const int FirstShownAfter = 120; // In milliseconds
 
     internal SplitWindow(CellCanvas canvas)
     {
@@ -63,9 +65,8 @@ internal sealed class SplitWindow
     {
         Show();
         var value = read();
-        _held = true;
         (Output.AutoPresent, Input.AutoPresent) = (false, false);
-        _showing.Change(ShownEvery, ShownEvery);
+        _showing.Change(Math.Max(FirstShownAfter, ShownEvery), ShownEvery);
         return value;
     }
 
@@ -75,9 +76,19 @@ internal sealed class SplitWindow
     internal void Show()
     {
         _showing.Change(Timeout.Infinite, Timeout.Infinite);
-        _held = false;
         (Output.AutoPresent, Input.AutoPresent) = (true, true);
         _canvas.Present();
+    }
+
+    /// <summary>
+    /// Nothing is shown on the way from here (the window is closed)
+    /// </summary>
+    public void Dispose() => _showing.Dispose();
+
+    // What is drawn shown, unless it is held back while a command works
+    private void Present()
+    {
+        if (Output.AutoPresent) _canvas.Present();
     }
 
     /// <summary>
@@ -88,10 +99,6 @@ internal sealed class SplitWindow
     private sealed class ShownReader(SplitWindow window) : TextReader
     {
         public override string? ReadLine() => window.Shown(window.Input.In.ReadLine);
-
-        public override int Read() => window.Shown(window.Input.In.Read);
-
-        public override int Peek() => window.Input.In.Peek();
     }
 
     /// <summary>
@@ -276,7 +283,7 @@ internal sealed class SplitWindow
             }
         }
 
-        if (!_held) _canvas.Present();
+        Present();
     }
 
     /// <summary>
@@ -408,7 +415,7 @@ internal sealed class SplitWindow
             y++;
         }
 
-        if (!_held) _canvas.Present();
+        Present();
     }
 
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):

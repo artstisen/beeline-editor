@@ -46,7 +46,7 @@ See the [guide to the line editor](Guide-to-shell.md) for the commands these set
 | Setting | Values | What it is |
 |---|---|---|
 | `paging` | **true**, false | Long output is shown a page at a time |
-| `completion` | **true**, false | `Tab` and the editing keys of the line; off: the line is read whole after `Enter`, with the plain keys to edit it |
+| `completion` | **true**, false | `Tab` and the editing keys of the line; off: the line is read whole after `Enter`, with the plain keys to edit it (`Shift+Enter` is then the same as `Enter`) |
 | `recentfirst` | **true**, false | `Tab` with nothing typed offers first the files made or changed last (as `recent` lists them); false: all names in order |
 | `autopeek` | true, **false** | After a command that changed the file of the last peek (`insert`, `change`, `undo` ...), the peek window is shown again, as `.` shows it (see [Editing in a window](Guide-to-shell.md#editing-in-a-window)) |
 | `splash` | **true**, false | Beeline starts with the splash screen (the name in letters of lines, and the version), unless the window is narrower than the letters (see [Starting Beeline](Guide-to-shell.md#starting-beeline)) |

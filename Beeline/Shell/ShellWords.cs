@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Beeline;
 
@@ -92,62 +93,85 @@ internal sealed partial class ShellSession
         : Lang.F("{0}, found: {1}", words, string.Join(' ', found.Select(match =>
             match.First == match.Last ? "#" + match.First : "#" + match.First + "-#" + match.Last)));
 
-    // "words @ /storm", "words 12 /the keep*", "words /storm": what comes before the phrase, and the phrase as typed (null:
-    // none). In the place of the file, a word with "/" first is a path when it is there or has another "/" in it, as in
-    // peek ("/" alone is the phrase of the last search)
-    private (string Before, string? Phrase) WordsPhrase(string argument)
+    // "words @ /storm", "get +12 /the keep*", "input -e /storm": what comes before the text to look for, and the text as
+    // typed (null: none; "/" alone: the search of the last peek). In the place of the file, a word with "/" first can be
+    // a path (see IsPathFirst)
+    private (string Before, string? Phrase) PhraseOf(string name, string argument)
     {
         var words = Words(argument);
         var file = words is ["-p" or "-e", ..] ? 1 : 0;
         var at = words.FindIndex(word => word.StartsWith('/'));
-        if (at < 0) return (argument, null);
-        if (at <= file && words[at].Length > 1 &&
-            (words[at].IndexOfAny(['/', '\\'], 1) > 0 || File.Exists(PathOf(words[at])) || System.IO.Directory.Exists(PathOf(words[at]))))
+        if (at >= 0 && at <= file && words[at].Length > 1 && IsPathFirst(name, words, at))
         {
             at = words.FindIndex(at + 1, word => word.StartsWith('/'));
-            if (at < 0) return (argument, null);
         }
 
+        if (at < 0) return (argument, null);
         var phrase = AfterWords(argument, at).Trim();
         return (argument.TrimEnd()[..^phrase.Length].Trim(), phrase);
     }
 
-    // Where a text is in a line ("/storm", as words finds words, or else the text as it is, with the marks between the
-    // words; "/" alone: the search of the last peek): the char it starts at, the first when there are more. Null, and told,
-    // when it is not there
-    private int? PlaceOfText(string phrase, string line, int number)
+    // The word with "/" first is the file, not the text to look for: one that is there, or one with a line or a place after
+    // it ("get /notes.md 12": told that it is not there, and not looked for in another file). For words and input -e, which
+    // take a file alone, also a word with another "/" in it, as in peek; get takes no file without lines
+    private bool IsPathFirst(string name, List<string> words, int at)
     {
-        if (FoundWords(phrase, line, false) is not { } found) return null;
-        if (found.Count > 0) return LineWords.Find(line)[found[0].First - 1].Start;
-        var text = (Unquoted(phrase) ?? phrase)[1..].Trim();
-        text = Unquoted(text) ?? text;
-        var at = text.Length > 0 ? line.IndexOf(text, StringComparison.OrdinalIgnoreCase) : -1;
-        if (at >= 0) return at;
-        // (a text typed: not kept in the log, and shown as it is)
-        Error(text.Length > 0 ? Lang.F("{0} is not in line {1}", text, number) : Lang.F("The last search finds nothing in line {0}", number));
-        return null;
+        var path = PathOf(words[at]);
+        if (File.Exists(path)) return true;
+        if (name == "words") return words[at].IndexOfAny(['/', '\\'], 1) > 0 || System.IO.Directory.Exists(path);
+        if (words.Count > at + 1 && (words.Count == at + 2 || words[at + 2].StartsWith('/')) &&
+            (InsertPlace(words[at + 1]) is not null || LinesToChange(words[at + 1], out _, out _)))
+        {
+            return true;
+        }
+
+        return name is "input" or "a" && words[at].IndexOfAny(['/', '\\'], 1) > 0;
     }
 
-    // The words a phrase of "words" finds ("/storm", in quotes or not; "/" alone: the search of the last peek). Null, and
-    // told, when nothing has been searched for
-    private List<(int First, int Last)>? FoundWords(string phrase, string line, bool blanks)
+    // The text of a text to look for, without the "/" ("/storm", in quotes or not): empty for "/" alone
+    private static string PhraseText(string phrase)
     {
         var text = (Unquoted(phrase) ?? phrase)[1..].Trim();
-        text = (Unquoted(text) ?? text).Trim();
-        if (text.Length > 0) return LineWords.Matching(line, text, blanks);
+        return (Unquoted(text) ?? text).Trim();
+    }
+
+    // The pattern of the search of the last peek. Null, and told, when nothing has been searched for
+    private Regex? LastSearchPattern()
+    {
         if (_lastSearch is not { } last)
         {
             Error(Lang.T("Nothing searched yet: peek notes.md /storm"));
             return null;
         }
 
-        if (FileSearch.SearchPattern(last.Text, last.Expression, out var problem) is { } pattern)
-        {
-            return LineWords.Covered(line, pattern, blanks);
-        }
-
+        if (FileSearch.SearchPattern(last.Text, last.Expression, out var problem) is { } pattern) return pattern;
         Error(problem);
         return null;
+    }
+
+    // Where a text is in a line (the words it finds, as words does, or else the text as it is, with the marks between the
+    // words): the char it starts at, the first when there are more. Null, and told, when it is not there
+    private int? PlaceOfText(string phrase, string line, int number)
+    {
+        var text = PhraseText(phrase);
+        var pattern = text.Length == 0 ? LastSearchPattern() : null;
+        if (text.Length == 0 && pattern is null) return null;
+        var found = pattern is null ? LineWords.Matching(line, text, false) : LineWords.Covered(line, pattern, false);
+        if (found.Count > 0) return LineWords.Find(line)[found[0].First - 1].Start;
+        var at = pattern is null ? line.IndexOf(text, StringComparison.OrdinalIgnoreCase)
+            : pattern.Matches(line).FirstOrDefault(match => match.Length > 0)?.Index ?? -1;
+        // (never inside a letter with its accents, or an emoji)
+        if (at >= 0) return TextMetrics.ElementStart(line, at);
+        Error(pattern is null ? Lang.F("{0} is not in line {1}", text, number) : Lang.F("The last search finds nothing in line {0}", number));
+        return null;
+    }
+
+    // The words a text to look for finds. Null, and told, when it is "/" alone and nothing has been searched for
+    private List<(int First, int Last)>? FoundWords(string phrase, string line, bool blanks)
+    {
+        var text = PhraseText(phrase);
+        if (text.Length > 0) return LineWords.Matching(line, text, blanks);
+        return LastSearchPattern() is { } pattern ? LineWords.Covered(line, pattern, blanks) : null;
     }
 
     /// <summary>
@@ -249,14 +273,11 @@ internal sealed partial class ShellSession
     }
 
     // "words notes.md 12": the words of line 12, numbered, for "word"; the file is then $file, at that line
-    private void WordsCommand(string argument)
+    private void WordsCommand(string argument, string? phrase)
     {
         var words = Words(argument);
         if (BlanksOption(words) is not { } blanks) return;
         var usage = Lang.T("Give a file and a line: words notes.md 12");
-        // ("words notes.md 12 /storm": the words with a text)
-        var phrase = words.Count > 2 && words[2].StartsWith('/') ? AfterWords(argument, blanks ? 3 : 2).Trim() : null;
-        if (phrase is not null) words = words[..2];
         if (words.Count != 2)
         {
             // ("words notes.md 12 9 replace wish": word was meant, a letter away)

@@ -31,7 +31,6 @@ internal sealed class ShellLineReader
     private int _cursor; // In _text (a char index)
     private int _scroll; // The first char shown, for a line wider than the window
     private int _drawn; // The columns written after the prompt the last time (written over with blanks)
-    private bool _center; // The line is drawn with the cursor in the middle of the row, the next time
     private bool _afterReturn; // The line before ended with a carriage return: a line feed right after it is its pair
     private bool _vimOn; // The setting editmode is vim, for the line read now
 
@@ -107,7 +106,6 @@ internal sealed class ShellLineReader
         ShiftEnter = false;
         _text = start;
         _cursor = Math.Clamp(cursorAt ?? start.Length, 0, start.Length);
-        _center = cursorAt is not null;
         _scroll = 0;
         _drawn = 0;
         _vimOn = Shell.EditMode == Shell.VimEditMode;
@@ -118,7 +116,7 @@ internal sealed class ShellLineReader
             _cursor = _vim.Cursor;
         }
         var recall = new CommandRecall();
-        Draw(prompt);
+        Draw(prompt, cursorAt is not null);
         var first = true;
         while (true)
         {
@@ -337,7 +335,7 @@ internal sealed class ShellLineReader
 
     // Write the row: the prompt (its end, in a narrow window) and the part of the line that fits, blanks over what was
     // written before, and the cursor put in its place by writing the row again up to it
-    private void Draw(string prompt)
+    private void Draw(string prompt, bool centered = false)
     {
         // (the last column of the window is not written: the row would wrap)
         var width = Math.Max(3, _width() - 1);
@@ -351,10 +349,8 @@ internal sealed class ShellLineReader
         var at = TextMetrics.Columns(_text, tabs);
         int Columns(int from, int to) => at[to] - at[from];
         // (the cursor in the middle, or nearer an end of the line where the row would not be full)
-        if (_center)
+        if (centered)
         {
-            _center = false;
-            _scroll = 0;
             while (_scroll < _cursor && Columns(_scroll, _cursor) > room / 2 && Columns(_scroll, _text.Length) > room - 1)
             {
                 _scroll += TextMetrics.ElementLength(_text, _scroll);

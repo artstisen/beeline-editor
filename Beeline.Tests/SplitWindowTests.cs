@@ -13,7 +13,7 @@ public class SplitWindowTests
     {
         using var canvas = new CellCanvas(20, 6);
         canvas.ScrollbackLimit = 100;
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         for (var i = 0; i < 20; i++) window.Output.WriteLine("line " + i);
         Assert.True(canvas.ScrollbackCount > 0);
 
@@ -47,7 +47,7 @@ public class SplitWindowTests
     public void TheTitleAndTheFrame_AreGivenToTheCanvas()
     {
         using var canvas = new CellCanvas(20, 6);
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         (Shell.Frame, Shell.FrameStyle) = (Shell.DrawnFrame, "line");
         try
         {
@@ -71,7 +71,7 @@ public class SplitWindowTests
     {
         using var canvas = new CellCanvas(20, 6);
         canvas.ScrollbackLimit = 100;
-        var window = new SplitWindow(canvas);
+        using var window = new SplitWindow(canvas);
         Shell.Scrollback = 3;
         try
         {

@@ -190,7 +190,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
 | `c [file\|n] [+line\|from-to] [text]` | As the `c` of `ed`: type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. See [Editing lines in place](#editing-lines-in-place) |
-| `get [file] [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
+| `get [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. A line of another file: `get notes.md +12 /text`. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
 | `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` puts the line at the prompt, to change and run. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
 | `& text` | Run the last `insert`, `change`, `c`, `word` or `lines` that ended with a text again, with a new text: `insert $file +25 some text`, then `& some other text` puts it after that line. See [Text and settings](#text-and-settings) |
 | `shift file\|n lines place` | Move lines in a file: under a heading (`shift todo.md 4-6 Done`), at the end of the section under the heading (`Done+`), before a line (`+12`), to the `top` or the `bottom`. See [Moving lines](#moving-lines) |
@@ -318,7 +318,7 @@ The line you type is read key by key:
 
   `change notes.md 4 replace old new` puts _replace old new_ in place of line 4, as a line can start with such a word, and then tells you that `lines` changes a text in a line: `undo` takes the change back
 
-`set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before): without `Tab`, the keys of Vim and the info line of the mode.
+`set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before): without `Tab`, the keys of Vim, the info line of the mode and `Shift+Enter`, which is then the same as `Enter`.
 
 ### Editing the line with Vim keys
 The line you type has the modes of Vim (setting `editmode`, `vim` from the start). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor is a bar in Insert mode and a block in Normal mode, from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help keys` (or `help vim`) lists the keys in short, and `help` shows them after all the commands.
@@ -388,7 +388,7 @@ The commands that work on the lines of a file can also be typed without blanks b
 
 - The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `shift`, `shift!`, `lines`, `clip`, `get` and `g`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
 - The parts that can be joined: `@`, `%`, a `$name`, a line with `+` (`+12`, or the lines `+4-6`), an option the command takes (`-e`, `-w`, `-x`, `-n`, `-p`, `-s`), the steps `+`, `++`, `-` and `--`, and `+=`, `-=` and `=` with a number. After a file (`%`, `@` or a `$name`) also lines without `+`: `change%2-4`, `lines%4,7 upper`
-- After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`
+- After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`. After a `$name` alone, `/` goes on with a path (`$dir/notes.md`), and nothing is read apart
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
 - A number without `+` right after the command is not read apart: in `a6` the `6` would be a row of the last list, not line 6, so write `a+6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
 - A command typed with blanks means the same with the blanks as without them
@@ -564,8 +564,8 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - A plain number is how many lines to show, from the top (`peek chapter-3.md 40`), since `peek` only shows lines. With a `+` it is the line to start at (see [Line numbers](#line-numbers))
 - `+`, `++`, `-` and `--` move the window of the last peek, with the same number of lines: 1 or 5 lines (the settings `peekstep` and `peekbigstep`), or as many steps as the number after the sign (`+ 20`). At the top and the end of the file the window stops
 - Alone on the line, they go on in the file peeked last, also after other commands, so you can read, edit and read on. A file other than the one peeked last starts from the top (`peek other.md +` shows it from line 2)
-- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `/text`, `open`, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
-- `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, or while you type lines with `input`, `Shift+Enter` is the same as `Enter`
+- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `/text`, `open`, `..` after lines typed, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
+- `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, while you type lines with `input`, or with the setting `completion` off, `Shift+Enter` is the same as `Enter`
 - `peek -w notes.md` shows the blank space of the lines: a space as `.`, a tab as `>` (with blanks up to the tab stop), other blank space (a no-break space) as `·`, and the end of a line as `$`. `Some text..$` has two blanks at the end, and `>   Indented` starts with a tab. A last line without a line break has no `$`
 - Each mark takes the place of one character, so nothing moves. In the window the marks are gray, so a `.` of the text is told apart from a space
 - `-w` is for that peek alone: `peek`, `.` and `+` show the plain text again, and `peek -w` alone shows the last peek with the marks. `$peek` keeps the lines as they are
@@ -1227,14 +1227,16 @@ g /would                             the line you are at
 
 ```
 ~/novel> g+12/would
-$file:12> e text that I would like to edit a
+$file:12> example text that I would like to edit a
 ```
 
 - The whole line is there: the row shows the part around the text, and follows the cursor. `Enter` writes the line, as always
-- The text is found as `words` finds it: a part of a word, several words (`g+12/would like`), or with wildcards the whole word (`/ed*`). Letter case does not matter. The first place is taken, and the cursor is at the start of the word. A text with punctuation (`/part of,`) is found too
+- The text is found as `words` finds it: a part of a word, several words (`g+12/would like`), or with wildcards the whole word (`/ed*`). Letter case does not matter. The first place is taken, and the cursor is at the start of the word. A text with punctuation (`/part of,`) is found too, with the cursor where the text starts
 - `/` alone is the text you searched for last with `peek`: after `peek notes.md /storm`, `g /` edits the line found, at the word
 - A text that is not in the line is told, and no line is brought. It goes with one line: `g 12-15 /text` is refused
-- You start in Insert mode. With the keys of Vim, `Esc` and then `w` is on the word, so `cw` changes it
+- In another file, `get` takes the line too: `get notes.md +12 /would`. `input -e notes.md /would` takes the last line of the file
+- A word with `/` first can also be a file: one that is there, or one with a line after it (`get /home/anna/plan.md 12`). After `input -e`, so is a word with another `/` in it. To look for such a text, give the line: `g+12/and/or`, `a-e+12/and/or`
+- You start in Insert mode. With the keys of Vim, `Esc` goes one character left, as always: press `l` to be on the text again (at the start of a line you are there already), and then `cw` changes the word
 
 ### Typing lines in place of lines
 `c` (as the `c` of `ed`) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
