@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.2 (not released)
+## v0.4.2 (2026-11-30)
 
 - **First steps**: the tutorial begins with a short session: create a file, write in it, change it, and delete it. See [First steps](Guide-to-shell-tutorial.md#first-steps)
 - **Commands that start with a line**: `+12 text` puts a line in `$file` as line 12, `+12! text` replaces the line, `+12= old new` replaces a text in the line, `+12> text` and `+12< text` add a text at the end and the start, `+12/text` finds words, `+12#` numbers the words, and `+12` alone shows the file from there. `+4-6`, `+4-6!`, `+4-6=`, `+4-6>` and `+4-6<` take several lines, and `+.` is the line you are at (`+. text`, `+.> text`). See [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line)

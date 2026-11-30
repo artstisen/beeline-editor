@@ -6,7 +6,7 @@ Beeline is copied from its build (publish/win-x64, made by publish.ps1 win-x64, 
 folder) into a folder of its own in the temp folder, with a data directory made for the screenshots, so nothing of the
 user's is shown or changed. The demo project is a made-up writing project in C:\\Writing. Each scene starts the window
 in the project, types the commands (pasted, so the layout of the keyboard does not matter) and keys, and saves the
-window as a PNG in docs/screenshots, with one of a few textures behind the text (LOOKS and LOOK_OF). Run it again
+window as a PNG in docs/screenshots, in the look of one of the presets (LOOKS and LOOK_OF). Run it again
 after a change of the screens. Leave the computer alone meanwhile: the window must stay in front while it is typed in
 and taken.
 
@@ -566,52 +566,49 @@ SCENES = [
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The texture behind the text: a few combinations, so the pictures are not all alike. To change a texture everywhere,
-# change it in LOOKS; to give a scene another, change LOOK_OF (the settings of the scene, in SCENES, come first)
+# The look of the window: the built-in presets (Beeline/Presets.cs), each with all the settings it has, so the pictures
+# are not all alike. The font is a little smaller than in the presets, so the pictures stay small. To give a scene
+# another look, change LOOK_OF (the settings of the scene, in SCENES, come first)
 
-def texture(color, strength, fade, dither):
-    return {'texture': 'true', 'texturecolor': color, 'texturestrength': str(strength), 'texturefade': str(fade),
-            'texturedither': 'true' if dither else 'false', 'texturerows': 'all'}
+def look(font, size, frame, style, scheme, insert, color, strength, fade, dither):
+    return {'font': str(font), 'fontsize': str(size), 'frame': frame, 'framestyle': style, 'colorscheme': scheme,
+            'cursornormal': 'blue', 'cursorinsert': insert, 'texture': 'true', 'texturecolor': color,
+            'texturestrength': str(strength), 'texturefade': str(fade), 'texturedither': 'true' if dither else 'false',
+            'texturerows': 'all'}
 
 
 LOOKS = {
-    'sunset': texture('sunset', 8, 80, False),
-    'ocean': texture('ocean', 8, 80, True),
-    'aurora': texture('aurora', 8, 80, True),
-    'ember': texture('ember', 8, 70, False),
-    'frost': texture('frost', 7, 60, True),
-    'purple': texture('purple', 8, 80, False),
-    # (as Beeline is from the start)
-    'default': {},
+    'classic': look(1, 16, 'system', 'box', 'classic', 'green', 'gray', 7, 60, True),
+    'lush': look(1, 18, 'canvas', 'box', 'ayu', 'yellow', 'ocean', 8, 80, True),
+    'dusk': look(2, 16, 'canvas', 'line', 'tokyonight', 'yellow', 'sunset', 8, 80, False),
 }
 
-# In the order the pictures have in the tutorial and the guide, so two after each other differ. The README shows input,
-# peeks, repeat, convert and fix-lines together: these five differ too
+# In the order the pictures have in the tutorial and the guide, so two after each other differ
 LOOK_OF = {
-    'shell-todo': 'aurora',
-    'shell': 'sunset',
-    'shell-start': 'default',
-    'shell-infoline': 'ocean',
-    'shell-dates': 'ember',
-    'shell-peek-enter': 'aurora',
-    'shell-peeks': 'sunset',
-    'shell-repeat': 'ocean',
-    'shell-convert': 'aurora',
-    'shell-join': 'frost',
-    'shell-replace': 'ember',
-    'shell-regex': 'sunset',
-    'shell-words': 'ocean',
-    'shell-break': 'purple',
-    'shell-input': 'ember',
-    'shell-edit-line': 'frost',
-    'shell-fix-line': 'sunset',
-    'shell-fix-lines': 'purple',
-    'shell-at': 'ocean',
-    'shell-buffer': 'ember',
-    'shell-window': 'aurora',
-    'shell-tags': 'sunset',
-    'shell-calc': 'frost',
-    'shell-again': 'purple',
+    'shell-todo': 'lush',
+    'shell': 'dusk',
+    'shell-start': 'classic',
+    'shell-infoline': 'lush',
+    'shell-dates': 'dusk',
+    'shell-peek-enter': 'classic',
+    'shell-peeks': 'lush',
+    'shell-repeat': 'dusk',
+    'shell-convert': 'lush',
+    'shell-join': 'classic',
+    'shell-replace': 'dusk',
+    'shell-regex': 'lush',
+    'shell-words': 'dusk',
+    'shell-break': 'classic',
+    'shell-input': 'lush',
+    'shell-edit-line': 'dusk',
+    'shell-fix-line': 'classic',
+    'shell-fix-lines': 'lush',
+    'shell-at': 'dusk',
+    'shell-buffer': 'lush',
+    'shell-window': 'dusk',
+    'shell-tags': 'classic',
+    'shell-calc': 'lush',
+    'shell-again': 'dusk',
 }
 
 
@@ -641,7 +638,7 @@ def main():
     check_program(options.program)
     without = [scene[0] for scene in SCENES if LOOK_OF.get(scene[0]) not in LOOKS]
     if without:
-        sys.exit('Give a texture in LOOK_OF to: ' + ', '.join(without))
+        sys.exit('Give a look in LOOK_OF to: ' + ', '.join(without))
     os.makedirs(OUT, exist_ok=True)
     work = os.path.join(tempfile.gettempdir(), 'beeline-screenshots')
     for name, title, settings, args, steps, show_cursor in SCENES:

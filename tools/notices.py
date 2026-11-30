@@ -120,8 +120,9 @@ def main():
 
     if left:
         sys.exit('notices.py: no license is told for: ' + ', '.join(sorted(left)))
-    head = ('Beeline is made with the software below, which comes with it. Beeline itself is under the MIT License, in\n'
-            'LICENSE.txt. Each part is under the license that follows the name.')
+    head = ('Beeline is made with the software below, which comes with it, and has color schemes that follow the works named\n'
+            'last. Beeline itself is under the MIT License, in LICENSE.txt. Each part is under the license that follows the\n'
+            'name.')
     with open(sys.argv[1], 'w', encoding='utf-8', newline='\n') as file:
         file.write(head + '\n\n' + '\n\n\n'.join(parts) + '\n')
     print('Written: ' + sys.argv[1] + ' (%d parts)' % len(parts))
