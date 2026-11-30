@@ -145,21 +145,31 @@ internal sealed partial class ShellSession
         (_changing, _changingLost) = outer;
     }
 
-    // The changes of the file of "again edit" taken out of undo and redo, when it is deleted or written anew: undo
-    // would stop at them (the file is gone, or has changed), and the steps before them could not be undone. A step
-    // of that file alone goes
-    private void ForgetCommandsSteps()
+    // The changes of the file of "again edit" taken out of undo and redo, when it is deleted or written anew
+    private void ForgetCommandsSteps() => ForgetSteps(IsCommandsFile);
+
+    // The changes of the buffer taken out of undo and redo, when it is dropped or another takes its place: told by undo
+    // when there is nothing else to undo
+    private void ForgetBufferSteps() => _changeLost |= ForgetSteps(Buffers.IsBufferPath);
+
+    // The changes of some files taken out of undo and redo: undo would stop at them (the file is gone, or has changed),
+    // and the steps before them could not be undone. A step of those files alone goes. True: there were some
+    private bool ForgetSteps(Func<string, bool> gone)
     {
+        var any = false;
         foreach (var steps in new[] { _undo, _redo })
         {
             for (var i = steps.Count - 1; i >= 0; i--)
             {
-                var files = steps[i].Files.Where(file => !IsCommandsFile(file.Path)).ToList();
+                var files = steps[i].Files.Where(file => !gone(file.Path)).ToList();
                 if (files.Count == steps[i].Files.Count) continue;
+                any = true;
                 if (files.Count == 0) steps.RemoveAt(i);
                 else steps[i] = steps[i] with { Files = files };
             }
         }
+
+        return any;
     }
 
     // The oldest steps let go: past the setting (also made smaller meanwhile), or past UndoMaxBytes in all (the
@@ -268,7 +278,8 @@ internal sealed partial class ShellSession
             if (files.Count > 0) LastList = [.. files.DistinctBy(item => item.Path)];
             if (done is null) return;
             // (no $file before the command: the line it left is no line of the file as it is now)
-            if ((redo ? done.Now : done.Was) is { File: { } file } place)
+            // (nor a buffer that is gone)
+            if ((redo ? done.Now : done.Was) is { File: { } file } place && (!Buffers.IsBufferPath(file) || File.Exists(file)))
             {
                 _file = file;
                 _line = place.Line;

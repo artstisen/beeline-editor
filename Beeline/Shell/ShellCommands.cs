@@ -36,7 +36,7 @@ internal sealed partial class ShellSession
         ("peek += n, peek -= n", Lang.T("Make the last peek n lines taller or shorter (this window only)")),
         ("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
         ("Shift+Enter", Lang.T("After a peek: move the window up, enterstep lines")),
-        ("peek = n, peek =", Lang.T("Make it n lines high, or as peeklines; peek save keeps it")),
+        ("peek = n, peek =", Lang.T("Make the peek n lines high, or as peeklines; peek save keeps it")),
         ("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
         ("peek [file|n] all", Lang.T("Show the whole file; the window stays as it was")),
         ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
@@ -60,8 +60,8 @@ internal sealed partial class ShellSession
         ("find -x [pattern] [-t pattern]", Lang.T("Find by regular expressions: the name, the text")),
         ("find|recent|hist ... > $name", Lang.T("Keep the paths of the rows shown in a register")),
         ("new name", Lang.T("Make a new, empty file here (.md if no extension)")),
-        ("buffer [file|n|new]", Lang.T("Work on a file in memory, or a new text (e): $buffer")),
-        ("write [file]", Lang.T("Write the buffer to its file, or to another (w)")),
+        ("buffer [file|n|new]", Lang.T("Work on a copy of a file, or a new text (e): $buffer")),
+        ("write [file]", Lang.T("Write the buffer to the file it came from, or to another (w)")),
         ("drop", Lang.T("Throw the buffer away (asks when it has changes not written)")),
         ("set startbuffer false", Lang.T("No empty buffer made when Beeline starts")),
         ("mkdir name", Lang.T("Make a new directory here")),
@@ -155,6 +155,8 @@ internal sealed partial class ShellSession
         ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
         ("set separator false", Lang.T("No line across the window above the info line")),
+        ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
+        ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
         ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
@@ -690,9 +692,9 @@ internal sealed partial class ShellSession
 
         // (a value of more than one line where one line is taken: "$notes[3]" is one line of it, "$notes[2-4]" more)
         if (oneLine && ShellRegisters.ReferencesIn(argument).FirstOrDefault(reference =>
-                ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: { } several })
+                ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: not null } several)
         {
-            return MoreThanOneLine(several.ToLowerInvariant());
+            return MoreThanOneLine(several);
         }
 
         if (ShellRegisters.Calc is null && ShellRegisters.Mentions(argument, ShellRegisters.CalcName))
@@ -724,8 +726,10 @@ internal sealed partial class ShellSession
             ? Lang.T("No line yet: words, peek, insert ... give $line")
             : null;
 
-        static string MoreThanOneLine(string name) =>
-            Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", name);
+        // (clip and run take the whole register, not some of its lines)
+        static string MoreThanOneLine(ShellRegisters.Reference several) => several.First is null
+            ? Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", several.Name.ToLowerInvariant())
+            : Lang.F("${0}[{1}] is more than one line: only insert, change, reg and echo take it", several.Name.ToLowerInvariant(), several.Index);
     }
 
     // What followed the command, as typed: before the $names were put in
@@ -1363,8 +1367,8 @@ internal sealed partial class ShellSession
         var commands = Math.Max(0, CommandHistory.Of().Count - (_typed && !_notKept ? 1 : 0));
         var note = ShellHistory.Kept
             ? Lang.F("Commands typed: {0}, also those kept in commandhistory.txt. Undo steps: {1}. And $clip, $peek, " +
-                     "$calc and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
-            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $calc and the last search. " +
+                     "$out, $calc and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
+            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $out, $calc and the last search. " +
                      "Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
         if (!ChoiceBox.Confirm(Lang.T("Memory"), Lang.T("Forget what Beeline keeps?"), note, true))
         {
@@ -1399,7 +1403,7 @@ internal sealed partial class ShellSession
         _undo.Clear();
         _redo.Clear();
         _changeLost = false;
-        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $calc, the last search and the undo steps"));
+        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"));
     }
 
     // "echo $file", "echo Tidied on $date": the text written as typed, with the $names put in ("$$": a "$"), a value
@@ -2305,6 +2309,7 @@ internal sealed partial class ShellSession
                 // ("help G": the keys of Vim that move a peek, in any letter case here)
                 "j" or "jj" or "k" or "kk" or "gg" => "peek",
                 _ when name.Length > 1 && name[0] == '/' => "peek",
+                ".." => "input",
                 "$clip" => "clip",
                 "$calc" => "calc",
                 "$out" => "get",

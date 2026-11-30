@@ -106,7 +106,7 @@ English is built into Beeline. The other languages are text files in a folder na
 
 They come with Beeline; keep the folder next to the program when you copy or move the program. If the folder is missing, those languages cannot be used (and if one of them was chosen, Beeline starts in English and keeps the choice for when the file is back).
 
-The language files can also be downloaded separately, as the **language file pack** on the [releases page](https://github.com/artstisen/beeline-editor/releases) (`Beeline-languages-0.4.3.zip`): the folder `lang` with the language files, and a read-me. Unzip it next to the Beeline program to put the folder `lang` in place. In the source, the files are in `Beeline/Lang/External`, and `./publish.ps1 languages` makes the pack in _publish/languages_.
+The language files can also be downloaded separately, as the **language file pack** on the [releases page](https://github.com/artstisen/beeline-editor/releases) (`Beeline-languages-0.4.3.zip`): the folder `lang` with the language files, a read-me and the license. Unzip it next to the Beeline program to put the folder `lang` in place. In the source, the files are in `Beeline/Lang/External`, and `./publish.ps1 languages` makes the pack in _publish/languages_.
 
 Beeline also looks for a folder `lang` in the data directory, and uses it first. A language file there (or next to the program):
 
@@ -134,7 +134,7 @@ The program files are then in _Beeline/bin/Release/net10.0_.
 
 To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_, and the portable version for all platforms (which needs the .NET runtime, and is started with ```dotnet Beeline.dll```) in _publish/portable_.
 
-It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_, and the language file pack (`Beeline-languages-0.4.3.zip`). `./publish.ps1 win-x64,languages` builds only the ones named.
+It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.4.3.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
 
 `publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 

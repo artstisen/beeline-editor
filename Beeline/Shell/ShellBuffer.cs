@@ -72,6 +72,8 @@ internal sealed partial class ShellSession
         FileRules.LogFileOperation("Buffer", source ?? "(new)", result);
         if (Failed(result) || Buffers.Of(Buffers.Main) is not { } buffer) return;
 
+        // (the changes of the buffer before are not undone any more)
+        ForgetBufferSteps();
         // ($file is the buffer, at its last line, as ed is after e: "a" goes on at the end, "c" takes the last line)
         _file = buffer.Path;
         _line = count;
@@ -293,6 +295,7 @@ internal sealed partial class ShellSession
         var result = Buffers.Drop(buffer);
         FileRules.LogFileOperation("Drop buffer", buffer.Source ?? "(new)", result);
         if (Failed(result)) return;
+        ForgetBufferSteps();
         if (_file is not null && FileOperations.SamePath(_file, buffer.Path))
         {
             _file = buffer.Source is { } source && File.Exists(source) ? source : null;

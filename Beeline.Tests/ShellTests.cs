@@ -2582,7 +2582,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("${0}[{1}] is past the end: ${0} has {2} lines", "l", "4", 3), errors);
         Assert.Contains(Lang.F("${0}[{1}] is not lines: ${0}[1] is line 1, ${0}[2-4] lines 2 to 4", "l", "0"), errors);
         Assert.Contains(Lang.F("${0}[{1}] is not lines: ${0}[1] is line 1, ${0}[2-4] lines 2 to 4", "l", "3-2"), errors);
-        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", "files"), errors);
+        Assert.Contains(Lang.F("${0}[{1}] is more than one line: only insert, change, reg and echo take it", "files", "1-2"), errors);
         Assert.Equal("One\nbeta gamma\ndelta\n", Text("todo.md"));
         (_, errors, _, _) = Run("reg one = single\necho $one[2]\n");
         Assert.Contains(Lang.F("${0}[{1}] is past the end: ${0} has one line", "one", "2"), errors);
@@ -3458,7 +3458,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "lines.md"), "one\ntwo\n");
         (_, errors, _, _) = Run("clip text lines.md\ncd $clip\nreg note $clip\n");
         Assert.Single(errors.TrimEnd('\n').Split('\n'));
-        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", "clip"), errors);
+        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "clip"), errors);
         // (a register keeps lines)
         Assert.Equal("one\ntwo", ShellRegisters.Get("note"));
         // ($$clip is the text "$clip")
@@ -4294,7 +4294,7 @@ public class ShellTests : IDisposable
         var (output, errors, _, _) = Run("insert plan.md bottom $peek\npeek notes.md 2-3\ninsert plan.md bottom $peek\n" +
                                          "+\nchange plan.md +1 $peek\ncd $peek\nreg\nreg peek x\n");
         Assert.Contains(Lang.T("Nothing peeked yet: peek shows lines for $peek"), errors);
-        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", "peek"), errors);
+        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "peek"), errors);
         Assert.Contains(Lang.F("${0} is set by Beeline: it is not a register to set or take away", "peek"), errors);
         Assert.Equal(3, errors.TrimEnd('\n').Split('\n').Length);
         // Lines 2-3, then (+) lines 3-4 in place of the heading
@@ -4341,7 +4341,7 @@ public class ShellTests : IDisposable
         var (output, errors, _, _) = Run("reg notes = First idea\npeek a.md 2-3\nreg notes += $peek\nreg notes += Last\n" +
                                          "insert plan.md bottom $notes\ncd $notes\nreg\nreg x =\n");
         Assert.Equal(2, errors.TrimEnd('\n').Split('\n').Length);
-        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", "notes"), errors);
+        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "notes"), errors);
         Assert.Equal("First idea\ntwo\nthree\nLast", ShellRegisters.Get("notes"));
         Assert.Equal("# Plan\nFirst idea\ntwo\nthree\nLast\n", Text("plan.md"));
         Assert.Contains("  $notes " + Lang.F("{0}  ({1} lines)", "First idea ...", 4), output);
@@ -6272,7 +6272,7 @@ public class ShellTests : IDisposable
         {
             MemoryBefore();
             var (output, errors, _, session) = Run(Memory + "forget\nfind -r\nundo\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $calc, the last search and the undo steps"),
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"),
                 output);
             Assert.Empty(CommandHistory.Of());
             Assert.Null(ShellRegisters.Clip);
@@ -6694,7 +6694,7 @@ public class ShellTests : IDisposable
                                          "word w.md 1 1 replace $two\n");
         Assert.Contains(Lang.F("{0}, line {1}: 1 word", In("work", "w.md"), 1), output);
         Assert.Contains(Lang.F("Line {0} has no words", 2), errors);
-        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, run and echo take it", "two"), errors);
+        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "two"), errors);
         Assert.Equal("Hello\n\n", File.ReadAllText(In("work", "w.md")));
     }
 
@@ -8895,7 +8895,7 @@ public class ShellTests : IDisposable
             Assert.Contains(DialogText.FileUsedByBeeline, errors);
             // forget deletes it
             var (output, _, _, _) = Run("forget\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $calc, the last search and the undo steps"), output);
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"), output);
             Assert.False(File.Exists(ShellHistory.FilePath));
             // 0: the commands are kept while Beeline runs, not in the file
             Shell.HistoryCount = 0;
@@ -13294,6 +13294,64 @@ public class ShellTests : IDisposable
         Interlocked.Exchange(ref pictures, 0);
         await Task.Delay(120);
         Assert.Equal(0, pictures);
+    }
+
+    [Theory]
+    [InlineData("drop")]
+    [InlineData("buffer other.md")]
+    [InlineData("buffer new")]
+    public void Undo_GoesPastTheChangesOfABufferThatIsGone(string command)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "other.md"), "other\n");
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("buffer new\ninsert n.md bottom first\ninsert $buffer bottom a\nwrite b.md\n" + command + "\nchanges\nundo\nredo\nundo\nundo\necho $file\n", yes: true, terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\n", Text("n.md"));
+        Assert.DoesNotContain("insert $buffer", output[output.LastIndexOf("  1  ", StringComparison.Ordinal)..]);
+        Assert.Contains("Undone: insert n.md bottom first", output);
+        Assert.Contains("Redone: insert n.md bottom first", output);
+    }
+
+    [Fact]
+    public void Undo_OfABufferThatIsGone_IsToldWhenThereIsNothingElse_AndAnotherFileStays()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Shell.StartBuffer = false;
+        var (output, _, _, _) = Run("buffer new\ninsert $buffer bottom a\nwrite b.md\ndrop\nundo\n", yes: true, terminal: true);
+        Assert.Contains(Lang.T("Nothing to undo: the changes made here cannot be undone"), output);
+        // A step of the buffer and a file: the file goes back
+        (output, var errors, _, _) = Run("buffer new\ninsert $buffer bottom a\nlines $buffer 1 > n.md bottom cut\nwrite c.md\ndrop\nundo\n", yes: true, terminal: true);
+        Assert.Equal((string.Empty, "one\n"), (errors, Text("n.md")));
+        Assert.Contains("Undone: lines $buffer", output);
+        // The step before the buffer was $file: $file is not the buffer that is gone
+        (output, errors, _, _) = Run("buffer new\ninsert $buffer bottom a\ninsert n.md bottom x\nwrite d.md\ndrop\nundo\necho file $file\n", yes: true, terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("file " + In("work", "n.md"), output);
+    }
+
+    [Theory]
+    [InlineData("open n.md\ng 4-5\n\n\n", 4)]
+    [InlineData("open n.md +3\ng\n\n", 3)]
+    [InlineData("open n.md +3\ng\n\u0003", 3)]
+    [InlineData("open n.md +3\nc @\n.\n", 3)]
+    [InlineData("open n.md\nc +4-5\n.\n", 4)]
+    [InlineData("open n.md\nc +1\n.\n", 1)]
+    [InlineData("open n.md\ng 2-3\nX\n\n", 2)]
+    [InlineData("open n.md +3\na -e\n\n.\n", 3)]
+    public void GetAndC_WithNothingChanged_LeaveTheLineAtTheLine(string keys, int line)
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n2\n3\n4\n5\n6\n");
+        Assert.Contains("at " + line + "\n", AtPrompt(keys + "echo at $line\n", string.Empty).Output.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void SomeLinesOfARegister_AreTold_WithTheCommandsThatTakeThem()
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n2\n3\n");
+        var (_, errors, _, _) = Run("reg notes = echo a\nreg notes += echo b\npeek $notes[1-2]\npeek $notes\n");
+        Assert.Contains(Lang.F("${0}[{1}] is more than one line: only insert, change, reg and echo take it", "notes", "1-2"), errors);
+        Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "notes"), errors);
     }
 
     [Fact]

@@ -706,6 +706,8 @@ internal sealed partial class ShellSession
         // (get: the lines told as changed, the range as it is now, with the blank lines put in)
         if (getting is not null)
         {
+            // (also when nothing is changed, so $line is the line it was asked for, not the one before)
+            _line = first;
             if (file.Text == textBefore)
             {
                 Line(Lang.T("Nothing changed: the lines are as they were"));
@@ -723,6 +725,7 @@ internal sealed partial class ShellSession
         {
             if (count == 0)
             {
+                _line = old.First;
                 Line(Lang.T("Nothing typed: the lines are as they were"));
                 return shown;
             }

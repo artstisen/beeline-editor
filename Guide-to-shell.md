@@ -34,7 +34,7 @@ help lists the commands, exit leaves
 ```
 
 - `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.3: help lists the commands, exit leaves`
-- A window narrower than the bee and the letters (42 columns) does not show it: the rows of the letters are not broken
+- A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
 ## Window
 The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom:
@@ -106,12 +106,12 @@ The history (`hist` and `recent`) shows the names of the files, not the paths, s
 
 The last list stays until another command replaces it, however long that takes (but only until Beeline ends: it is not kept for the next time):
 
-- A list shown replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags` and `find`
-- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `c`, `get`, `word`, `replace`, `shift` and `trim` (the file, at the line worked on), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
-- Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip`, `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
+- A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was)
+- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `c`, `get`, `word`, `replace`, `shift` and `trim` (the file, at the line worked on), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
+- Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
 - The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (9)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
-- `peek saved`, `again` and `changes` number the rows too, but the rows are not files, and the last list stays as it was. A row is used with the command of that list: `peek back 1`, `again 1`. When you type `open 1` for such a row, Beeline tells which command takes it
+- `peek saved`, `again`, `changes` and `preset` number the rows too, but the rows are not files, and the last list stays as it was: after `ls` and `again`, `open 1` still opens row 1 of `ls`. Use a row with the command of that list: `peek back 1`, `again 1`, `preset 2`. When the last list has no row of that number, Beeline tells which command takes it
 
 A control character of a file (an escape sequence, a carriage return in the middle of a line) is shown as `?`, so what is shown is always the text. When a command fails unexpectedly, Beeline says so (`The command failed: ...`) and goes on.
 
@@ -155,6 +155,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `peek save [name]`, `peek back [name\|n]`, `peek saved` | Keep the window of the last peek, show it again later, and list the windows kept (`peek save -d name` deletes one). `peek saved filter storm` lists those with the text in the name or the path, and `peek saved -t harbour` those with the text in the lines of the window. See [Come back to a peek](#come-back-to-a-peek) |
 | `peek [file\|n] +\|++\|-\|--` | Move the window of the last peek: `+` 1 line further down, `++` 5, `-` and `--` up again (the settings `peekstep` and `peekbigstep`: `set peekstep 2`; 1 to 1000, and `reset` puts back 1 and 5), with the same number of lines (`peek plot.md +`, then `peek +`: the file peeked last; `+`, `++`, `-` or `--` alone on the line do the same, also after other commands; a number after them is a count of steps: `+ 20`). The lines shown are `$peek`. A file other than the one peeked last starts from the top (`peek other.md +`: from line 2); at the end the last lines are shown |
 | `j`, `jj`, `k`, `kk`, `gg`, `G` | The keys of Vim: `j` and `jj` are `+` and `++`, `k` and `kk` are `-` and `--` (`j 20` too), `gg` is `peek top` and `G` is `peek bottom` (`G notes.md`: the end of that file). Typed as they are: `J` and `GG` are not commands |
+| `Enter`, `Shift+Enter` | On an empty line right after a peek: move the window down or up, 2 lines (the setting `enterstep`; `set peekenter false` turns it off). See [Peeking into a file](#peeking-into-a-file) |
 | `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
 | `find -x [pattern] [-t pattern]` | Find files by regular expressions: the name (`find -x "^chapter-\d+\.md$"`, the whole name), the text in them (`find -x -t "^- \[ \]"`), or both. See [Regular expressions](#regular-expressions) |
 | `find [-l\|-f\|-b\|-d]`, `find -r` | `find` alone shows the last search again, as it was found, from wherever you are (`find -b`: with the names only); `find -r` searches again for the same, in the directory where it was searched |
@@ -174,7 +175,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `input file\|n [top\|bottom\|+line [text]]` | Type lines into a file at a place: after the last line (a file alone: `input notes.md`), before the first line, or as line 12 (`+12`) |
 | `input before` | Type lines into a file before `$line`: the line you are at moves down. `i` for short, as in `ed`. See [Typing lines in](#typing-lines-in) |
 | `input -e [+line\|file\|n [top\|bottom\|+line]]` | Edit a line at the prompt first, then type lines after it: `input -e` takes `$line`, `input -e +12` line 12 of `$file`, and `input -e notes.md` the last line of that file. At the prompt only, not in a script for `run`. See [Editing a line, then typing on](#editing-a-line-then-typing-on) |
-| `..` | While you type lines with `input`: end as `.` does, and show the lines typed as a peek. See [Typing lines in](#typing-lines-in) |
+| `..` | While you type lines with `input`: end as `.` does, and show the lines typed as a peek, with those lines in the middle. See [Typing lines in](#typing-lines-in) |
 | `.u`, `.e`, `.d`, `.p`, `.?` | While you type lines with `input`: bring the last line back without the last word (`.u`) or whole (`.e`), delete it (`.d`), show the lines typed (`.p`), or list these commands (`.?`). See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `.e n`, `.d n`, `.u n`, `.k`, `.j` | While you type lines with `input`: change or delete line 13 of the lines typed (`.e 13`, `.d 13`, `.u 13`, the numbers `.p` shows), or go up a line at a time with `.k` and down with `.j`. See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `insert file\|n top\|bottom\|+line text` | Put a line of text in a file: before the first line, after the last, or as line 12 (`+12`). See [Text and settings](#text-and-settings) |
@@ -214,7 +215,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `lines file\|n lines upper\|lower\|title` | Make lines UPPERCASE, lowercase or Title Case (each word with a capital first letter): `lines notes.md 1 upper` |
 | `words [-p] file\|n line` | Show the words of a line, numbered, for `word`, and the column each word starts at (`#9:32 want`): `words notes.md 12`; with `-p` a word is all between blanks, punctuation too. See [Words in a line](#words-in-a-line) |
 | `words [-p] [file\|n] [line] /text` | Show the words of a line with those that have a text in color, and tell the numbers of the words found: `words @ /keep*` (`*` and `?`: the whole word). `/` alone: the text searched for last with `peek`. See [Words in a line](#words-in-a-line) |
-| `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), or `upper`, `lower` and `title`. `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
+| `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
@@ -226,7 +227,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `preset back` | Undo the last load of a preset; again: redo it |
 | `reset` | Put all the settings back to the defaults (asks first). The language stays as it is |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
-| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, `$out`, `$calc`, the last search and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
+| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
 | `reg [name [text\|.\|#n]]` | Keep a text or a path in a register, show one, or list them (see [Registers](#registers)) |
 | `$name[n]`, `$name[n-m]` | Line n of a register, or lines n to m, numbered from 1: `open $hits[3]`, `echo $notes[2-4]`. An index past the end is refused. See [Lines of a register](#lines-of-a-register) |
 | `reg -t text` | Find the registers with a text in the name or in the value (`reg -t storm`, `reg -t chap*`), the names set by Beeline too |
@@ -296,10 +297,10 @@ The line you type is read key by key:
 - With nothing typed after a command that takes a file (`open ` and `Tab`), the files you changed last that are in that directory come first, the last changed first: `Tab`, `Tab` goes between the files you are working on. The other names follow, sorted by name. It works after a directory too (`open drafts/` and `Tab`), and for a directory (`cd ` and `Tab`) the directories that have those files come first. Once you have typed a letter, the names are sorted by name. The files changed last are those of `recent` and `hist`. To have all names sorted by name, turn the setting `recentfirst` off (`set recentfirst false`, or `recentfirst=false` in the settings file)
 - A name with `*` (any characters) or `?` (one character) in it is a pattern: `open *151*` and `Tab` gives `open Beeline-v151.md`, and `Tab` again the next name that matches (ignoring letter case). It works in the name, also after a directory (`open drafts/*151*`), but not in the directories before it. Hidden names match only a pattern that starts with `.`. Without `Tab`, `*` and `?` are taken literally: `open *151*` looks for a file of that name
 - `Up` and `Down` bring back the commands you typed before, on Windows, Linux and macOS alike; they bring back only commands that start with what you have typed (`pe` and `Up`: the last `peek`)
-- `forget` clears what Beeline keeps, for a clean slate without leaving: the commands typed (and deletes `commandhistory.txt`, see below), `$clip`, `$peek` (and the window of the last peek, also for the next start; the windows saved with `peek save` stay), `$out`, `$calc`, the last search of `find` and the undo and redo steps. It asks first, with how many commands and undo steps there are. What is saved stays: the registers, the settings, `$file`, the directory you are in and the last list.
+- `forget` clears what Beeline keeps, for a clean slate without leaving: the commands typed (and deletes `commandhistory.txt`, see below), `$clip`, `$peek` (and the window of the last peek, also for the next start; the windows saved with `peek save` stay), `$out`, `$calc`, the last search of `find` and of `peek`, what `&` repeats, and the undo and redo steps. It asks first, with how many commands and undo steps there are. What is saved stays: the registers, the settings, `$file`, the directory you are in and the last list.
 - `again` lists the commands you typed, numbered, the newest first, and `again 3` (or `!3`) runs number 3 again, as it was typed: it is written out, then run. `!!` runs the last one. `!3` and `Tab` puts the command on the line instead, to be changed before `Enter` (another line number, another file). A command run again becomes the newest, number 1, and `again` itself is not kept. When the list grows long, `again filter lines` shows only the commands that contain _lines_ (or `again filter peek*`, a pattern), numbered as in the whole list. The list of `again` does not replace the last list: `open 3` is still a row of the list shown before it
 - The last 50 commands you typed are kept in `commandhistory.txt` in the data directory, so the next start has them too, for `Up`, `Down` and `again`. A command typed again is kept once, as the newest. `set commandhistory 100` keeps more (at most 200), and `set commandhistory 0` keeps none in the file, and deletes the file kept before: then the last 50 are kept while Beeline runs. The commands of a `run` are not kept
-- A command can contain a file name or a text from a file (`insert notes.md bottom ...`), and the file is plain text. **A command typed with a blank in front is not kept**, as in bash: ` insert notes.md bottom private` leaves no trace in `again`, `Up` or the file. `forget` deletes the file and the commands typed. Several Beelines at once add to the same file, and each one started reads it
+- A command can contain a file name or a text from a file (`insert notes.md bottom ...`), and the file is plain text. **A command typed with a blank in front is not kept**, as in bash: ` insert notes.md bottom private` leaves no trace in `again`, `Up` or the file. `forget` deletes the file and the commands typed. When you run Beeline in several windows, all add to the same file, and Beeline reads the file when it starts
 - `Left`, `Right`, `Home` and `End` move on the line, `Ctrl+Left` and `Ctrl+Right` a word at a time (`Option+Left` and `Option+Right` on macOS), and `Ctrl+A` and `Ctrl+E` to the start and the end, as in bash. `Backspace` and `Delete` delete, `Ctrl+U` deletes the line before the cursor, `Ctrl+W` the word before it. `Esc` goes to Normal mode, where the keys of Vim edit the line (see [Editing the line with Vim keys](#editing-the-line-with-vim-keys)); with `set editmode plain`, `Esc` empties the line. A line wider than the window scrolls sideways, and stays on one row
 - `Ctrl+C` drops what you have typed, and `Ctrl+D` on an empty line leaves, as `exit` does (`Ctrl+Z` does not: in other programs it is the key of undo)
 - The close button of the window (or `Alt+F4`, `Cmd+Q`) leaves as `exit` does. At the prompt, a question or a pause, the window closes at once; while a command runs, the command ends first, so a directory copied or moved is never left half done
@@ -318,7 +319,7 @@ The line you type is read key by key:
 
   `change notes.md 4 replace old new` puts _replace old new_ in place of line 4, as a line can start with such a word, and then tells you that `lines` changes a text in a line: `undo` takes the change back
 
-`set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before): without `Tab`, the keys of Vim, the info line of the mode and `Shift+Enter`, which is then the same as `Enter`.
+`set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before). `Tab` and the keys of Vim then do nothing, the info line does not show the mode, and `Shift+Enter` is the same as `Enter`.
 
 ### Editing the line with Vim keys
 The line you type has the modes of Vim (setting `editmode`, `vim` from the start). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor is a bar in Insert mode and a block in Normal mode, from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help keys` (or `help vim`) lists the keys in short, and `help` shows them after all the commands.
@@ -337,14 +338,14 @@ The line you type has the modes of Vim (setting `editmode`, `vim` from the start
 | `u`, `Ctrl+R` | Undo, redo (what was typed in Insert mode is one change, also before the first `Esc`). The changes are those of the line at the prompt: `undo` takes back what a command wrote |
 | `o`, `O` | While you edit lines with `get` or `input`: a blank line below or above the line, to type in (see [Editing lines in place](#editing-lines-in-place)) |
 | `v`, `V` | Visual mode: select from the cursor (`viw` selects a word), or the whole line; then `d`, `c`, `y`, `p`, `r`, `~`, `u`, `U`, and `o` for the other end |
-| `k`, `j` | The command typed before, and after it, as `Up` and `Down`. While you type lines with `input`: the line above and below (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
+| `k`, `j` | The command typed before, and after it, as `Up` and `Down`. While you type lines with `input` or edit lines with `get`: the line above and below (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
 | A number | The count: `3w`, `2dw`, `d3w`, `5x` |
 
 - `Esc` in Normal mode drops a command not finished (`d` alone), ends Visual mode, and with nothing to drop empties the line, as `Esc` does without the keys of Vim, and goes to Insert mode (`u` in Normal mode brings it back). On a line of text (`input`, `a`, `i`, `c`, `get`) it asks before you leave the line: see [Leaving a line](#leaving-a-line)
 - `Left`, `Right`, `Home`, `End`, `Backspace` and `Delete` work in Normal mode too (as `h`, `l`, `0`, `$`, `h` and `x`), and `Up` and `Down` as `k` and `j`. `Tab` completes in Insert mode only
 - `y` also puts what it copies in `$clip`, as `clip` does, so there is one text copied for the line and the commands: `clip lines notes.md 4` and then `p` puts that line on the line you type (line breaks become blanks, as the line has one row), and what `y` copied can go in a command as `$clip`. What `d`, `c`, `x` and `s` take is kept apart, as in Vim, so deleting a letter never replaces `$clip`; `p` puts it when it was taken after `$clip` was copied. `y` does not write the system clipboard: `clip` does that
 - `Ctrl+V` pastes the system clipboard in any mode: in Normal mode the text goes in after the cursor, as with `a`, and you are in Insert mode, so pasted text is never taken for the keys of Vim. A line break in it ends the line, as in Insert mode
-- It works at the prompt of `input` too, for the lines you type in, and for the line `input -e` gives you to edit, and there `k` and `j` go up and down the lines typed (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). It edits a line, not a file as Vim does: there are no `:` commands, macros or marks, and `.` does not repeat a change
+- It works at the prompt of `input`, `c` and `get` too, for the lines you type in, the lines `get` brings and the line `input -e` gives you to edit, and there `k` and `j` go up and down the lines (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). It edits a line, not a file as Vim does: there are no `:` commands, macros or marks, and `.` does not repeat a change
 - `set editmode plain` turns the keys of Vim off: `Esc` empties the line, and there is no Normal mode
 
 ### Quotes in a text
@@ -388,10 +389,10 @@ The commands that work on the lines of a file can also be typed without blanks b
 
 - The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `shift`, `shift!`, `lines`, `clip`, `get` and `g`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
 - The parts that can be joined: `@`, `%`, a `$name`, a line with `+` (`+12`, or the lines `+4-6`), an option the command takes (`-e`, `-w`, `-x`, `-n`, `-p`, `-s`), the steps `+`, `++`, `-` and `--`, and `+=`, `-=` and `=` with a number. After a file (`%`, `@` or a `$name`) also lines without `+`: `change%2-4`, `lines%4,7 upper`
-- After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`. After a `$name` alone, `/` goes on with a path (`$dir/notes.md`), and nothing is read apart
+- After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. `a-e/would` edits the line you are at (`a -e @ /would`). The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`. After a `$name` alone, `/` goes on with a path (`$dir/notes.md`), and nothing is read apart
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
 - A number without `+` right after the command is not read apart: in `a6` the `6` would be a row of the last list, not line 6, so write `a+6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
-- A command typed with blanks means the same with the blanks as without them
+- The blanks make no difference to what is done: `a%+6` and `a % +6` do the same
 
 ## Line numbers
 The commands that work on the lines of a file take line numbers in a few ways. A plain number is a line to work on; a `+` before it is a place in the file, or the first line of a range counted from there:
@@ -404,7 +405,8 @@ The commands that work on the lines of a file take line numbers in a few ways. A
 | `"Get pencils and paper"` | the one line with that text in it | `shift`, `lines`, `clip lines` |
 | `+100 20` | 20 lines from line 100 | `peek`, `lines`, `clip lines` |
 | `+`, `++`, `-`, `--` | the window of the last peek moved: 1 or 5 lines down, or up (as set) | `peek`, and alone on the line (`+` is `peek +`) |
-| `+12` as a place | at line 12, before the line that is there | `insert`, `shift`, `lines` (after the `>`), and `open` (the file shown from there) |
+| `+12` as a place | at line 12, before the line that is there | `insert`, `blank`, `input` (`a`, `i`), `shift` and `lines` (after the `>`); for `open`, the line the file is shown from |
+| `+12 /text` | the text in line 12 | `words`, `get` (`g`), `input -e` (`a -e`) |
 | `+12 text`, `+12! text`, `+4-6> text` ... | a command that starts with a line of `$file` | alone on the line (see [Commands that start with a line](#commands-that-start-with-a-line)) |
 
 - The `+` marks a place where the word could also be something else: `top`, `bottom` or a heading (a heading can be named _12_), and in `open notes.md +12` the line to go to, as in other editors (`vim +12 notes.md`)
@@ -564,7 +566,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - A plain number is how many lines to show, from the top (`peek chapter-3.md 40`), since `peek` only shows lines. With a `+` it is the line to start at (see [Line numbers](#line-numbers))
 - `+`, `++`, `-` and `--` move the window of the last peek, with the same number of lines: 1 or 5 lines (the settings `peekstep` and `peekbigstep`), or as many steps as the number after the sign (`+ 20`). At the top and the end of the file the window stops
 - Alone on the line, they go on in the file peeked last, also after other commands, so you can read, edit and read on. A file other than the one peeked last starts from the top (`peek other.md +` shows it from line 2)
-- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `/text`, `open`, `..` after lines typed, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
+- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `+`, `j`, `G`, `pb`, `/text`, `open`, `+12`, `..` after lines typed, `Enter` itself, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
 - `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, while you type lines with `input`, or with the setting `completion` off, `Shift+Enter` is the same as `Enter`
 - `peek -w notes.md` shows the blank space of the lines: a space as `.`, a tab as `>` (with blanks up to the tab stop), other blank space (a no-break space) as `·`, and the end of a line as `$`. `Some text..$` has two blanks at the end, and `>   Indented` starts with a tab. A last line without a line break has no `$`
 - Each mark takes the place of one character, so nothing moves. In the window the marks are gray, so a `.` of the text is told apart from a space
@@ -573,7 +575,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - `peek += 1` makes the window of the last peek one line taller, `peek -= 5` five lines shorter, `peek = 20` makes it 20 lines high, and `peek =` as high as the setting `peeklines`. The first line stays, but at the end of the file the window starts earlier. A window has 1 to 1000 lines
 - `+`, `-`, `/text` and `.` keep the height. It is for this window alone, while Beeline runs: the next file has the height of `peeklines`
 - To come back later to a window with that height, keep it: `peek notes.md 43-57`, then `peek save intro`, and later `peek back intro` (see [Come back to a peek](#come-back-to-a-peek))
-- `j`, `jj`, `k` and `kk` do the same as `+`, `++`, `-` and `--`, and `gg` and `G` go to the top and the end, as in Vim. They are typed in small letters, but for `G`: `J` and `GG` are not commands, so a key typed in the wrong case never moves the window. `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`.` or `Ctrl+C` leaves it, and nothing is written for a line left as it was). After a file they work as `+` does (`peek notes.md jj`, `peek notes.md G`)
+- `j`, `jj`, `k` and `kk` do the same as `+`, `++`, `-` and `--`, and `gg` and `G` go to the top and the end, as in Vim. They are typed in small letters, but for `G`: `J` and `GG` are not commands, so a key typed in the wrong case never moves the window. `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`Enter` or `Ctrl+C` leaves the line as it was, and nothing is written; a `.` typed after the text becomes part of the line). After a file they work as `+` does (`peek notes.md jj`, `peek notes.md G`)
 - `top`, `middle`, `bottom` and a percentage (`50%`, `0%` to `100%`) put the window of the last peek there, with the same number of lines (3 after `peek chapter-3.md 10-12`). After a file (`peek chapter-3.md bottom`) they put a window there in that file: the size of the last peek if it was of that file, otherwise as many as fit (the setting `peeklines`). `peek +120` alone goes to line 120 in the file peeked last; `+ 20` and `- 20` move the window 20 steps from where it is, and `++ 3` and `-- 3` 3 big steps. At the ends the window stops, as it does for `+` and `-`. `Tab` after `peek` completes `top`, `middle`, `bottom` and `all`
 - `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top, as high as `peeklines` makes it, so `+` goes on from line 2. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
 
@@ -602,7 +604,7 @@ To find a place, search: the window goes to the first line with the text, with t
 
 - The text is part of a line, ignoring letter case, as for `find -t`: `*` and `?` work as there (`peek chapter-3.md /storm*night`), and the text is everything after the `/` (`peek notes.md /the storm came`). Without a file, `peek /storm` searches the file peeked last
 - `/` and `?` alone go to the next and the previous line with the last text searched, in the file peeked last. At the end they wrap around and say so: `(from the top again)`, `(from the end again)`
-- The line found is `$line` (and the file `$file`, so together `@`): `c`, `words` or `insert @ text` work on the line found at once. `/` and `?` go on from `$line`: after `line 2`, or after work on another line, the next match is the one after that line
+- The line found is `$line` (and the file `$file`, so together `@`): `c`, `words` or `insert @ text` work on the line found at once, and `g /` brings the line to the prompt with the cursor on the text (see [Editing a part of a long line](#editing-a-part-of-a-long-line)). `/` and `?` go on from `$line`: after `line 2`, or after work on another line, the next match is the one after that line
 - In the window the line found has a bright `>`, and the other lines with the text a gray one, so you see what `/` goes to. The gray marks stay when you move the window (`+`, `j`, `.`, `autopeek`), and follow the text as it is now. They end when you search for something else, peek the file again (`peek chapter-3.md`) or peek another file. With `peeknumbers` false there is no room for them. The gray marks are drawn by the window only: `$out` and scripts get the `>` of the line found alone
 - The window has the size of the last one in that file (as high as `peeklines` makes it for another file; a window of 1 or 2 lines starts at the line found). `open 1` opens the file at the line found, and `.`, `+` and `-` go on from the window. `/storm` alone, typed as a command, searches the file peeked last too
 - A word starting with `/` that is a file or directory, or that has another `/` in it, is a path: `peek /home/anna/notes.md /storm` searches that file, and a mistyped path is reported as not found instead of being searched. A file other than the one searched last is searched from the top
@@ -708,7 +710,7 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 ```
 
 - `insert` goes on after the line put in last, so the lines come in the order you type them. The others work on the same place again: `&` after `change` corrects the text you just wrote
-- It takes `insert`, `change` and `c` with a text, `word` with `replace`, `before` or `after`, and `lines` with `start`, `end`, `at` or `break`: the commands that end with one text. Not `replace` and `lines ... replace`, which take two texts
+- It takes `insert`, `change` and `c` with a text, `word` with `replace`, `before` or `after`, and `lines` with `start`, `end`, `at` or `break`. `+12 text`, `+12! text`, `+12> text` and `+12< text` run as these commands, so `&` repeats them too. Not `replace` and `lines ... replace`, which take two texts, nor `lines` with `remove`, `unstart` or `unend`
 - A command is kept for `&` only when it changed a file, with the full path of the file: `&` works on that file also after a `peek` of another file, or `cd`. A command that changed nothing (refused, or failed) leaves nothing for `&`, so `&` never repeats an older command on another file
 - The text is taken as in the command: `$date` is put in. `&` alone says which command it repeats
 - Each `&` is one step of `undo`, and `again` and `Up` bring back `& ...` as typed. `forget` forgets what `&` repeats, and it is not kept when Beeline is left
@@ -745,7 +747,7 @@ Preset mine saved: 51 settings
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` takes a row of the last list. `preset delete mine` deletes a preset you saved, after asking
 - A preset has all the settings except `lastdir`, `lastfile` and `lastline`, which tell where you were. A setting that is missing from a preset stays as it is, and so does one whose value cannot be used (a directory that is not there): Beeline tells which. When the file of the paste bin cannot be used, `pastebin` and `pastebinappend` stay as they are too, so another file is not written over
 - When a preset you saved changes a setting that can cost you something, Beeline shows it and asks first: `deletetotrash` off, fewer commands, undo steps or rows kept, or text copied going to a paste bin file
-- The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. A name has at most 40 characters, and is not one Windows keeps for devices (`con`, `com1`)
+- The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. A name has at most 40 characters. The names of the built-in looks, the words of the command (`save`, `delete`, `show`, `back`, `look`) and the names Windows keeps for devices (`con`, `com1`) cannot be used
 
 ## Encodings and line endings
 ![An old letter in Windows-1252 refused by insert, converted to UTF-8 after a look at the lines outside ASCII, and the line endings made LF](docs/screenshots/shell-convert.png)
@@ -809,7 +811,7 @@ shift! todo.md "Get pencils and paper" Done  moved, and the task box ticked
 - The numbers are those of the file as it is, as `peek` shows them
 - A place that is not `top`, `bottom` or `+12` is a heading: `Done` is `## Done` (any level, ignoring letter case; `"## Done"` and `"Done today"` in quotes also do). The lines go right under the heading (after a blank line below it), so the newest come first; `Done+` puts them after the last line of the section, before the next heading of the same or a higher level. In a Typst file (`.typ`) the headings are `= Done`. Headings in a code block do not count
 - A heading is named by the whole text first. When no heading has it, the one heading that starts with it is taken (`Done` for `##### Done herunder`), and `*` and `?` make a pattern that matches the whole heading (`"*herunder"`, `"Chap*"`, also `"Chap*+"` for the end of the section). When several headings start with it or match it, they are shown with the line numbers and nothing is moved: give more of the name, or the line (`+12`). A heading with `*` or `?` in it (`## What?`) is found by the whole text, as written
-- `Tab` after the lines completes `top`, `bottom` and the headings of the file, also from a pattern (`*herunder` and `Tab`), and also when the file is a row (`shift 3 5 Do`) or `$file`
+- `Tab` after the lines completes `top`, `bottom`, `up`, `down` and the headings of the file, also from a pattern (`*herunder` and `Tab`), and also when the file is a row (`shift 3 5 Do`) or `$file`
 - A text in place of the lines finds the one line that has it (ignoring letter case). When several lines have it, they are shown with the line numbers and nothing is moved (give the line number); when none has it, Beeline says so; the same goes when no heading has the name, or two do (then the headings are shown)
 - `shift!` also ticks any task boxes in the lines moved (`- [ ] Milk` to `- [x] Milk`, also in a numbered list), and unticks any that are ticked: `shift! todo.md Milk Done` when it is done, `shift! todo.md Milk Todo` to move it back. A line without a box is moved as it is
 - The place cannot be in the lines moved (the heading moved, or `+5` with line 5 moved). Lines already at the place are left there
@@ -913,7 +915,7 @@ Here a todo list is made into task items, given a date, changed and tidied again
 - `squeeze` takes out the blank lines that follow another blank line, among the lines given: each run of blank lines becomes one, and the text and a single blank line stay. A line of only blanks counts as blank, and the first blank line of a run is kept as it is. Only lines given next to each other are a run (`4,5`, not `4,6`)
 - `join` puts lines together into one line, as `J` in Vim does: one line given is joined with the line below it, and lines given (`4-7`) are joined into the first line. The blanks at the start of each line joined are taken off, and one blank is put between, but none after a line that is empty or ends in a blank; a blank line adds nothing. The lines must follow each other (`4,7` is refused), and the last line of the file alone has nothing to join. The line joined is shown, and it is `$line`, so `lines @ join` again joins the next line to it too
 - `break text` breaks a line in two before the text, which then starts the new line below it: `lines notes.md 12 break However,`. The text is found with the letter case as typed, and a text in quotes is taken as written, blanks too; it can be a part of a word (`break a` breaks _came_ before the _a_), so give a whole word, or a word and a blank before it (`" a "`). The line is broken at the first place of the text that has something before it: a text at the start of the line is passed over (alone, Beeline says `Nothing changed: ... is at the start of the lines`). The blanks at the break are taken off, and the new line gets the indent of the line (the blanks at the start of the line). Each line given that has the text is broken, and the other lines are left as they are. The lines broken are shown, and the new line is `$line`, so `lines @ break However,` breaks the rest again at the next _However,_. To break before a word by number, use `word ... break` (see [Words in a line](#words-in-a-line))
-- After the lines, `Tab` completes `start`, `end`, `unstart`, `unend`, `replace`, `remove`, `at`, `dup`, `sort`, `upper`, `lower`, `title`, `squeeze`, `join`, `break` and `>`, and after `sort` it completes `-a` and `-d`. A `>` or one of these words later on is part of the text: `lines notes.md 3 start ">"` makes line 3 a quote
+- After the lines, `Tab` completes `start`, `end`, `unstart`, `unend`, `replace`, `remove`, `at`, `dup`, `sort`, `upper`, `lower`, `title`, `squeeze`, `join`, `break` and `>`, after `sort` it completes `-a` and `-d`, and after `replace` and `remove` `-x`. A `>` or one of these words later on is part of the text: `lines notes.md 3 start ">"` makes line 3 a quote
 - `$name` and `$clip` put in the value: `lines todo.md 4 end $note`
 - The lines changed are shown, and the file is then the last list, at the first line changed (`open 1`). When no line changes, nothing is written, and Beeline says so. As for `insert`, the file keeps the line endings and any byte order mark, only a file in UTF-8 is changed and not the files Beeline uses, and `undo` puts it back; nothing is asked, as no line is lost
 
@@ -1155,12 +1157,12 @@ $file:16> .
 - `a` is short for `input`, and `i` is short for `input before`, as the `a` and `i` commands of `ed`: `i` puts the lines in before `$line`, and the line you are at moves down below them. `a` and `i` also take a file and a place, as `input` does (`i notes.md +12`). With a file and no place, `a` puts the lines at the bottom, as `input` does, and `i` at the top, before the first line (`i notes.md`)
 - A text after the place is the first line, put at the prompt to change before `Enter` puts it in: `a +12 The ferry was late.` starts with `$file:12> The ferry was late.`, and `Ctrl+C` clears it. `a @ text`, `i @ text`, `a bottom text` and `input notes.md +12 text` work the same way
 - Give the place before the text: without one, the first word is read as a file. The values of any `$name` in the text are put in, as in `insert`
-- In a script for `run`, and when the command is pasted, the text is put in as the first line, and the lines after the command follow, up to the `.`. `input -e` takes no text: it brings the line that is there
+- In a script for `run`, and when the command is pasted, the text is put in as the first line, and the lines after the command follow, up to the `.`. `input -e` takes no new text: it brings the line that is there (a word that starts with `/` is a text to find in the line, see [Editing a part of a long line](#editing-a-part-of-a-long-line))
 - The prompt always shows `$file`, never the name of the file, so it stays short: `input other.md` makes `other.md` the `$file` at once, and `echo $file` tells the path
 - Each line is written when you press `Enter`, so nothing is lost when the window is closed. All the lines of one `input` are one step of `undo`. If the file is changed meanwhile (by another program) or deleted, the line is not put in and `input` stops, so nothing is written over
 - The lines go in as you type them: blanks, quotes and `$5` stay as they are (`$date` stays `$date`: no value is put in), and an empty line is a blank line. They are not kept with the commands typed (`Up`, `again`, `commandhistory.txt`), nor written to the log
 - A line with only `..` ends `input` as `.` does, and shows the lines you typed, as a peek with those lines in the middle. Near the top or the end of the file the window stops there, and when the lines do not all fit, the last ones are shown
-- After `..` the window is the last peek, so `.`, `+` and `Enter` go on from it, also in a file you had not peeked before. `$line` is the last line typed
+- After `..` the window is the last peek, so `.`, `+`, `Enter` (down) and `Shift+Enter` (up) go on from it, also in a file you had not peeked before. `$line` is the last line typed (after `get`, the first line edited)
 - `..` works in `c`, `get` and `input -e` too. Only typed: in a script for `run`, and in text you paste, `..` is a line of text. To type a line of only `..`, use `insert @ ..`
 - A line with only `.` ends `input` (blanks after it too; a line that starts with a blank, ` .`, is put in), and so does `Ctrl+D` on an empty line. `Ctrl+C` drops the line you are typing, and you go on with the next one. As in `ed`, a line of only `.` cannot be put in this way: use `insert` for it
 - `Up` does nothing while you type a line, as the lines are text, not commands. In Normal mode (`Esc`), `k` and `j` go up and down the lines you typed instead: see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)
@@ -1169,7 +1171,7 @@ $file:16> .
 - A tab that is in a file is shown up to the next tab stop, counted from the start of the line, in `peek` and the other lines shown
 - When `input` ends, Beeline tells how many lines were put in. `$line` is the last line put in, so another `input` goes on after it, and the file is the last list at the first line put in (`open 1`)
 - In a script for `run`, `input` takes the lines after it, up to the line with `.`: a block of text put in a file in one go. The words given to `run` are not put in these lines: `$1` and `$*` in them stay as they are
-- If `input` is refused there (the file is missing, or the place is not `top`, `bottom` or `+12`), or stops halfway (the file was changed meanwhile, or could not be written), Beeline skips the lines of text up to the line with `.`, and says so: no line of the text is run as a command. In `run` the script stops at that `input`
+- If `input` is refused in a script (the file is missing, or the place is not `top`, `bottom` or `+12`), or stops halfway (the file was changed meanwhile, or could not be written), `run` stops there and says so: no line of the text is run as a command, and nothing after it is run
 - As for `insert`, the file keeps the line endings and any byte order mark, only a file in UTF-8 is changed, and the files Beeline uses are refused
 
 ### Editing a line, then typing on
@@ -1191,7 +1193,7 @@ $file:14> .
 - In a long line, give a text to start at: `input -e +12 /storm` (or `a-e+12/storm`) puts the cursor on _storm_, in the middle of the row, with the text around it in view. See [Editing a part of a long line](#editing-a-part-of-a-long-line)
 - To end at once, press `Ctrl+C` and then type `.`: a `.` typed after the text of the line is part of the line
 - The dot commands work as in any `input`: `.e` and `.u` bring back the last line typed, or the line edited when no line was typed after it (or all were deleted), and `.d` deletes only the lines typed, not the line that was there before. `a -e` works as `input -e` (`a` is `input`), and `Tab` offers `-e` after both; `i -e` is refused, as `i` is `input before`, and a line edited goes on after it. `undo` takes back the change and the lines in one step
-- At the prompt only: in a script for `run` it is refused (and the lines of text after it skipped). There, `change notes.md +12 New text` and then `input` do the same. Without line editing (`set completion false`), the line is shown above the prompt: type it again, or press `Enter` alone to keep it
+- At the prompt only: in a script for `run` it is refused, and the script stops there. Use `change notes.md +12 New text` and then `input` in the script instead. Without line editing (`set completion false`), the line is shown above the prompt: type it again, or press `Enter` alone to keep it
 
 ### Editing lines in place
 `get` (`g` for short) brings lines of a file to the prompt one by one, with the text, so you change them where they are: the lines of a paragraph, a list, a part of a chapter. `Enter` writes the line and brings the next, and after the last line `get` ends and tells which lines changed.
@@ -1207,12 +1209,13 @@ $file:22> The island came out of the rain.
 Line 20 came as `The ferry was laet` and was fixed before `Enter`; `Enter` on lines 21 and 22 left them as they were.
 
 - `get 20-37` takes lines 20 to 37 of `$file`, the file the info line shows after `@`, and `get notes.md 20-37` those of another file (or a row of the last list: `get 3 20-37`). `get +20` is one line, and `get` alone is `$line`, the line of `@`. A number alone (`get 20`) is refused, as it could be a row of the last list: a line is given with `+`
-- `Enter` on a line left as it was writes nothing. A line of only `.` ends `get` at once, with the line as it was (clear the line first, with `dd` in Normal mode, as a `.` typed after the text is part of the line), and so does `Ctrl+C`. The lines already changed stay changed
+- `get` typed without blanks works too: `g+20`, `g+20-37`, `g%20-37` (see [Commands typed without blanks](#commands-typed-without-blanks))
+- `Enter` on a line left as it was writes nothing. A line of only `.` ends `get` at once, with the line as it was (clear the line first, with `Ctrl+U`, or with `cc` in Normal mode, as a `.` typed after the text is part of the line), and so does `Ctrl+C`. The lines already changed stay changed
 - With the keys of Vim, `k` and `j` in Normal mode go up and down the lines, and keep the line you leave as you changed it, as in `input` (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). `j` at the last line stays there and says so, so you stay in the edit: `Enter` there (or `.`) ends `get`
 - `o` in Normal mode puts in a blank line below the line, and `O` above it, and you type in it at once (in Insert mode). The line you leave is kept as changed. The blank line becomes one of the lines of `get`, so `Enter` goes on to the next line. To leave a blank line empty, press `Enter` on it
 - `undo` takes back the whole `get` in one step
 - At the prompt only: in a script for `run`, `get` is refused. There, use `change notes.md +20 New text`
-- `get` takes only lines that are there: to type new lines after them, use `input` (or `a`) afterwards, which goes on after `$line`
+- `get` takes only lines that are there. To type new lines after them, give the place: after `get 20-22`, `a +23` goes on below line 22 (`$line` is the first of the lines edited, so `a` alone would go on below that one)
 - `get $out` brings the lines the last command wrote (`$out`) to the prompt the same way, to take from them: a path in a message, a row of a list, a line of `help`. Nothing is written. `k` and `j` go up and down the lines, and `y` copies a part to `$clip` (`yiw`, `y$`), for `p` at the prompt afterwards. `Enter` ends it with the line at the prompt, as it is then, to edit and run; `Ctrl+C`, or `Esc` in Normal mode and then `y`, ends it with nothing there. `get $out +30` starts at line 30, and `get $out 3-5` takes lines 3 to 5. At the prompt only: in a script for `run`, use `$out[3]`
 
 ### Editing a part of a long line
@@ -1230,13 +1233,13 @@ g /would                             the line you are at
 $file:12> example text that I would like to edit a
 ```
 
-- The whole line is there: the row shows the part around the text, and follows the cursor. `Enter` writes the line, as always
+- The row shows the part of the line around the text. The rest of the line is still there: move the cursor (`Left`, `Right`, `w`, `b`) to see it. `Enter` writes the whole line
 - The text is found as `words` finds it: a part of a word, several words (`g+12/would like`), or with wildcards the whole word (`/ed*`). Letter case does not matter. The first place is taken, and the cursor is at the start of the word. A text with punctuation (`/part of,`) is found too, with the cursor where the text starts
 - `/` alone is the text you searched for last with `peek`: after `peek notes.md /storm`, `g /` edits the line found, at the word
 - A text that is not in the line is told, and no line is brought. It goes with one line: `g 12-15 /text` is refused
 - In another file, `get` takes the line too: `get notes.md +12 /would`. `input -e notes.md /would` takes the last line of the file
 - A word with `/` first can also be a file: one that is there, or one with a line after it (`get /home/anna/plan.md 12`). After `input -e`, so is a word with another `/` in it. To look for such a text, give the line: `g+12/and/or`, `a-e+12/and/or`
-- You start in Insert mode. With the keys of Vim, `Esc` goes one character left, as always: press `l` to be on the text again (at the start of a line you are there already), and then `cw` changes the word
+- You start in Insert mode, so what you type goes in before the text. To change a word with the keys of Vim, press `Esc`, then `l` (as `Esc` moves the cursor one character left, except at the start of the line), and then `cw`
 
 ### Typing lines in place of lines
 `c` (as the `c` of `ed`) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
@@ -1258,7 +1261,7 @@ $file:13> .
 - Each line you type is written when you press `Enter`, before the old lines, and the old lines are taken out when you end with `.`. If the window is closed halfway, the lines typed are in the file and the old lines are still there: nothing is lost
 - The dot commands work as in any `input` (`.u`, `.e`, `.d`, `.p`), on the lines you type. `undo` takes back the whole `c` in one step: the old lines come back
 - `$line` is then the last line typed, so `a` goes on after it
-- In a script for `run`, `c` without a text takes the lines after it, up to the line with `.`, as `input` does, and they are skipped if `c` is refused
+- In a script for `run`, `c` without a text takes the lines after it, up to the line with `.`, as `input` does. If `c` is refused, the script stops there, and none of the text is run
 - `c` typed without blanks works too: `c+12`, `c%4-6` (see [Commands typed without blanks](#commands-typed-without-blanks))
 
 ### Fixing a line while you type
@@ -1286,7 +1289,7 @@ After `.u`, `The ferry was ` is back at the prompt, and you type only `late`.
 | `..` | End, as `.` does, and peek the lines typed, in the middle of the window |
 | `.?` | List the dot commands |
 
-- After `.u` or `.e`, `Enter` writes the line in place of the old one, and `Ctrl+C` leaves it as it was. A `.` alone there ends `input`, with the line as it was: clear the line first (`dd` in Normal mode), as a `.` typed after the text is part of the line
+- After `.u` or `.e`, `Enter` writes the line in place of the old one, and `Ctrl+C` leaves it as it was. A `.` alone there ends `input`, with the line as it was: clear the line first (`Ctrl+U`, or `cc` in Normal mode), as a `.` typed after the text is part of the line
 - The dot commands work at the line brought back too: `.u` takes off another word, `.e` brings all of the line back again, and `.d` deletes it. Type them after the line as it is, or alone on the line. `.d` typed right after the text, with no blank, is taken as text (`Next.d` stays a line): type a blank before it (`Next .d`) to delete the line
 - After a line is changed or deleted further up, you go on typing at the end of the lines typed:
 
@@ -1366,7 +1369,7 @@ $file:44> .
 
 Here three lines were pasted, an empty one among them, and `.` typed after them.
 
-- The lines go in as they are: empty lines and the blanks at the start of a line are kept, and a tab becomes blanks up to the next tab stop, as a tab typed does (the setting `tabspaces`). A line break pasted as CR or as CR LF (as some programs on Windows copy it) is one line break.
+- The lines go in as they are: empty lines and the blanks at the start of a line are kept, and a tab becomes blanks up to the next tab stop, as a tab typed does (the setting `tabspaces`). A line break pasted as CR or as CR LF (as some programs on Windows copy it) is one line break
 - Copy the text with the line break after the last line, or press `Enter` after pasting, so the last line goes in too. Then type `.` to end `input`, or go on typing
 - **A pasted line that is only `.` ends `input`**, as a typed one does, and the lines pasted after it are then read as commands. A line that is a dot command (`.u`, `.e`, `.d`, `.p`, `.?`) does what the command does instead of going in. (`..` is put in as text when it is pasted, and a key pasted at the question of [Leaving a line](#leaving-a-line) is text too.) Look through the text for such lines before you paste it
 - Check that the command is right before you paste lines with it: when `input` is refused (a file that is not there, `a` with a first text of more than one line), the lines pasted after it are read as commands
@@ -1385,9 +1388,9 @@ shift @ up                                   line 13 one line up, and @ with it
 shift @ up                                   ... and up again
 ```
 
-- `@` goes in the place of the file and the line: in `words`, `word`, `change`, `peek`, `shift` (the lines, or with `-s` the heading), `lines` (the lines), and `open` (the lines shown from that line). With `insert`, `input`, `a` and `blank` the lines go after the line, and with `i` before it
+- `@` goes in the place of the file and the line: in `words`, `word`, `change`, `c`, `get`, `clip words`, `peek`, `shift` (the lines, or with `-s` the heading), `lines` (the lines), and `open` (the lines shown from that line). With `insert`, `input`, `a` and `blank` the lines go after the line, and with `i` before it
 - It follows the line: after `shift @ up` it is the line at the new place, and after `insert` the last line put in (with several lines, as from `$clip`, the next `insert @` goes after them all). After `lines ... > plan.md` it is the other file, at the last line put in. A section moved with `shift -s` is followed by the heading
-- The line is that of the last command that worked on a line: `words`, `word`, `insert`, `input`, `blank`, `change`, `shift` and `lines` (the other file, at the lines put in). A peek of the same file is a look, and leaves it; a search with peek (`peek notes.md /storm`) makes the line found `@`, and a peek of another file the first line shown (a peek past the end of a file sets no line). `trim` keeps it, and `undo` and `redo` put `@` back where it was before the change, or after it. `open` at a line makes that line `@`
+- The line is that of the last command that worked on a line: `words`, `word`, `insert`, `input`, `blank`, `change`, `c`, `get`, `replace`, `shift` and `lines` (the other file, at the lines put in). A peek of the same file is a look, and leaves it; a search with peek (`peek notes.md /storm`) makes the line found `@`, and a peek of another file the first line shown (a peek past the end of a file sets no line). `trim` keeps it. `undo` puts `@` back where it was before the change, and `redo` where it was after it. `open` at a line makes that line `@`
 - `@` is checked against the file as it is now: a line past the end (the file got shorter in another program) is refused, not taken as the end
 - `$file` and `$line` are the two parts: `echo $file $line` shows where `@` is
 - With `line 3` you set the line: `file test1.html`, `line 3`, then `insert @ <p>&nbsp;</p>` puts the text in after line 3. `line top` and `line bottom` are the first and the last line, and `file test1.html 3` sets both at once. `line` alone shows the line. Nothing is written, and a line that is not in the file is refused
@@ -1418,7 +1421,7 @@ shift! @ Done                        the task ticked, and moved under Done
 
 ```
 insert $file +$line - [ ] First       before the line (insert @: after it)
-lines $file $line-7 > plan.md bottom  from the line to line 7, to plan.md
+lines $file $line-7 > plan.md bottom  from the line to line 7, to plan.md (a file that is there)
 shift $file $line Done+               the same as shift @ Done+
 ```
 
@@ -1533,14 +1536,14 @@ write chapter-4                   written to a new file, chapter-4.md
 ```
 
 - `buffer notes.md` (`e notes.md`, as in `ed`) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
-- The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
+- The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))
 - `write` (`w`) writes the buffer to the file it came from, once, safely. Without changes, nothing is written (the time of the file stays). A file deleted meanwhile is made again, and Beeline tells you
 - If another program has changed that file meanwhile (Beeline compares the content, not the time), nothing is written. `write other.md` keeps your work in another file
 - `write chapter.md` writes to another file: a new one is made, and one that is there is replaced only after you type `yes`
 - After `write` the buffer goes on, with that file, and is still `$file`: the next `a` or `c` changes the buffer, not the file written
 - `drop` throws the buffer away. With changes not written it asks first, and only `yes` typed in full throws them away
-- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. `$file` and `@` stay the file you worked on last, so name the buffer: `input $buffer` (or `a $buffer`) types lines into it, `insert $buffer bottom ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. A buffer that is already there is kept as it is. `set startbuffer false` starts without one
+- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. Name the buffer to use it: `input $buffer` (or `a $buffer`) types lines into it, `insert $buffer bottom ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. A buffer that is already there is kept as it is. `set startbuffer false` starts without one
 - The buffer made at the start is not `@`: `a` alone types after the line you worked on last, in that file. Name the buffer once (`a $buffer`), and the buffer is `@` from then on, so `a` alone goes on in the buffer. `file plot.md` makes the file `@` again:
 
 ```
@@ -1559,7 +1562,7 @@ $buffer written to /home/anna/novel/today.md (2 lines)
 - `buffer` alone tells what the buffer is: how many lines, the file it is written to, and whether it has changes not written. While it has changes not written, the prompt shows it: `~/novel [$buffer*]>`
 - `buffer other.md` with changes not written asks what to do: write them to the file of the buffer first, throw them away, or cancel. In a script for `run` it is refused: `write` or `drop` first
 - Nothing typed is lost: the buffer is kept in the folder `buffers` in the data directory (`$buffer.md`, and `buffer.info` with the file it is written to), written safely after each change, also when Beeline is closed. Two Beelines at once see the same buffer, and each reads it again when the other has changed it. `exit` (and `Ctrl+D`) asks first when the buffer has changes not written, and `Ctrl+D` a second time leaves. The close button of the window does not ask. Either way the changes are kept, and the next start tells you about them
-- The commands that work on files as a whole refuse the buffer: `rename`, `move`, `copy`, `delete`, `convert`, `tag`, `path`, `name` and `cd`. `write` gives it a file first. A window of the buffer is not kept with `peek save`
+- The commands that work on files as a whole refuse the buffer: `rename`, `move`, `copy`, `delete`, `convert` (alone it shows the encoding), `tag`, `path`, `name` and `cd`. `write` gives it a file first. A window of the buffer is not kept with `peek save`
 - The buffer is in `recent` and `hist` only as the file it is written to
 - A file read into the buffer must be in UTF-8 with one kind of line endings, as for the other commands that change a file, and `write` keeps the line endings and byte order mark of that file. An empty buffer gets the line endings of the setting `newlineendings`
 
@@ -1583,9 +1586,10 @@ Redone: change todo.md +3 Get pencils and paper
 - `changes` lists the steps, numbered as `undo 3` counts them, and below them the steps undone, which `redo` does again
 - A file is put back exactly as it was: line endings and byte order mark too. The files written are the last list (`open 1`)
 - A step is only undone while the files are as the step left them. If a file was changed since (by another program), Beeline says so and writes none of the step: your change is never written over
-- The last 50 steps are kept (the setting `undosteps`, 10 to 200: `set undosteps 100`), while Beeline runs: they are never written to a file, so no copy of your text stays on the disk.
+- The last 50 steps are kept (the setting `undosteps`, 10 to 200: `set undosteps 100`), while Beeline runs: they are never written to a file, so no copy of your text stays on the disk
 - A command that works on a file larger than 2 MB (or on a file that could not be read first) cannot be undone: Beeline says so, and what was undone before it can no longer be redone. A change that leaves a file as it was is not a step. All steps together keep at most 32 MB: beyond that, the oldest are dropped
 - When the files of a step are no longer there (renamed, moved, deleted), Beeline says so. When a file cannot be written, the files of the step written already are put back, so the step stays whole
+- The changes of a buffer that is gone (`drop`, or `buffer` with another file) are taken out of the steps, so `undo` goes on with the changes before them
 - `lines a.md 4-6 > $notes cut` is undone in `a.md`; the register keeps the lines (`reg -d notes` takes it away)
 - `new`, `copy`, `rename`, `move` and `delete` are not undone: they change files, not the text in files (`delete` goes to the trash)
 
@@ -1699,7 +1703,7 @@ Undone: change chapter-3.md +12 Anna closed the shutters, one by one.
 -v lines 8-12 of 15
 ```
 
-- The window keeps the place and the size: a line put in above the window moves the lines in the window down, as you see. `+`, `-`, `top`, `bottom` and a new search move it (see [Peeking into a file](#peeking-into-a-file))
+- The window keeps the place and the size: a line put in above the window moves the lines in the window down, as you see. `+`, `-`, `top`, `bottom` and a new search move it, and right after the window is shown, `Enter` on an empty line moves it down and `Shift+Enter` up (see [Peeking into a file](#peeking-into-a-file))
 - `autopeek` is off from the start: a change shows only the message, and `.` shows the window when you want it. `set autopeek true` turns it on, also for the next time Beeline starts (it is kept in the settings file, see [Settings file](Guide-to-settings-file.md)), and `set autopeek false` turns it off again
 - `undo` keeps the last 50 changes while Beeline runs (the setting `undosteps`, 10 to 200), and never writes over a change made since by another program (see [Undo](#undo))
 
@@ -1760,8 +1764,7 @@ To find a file among the tagged ones, search them: by name with `filter`, by the
 - `filter` finds the text in the path of a file, in any letter case, or a pattern for the file name (`*.md`), as `hist filter` does. `-t` finds the text in a line, in any letter case and with `*` and `?`, as `recent -t` does; only text files are read
 - The rows keep the numbers of the whole list, so `open 4` opens row 4, at the line found. `filter` and `-t` together find the files that have both: `tags filter chapter -t storm`
 - `tag draft filter ...` and `tag draft -t ...` make `draft` the `$tag`, as `tag draft` does; `tags ...` leaves `$tag` as it is
-
-- A tag is letters, digits, `-` and `_` (`draft`, `chapter-3`, `to_check`), without blanks, and starts with a letter or a digit (a word starting with `-` is an option, as `-l`). The letter case does not matter: `Draft` is `draft`. `add`, `remove`, `rename`, `clear` and `filter` are not tags, and `tag rename draft draft` is refused.
+- A tag is letters, digits, `-` and `_` (`draft`, `chapter-3`, `to_check`), without blanks, and starts with a letter or a digit (a word starting with `-` is an option, as `-l`). The letter case does not matter: `Draft` is `draft`. `add`, `remove`, `rename`, `clear` and `filter` are not tags, and `tag rename draft draft` is refused
 - On Linux and macOS a file name can have a tab or a line break in it: such a file cannot have tags, as it would break the line of `tags.txt`
 - `tag add` leaves the last list as it was, so you can give more rows of the list a tag (`tag add 2 draft`, then `tag add 5 draft`)
 - The files keep the tags when you rename or move them, and a copy gets the tags of what was copied (a directory copied: the tags of the files in it). A file you delete loses the tags
@@ -1812,7 +1815,7 @@ insert todo.md bottom $note
 peek notes.md                       $file is notes.md
 file chapter-3.md > $other          chapter 3 in $other, $file still notes.md
 lines notes.md 2 > $other bottom    line 2 of the notes put at the end of chapter 3
-insert $other bottom The end.       and a line of your own
+insert $other bottom The end.       and a line you type
 ```
 
 - `file chapter-3.md > $other` keeps the full path, so `$other` works from any directory. The file must be there: a name typed wrong gets a message, and nothing is kept
@@ -1834,7 +1837,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
 ```
 
 - `+=` and `>>` add to the end of a register, as lines (a missing register is created); `=`, `>` and `reg name text` set it. `$clip`, `$peek` and the other registers can be added (`reg notes += $clip`)
-- A register of more than one line is put in as `$clip` and `$peek` are: `insert` and `change` put in the lines, `reg` keeps them, `run` runs them and `echo` writes them, and other commands refuse it. `reg` lists the first line and the number of lines, and `reg notes` shows all the lines
+- A register of more than one line is put in as `$clip` and `$peek` are: `insert` and `change` put in the lines, `reg` keeps them, `clip` copies them, `run` runs them and `echo` writes them, and other commands refuse it. `reg` lists the first line and the number of lines, and `reg notes` shows all the lines
 - In `registers.txt` the lines after the first start with a tab, so the file can still be edited by hand. The lines you collect are kept there until you take the register away (`reg -d notes`): the text of your files is in that file, in the data directory (never in the log)
 
 - A text in quotes is kept without them: `reg docs "~/my docs"` keeps the path, so `copy plot.md $docs` takes it as one
@@ -1874,9 +1877,9 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$out` | the lines the last command wrote, as text (without the colors and the wrapping of the window): what it showed and what went wrong, also the lines not shown after `q` at a pause, up to the last 10000. A command that writes nothing (`cd`) leaves it as it was. `get $out` brings the lines to the prompt (see [Editing lines in place](#editing-lines-in-place)), and `$out[3]` is line 3 |
 
   `insert log.md bottom $date Finished chapter 3` puts in a line with the date. The date and the time are written the same in every language. These names are not registers: `reg pwd x` and `reg -d date` are refused, and a line for such a name in `registers.txt` stays there, unused, as a line that is not a register. `reg` lists them after the registers, under _Set by Beeline_, with the values they have now, and `reg pwd` shows one. `$file` used before any command has worked on a file gets the message that there is no file yet, and `$$date` is the text `$date`
-- Where they can be used: every register and name set by Beeline is put in before the command runs, so all commands take them. Only a value of more than one line (`$clip` or `$peek` of lines) is limited: `insert` and `change` put in the lines, `reg` keeps them, `run` runs them and `echo` writes them, and other commands refuse it (nothing is changed):
+- Where they can be used: every register and name set by Beeline is put in before the command runs, so all commands take them. Only a value of more than one line (`$clip`, `$peek` or `$out` of lines, or a register with lines) is limited: `insert` and `change` put in the lines, `reg` keeps them, `clip` copies them, `run` runs them (not `$out`) and `echo` writes them, and other commands refuse it (nothing is changed):
 
-  | | One line (`$pwd`, `$file`, `$line`, `$date`, `$time`, `$now`, `$calc`, a register, and `$clip` or `$peek` of one line) | More lines (`$clip`, `$peek`) |
+  | | One line (`$pwd`, `$file`, `$line`, `$date`, `$time`, `$now`, `$calc`, `$prev`, `$tag`, a register, and `$clip`, `$peek` or `$out` of one line) | More lines (`$clip`, `$peek`, `$out`, a register with lines) |
   |---|---|---|
   | `insert file top\|bottom\|+N $peek` | yes | yes, as lines |
   | `change file 3-5 $peek` | yes | yes: lines 3 to 5 become those lines |
@@ -1888,7 +1891,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `clip $peek` | yes | yes: all the lines |
   | `echo $peek` | yes | yes: all the lines are written |
 
-  An empty `$clip` or `$peek` is not taken by `change` (no text deletes the lines), and `insert` puts it in as a blank line. A value is put in when the command line starts: after `peek a.md 2-3`, `insert $file bottom $peek` puts the lines back into `a.md`; to put them in another file, give the name of that file (`insert b.md bottom $peek`)
+  An empty `$clip`, `$peek` or `$out` is not taken by `change` (no text deletes the lines), and `insert` puts it in as a blank line. A value is put in when the command line starts: after `peek a.md 2-3`, `insert $file bottom $peek` puts the lines back into `a.md`; to put them in another file, give the name of that file (`insert b.md bottom $peek`)
 - `Tab` completes the names of the registers after a `$` (and the names set by Beeline that have a value: `$clip` once something is copied, `$file` once a file is worked on), and after `reg`
 - The registers are kept in the data directory (`registers.txt`), so they are there the next time. The file can be edited in another program: a line is the name, a tab, and the value. If the file changed since Beeline read it, it is read again before the next command, and `reg` points out lines that are not registers (no tab, or a name a register cannot have): they are kept at the end of the file, so you can put them right. `reset` does not take them away (they are not settings), and the log has the names of registers, never the values
 
@@ -1938,7 +1941,7 @@ insert todo.md bottom $notes[2-4]   lines 2 to 4, put in as three lines
 
 - It works wherever a `$name` is put in, and for the names set by Beeline too: `$clip[2]` is the second line copied, and `$peek[3]` the third line of the last peek as it was shown (not line 3 of the file)
 - An index past the end is refused, and the command is not run: `$notes[5] is past the end: $notes has 3 lines`. So are `$notes[0]` and `$notes[4-2]`, and an index without the `]` (`$notes[2`): the whole register is not put in for it
-- Where one line is taken (a path, a line number), `$notes[2]` is one line even when `$notes` has several; `$notes[2-4]` is more than one line, and is taken only by `insert`, `change`, `reg`, `run` and `echo`
+- Where one line is taken (a path, a line number), `$notes[2]` is one line even when `$notes` has several; `$notes[2-4]` is more than one line, and is taken only by `insert`, `change`, `reg` and `echo`. To run or copy some of the lines, put them in a register first: `reg some $notes[2-4]`, then `run $some` or `clip $some`
 - `$$notes[2]` is the text `$notes[2]`, as `$$` is a `$`. A `$name` that is no register stays as typed, the index too
 
 ### Values at a glance
@@ -2049,7 +2052,7 @@ Delete lines: Delete line 3 of letter.md?
   Y Yes  N No*: y
 ```
 
-Type the letter or the number of an answer, or the answer itself. `Enter` alone takes the one with the star. Deleting a file or a directory, and what cannot be undone, asks you to type `yes` in full, so a key typed by mistake cannot answer it.
+Type the letter or the number of an answer, or the answer itself. `Enter` alone takes the one with the star. Deleting a file or a directory, `write` over another file, `drop` with changes not written, `tag clear` and `tags clear` ask you to type `yes` in full, so a key typed by mistake cannot answer them.
 
 ## Running commands
 `run` runs the commands of a register, or of a file, one after another, as if you typed them: a small script you keep and run again.
@@ -2072,7 +2075,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `echo` in a register or file writes a line while it runs (`echo Tidied on $date`), to tell what was done
 - A file for `run` is a text file of commands, one a line. A register or file can run another (`run $more` in it); one that runs itself is stopped at 10 runs deep
 - `run file` takes a path as other commands do: `run weekly.txt`, `run $pwd/weekly.txt`, `run $file` (the file the last command worked on) or a register that holds a path (`run $docs/weekly.txt`). `run $tidy` runs the lines of the register `tidy` itself
-- `exit` in a run ends the run, not Beeline, and `again`, `!3` and `!!` are not run in a run (`!!` would run the run again): Beeline says so, and the run stops there
+- `exit` in a run ends the run, not Beeline. `again 3`, `!3` and `!!` are not run in a run (`!!` would run the run again): Beeline says so, and the run stops there. `again` alone lists the commands there too
 - `again` keeps `run $tidy`, not the commands it ran, so `!!` runs them all again
 
 ### Fix a command and run it

@@ -378,12 +378,13 @@ def table_columns(rows):
     than they need (and a quarter of the page), and the rest of the page for the last, which tells the most"""
     def shown(cell):
         return re.sub(r'\[([^\]]*)\]\([^)]*\)', r' (p. 00)', cell).replace('`', '').replace('**', '')
-    page, quarter = 96, 25
+    page, quarter, least = 96, 25, 12
     widths = [max(len(shown(row[i])) for row in rows if i < len(row)) for i in range(len(rows[0]))]
     if sum(widths) <= page:
         return '(%s,)' % ', '.join(['auto'] * len(widths))
     # (a name in the font of code is wider than text)
-    first = [min(width + width // 4 + 2, quarter) for width in widths[:-1]]
+    # (and a short one is never so narrow that it touches the next)
+    first = [min(max(width + width // 4 + 2, least), quarter) for width in widths[:-1]]
     # (with many columns, the last has the room its text needs, as the others)
     last = max(page - sum(first), min(widths[-1] + 2, quarter))
     return '(%s,)' % ', '.join('%dfr' % width for width in first + [last])

@@ -23,12 +23,12 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 
 **A line editor**
 - `@` is the file and the line you are at (`$file` and `$line`): `input` adds the lines you type below it (text pasted at the prompt goes in line by line), `insert @ text` puts in one line, and a line with only `.` ends the typing. While you type, the dot commands fix a line: `.u` takes the last word off, `.e 13` brings line 13 back to change, and `.k` goes back up a line at a time
-- `get 20-37` brings lines to the prompt one by one, to change in place; `get $out` brings the lines a command wrote, to take a part of one
+- `get 20-37` brings lines to the prompt one by one, to change in place, and `g+12/text` brings line 12 with the cursor on the text; `get $out` brings the lines a command wrote, to take a part of one
 - Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked
 - `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
-- The line commands can also be typed without blanks: `a%+6` is `a % +6`
+- The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
 - `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed

@@ -7,6 +7,8 @@
 - **Preset `lush`**: a green cursor in Insert mode, and a texture in soft patches (without dither) that fades out over the whole width of the window
 - **`Shift+Enter` moves a peek up**: on an empty line right after a peek, `Enter` moves the window down and `Shift+Enter` moves it up, both by `enterstep` lines
 - **`..` has the lines typed in the middle**: the peek after `..` (`input`, `a`, `i`, `c`, `get`) shows the lines you typed with as many rows above as below, not at the top of the window. Near the top or the end of the file the window is full, and when the lines do not all fit, the last ones are shown
+- **`undo` after `drop`**: `undo` goes past the changes of a buffer that is gone, and takes back the changes to files before them
+- **`$line` after nothing is changed**: after `get` with no line changed, and after `c` ended at once, `$line` is the line you were at, not the line above
 - **Resizing the window**: fixed two rare errors that could end Beeline when the window was made smaller while it was drawn, or very low while a command wrote
 
 ## v0.4.2 (2026-11-30)

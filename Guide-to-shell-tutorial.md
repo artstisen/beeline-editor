@@ -5,7 +5,7 @@ As in `ed`, Beeline keeps the file and the line you are at (`@`), and you change
 
 New to Beeline? Begin with [First steps](#first-steps): create a file, write in it, change it, and delete it. After that, this tutorial goes through a day of work on a small novel project, one task at a time. Each part shows what you type after the prompt, and what Beeline writes back. The last part, [Practice](#practice), has fourteen short steps to try on two new files, ending with editing in a window and `undo`. The [guide to the line editor](Guide-to-shell.md) describes all the commands in detail.
 
-The project used in the examples is in `~/novel` (`/home/anna/novel`):
+The project used in the examples is made up, so read along, or try the commands on files you have. [First steps](#first-steps) and [Practice](#practice) make the files they use, so you can type every command there. The project is in `~/novel` (`/home/anna/novel`):
 
 ```
 novel/
@@ -39,7 +39,7 @@ The prompt shows where you are: `~` is your home directory, and a deeper folder 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
 ## First steps
-Five minutes with Beeline: create a file, write in it, change it, and delete it. Make a folder to practice in first, and go into it:
+Five minutes with Beeline: create a file, write in it, change it, and delete it. Make a folder to practice in first, and go into it (wherever you are, `home` takes you to your home directory):
 
 ```
 ~/../Beeline> home
@@ -192,7 +192,7 @@ The numbers are the key to Beeline. A number given to a command means that row o
 - `again` lists the commands you typed, numbered, and `again 3` (or `!3`) runs number 3 again; `!!` runs the last one. `!3` and `Tab` puts the command on the line, so you can change it first. The last 50 are also kept for the next time you start Beeline (`set commandhistory` changes the number); a command typed with a blank in front is not kept
 - `Ctrl+Left` and `Ctrl+Right` move a word at a time on the line (`Option+Left` and `Option+Right` on macOS), and `Ctrl+A` and `Ctrl+E` to the start and the end. A long command is easier to fix in a file: `again edit` puts the last command in one, `$cmd`, `replace $cmd old new` changes it, and `run $cmd` shows it and asks before it runs it (run, edit or cancel; `run -y $cmd` runs it at once), while `$file` stays the file you work on
 - `open ` and `Tab` with nothing typed gives the file you changed last in this directory, and `Tab` again the one before it: a quick way to switch between the files you are working on. `open chapters/*storm*` and `Tab` gives `open chapters/02-storm.md`: `*` stands for any characters, and `?` for one
-- `cd` on a file goes to the file's directory, and makes the file the last list, so `open 1` opens it:
+- `cd` on a file goes to the directory the file is in, and makes the file the last list, so `open 1` opens it:
 
 ```
 ~/novel> cd chapters/02-storm.md
@@ -218,7 +218,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - The lines come between two markers: the name of the file above them, and where the lines are in the file below them, so you can tell where a peek starts and ends. `->` and `<-` show that the top and the end of the file are shown; `-^` and `-v` show that the file has more lines above or below (`set markers false` leaves the markers out)
 - `peek plot.md 40` shows the first 40 lines (as many as fit in the window when no number is given: `set peeklines 25` makes it 25), and `peek plot.md 100-120` lines 100 to 120
 - `peek +` moves the last peek 1 line further down, and `peek ++` 5 lines (`set peekstep 2` and `set peekbigstep 10` change the steps); `peek -` and `peek --` go back up. Each one moves from the last window, so `peek +`, `peek +` goes on down the file. Shorter still: `+`, `++`, `-` and `--` alone on the line, even after an `insert` in between. The keys of Vim work too: `j`, `jj`, `k` and `kk`, and `gg` and `G` for the top and the end of the file
-- `+ 20` moves the window 20 lines, and `peek bottom`, `peek top`, `peek middle` or `peek 75%` move the window to that place in the file peeked last
+- `+ 20` moves the window 20 steps (20 lines, unless the setting `peekstep` is changed), and `peek bottom`, `peek top`, `peek middle` or `peek 75%` move the window to that place in the file peeked last
 - `peek all` shows the whole file peeked last, in pages, and leaves the window where it was: `.` and `+` go on from there
 - `.` (or `peek` alone) shows the last peek again, as the file is now: a window into the lines you are changing. With the setting `autopeek` on (`set autopeek true`), it is shown again by itself after each change to that file
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
@@ -369,7 +369,7 @@ Delete lines: Delete line 6 of plot.md?
 /home/anna/novel/plot.md: line 4 changed
 ```
 
-- `start` and `end` put a blank between the text and the line. For a text that must touch the line, as a comma, write it in quotes: `lines plot.md 4 end ", she said"` (no blank)
+- `start` and `end` put a blank between the text and the line. For a text that must touch the line, write it in quotes: `lines plot.md 4 end "!"`
 - `unstart` and `unend` take the text off again, and `lines plot.md 3-5 replace letter note` replaces a word in lines 3 to 5
 - `lines plot.md 3-5 remove " (draft)"` takes a text out of lines 3 to 5, and `lines plot.md 4 at 5 "old "` puts a text in at column 5 of line 4 (`words` shows the column each word starts at). In quotes, `""` is a quote: `lines plot.md 4 remove """"` takes every `"` out of line 4
 - `lines plot.md 3-5 sort` sorts lines 3 to 5 A to Z (`sort -d`: Z to A), and `lines plot.md 1 upper` makes line 1 UPPERCASE (`lower`: lowercase)
@@ -394,7 +394,7 @@ $file:7> .
 - `a` is short for `input`, as in `ed`, and `i` puts the lines in before the line you are at
 - A text after the place is the first line, at the prompt to change: `a +5 The ferryman knows.`
 - `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
-- `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it
+- `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it. With a text, the cursor starts there: `a-e+4/letter` is `input -e +4 /letter`
 - `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines, as `c` in `ed`: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
 - The commands that start with a line, from [First steps](#first-steps), work on any line of `$file`. `+.` is the line you are at: `+.> Again.` adds to the end of that line. `+4#` numbers the words of line 4, and `+4` shows the file from there (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
 - `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
@@ -403,7 +403,7 @@ $file:7> .
 - `blank 3` puts in three blank lines after the line you are at, to make room, and `lines plot.md 1-200 squeeze` turns each run of blank lines into one blank line
 - `lines plot.md 4 join` puts line 5 at the end of line 4, with a blank between, as `J` in Vim; `lines plot.md 4-7 join` makes lines 4 to 7 one line
 - `lines plot.md 4 break from` breaks line 4 in two the other way: _from her mother_ starts a new line 5 (`word ... break` does it by the number of a word, below)
-- `..` in place of `.` ends the typing and peeks the lines you typed, with the lines around them
+- `..` in place of `.` ends the typing and peeks the lines you typed, in the middle of the window, with the lines around them
 - A typo in the line you just typed: `.u` alone on the next line brings the line back without the last word, `.e` brings the whole line back to change, and `.d` deletes the line. A typo further up: `.p` shows the lines typed, numbered, and `.e 13` brings line 13 back (`.d 13` deletes it); or `.k` goes back up a line at a time, and `.j` down. `.?` lists the dot commands
 - `lines plot.md 4 dup` copies line 4 right below it (`lines plot.md 3-5 dup 2`: two copies of lines 3 to 5), and `lines plot.md 3-5 > plot.md bottom` copies them to the end of the same file
 
@@ -632,6 +632,7 @@ Or keep a text, everything after the name:
   $note Check the dates in chapter two
   $plot /home/anna/novel/plot.md
 Set by Beeline:
+  ...
   $pwd  /home/anna/novel
   ...
 ```
@@ -739,7 +740,7 @@ Tagged draft: /home/anna/novel/chapters/02-storm.md
 ~/novel> open 2
 ```
 
-- A file can have several tags: `tag add plot.md ferry`. `tags` lists the tags, and `tags -f` the tagged files and the tags of each. `tags -t storm` finds the tagged files with _storm_ in a line, `tags filter chapter` those with _chapter_ in the name, and `tag draft -t storm` searches only the files tagged `draft`
+- A file can have several tags: `tag add plot.md ferry`. `tags` lists the tags, and `tags -f` the tagged files and the tags of each. `tags -t storm` finds the tagged files with _storm_ in a line, `tags filter chapter` those with _chapter_ in the path, and `tag draft -t storm` searches only the files tagged `draft`
 - `tag add 2,4 draft` gives rows 2 and 4 of the last list the tag, and `tag add @ draft` the file you work on
 - `$tag` is the tag you work with, and `tag` alone lists the files of `$tag`. It changes when you work on a file that has other tags (Beeline says so: `$tag = ferry`), so look at it with `echo $tag` before you use it
 - `tag remove plot.md draft` takes the tag off, and `tag rename draft final` renames it on all files. A file keeps the tags when you rename or move it, and a copy gets the same tags
@@ -1026,7 +1027,7 @@ The last four steps use a peek as a window into the file while you change it, an
 <- lines 1-4 of 4
 ```
 
-**14. Take it back, and do it again.** `undo` puts the file back as it was before the last change, `redo` does the change again, and `changes` lists what `undo` can take back:
+**14. Take it back, and do it again.** `undo` puts the file back as it was before the last change, `redo` does the change again, and `changes` lists what `undo` can take back, the newest first (changes you made before the practice come after these):
 
 ```
 ~/practice> undo

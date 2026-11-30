@@ -32,4 +32,5 @@ To add a language
 Copy one of the files, name it by the code of the language (pt.txt, cs.txt, pt-br.txt), change its first line to
 name it ("# Beeline: Português (pt)") and the code in front of each translation ("pt:"), and translate the texts.
 
-The files are UTF-8 text. See Guide-to-installation.md (Language files) for more.
+The files are UTF-8 text. See "Language files" in the user manual
+(Beeline-User-Manual.md, next to Beeline) for more.
