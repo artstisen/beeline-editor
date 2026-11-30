@@ -733,7 +733,7 @@ Preset mine saved: 51 settings
 | Look | Colors | Font | Frame | Texture | Cursor (Insert) |
 |---|---|---|---|---|---|
 | `classic` | classic | JetBrains Mono, 18 | that of the system | gray | green |
-| `lush` | ayu | JetBrains Mono, 20 | an orange box around the window | ocean (blue and teal) | yellow |
+| `lush` | ayu | JetBrains Mono, 22 | an orange box around the window | ocean (blue and teal), fading out over the whole width | green |
 | `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
 - A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting

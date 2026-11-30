@@ -11940,8 +11940,10 @@ public class ShellTests : IDisposable
         Assert.Equal((string.Empty, 0), (errors, code));
         Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "lush", 8), output);
         var after = SettingsNow();
-        Assert.Equal(("canvas", "box", "20", "yellow"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
-        Assert.Equal(("true", "ocean", "8", "80"), (after["texture"], after["texturecolor"], after["texturestrength"], after["texturefade"]));
+        Assert.Equal(("canvas", "box", "22", "green"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
+        Assert.Equal("font=1 fontsize=22 frame=canvas framestyle=box colorscheme=ayu cursornormal=blue cursorinsert=green texture=true " +
+                     "texturecolor=ocean texturestrength=8 texturefade=100 texturedither=false texturerows=all",
+            string.Join(' ', Presets.Look.Select(name => name + "=" + after[name])));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
         Assert.Equal("ayu", after["colorscheme"]);
         Assert.Equal("set colorscheme nord", Tab(Completion(), "set colorscheme n"));

@@ -2,6 +2,7 @@
 
 ## v0.4.3 (not released)
 
+- **Preset `lush`**: larger text (22), a green cursor in Insert mode, and a texture in soft patches (without dither) that fades out over the whole width of the window
 - **`Shift+Enter` moves a peek up**: on an empty line right after a peek, `Enter` moves the window down and `Shift+Enter` moves it up, both by `enterstep` lines
 - **`..` has the lines typed in the middle**: the peek after `..` (`input`, `a`, `i`, `c`, `get`) shows the lines you typed with as many rows above as below, not at the top of the window. Near the top or the end of the file the window is full
 

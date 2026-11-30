@@ -579,7 +579,7 @@ def look(font, size, frame, style, scheme, insert, color, strength, fade, dither
 
 LOOKS = {
     'classic': look(1, 16, 'system', 'box', 'classic', 'green', 'gray', 7, 60, True),
-    'lush': look(1, 18, 'canvas', 'box', 'ayu', 'yellow', 'ocean', 8, 80, True),
+    'lush': look(1, 18, 'canvas', 'box', 'ayu', 'green', 'ocean', 8, 100, False),
     'dusk': look(2, 16, 'canvas', 'line', 'tokyonight', 'yellow', 'sunset', 8, 80, False),
 }
 
