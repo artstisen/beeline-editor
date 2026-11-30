@@ -64,6 +64,11 @@ internal sealed class ShellLineReader
     internal int MovedColumn { get; private set; }
 
     /// <summary>
+    /// The last line read ended with Enter while Shift was held (the line is the same: what it means is up to the reader)
+    /// </summary>
+    internal bool ShiftEnter { get; private set; }
+
+    /// <summary>
     /// The last line of text read ended with o (1: a new line below it) or O (-1: above it) in Normal mode, as in Vim;
     /// 0 when it ended otherwise
     /// </summary>
@@ -96,6 +101,7 @@ internal sealed class ShellLineReader
         Dropped = false;
         Moved = 0;
         Opened = 0;
+        ShiftEnter = false;
         _text = start;
         _cursor = start.Length;
         _scroll = 0;
@@ -129,6 +135,7 @@ internal sealed class ShellLineReader
             if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')
             {
                 _afterReturn = key.KeyChar == '\r';
+                ShiftEnter = (key.Modifiers & ConsoleModifiers.Shift) != 0;
                 _output.WriteLine();
                 return _text;
             }

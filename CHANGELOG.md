@@ -2,6 +2,7 @@
 
 ## v0.4.3 (not released)
 
+- **`Shift+Enter` moves a peek up**: on an empty line right after a peek, `Enter` moves the window down and `Shift+Enter` moves it up, both by `enterstep` lines
 - **`..` has the lines typed in the middle**: the peek after `..` (`input`, `a`, `i`, `c`, `get`) shows the lines you typed with as many rows above as below, not at the top of the window. Near the top or the end of the file the window is full
 
 ## v0.4.2 (2026-11-30)

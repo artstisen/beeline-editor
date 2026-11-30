@@ -35,6 +35,7 @@ internal sealed partial class ShellSession
         ("peek -n [file|n] [lines]", Lang.T("Show the line numbers for this peek (set peeknumbers false hides them)")),
         ("peek += n, peek -= n", Lang.T("Make the last peek n lines taller or shorter (this window only)")),
         ("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
+        ("Shift+Enter", Lang.T("After a peek: move the window up, enterstep lines")),
         ("peek = n, peek =", Lang.T("Make it n lines high, or as peeklines; peek save keeps it")),
         ("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
         ("peek [file|n] all", Lang.T("Show the whole file; the window stays as it was")),
@@ -2207,7 +2208,7 @@ internal sealed partial class ShellSession
             ("ps text", Lang.T("Save the current peek for easy recall")),
             ("", Lang.T("Recall with pb text and Tab completion")),
             // (Enter after a peek: as the row of help, setting peekenter)
-            ("Enter", Lang.T("Scroll down through a peek (one of several options)")),
+            ("Enter", Lang.T("Scroll down through a peek (Shift+Enter: up)")),
             // (the texts of the rows of help)
             ("/text", Lang.T("Search the file peeked last (as peek /text)")),
             ("/, ?", Lang.T("Next match (/), or the match before (?)")),
@@ -2318,6 +2319,7 @@ internal sealed partial class ShellSession
             // (the commands on a line of $file, "+12 text", with each other: help +12)
             var found = full == PlusHelp ? rows.Where(r => PlusCommand.Is(r.Command)).ToList()
                 : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
+                                        (full == "enter" && r.Command == "Shift+Enter") ||
                                         (full == "change" && r.Command.StartsWith("c ", StringComparison.Ordinal)) ||
                                         (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
             if (found.Count == 0)

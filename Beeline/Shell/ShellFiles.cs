@@ -541,7 +541,8 @@ internal sealed partial class ShellSession
     // leaves the last list, $file and $peek as the command before it left them, and tells nothing that goes wrong
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
     // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
-    // window is, when the words do not tell; "around": lines the window is put around, with them in the middle
+    // window is, when the words do not tell; "around": lines the window is put around, with them in the middle (from 0: it is
+    // only moved on so the last of them is in it)
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
         int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
         (int First, int Last)? around = null)
@@ -862,6 +863,22 @@ internal sealed partial class ShellSession
         // (never past a line not seen yet: a window of long lines can show fewer lines than a step)
         var step = (int)Math.Clamp((_peekSeen ?? (long)last.First + last.Count - 1) - last.First + 1, 1, Shell.EnterStep);
         PeekWindow([last.Path, "+"], (PeekPlace.Step, step), 1, false, false);
+    }
+
+    // Shift+Enter there: the window of the last peek moved up by enterstep lines, as "-" moves it. At the top of the file:
+    // told, nothing shown again
+    private void PeekBackUp()
+    {
+        if (_lastPeek is not { } last) return;
+        if (last.First <= 1)
+        {
+            Line(Lang.F("The top of {0}", Path.GetFileName(last.Path)));
+            return;
+        }
+
+        // (the line above the window is in the next one, also when lines that wrap leave room for a few: none is skipped)
+        PeekWindow([last.Path, "-"], (PeekPlace.Step, -Math.Min(Shell.EnterStep, last.First - 1)), 1, false, false,
+            around: (0, last.First - 1));
     }
 
     // The place a word after peek is ("+": a step of 1 line, as set; "50%": 50), or null

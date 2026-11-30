@@ -223,7 +223,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - `.` (or `peek` alone) shows the last peek again, as the file is now: a window into the lines you are changing. With the setting `autopeek` on (`set autopeek true`), it is shown again by itself after each change to that file
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
-- `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file (`set enterstep 10` takes bigger steps)
+- `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file, and `Shift+Enter` moves it up (`set enterstep 10` takes bigger steps)
 - The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a `>` in a bright color, and the other lines with the text a gray one
 - To read a text without the line numbers, `set peeknumbers false` shows the lines alone, and `peek -n` shows the numbers again for one peek
 - `peek chapters/02-storm.md +3 2` shows 2 lines from line 3. The file then becomes the last list, at that line, so `open 1` opens the file right there:

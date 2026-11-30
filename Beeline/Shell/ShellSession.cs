@@ -346,13 +346,14 @@ internal sealed partial class ShellSession
             // blank in front: not kept, as in bash)
             _typed = Terminal;
             _notKept = line.Length > 0 && char.IsWhiteSpace(line[0]);
-            // (Enter on an empty line right after a peek: the window moved on, setting peekenter)
+            // (Enter on an empty line right after a peek: the window moved on, and with Shift back up; setting peekenter)
             if (Terminal && line.Trim().Length == 0 && Shell.PeekEnter && _peekShown)
             {
                 NewPage();
                 if (!KeepingOut(() => AroundCommand(() => Guarded("peek", () =>
                     {
-                        PeekOn();
+                        if (LineEditing && _lineReader.ShiftEnter) PeekBackUp();
+                        else PeekOn();
                         return true;
                     })))) break;
                 continue;

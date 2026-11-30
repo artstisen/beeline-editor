@@ -12677,6 +12677,97 @@ public class ShellTests : IDisposable
         }
     }
 
+    // The keys of a script at a terminal, "\n" Enter and "^" Shift+Enter, in a window
+    private (string Output, string Errors, ShellSession Session) Keys(string keys, int height = 12, int width = 80)
+    {
+        var queue = new Queue<ConsoleKeyInfo>(keys.Select(c => c switch
+        {
+            '\n' or '^' => new ConsoleKeyInfo('\r', ConsoleKey.Enter, c == '^', false, false),
+            '\u001b' => new ConsoleKeyInfo(c, ConsoleKey.Escape, false, false, false),
+            '\u0004' => new ConsoleKeyInfo(c, ConsoleKey.D, false, false, true),
+            _ => new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false)
+        }));
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        (Shell.PeekEnter, Shell.Markers) = (true, true);
+        var session = new ShellSession(new StringReader(string.Empty), output, errors, In("work"), true) { WindowSize = () => (width, height) };
+        session.ReadLinesWith(queue.Dequeue, () => width);
+        Shell.Run(session);
+        return (output.ToString().Replace("\r\n", "\n"), errors.ToString(), session);
+    }
+
+    // The peeks in what was written, by where they are ("lines 8-12 of 40")
+    private static List<string> WindowsShown(string output) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(output, @"lines (\d+-\d+) of").Select(match => match.Groups[1].Value)];
+
+    [Fact]
+    public void ShiftEnter_AfterAPeek_MovesTheWindowUp_AsEnterMovesItDown()
+    {
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 5;
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 40).Select(n => "Line " + n + "\n")));
+        var (output, errors, _) = Keys("peek n.md +10\n\n\n^^^\n\u0004");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(["10-14", "12-16", "14-18", "12-16", "10-14", "8-12", "10-14"], WindowsShown(output));
+        // To the top, and told there (nothing shown again)
+        (output, _, _) = Keys("peek n.md +4\n^^^^\n\u0004");
+        Assert.Equal(["4-8", "2-6", "1-5", "3-7"], WindowsShown(output));
+        Assert.Equal(2, output.Split(Lang.F("The top of {0}", "n.md")).Length - 1);
+        // Past a blank, and in Normal mode
+        Assert.Equal(["10-14", "8-12", "6-10"], WindowsShown(Keys("peek n.md +10\n  ^\u001b^\u0004").Output));
+        // The step of the setting; off; and not after another command
+        Shell.EnterStep = 4;
+        Assert.Equal(["20-24", "16-20"], WindowsShown(Keys("peek n.md +20\n^\u0004").Output));
+        Shell.EnterStep = Shell.DefaultEnterStep;
+        Assert.Equal(["20-24"], WindowsShown(Keys("peek n.md +20\npwd\n^\u0004").Output));
+        Assert.Equal(["20-24", "18-22"], WindowsShown(Keys("peek n.md +20\n^\u0004").Output));
+    }
+
+    [Fact]
+    public void ShiftEnter_WithText_IsEnter_AlsoWhileTypingLines()
+    {
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 5;
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 40).Select(n => "Line " + n + "\n")));
+        var (output, _, _) = Keys("peek n.md +10\nplus^peek n.md +20^\u0004");
+        Assert.Equal(["10-14", "20-24"], WindowsShown(output));
+        Keys("input n.md +1\nNEW^^more^.^\u0004");
+        Assert.StartsWith("NEW\n\nmore\nLine 1\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void ShiftEnter_SkipsNoLine_WhenLinesWrap()
+    {
+        Shell.PeekLinesAuto = true;
+        Shell.EnterStep = 6;
+        var lines = Enumerable.Range(1, 40).Select(n => "Line " + n + string.Concat(Enumerable.Repeat(" word", n % 3 == 0 ? 60 : 5)));
+        File.WriteAllText(In("work", "n.md"), string.Concat(lines.Select(line => line + "\n")));
+        foreach (var height in (int[])[8, 12, 20])
+        {
+            var (output, _, _) = Keys("peek n.md +40\n" + new string('^', 45) + "\u0004", height, 60);
+            var windows = WindowsShown(output).Select(window => window.Split('-').Select(int.Parse).ToArray()).ToList();
+            Assert.Equal(1, windows[^1][0]);
+            foreach (var (above, below) in windows.Skip(1).Zip(windows))
+            {
+                Assert.True(above[0] < below[0], height + ": " + above[0] + " " + below[0]);
+                Assert.True(above[1] >= below[0] - 1, height + ": " + above[1] + " " + below[0]);
+            }
+        }
+
+        Shell.EnterStep = Shell.DefaultEnterStep;
+    }
+
+    [Fact]
+    public void ShiftEnter_KeepsTheLineWorkedOn_AndHelpTellsOfIt()
+    {
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 5;
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 40).Select(n => "Line " + n + "\n")));
+        var (output, _, _) = Keys("open n.md +20\n^^insert @ after\n\u0004");
+        Assert.Contains("line 21 put in", output);
+        Assert.Contains("Shift+Enter", Run("help enter\n").Output);
+        Assert.DoesNotContain("peekstep", Run("help enter\n").Output);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
