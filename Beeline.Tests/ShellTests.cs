@@ -11008,7 +11008,9 @@ public class ShellTests : IDisposable
 
     [Theory]
     [InlineData("input n.md bottom\nA\nB\n..\n", "  29  Line 29\n  30  Line 30\n  31  A\n  32  B\n<- lines 13-32 of 32")]
-    [InlineData("a n.md +10\nA\n.. \n", "-^ n.md\n   8  Line 8\n   9  Line 9\n  10  A\n  11  Line 10")]
+    [InlineData("a n.md +10\nA\n.. \n", "-> n.md\n   1  Line 1\n")]
+    [InlineData("a n.md +15\nA\nB\n..\n", "-^ n.md\n   6  Line 6\n   7  Line 7\n")]
+    [InlineData("a n.md +15\nA\nB\n..\n", "  14  Line 14\n  15  A\n  16  B\n  17  Line 15\n")]
     [InlineData("i n.md\nA\n..\n", "-> n.md\n   1  A\n   2  Line 1")]
     [InlineData("a n.md +10 Text\n\nB\n..\n", "   8  Line 8\n   9  Line 9\n  10  Text\n  11  B\n")]
     [InlineData("c n.md 10-12\nA\n..\n", "   8  Line 8\n   9  Line 9\n  10  A\n  11  Line 13\n")]
@@ -11050,6 +11052,81 @@ public class ShellTests : IDisposable
 
         Assert.Equal(2, output.Split("-> n.md").Length - 1);
         Assert.DoesNotContain(Lang.F("{0} (peek again)", "n.md"), output);
+    }
+
+    // The rows above and below the lines typed ("NEW"), in what the last peek shows in a window
+    private static (int Above, int Typed, int Below) RowsAround(List<StyledLine> shown, int width)
+    {
+        // (the lines of the file, not the markers)
+        shown = [.. shown.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal))];
+        var last = shown.FindLastIndex(line => line.Text.Contains("NEW", StringComparison.Ordinal));
+        Assert.True(last >= 0);
+        var first = last;
+        while (first > 0 && shown[first - 1].Text.Contains("NEW", StringComparison.Ordinal)) first--;
+        return (RowsOf(shown[..first], width), RowsOf(shown[first..(last + 1)], width), RowsOf(shown[(last + 1)..], width));
+    }
+
+    [Theory]
+    [InlineData(false, "auto")]
+    [InlineData(false, "9")]
+    [InlineData(true, "auto")]
+    [InlineData(true, "12")]
+    public void InputEndedWithTwoDots_HasTheLinesTypedInTheMiddle_AlsoWhenLinesWrap(bool wraps, string peekLines)
+    {
+        FileIo.SaveSettings();
+        var more = wraps ? string.Concat(Enumerable.Repeat(" word", 21)) : string.Empty;
+        foreach (var height in (int[])[18, 25, 40])
+        {
+            foreach (var count in (int[])[1, 2, 3, 4])
+            {
+                File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + more + "\n")));
+                var typed = string.Concat(Enumerable.Range(1, count).Select(n => "NEW Line " + n + "\n"));
+
+                var (shown, _, _) = InWindow("set peeklines " + peekLines + "\na n.md +100\n" + typed + "..\n", (80, height));
+
+                var (above, rows, below) = RowsAround(shown, 80);
+                Assert.Equal(count, rows);
+                // (a line that wraps takes two rows: it is above when all of it has room there)
+                Assert.True(Math.Abs(below - above) <= (wraps ? 3 : 1), height + " " + count + ": " + above + " " + below);
+                Assert.True(below >= above, height + " " + count + ": " + above + " " + below);
+                if (peekLines == "9") Assert.Equal(9, above + rows + below);
+            }
+        }
+    }
+
+    [Theory]
+    // At the top, and at the end: the window is full
+    [InlineData("i n.md", 0)]
+    [InlineData("a n.md +2", 1)]
+    [InlineData("a n.md", -1)]
+    [InlineData("a n.md +200", -1)]
+    public void InputEndedWithTwoDots_NearTheEndsOfTheFile_FillsTheWindow(string command, int above)
+    {
+        Shell.PeekLinesAuto = true;
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
+        var middle = RowsAround(InWindow("a n.md +100\nNEW Line x\n..\n", (80, 25)).Shown, 80);
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
+
+        var rows = RowsAround(InWindow(command + "\nNEW Line x\n..\n", (80, 25)).Shown, 80);
+
+        Assert.Equal(middle.Above + middle.Below, rows.Above + rows.Below);
+        if (above >= 0) Assert.Equal(above, rows.Above);
+        else Assert.InRange(rows.Below, 0, 1);
+    }
+
+    [Theory]
+    [InlineData("c n.md 100-101\nNEW Line 1\nNEW Line 2\nNEW Line 3\n..\n", 3)]
+    [InlineData("a n.md +100 NEW Line 1\n\nNEW Line 2\n..\n", 2)]
+    [InlineData("input n.md +100\nNEW Line 1\nNEW Line 2\nNEW Line 3\n.d\n..\n", 2)]
+    public void InputEndedWithTwoDots_InTheOtherCommands_HasTheLinesInTheMiddle(string script, int count)
+    {
+        Shell.PeekLinesAuto = true;
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
+
+        var (above, rows, below) = RowsAround(InWindow(script, (80, 25)).Shown, 80);
+
+        Assert.Equal(count, rows);
+        Assert.InRange(below - above, 0, 1);
     }
 
     [Fact]

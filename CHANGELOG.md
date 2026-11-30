@@ -2,6 +2,8 @@
 
 ## v0.4.3 (not released)
 
+- **`..` has the lines typed in the middle**: the peek after `..` (`input`, `a`, `i`, `c`, `get`) shows the lines you typed with as many rows above as below, not at the top of the window. Near the top or the end of the file the window is full
+
 ## v0.4.2 (2026-11-30)
 
 - **First steps**: the tutorial begins with a short session: create a file, write in it, change it, and delete it. See [First steps](Guide-to-shell-tutorial.md#first-steps)

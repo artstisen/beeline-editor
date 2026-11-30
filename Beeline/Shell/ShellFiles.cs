@@ -529,20 +529,22 @@ internal sealed partial class ShellSession
     // A window of a peek shown from a line, as "peek notes.md +100 30" (the words as they would be typed, given as words:
     // a path with a quote in it is one word)
     private void PeekLinesFrom(string path, int first, int count, bool auto = false, int mark = 0,
-        (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null, int into = 0) =>
+        (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
+        (int First, int Last)? around = null) =>
         PeekWindow(
         [
             path, "+" + first.ToString(CultureInfo.InvariantCulture), count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, auto, mark, match, loaded, sized, into);
+        ], null, 1, true, auto, mark, match, loaded, sized, around);
 
     // The window of a peek shown: the file (words[0]) and its lines or place. "again": the window of the last peek
     // (moved to the last lines when the file got shorter); "auto": shown again by the setting autopeek, which
     // leaves the last list, $file and $peek as the command before it left them, and tells nothing that goes wrong
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
     // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
-    // window is, when the words do not tell; "into": a line the window is moved on to, so it is in it
+    // window is, when the words do not tell; "around": lines the window is put around, with them in the middle
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
-        int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null, int into = 0)
+        int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
+        (int First, int Last)? around = null)
     {
         Item item;
         if (auto)
@@ -665,8 +667,8 @@ internal sealed partial class ShellSession
             rowsGiven = rows;
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
-            var fit = FitPeek(lines, text, rows, asked, first, Math.Max(mark, Math.Min(into, lines.Count)), numbered,
-                place is not null || again, place?.Place == PeekPlace.Bottom, place?.Place == PeekPlace.Middle);
+            var fit = FitPeek(lines, text, rows, asked, first, Math.Max(mark, Math.Min(around?.Last ?? 0, lines.Count)), numbered,
+                place is not null || again, place?.Place == PeekPlace.Bottom, place?.Place == PeekPlace.Middle, around?.First ?? 0);
             if (fit is { } fitted)
             {
                 // (a window shorter than asked for, by the rows: kept so by peek save)

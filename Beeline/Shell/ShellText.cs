@@ -200,15 +200,15 @@ internal sealed partial class ShellSession
         if (InputLines(argument, name, replacing, getting) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
     }
 
-    // "..": the window of a peek at the first line typed, two lines above it, moved on to the last line typed when they do
-    // not all fit. It is the last peek, and $peek
+    // "..": the window of a peek with the lines typed in the middle (by the rows they take in the window; the odd row below
+    // them), or moved on to the last line typed when they do not all fit. It is the last peek, and $peek
     private void PeekTyped(string path, int first, int last)
     {
         var (list, name, shown, other, line) = (_lastList, _listName, _listShown, _otherList, _line);
-        var from = Math.Max(1, first - 2);
-        // (without a window to tell the rows: as many lines as a peek has)
-        if (PeekRoom(string.Empty, out _) is null) from = Math.Max(from, last - Shell.PeekLines + 1);
-        PeekLinesFrom(path, from, Shell.PeekLines, sized: DefaultPeekSize, into: last);
+        // (without a window to tell the rows: by the lines a peek has)
+        var above = (Shell.PeekLines - (last - first + 1)) / 2;
+        var from = above >= 0 ? Math.Max(1, first - above) : last - Shell.PeekLines + 1;
+        PeekLinesFrom(path, from, Shell.PeekLines, sized: DefaultPeekSize, around: (first, last));
         (_lastList, _listName, _listShown, _otherList, _line) = (list, name, shown, other, line);
     }
 
