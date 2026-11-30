@@ -32,6 +32,7 @@ internal static partial class PlusCommand
         NoTexts, // "+12=", "+12= old"
         NoTextAdded, // "+12>", "+12<"
         NoHeading, // "+12# text"
+        TwoSigns, // "+12!!", "+12!= old new"
         Number, // "+12 20"
         Blank // "+12 ! text", "+12 = old new", "+12 < text", "+12 /text"
     }
@@ -57,6 +58,11 @@ internal static partial class PlusCommand
     internal static bool Is(string line) => Pattern().IsMatch(line);
 
     /// <summary>
+    /// True for a line that puts a text in as a new line ("+12 text")
+    /// </summary>
+    internal static bool IsInsert(string line) => Of(line) is { Sign: [var sign] } && char.IsWhiteSpace(sign);
+
+    /// <summary>
     /// "+. text" with a line in the place of the "."
     /// </summary>
     internal static string At(string line, int at) =>
@@ -79,8 +85,11 @@ internal static partial class PlusCommand
         {
             "" => new Read(range ? "peek $file " + lines[1..] : "open $file " + lines, Slip.None, lines, sign, text),
             "!" when text.Length == 0 => Refused(Slip.NoText),
+            // (a sign right after it: not typed for a text of the file)
+            "!" when match.Groups[3].Value[0] is '!' or '=' or '<' or '>' or '/' or '#' => Refused(Slip.TwoSigns),
             "!" => Run("change $file " + lines + " " + text),
-            "=" when ShellSession.Words(text).Count < 2 => Refused(Slip.NoTexts),
+            // (one word with a $name can be both texts: lines tells when it is not)
+            "=" when ShellSession.Words(text) is [] || (ShellSession.Words(text) is [var only] && !only.Contains('$')) => Refused(Slip.NoTexts),
             "=" => Run("lines $file " + lines[1..] + " replace " + text),
             ">" or "<" when text.Length == 0 => Refused(Slip.NoTextAdded),
             ">" => Run("lines $file " + lines[1..] + " end " + text),
@@ -89,7 +98,7 @@ internal static partial class PlusCommand
             "/" => Run("words $file " + lines + " /" + text),
             "#" => text.Length > 0 ? Refused(Slip.NoHeading) : Run("words $file " + lines),
             _ when text.All(char.IsAsciiDigit) => Refused(Slip.Number),
-            _ when text[0] == '/' || text.Split(' ', 2)[0] is "!" or "=" or "<" => Refused(Slip.Blank),
+            _ when text[0] == '/' || text.Split((char[]?)null, 2)[0] is "!" or "=" or "<" => Refused(Slip.Blank),
             _ => Run("insert $file " + lines + " " + text)
         };
 

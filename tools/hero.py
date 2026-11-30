@@ -108,12 +108,10 @@ def cursor_pixels(image):
 
 def main():
     parser = argparse.ArgumentParser(description='The hero image of the README')
-    parser.add_argument('--program', default=os.path.join(screenshots.ROOT, 'publish', 'win-x64'),
-                        help='the folder of a build of Beeline for Windows (Beeline.exe and the files next to it)')
+    screenshots.add_program(parser)
     parser.add_argument('--out', default=os.path.join(screenshots.OUT, 'hero.png'), help='the image to write')
     options = parser.parse_args()
-    if not os.path.exists(os.path.join(options.program, 'Beeline.exe')):
-        sys.exit('Beeline is not there: ' + options.program + ' (run publish.ps1 win-x64, or give --program)')
+    screenshots.check_program(options.program)
     work = tempfile.mkdtemp(prefix='beeline-hero-')
     try:
         program, project = os.path.join(work, 'program'), os.path.join(work, PROJECT)

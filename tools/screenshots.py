@@ -622,14 +622,23 @@ def install(program, work):
     shutil.copytree(program, work)
 
 
-def main():
-    parser = argparse.ArgumentParser(description='Screenshots of Beeline as PNG images of the window')
+def add_program(parser):
+    """The argument of the folder with the build of Beeline"""
     parser.add_argument('--program', default=os.path.join(ROOT, 'publish', 'win-x64'),
                         help='the folder of a build of Beeline for Windows (Beeline.exe and the files next to it)')
+
+
+def check_program(program):
+    if not os.path.exists(os.path.join(program, 'Beeline.exe')):
+        sys.exit('Beeline is not there: ' + program + ' (run publish.ps1 win-x64, or give --program)')
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Screenshots of Beeline as PNG images of the window')
+    add_program(parser)
     parser.add_argument('scenes', nargs='*', help='the scenes to make (all when none is given)')
     options = parser.parse_args()
-    if not os.path.exists(os.path.join(options.program, 'Beeline.exe')):
-        sys.exit('Beeline is not there: ' + options.program + ' (run publish.ps1 win-x64, or give --program)')
+    check_program(options.program)
     without = [scene[0] for scene in SCENES if LOOK_OF.get(scene[0]) not in LOOKS]
     if without:
         sys.exit('Give a texture in LOOK_OF to: ' + ', '.join(without))

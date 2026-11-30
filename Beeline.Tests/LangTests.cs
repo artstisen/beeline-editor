@@ -96,7 +96,7 @@ public class LangTests : IDisposable
     private static string Value(string value)
     {
         value = value.Trim();
-        Assert.True(value.Length >= 2 && value[0] == '"' && value[^1] == '"', "A text must be in quotes: " + value);
+        Assert.True(value is ['"', .., '"'], "A text must be in quotes: " + value);
         return value[1..^1].Replace("\\n", "\n");
     }
 

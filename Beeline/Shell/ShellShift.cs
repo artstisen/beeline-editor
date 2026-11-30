@@ -373,39 +373,14 @@ internal sealed partial class ShellSession
         var from = AfterWords(argument, at);
         // (a file named "@" is written in quotes)
         if (!from.TrimStart().StartsWith('@')) return argument;
-        if (_file is null || FileLine is not { } line)
-        {
-            Error(_file is null
-                ? Lang.T("@ is the file and the line of the last command: none yet (words notes.md 12)")
-                : Lang.F("@ has no line in {0} yet: peek it, or give the line (insert {0} +5 ...)",
-                    Path.GetFileName(_file)));
-            return null;
-        }
-
-        // The line checked against the file as it is now (changed since, by another program): a line
-        // past the end is refused, not taken as the end. An empty file is at its top. (A file that cannot be read is
-        // told by the command)
-        if (LineCount(_file).Count is { } count)
-        {
-            if (count == 0) line = 0;
-            else if (line > count)
-            {
-                Error(count == 1
-                    ? Lang.F("@ is line {0}, and {1} has one line: line bottom sets the last", line, Path.GetFileName(_file))
-                    : Lang.F("@ is line {0}, and {1} has {2} lines: line bottom sets the last", line,
-                        Path.GetFileName(_file), count));
-                return null;
-            }
-        }
-
+        if (LineOfFile() is not { } line) return null;
         // (the top of a file, before line 1, as in an empty file: open, edit and peek take the file from line 1, and
         // only insert can put a line there; the others have no line to work on)
         if (line == 0 && name is "open" or "edit" or "peek") line = 1;
         // (input -e: no line there to edit)
         if (line == 0 && name is not ("insert" or "blank") && (!input || editing))
         {
-            Error(Lang.F("@ is at the top of {0}, before line 1: insert @ text puts a line there",
-                Path.GetFileName(_file)));
+            Error(AtTheTop());
             return null;
         }
 
@@ -415,6 +390,33 @@ internal sealed partial class ShellSession
         var put = "$file +" + (editing ? line : before ? Math.Max(line, 1) : name is "insert" or "blank" || input ? line + 1 : line);
         return head + put + (rest.Length > 0 ? " " + rest : string.Empty);
     }
+
+    // The line of $file that "@" is, checked against the file as it is now (changed since, by another program): a line
+    // past the end is refused, not taken as the end. The top of a file, before line 1, is 0 (an empty file is at its top).
+    // Null (and told) when there is no line to take. (A file that cannot be read is told by the command)
+    private int? LineOfFile()
+    {
+        if (_file is null || FileLine is not { } line)
+        {
+            Error(_file is null
+                ? Lang.T("@ is the file and the line of the last command: none yet (words notes.md 12)")
+                : Lang.F("@ has no line in {0} yet: peek it, or give the line (insert {0} +5 ...)",
+                    Path.GetFileName(_file)));
+            return null;
+        }
+
+        if (LineCount(_file).Count is not { } count) return line;
+        if (count == 0) return 0;
+        if (line <= count) return line;
+        Error(count == 1
+            ? Lang.F("@ is line {0}, and {1} has one line: line bottom sets the last", line, Path.GetFileName(_file))
+            : Lang.F("@ is line {0}, and {1} has {2} lines: line bottom sets the last", line, Path.GetFileName(_file), count));
+        return null;
+    }
+
+    // What is told when "@" is before line 1, for a command that needs a line
+    private string AtTheTop() =>
+        Lang.F("@ is at the top of {0}, before line 1: insert @ text puts a line there", Path.GetFileName(_file ?? string.Empty));
 
     // The argument of a command that takes a file first, with "$file" put in where the file is left out: "trim" alone,
     // "replace old new", lines first ("change 4-6", "shift +12 up", "lines 4-6 dup"; a plain number is a row of the

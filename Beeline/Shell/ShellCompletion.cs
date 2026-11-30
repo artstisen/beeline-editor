@@ -119,6 +119,8 @@ internal sealed class ShellCompletion
             return _matches.Count > 0;
         }
 
+        // ("+12= " and Tab: as after "lines $file 12 replace ")
+        if (words[0] is ['+', .., '='] && PlusCommand.Is(words[0])) words = ["lines", "$file", words[0][1..^1], "replace", .. words.Skip(1)];
         var command = words[0].ToLowerInvariant();
         // (the words as typed: the file of shift is read by its name, in its letter case)
         _words = [.. words.Skip(1)];
@@ -429,9 +431,10 @@ internal sealed class ShellCompletion
             case "preset":
                 // The words and the names; after show and delete the names, and "look" after a name
                 if (position == 0) return (Kind.Words, Presets.Words.Concat(Presets.All().Select(preset => preset.Name)));
-                if (after[0] == "delete") return (position == 1 ? Kind.Words : Kind.None, Presets.All().Where(preset => preset.Path is not null).Select(preset => preset.Name));
-                if (after[0] == "show" && position == 1) return (Kind.Words, Presets.All().Select(preset => preset.Name));
-                return (position == (after[0] == "show" ? 2 : 1) && after[0] is not ("save" or "back") ? Kind.Words : Kind.None, [Presets.LookWord]);
+                var word = after[0].ToLowerInvariant();
+                if (word == "delete") return (position == 1 ? Kind.Words : Kind.None, Presets.All().Where(preset => preset.Path is not null).Select(preset => preset.Name));
+                if (word == "show" && position == 1) return (Kind.Words, Presets.All().Select(preset => preset.Name));
+                return (position == (word == "show" ? 2 : 1) && word is not ("save" or "back" or Presets.LookWord) ? Kind.Words : Kind.None, [Presets.LookWord]);
             case "clip":
                 // The kind, or a path ("clip 3" copies the path)
                 if (position == 0) return (Kind.PathOrWords, ClipKinds);

@@ -138,8 +138,8 @@ internal sealed class SplitWindow
     }
 
     /// <summary>
-    /// The settings of the window: the colors, the texture behind the text, the frame, the font and its size, the gutter at the left of
-    /// the upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at
+    /// The settings of the window: the colors, the texture behind the text, the frame, the font and its size, the gutter at
+    /// the left of the upper part, the rows kept to scroll back to, and the columns and rows (only when changed: the window opens at
     /// them). At the start, when the settings are read, and at each prompt, so a setting changed with "set" shows there (the canvas does nothing when it is the
     /// same). A font made larger or smaller keeps the window as large: it gets fewer or more columns and rows
     /// </summary>
@@ -164,8 +164,8 @@ internal sealed class SplitWindow
 
     /// <summary>
     /// The frame of the settings "frame" and "framestyle": null for the frame of the operating system, or a frame drawn in
-    /// the cells around the grid (AsciiCanvas draws it), its lines in the color the scheme has for it (gray in classic) and the title
-    /// green, as the line typed is
+    /// the cells around the grid (AsciiCanvas draws it), its lines in the color the scheme has for it (gray in classic)
+    /// and the title green, as the line typed is
     /// </summary>
     internal static CellFrame? FrameOf(string frame, string style, ColorSchemes.Scheme scheme) => frame == Shell.DrawnFrame
         ? new CellFrame

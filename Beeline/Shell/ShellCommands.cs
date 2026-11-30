@@ -78,7 +78,7 @@ internal sealed partial class ShellSession
         ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
         ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
         ("+12= old new", Lang.T("Replace a text in line 12 (+4-6= too; as lines)")),
-        ("+12/text", Lang.T("Color the words of line 12 with the text (as words)")),
+        ("+12/text", Lang.T("Color the words in line 12 that have the text (as words)")),
         ("+12> text", Lang.T("Put the text at the end of line 12 (+12<: at the start; as lines)")),
         ("+12#", Lang.T("Number the words of line 12 (as words)")),
         ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#")),
@@ -152,7 +152,7 @@ internal sealed partial class ShellSession
         ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
         ("set separator false", Lang.T("No line across the window above the info line")),
-        ("set colorscheme nord", Lang.T("Colors of the window: classic, dracula, tokyonight, nord, monokai, ayu")),
+        ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
         ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
@@ -242,9 +242,11 @@ internal sealed partial class ShellSession
                     return true;
                 }
 
-                // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run)
+                // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run, and neither is
+                // "$r" alone of a text that starts as "+1 for the plan")
                 var first = CommandLine.Name(value.Trim());
-                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!') && !PlusCommand.Is(value.Trim()))
+                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!') &&
+                    !(PlusCommand.Is(value.Trim()) && (!PlusCommand.IsInsert(value.Trim()) || CommandLine.Argument(line).Length > 0)))
                 {
                     NewPage();
                     Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
@@ -300,28 +302,13 @@ internal sealed partial class ShellSession
         // By name only (never what follows it: a path, a name, the value of a register)
         EventLog.AddCommand(DialogText.LogShell, line);
         // "+12 text": insert $file +12 text (PlusCommand tells which commands)
-        if (PlusCommand.Of(line) is { } plus)
+        PlusCommand.Read? plus = null;
+        if (PlusCommand.Is(line))
         {
-            if (PlusProblem(plus) is { } slip)
-            {
-                NewPage();
-                Error(slip);
-                return true;
-            }
-
-            // ("+. text": the line at $line, checked as "@" is; told when there is none)
-            if (plus.Lines == PlusCommand.Here)
-            {
-                if (LineHere() is not { } here)
-                {
-                    NewPage();
-                    return true;
-                }
-
-                plus = PlusCommand.Of(PlusCommand.At(line, here))!.Value;
-            }
-
-            line = plus.Command;
+            NewPage();
+            plus = PlusOf(line);
+            if (plus is null) return true;
+            line = plus.Value.Command;
         }
 
         // (the file of the registers edited by hand since: read again, so $name and reg use what is in it)
@@ -403,9 +390,17 @@ internal sealed partial class ShellSession
 
         // (the line of the command typed is the first row of its page)
         NewPage();
+        // ("+12! $name" without a value: not a line deleted, as change without a text does)
+        if (plus is { Sign: "!" } replaced && AfterWords(argument, 2).Length == 0)
+        {
+            Error(NoTextFor(replaced.Lines));
+            return true;
+        }
+
         // (a command shows a peek window, or not: Enter on an empty line after it moves the window on, or does nothing)
         _peekShown = false;
-        // (the files the command changes: one step for undo, named by the line as typed)
+        // (the files the command changes: one step for undo, named by the line as typed, or by the command a line as
+        // "+12 text" is)
         var outer = StartStep();
         // (where $file and $line were: undo puts them back there, redo where the command left them)
         var was = (_file, _line);
@@ -457,23 +452,42 @@ internal sealed partial class ShellSession
     // The row of help the commands on a line of $file are found by
     private const string PlusHelp = "+12"; // English: a command
 
-    // $line as "@" takes it, checked against the file as it is now (told and null: no line, or past the end). At the
-    // top of an empty file it is 1, where a line can be put in
-    private int? LineHere() =>
-        // (insert takes the line after it)
-        WithAt("insert", "@") is { } at && IsLine(Words(at)[^1], out var next) ? Math.Max(1, next - 1) : null;
+    // A line as "+12 text" read (PlusCommand), with the line at $line for "+.", or null (and told) when it is not run
+    private PlusCommand.Read? PlusOf(string line)
+    {
+        if (PlusCommand.Of(line) is not { } plus) return null;
+        if (plus.Lines == PlusCommand.Here && _file is not null)
+        {
+            // (at the top of a file, before line 1, a line can be put in, and the file shown: nothing else, as for "@")
+            if (LineOfFile() is not { } here) return null;
+            if (here == 0 && plus.Sign.Trim().Length > 0)
+            {
+                Error(AtTheTop());
+                return null;
+            }
 
-    // Why a line as "+12 text" is not run (PlusCommand), or null when it is
+            plus = PlusCommand.Of(PlusCommand.At(line, Math.Max(1, here)))!.Value;
+        }
+
+        if (PlusProblem(plus) is not { } problem) return plus;
+        Error(problem);
+        return null;
+    }
+
+    private static string NoTextFor(string lines) => Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", lines);
+
+    // Why a line as "+12 text" is not run, or null when it is
     private string? PlusProblem(PlusCommand.Read plus) => plus.Slip switch
     {
         PlusCommand.Slip.NotLines => Lang.F("Not lines: {0} (as +12 or +4-6)", plus.Lines),
-        PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (+4-6! text and +4-6= old new take several)", plus.Lines),
-        PlusCommand.Slip.NoText => Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", plus.Lines),
+        PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (the signs ! = > < take several)", plus.Lines),
+        PlusCommand.Slip.NoText => NoTextFor(plus.Lines),
         PlusCommand.Slip.NoTexts => Lang.F("{0}= takes the old text and the new one: {0}= old new", plus.Lines),
         PlusCommand.Slip.NoTextAdded => Lang.F("{0}{1} takes a text: {0}{1} text", plus.Lines, plus.Sign),
         PlusCommand.Slip.NoHeading => Lang.F("{0}# takes nothing after it: {0} # text puts in a heading", plus.Lines),
+        PlusCommand.Slip.TwoSigns => Lang.F("Nothing changed: two signs can be a slip ({0}! text, with a blank, takes any text)", plus.Lines),
         PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", plus.Lines, plus.Text),
-        PlusCommand.Slip.Blank => Lang.F("Nothing put in: no blank before ! = or / (insert {0} text puts in any text)", plus.Lines),
+        PlusCommand.Slip.Blank => Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", plus.Lines),
         _ => _file is null ? Lang.T("No file yet: open, peek, insert, new ... give $file") : null
     };
 
@@ -2460,10 +2474,18 @@ internal sealed partial class ShellSession
     {
         // (a name in quotes as it is: "a  b.md" keeps its blanks)
         var words = Words(argument);
+        // ("open +2" of a file named "+2": that file, as in the other commands)
+        if (words is [var only] && IsLine(only) && File.Exists(PathOf(only)))
+        {
+            if (Resolve(only, false) is { } file) OpenFile(file, null);
+            return;
+        }
+
         var line = words.Select(word => IsLine(word, out var n) ? Math.Max(1, n) : (int?)null).LastOrDefault(n => n is not null);
         var name = string.Join(' ', words.Where(word => !IsLine(word)));
         // (an empty name, "open """ or a register without text, is not $file)
-        var fileLeftOut = words.Count == 0 ? string.IsNullOrWhiteSpace(_typedArgument) : words.All(word => IsLine(word));
+        var fileLeftOut = words.Count == 0 ? string.IsNullOrWhiteSpace(_typedArgument)
+            : words.All(IsLine) && Words(_typedArgument ?? argument).All(IsLine);
         if (fileLeftOut && _file is not null)
         {
             OpenFile(new Item(_file, false), line);

@@ -13,7 +13,7 @@ Keep the folder _lang_ next to the program: it holds the languages other than En
 
 Next to the program is also the user manual, _Beeline-User-Manual.md_ (all the guides of Beeline in one file). The manual is also on the releases page as a PDF (`Beeline-User-Manual-0.4.2.pdf`), to read or print.
 
-_LICENSE.txt_ there is the license of Beeline (MIT), and _THIRD-PARTY-NOTICES.txt_ has the licenses of the software that comes with Beeline: AsciiCanvas, the fonts, Avalonia, Skia, HarfBuzz and .NET.
+_LICENSE.txt_ there is the license of Beeline (MIT), and _THIRD-PARTY-NOTICES.txt_ has the licenses of the software that comes with Beeline: AsciiCanvas, the fonts, Avalonia, Skia, HarfBuzz, .NET and the color schemes.
 
 | Platform | Download |
 |---|---|
@@ -75,6 +75,7 @@ What is in the data directory:
 - `hotlist.txt`, `tags.txt` and `registers.txt`: the hotlist, the tags and the registers
 - `peeks.txt`: the windows of `peek` kept to come back to
 - `commandhistory.txt`: the commands typed, for `Up` and `again` at the next start
+- `presets`: the presets you saved, and the settings `preset back` goes back to
 - `log.txt`: the log, with what Beeline did with files (never what is in them)
 - `buffers`: the buffer, `$buffer`, and where it came from
 - `trash`: the trash, where `delete` puts what it deletes

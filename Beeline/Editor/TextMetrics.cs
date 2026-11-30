@@ -173,7 +173,7 @@ internal static class TextMetrics
     /// The column (from 0) a part of a line ends at, with a tab going on to the next tab stop ("tabSize" apart,
     /// counted from the start of the line) and the other characters as wide as they are shown
     /// </summary>
-    internal static int ColumnAt(string s, int end, int tabSize)
+    private static int ColumnAt(string s, int end, int tabSize)
     {
         var column = 0;
         for (var i = 0; i < end;)

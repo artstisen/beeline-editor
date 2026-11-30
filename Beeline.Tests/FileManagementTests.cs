@@ -84,7 +84,7 @@ public class FileManagementTests : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
         var letter = "ZYXWVUTSRQ".FirstOrDefault(c => !Directory.Exists(c + ":\\"));
-        if (letter == default) return;
+        if (letter == '\0') return;
         MakeFile("x", "s", "one.md");
         MakeFile("x", "s", "b", "two.md");
         // (the drive is a folder in the directory, so no part of its path is that of the directory)

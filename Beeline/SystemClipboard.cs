@@ -66,7 +66,10 @@ internal static class SystemClipboard
                 return Lang.T("Beeline uses this file: pick another for the paste bin");
             }
 
-            return null;
+            // (a file in the folder of the presets would be taken for a preset)
+            return FileOperations.IsInside(full, FileOperations.RealPath(Presets.Folder))
+                ? Lang.T("Beeline uses this file: pick another for the paste bin")
+                : null;
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException)
         {

@@ -1548,7 +1548,7 @@ internal sealed partial class ShellSession
         var now = FileIo.ParseSettings(FileIo.SettingsText());
         foreach (var (name, value) in FileIo.ParseSettings(content))
         {
-            if (!now.TryGetValue(name, out var taken) || SameSetting(taken, value)) continue;
+            if (!now.TryGetValue(name, out var taken) || IsSettingNow(name, taken, value)) continue;
             Error(Lang.F("{0} cannot be {1}: it is {2}", name, value.Trim(), taken));
         }
 
@@ -1560,6 +1560,16 @@ internal sealed partial class ShellSession
     private static bool SameSetting(string now, string wanted) =>
         string.Equals(now.Trim(), wanted.Trim(), StringComparison.OrdinalIgnoreCase) ||
         (IsNumber(now.Trim(), out var a) && IsNumber(wanted.Trim(), out var b) && a == b);
+
+    // A setting has a value (also one written another way: "infoline=true" is the parts it stands for). A path is the same
+    // in the same letter case alone: on Linux another case is another directory
+    private static bool IsSettingNow(string name, string now, string wanted) => name.ToLowerInvariant() switch
+    {
+        "startdir" or "pastebinfile" when !wanted.Trim().Equals("last", StringComparison.OrdinalIgnoreCase) =>
+            string.Equals(now.Trim(), wanted.Trim(), StringComparison.Ordinal),
+        "infoline" when Shell.ParseInfoLine(wanted) is { } parts && Shell.InfoLineText(parts) == now.Trim() => true,
+        _ => SameSetting(now, wanted)
+    };
 
     // The registers written to their file: what was done is told, or why they could not be kept
     private void SaveRegisters(string done)
@@ -1654,9 +1664,7 @@ internal sealed partial class ShellSession
         var now = FileIo.ParseSettings(FileIo.ReadSettingsFile(out _) ?? string.Empty).TryGetValue(name, out var found) ? found : string.Empty;
         // English: the log (the name only, never the value)
         EventLog.Add(DialogText.LogShell + ": setting " + name);
-        // ("set infoline true" is written as the parts it stands for)
-        if (SameSetting(now, wanted) ||
-            (name == "infoline" && Shell.ParseInfoLine(wanted) is { } wantedParts && Shell.InfoLineText(wantedParts) == now.Trim()))
+        if (IsSettingNow(name, now, wanted))
         {
             Line("  " + name + " = " + now);
             return;

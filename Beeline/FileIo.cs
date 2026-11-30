@@ -497,9 +497,9 @@ internal static class FileIo
         settings += "lastline=" + (Shell.LastLine?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty) + '\n';
         settings += '\n';
         settings += "; WINDOW" + '\n';
-        // The size of the font, in points (8 to 40): the window keeps its size, and gets fewer or more rows
-        // The font: 1 Cascadia Mono, 2 JetBrains Mono (the two built in)
+        // The font: 1 JetBrains Mono, 2 Cascadia Mono (the two built in)
         settings += "font=" + Shell.Font + '\n';
+        // The size of the font, in points (8 to 40): the window keeps its size, and gets fewer or more rows
         settings += "fontsize=" + Shell.FontSize + '\n';
         // The columns and rows the window opens with, at the size of the font (resized by hand, it keeps the new size
         // until Beeline is left)
@@ -591,7 +591,7 @@ internal static class FileIo
         Shell.Gutter = Shell.DefaultGutter;
         Shell.Scrollback = Shell.DefaultScrollback;
         CursorColors.SetDefaults();
-        ColorSchemes.Current = ColorSchemes.Parse(ColorSchemes.Default);
+        ColorSchemes.SetDefaults();
         WindowTexture.SetDefaults();
         SaveSettings();
     }
@@ -789,7 +789,14 @@ internal static class FileIo
     /// end), and the other lines are left as they are, so a change made by hand meanwhile is kept. When there is no
     /// file yet, or it cannot be read, all the settings are written (SaveSettings)
     /// </summary>
-    internal static void SaveSettingValues(IReadOnlyList<(string Name, string Value)> values)
+    internal static void SaveSettingValues(IReadOnlyList<(string Name, string Value)> values) =>
+        TellIfNotSaved(WriteSettingValues(values));
+
+    /// <summary>
+    /// As SaveSettingValues, without telling what went wrong
+    /// </summary>
+    /// <returns>DialogText.Success or what went wrong</returns>
+    internal static string WriteSettingValues(IReadOnlyList<(string Name, string Value)> values)
     {
         string? text = null;
         try
@@ -802,11 +809,7 @@ internal static class FileIo
             text = null;
         }
 
-        if (text is null)
-        {
-            SaveSettings();
-            return;
-        }
+        if (text is null) return WriteSettingsFile(SettingsText());
 
         var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
         foreach (var (name, value) in values)
@@ -819,33 +822,38 @@ internal static class FileIo
             else lines.Insert(lines.Count > 0 && lines[^1].Length == 0 ? lines.Count - 1 : lines.Count, line);
         }
 
-        TellIfNotSaved(WriteSettingsFile(string.Join("\n", lines)));
+        return WriteSettingsFile(string.Join("\n", lines));
     }
+
+    /// <summary>
+    /// The settings of the settings file, read before the window opens (empty: no file, or it cannot be read)
+    /// </summary>
+    internal static Dictionary<string, string> SettingsOnDisk() => ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
 
     /// <summary>
     /// The frame of the window in the settings file ("frame" and "framestyle"), read before the window opens, so it
     /// opens with it
     /// </summary>
-    internal static (string Frame, string Style) WindowFrame()
+    internal static (string Frame, string Style) WindowFrame(IReadOnlyDictionary<string, string>? settings = null)
     {
-        var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
+        settings ??= SettingsOnDisk();
         return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")));
     }
 
     /// <summary>
     /// The colors of the window in the settings file, read before it opens, so it opens in them
     /// </summary>
-    internal static ColorSchemes.Scheme WindowScheme() =>
-        ColorSchemes.Parse(ParseSettings(ReadSettingsFile(out _) ?? string.Empty).GetValueOrDefault("colorscheme"));
+    internal static ColorSchemes.Scheme WindowScheme(IReadOnlyDictionary<string, string>? settings = null) =>
+        ColorSchemes.Parse((settings ?? SettingsOnDisk()).GetValueOrDefault("colorscheme"));
 
     /// <summary>
     /// The size of the window in the settings file (columns, rows, the size of the font and the font), read before the
     /// window opens, so it opens at that size: only these settings are read, and nothing is written. The defaults when
     /// the file is not there or cannot be read
     /// </summary>
-    internal static (int Columns, int Rows, int FontSize, int Font) WindowSize()
+    internal static (int Columns, int Rows, int FontSize, int Font) WindowSize(IReadOnlyDictionary<string, string>? settings = null)
     {
-        var settings = ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
+        settings ??= SettingsOnDisk();
         string? Get(string name) => settings.GetValueOrDefault(name);
         return (Shell.ParseColumns(Get("columns")), Shell.ParseRows(Get("rows")), Shell.ParseFontSize(Get("fontsize")),
             Shell.ParseFont(Get("font")));

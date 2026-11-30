@@ -27,6 +27,9 @@ public class PlusCommandTests
     [InlineData("+12/storm", "words $file +12 /storm")]
     [InlineData("+12/ few com*", "words $file +12 /few com*")]
     [InlineData("+12/", "words $file +12 /")]
+    [InlineData("+12! !", "change $file +12 !")]
+    [InlineData("+12= $pair", "lines $file 12 replace $pair")]
+    [InlineData("+12\ttext", "insert $file +12 text")]
     public void ALineThatStartsWithPlusAndANumber_IsACommandOnThatLine(string typed, string run)
     {
         Assert.Equal(run, PlusCommand.Of(typed)!.Value.Command);
@@ -50,6 +53,9 @@ public class PlusCommandTests
     [InlineData("+4-6#", nameof(PlusCommand.Slip.OneLine))]
     [InlineData("+. 20", nameof(PlusCommand.Slip.Number))]
     [InlineData("+12 < text", nameof(PlusCommand.Slip.Blank))]
+    [InlineData("+12!!", nameof(PlusCommand.Slip.TwoSigns))]
+    [InlineData("+12!= old new", nameof(PlusCommand.Slip.TwoSigns))]
+    [InlineData("+12 !\ttext", nameof(PlusCommand.Slip.Blank))]
     [InlineData("+12 ! text", nameof(PlusCommand.Slip.Blank))]
     [InlineData("+12 = old new", nameof(PlusCommand.Slip.Blank))]
     [InlineData("+12 /text", nameof(PlusCommand.Slip.Blank))]

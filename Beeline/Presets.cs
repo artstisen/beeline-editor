@@ -39,7 +39,7 @@ internal static class Presets
     internal static readonly string[] NotSaved = ["lastdir", "lastfile", "lastline"];
 
     /// <summary>
-    /// A preset: the name, and the time it was saved (null: a built-in one)
+    /// A preset: the name, and for one saved the path of the file and the time it was saved (null: a built-in one)
     /// </summary>
     internal sealed record Preset(string Name, string? Path, DateTime? Saved);
 
@@ -154,9 +154,17 @@ internal static class Presets
     {
         var settings = FileIo.ParseSettings(FileIo.SettingsText()).Where(setting => !NotSaved.Contains(setting.Key)).ToList();
         count = settings.Count;
-        var there = All().FirstOrDefault(preset => preset.Name == KeyOf(name));
-        return Write(there?.Path ?? Path.Combine(Folder, KeyOf(name) + Extension), settings);
+        return Write(PathOf(name), settings);
     }
+
+    // The file of a preset: the one that is there, or the one it would be saved in
+    private static string PathOf(string name) =>
+        All().FirstOrDefault(preset => preset.Name == KeyOf(name))?.Path ?? Path.Combine(Folder, KeyOf(name) + Extension);
+
+    /// <summary>
+    /// True when a preset of that name is there (also in a folder that cannot be listed)
+    /// </summary>
+    internal static bool IsThere(string name) => FileOperations.IsFileThere(PathOf(name));
 
     /// <summary>
     /// Keep the settings a load changes, as they were before it
@@ -171,11 +179,11 @@ internal static class Presets
     /// Delete a preset saved
     /// </summary>
     /// <returns>DialogText.Success or what went wrong</returns>
-    internal static string Delete(Preset preset)
+    internal static string Delete(string path)
     {
         try
         {
-            FileIo.DeleteFile(preset.Path!);
+            FileIo.DeleteFile(path);
             return DialogText.Success;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -191,8 +199,8 @@ internal static class Presets
     internal static IReadOnlyList<string> CanLose(IReadOnlyDictionary<string, string> now, IReadOnlyDictionary<string, string> wanted)
     {
         // (a value that is not a number is no setting: it is not taken)
-        bool Less(string name) => int.TryParse(wanted[name], out var to) && now.TryGetValue(name, out var before) &&
-                                  int.TryParse(before, out var from) && to < from;
+        bool Less(string name) => ShellSession.IsNumber(wanted[name].Trim(), out var to) && now.TryGetValue(name, out var before) &&
+                                  ShellSession.IsNumber(before.Trim(), out var from) && to < from;
         var pasteBin = wanted.TryGetValue("pastebin", out var bin) ? bin : now.GetValueOrDefault("pastebin", string.Empty);
         return
         [
@@ -200,6 +208,8 @@ internal static class Presets
             {
                 "deletetotrash" => Tools.TrimToLower(wanted[name]) == DialogText.BFalse,
                 "commandhistory" or "undosteps" or "scrollback" => Less(name),
+                // (a file that is there: written over when the paste bin is turned on later)
+                "pastebinfile" when File.Exists(SystemClipboard.FullPath(wanted[name])) => true,
                 "pastebin" or "pastebinappend" or "pastebinfile" => Tools.TrimToLower(pasteBin) == DialogText.BTrue,
                 _ => false
             })

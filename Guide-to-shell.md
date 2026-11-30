@@ -123,7 +123,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `data` | Go to Beeline's [data directory](Guide-to-installation.md#good-to-know), with the settings, lists and log. `cd data` still goes to a directory named _data_ |
 | `protect [on\|off]` | `protect off` lets the commands change, rename, move and delete Beeline's own files (the settings, the lists, the data directory), until Beeline ends or `protect on`; it asks first, and is never saved. The prompt shows `[unprotected]` meanwhile, and `protect` alone tells whether the files are protected. For testing and tweaking Beeline. See [Good to know](Guide-to-installation.md#good-to-know) |
 | `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`), else at `$line` when the file is `$file` already. On a directory, go to it. A file that is not there is told: `new` makes it |
-| `open [+line]` | Show `$file` again, at `$line`: `open` alone goes back to where you are, also after other lists and in another directory, and `open +12` goes to line 12 of it |
+| `open [+line]` | Show `$file` again, at `$line`: `open` alone goes back to where you are, also after other lists and in another directory, and `open +12` goes to line 12 |
 | `peek file\|n [lines]` | Show the lines of a text file, numbered: from the top, as many as fit (the setting `peeklines`), `peek plot.md 40` the first 40, `peek plot.md 100-120` lines 100 to 120, `peek plot.md +100` as many as fit from line 100, and `peek plot.md +100 30` 30 lines from line 100. Read-only. After a peek from a line, `open 1` shows the file at that line again. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] top\|middle\|bottom\|50%` | Put the window of the last peek (same number of lines) at the top, in the middle, at the end, or at a point in the file (`peek 50%`: from halfway). Without a file: the file peeked last. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] all` | Show the whole file, in pages when it is longer than the window. The window of the last peek stays where it was, as large, so `.` and `+` go on from there. See [Peeking into a file](#peeking-into-a-file) |
@@ -166,8 +166,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
 | `+12> text`, `+12< text` | Put the text at the end or the start of the line (`+4-6>` and `+4-6<`: of each line), as `lines +12 end text` and `start` |
 | `+12#` | Show the words of the line, numbered, as `words +12` |
-| `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
+| `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
 | `c [file\|n] [+line\|from-to] [text]` | As the `c` of `ed`: type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
@@ -200,7 +200,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
 | `preset` | List the presets, numbered: the built-in looks, and the settings you saved. See [Presets](#presets) |
-| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, colors and texture of it: `preset mine look` |
+| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, colors and texture change: `preset mine look` |
 | `preset save name` | Save all the settings as a preset (asks before it replaces one) |
 | `preset show name\|n [look]` | Show what loading a preset would change |
 | `preset delete name\|n` | Delete a preset you saved (asks first) |
@@ -663,8 +663,8 @@ A preset keeps settings under a name. Three are built in, and change only the lo
 ```
 ~/novel> preset
   1  classic  built in: the look Beeline starts with
-  2  harbor   built in: the colors of Dracula, a box around the window, larger text
-  3  dusk     built in: the colors of Tokyo Night, a line at the top, Cascadia Mono
+  2  harbor   built in: colors of Dracula, a box as frame, larger text
+  3  dusk     built in: colors of Tokyo Night, a line on top, Cascadia Mono
 ~/novel> preset harbor
 harbor: 7 settings changed (preset back undoes it)
 ~/novel> preset save mine
@@ -683,7 +683,7 @@ Preset mine saved: 51 settings
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` still takes a row of the last list
 - A preset has all the settings except `lastdir`, `lastfile` and `lastline`, which tell where you were. A setting that is missing from a preset stays as it is, and so does one whose value cannot be used (a directory that is not there): Beeline tells which
 - When a preset you saved changes a setting that can cost you something, Beeline shows it and asks first: `deletetotrash` off, fewer commands, undo steps or rows kept, or text copied going to a paste bin file
-- The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. In a script the questions are answered no
+- The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. A name has at most 40 characters, and is not one Windows keeps for devices (`con`, `com1`)
 
 ## Encodings and line endings
 ![An old letter in Windows-1252 refused by insert, converted to UTF-8 after a look at the lines outside ASCII, and the line endings made LF](docs/screenshots/shell-convert.png)
@@ -1384,8 +1384,8 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank (`+4-6> text`: of each line) |
 | `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+4-6< text`: of each line) |
 | `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
-| `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
+| `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
 
 ```
 ~/novel> open chapter-3.md
@@ -1398,12 +1398,12 @@ Undone: change $file +12 Anna closed the shutters.
 ```
 
 - Beeline runs the whole command, so the rules are the same: a text with blanks is in quotes after `=` (and `-x` takes a regular expression), `$name` puts in a value, and `&`, `undo` and `changes` work as after the whole command. `Up` and `again` show the line as you typed it. For another file, use the whole command
-- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign (`+12 = old new`, `+12 < text`, `+12 /text`) nothing is put in, and Beeline tells you so. `insert +12 = old new` puts in such a text
+- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign and one after it (`+12 = old new`, `+12 < text`), or before `/` (`+12 /text`), nothing is put in, and Beeline tells you so. The same goes for two signs (`+12!!`). `insert +12 = old new` puts in such a text
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
 - A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
-- `+12> text` and `+12< text` add a blank between the text and the line, as `lines` does. In quotes the text is put as typed: `+12> ", and more"`. `+12> $notes` puts the value of the register at the end of the line; to keep the line in the register, use `lines +12 > $notes`
+- `+12> text` and `+12< text` add a blank between the text and the line, as `lines` does. In quotes the text is put as typed: `+12> ", and more"`. `+12> $notes` puts the value of the register at the end of the line (one line); to keep the line in the register, use `lines +12 > $notes`
 - `+. text` puts the text in at the line you are at, and that line goes down. `insert @ text` puts it after the line. After either of them, `& text` goes on below
-- `+12!` without a text does nothing: `change +12` deletes the line (it asks first)
+- `+12!` without a text, also with a register that is empty, does nothing: `change +12` deletes the line (it asks first)
 - `+ 12`, with a blank after the `+`, moves the window of the last peek 12 steps down (see [Peeking into a file](#peeking-into-a-file))
 - `help +12` lists these commands
 

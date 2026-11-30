@@ -142,7 +142,7 @@ public sealed class PeekFuzzTests : IDisposable
                 {
                     var kept = ShellRegisters.Peek!.Split('\n');
                     if (kept.Length != numbers) Tell("$peek has " + kept.Length + " lines, " + numbers + " are shown");
-                    if (!lines.Any(line => line == kept[0])) Tell("$peek is not of the file");
+                    if (!lines.Contains(kept[0])) Tell("$peek is not of the file");
                 }
 
                 command = string.Empty;

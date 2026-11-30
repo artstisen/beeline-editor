@@ -86,6 +86,8 @@ public class EventLogTests
     [InlineData("+12/delete", "+")]
     [InlineData("+. delete the scene", "+")]
     [InlineData("+.>delete", "+")]
+    [InlineData("+\u0662 delete secret", "+")]
+    [InlineData("+12\tdelete it", "+")]
     [InlineData("+12> delete it", "+")]
     [InlineData("+12<delete it", "+")]
     [InlineData("+12#delete", "+")]

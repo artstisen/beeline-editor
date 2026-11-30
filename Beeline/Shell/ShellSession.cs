@@ -121,7 +121,7 @@ internal sealed partial class ShellSession
     private bool _listShown; // A list has been shown (its rows can be empty)
 
     // The command that showed a numbered list since the last list, when its rows are not files ("peek saved", "again",
-    // "changes"; null: none). The rows of the last list are still taken: it only tells what takes a row, when a number is
+    // "changes", "preset"; null: none). The rows of the last list are still taken: it only tells what takes a row, when a number is
     // not a row of the last list
     private string? _otherList;
 
@@ -544,7 +544,7 @@ internal sealed partial class ShellSession
     {
         // (a command shows a peek window, or not; a line refused before it runs neither: Enter after it does nothing)
         _peekShown = false;
-        return Guarded(CommandLine.Name(line), () => Execute(line));
+        return Guarded(EventLog.CommandName(line), () => Execute(line));
     }
 
     // Something run at the prompt (a command, Enter after a peek): a failure no command expects (a bug) is told and
@@ -560,7 +560,7 @@ internal sealed partial class ShellSession
         {
             Error(Lang.F("The command failed: {0}", e.Message));
             // English: the log (the kind of failure, never what was typed after the command)
-            EventLog.Add(DialogText.LogShell + ": " + name.ToLowerInvariant() + " failed: " + e.GetType().Name);
+            EventLog.Add(DialogText.LogShell + ": " + name + " failed: " + e.GetType().Name);
             return true;
         }
     }

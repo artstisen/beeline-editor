@@ -11123,7 +11123,7 @@ public class ShellTests : IDisposable
     {
         var read = 0;
         var queue = new Queue<ConsoleKeyInfo>(LineKeys(keys));
-        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true, false)
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true)
         {
             KeyPasted = () => pasted(read)
         };
@@ -11800,7 +11800,7 @@ public class ShellTests : IDisposable
         }
 
         // A number is still a row of the last list
-        (output, _, _, session) = Run("file long.md 40\nls plot*\nls\nopen 999\n");
+        (output, _, _, _) = Run("file long.md 40\nls plot*\nls\nopen 999\n");
         Assert.DoesNotContain(" 40  Line 40\n", output);
         // The buffer, when it is $file
         (output, errors, _, _) = Run("buffer new\na\nThe first line\n.\nopen\n");
@@ -12052,8 +12052,8 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", "+1"), errors);
         Assert.Contains(Lang.F("{0}= takes the old text and the new one: {0}= old new", "+1"), errors);
         Assert.Contains(Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", "+1", "20"), errors);
-        Assert.Contains(Lang.F("Nothing put in: no blank before ! = or / (insert {0} text puts in any text)", "+1"), errors);
-        Assert.Contains(Lang.F("{0} takes one line here, as +12 (+4-6! text and +4-6= old new take several)", "+1-2"), errors);
+        Assert.Contains(Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", "+1"), errors);
+        Assert.Contains(Lang.F("{0} takes one line here, as +12 (the signs ! = > < take several)", "+1-2"), errors);
         Assert.Contains(Lang.F("Not lines: {0} (as +12 or +4-6)", "+0"), errors);
     }
 
@@ -12114,6 +12114,168 @@ public class ShellTests : IDisposable
         Shell.Run(new ShellSession(reader, new StringWriter(), told, In("work"), false));
         Assert.Contains(Lang.F("@ is line {0}, and {1} has one line: line bottom sets the last", 3, "s.md"), told.ToString());
         Assert.Equal("only\n", Text("s.md"));
+    }
+
+    private sealed class FailingWriter : StringWriter
+    {
+        public override void Write(string? value)
+        {
+            if (value?.Contains("put in") == true) throw new InvalidOperationException("no more");
+            base.Write(value);
+        }
+
+        public override void WriteLine(string? value)
+        {
+            if (value?.Contains("put in") == true) throw new InvalidOperationException("no more");
+            base.WriteLine(value);
+        }
+    }
+
+    [Fact]
+    public void ACommandThatFails_IsLoggedByItsNameAlone()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\n");
+        EventLog.Clear();
+        Shell.Run(new ShellSession(new StringReader("open n.md\n+2\ttopsecret words\n"), new FailingWriter(), new StringWriter(), In("work"), false));
+        Assert.Contains(EventLog.All, line => line.EndsWith(": + failed: InvalidOperationException"));
+        Assert.DoesNotContain(EventLog.All, line => line.Contains("topsecret"));
+    }
+
+    [Theory]
+    [InlineData("+.! CLOB")]
+    [InlineData("+.> CLOB")]
+    [InlineData("+.< CLOB")]
+    [InlineData("+.= other CLOB")]
+    [InlineData("+.#")]
+    public void PlusAndADot_BeforeLineOne_IsRefused_AsAtIs(string command)
+    {
+        // (a new file is before line 1, and another program writes in it)
+        var reader = new ChangingReader("new z\n" + command + "\n", 2, () => File.WriteAllText(In("work", "z.md"), "other\nlines\n"));
+        var errors = new StringWriter();
+        Shell.Run(new ShellSession(reader, new StringWriter(), errors, In("work"), false));
+        Assert.Contains(Lang.F("@ is at the top of {0}, before line 1: insert @ text puts a line there", "z.md"), errors.ToString());
+        Assert.Equal("other\nlines\n", Text("z.md"));
+    }
+
+    [Fact]
+    public void PlusAndALine_WithARegister_DeletesNoLine_AndATextInARegisterIsNotRun()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        // (yes to any question: none is asked)
+        var (_, errors, _, _) = Run("reg e = \"\"\nreg w = +2!\nreg p = one uno\nreg t = +1 stolen text\nopen n.md\n+2! $e\n$w $e\n$t\n+1= $p\n", yes: true);
+        Assert.Equal("uno\ntwo\n", Text("n.md"));
+        Assert.Contains(Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", "+2"), errors);
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "t"), errors);
+        // The line meant by +. is named, so what is told can be typed
+        (_, errors, _, _) = Run("open n.md +2\n+. 20\n+.!!\n");
+        Assert.Contains(Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", "+2", "20"), errors);
+        Assert.Contains(Lang.F("Nothing changed: two signs can be a slip ({0}! text, with a blank, takes any text)", "+2"), errors);
+        Assert.Equal("uno\ntwo\n", Text("n.md"));
+        Assert.Equal("+2= -x", Tab(Completion(), "+2= -"));
+    }
+
+    [Fact]
+    public void PlusAndALine_PastTheEnd_AndRedo_AndCrLf()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\r\ntwo");
+        var (_, errors, _, _) = Run("open n.md\n+99! x\n+99> x\n+99#\n+99= o 0\n");
+        Assert.Equal("one\r\ntwo", Text("n.md"));
+        Assert.NotEqual(string.Empty, errors);
+        (_, errors, _, _) = Run("open n.md\n+1! uno\n& eins\nundo\nredo\n+1-2< -\n& +\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("+ - eins\r\n+ - two", Text("n.md"));
+    }
+
+    [Fact]
+    public void Open_ARegisterWithoutText_IsNotTheFile_AndAFileNamedAsALineIsThatFile()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\n");
+        var (_, errors, _, session) = Run("reg e = \"\"\nopen n.md\nopen $e +2\n");
+        Assert.Contains(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"), errors);
+        File.WriteAllText(In("work", "+2"), "named\n");
+        var (output, _, _, _) = Run("open n.md\nopen +2\n");
+        Assert.Contains("named", output);
+    }
+
+    // (a file that may not be written is replaced on Linux and macOS, where the directory decides)
+    [WindowsFact]
+    public void PresetBack_IsKept_WhenALoadCannotBeWritten()
+    {
+        FileIo.ApplyDefaultSettings();
+        var settings = Path.Combine(_data, "settings.ini");
+        Run("preset harbor\n");
+        var before = File.ReadAllText(settings);
+        File.SetAttributes(settings, FileAttributes.ReadOnly);
+        var (_, errors, _, _) = Run("preset dusk\n");
+        Assert.NotEqual(string.Empty, errors);
+        // (nothing is changed, in the file or in the window)
+        Assert.Equal(before, File.ReadAllText(settings));
+        Assert.Equal("dracula", ColorSchemes.Current.Name);
+        File.SetAttributes(settings, FileAttributes.Normal);
+        Run("preset back\n");
+        Assert.Equal("classic", ColorSchemes.Current.Name);
+    }
+
+    [Fact]
+    public void PresetBack_GoesBackToTheValuesInUse_AndLeavesTheOtherLinesOfTheFile()
+    {
+        FileIo.ApplyDefaultSettings();
+        var settings = Path.Combine(_data, "settings.ini");
+        // (a scheme of another version, taken as classic, and a change by hand that is not read yet)
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("colorscheme=classic", "colorscheme=solarized"));
+        FileIo.LoadSettings();
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("peekstep=1", "peekstep=7").Replace("deletetotrash=true", "deletetotrash=false"));
+        var text = File.ReadAllText(settings);
+        Run("preset show harbor\n");
+        Assert.Equal(text, File.ReadAllText(settings));
+        var (_, errors, _, _) = Run("preset dusk\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("tokyonight", ColorSchemes.Current.Name);
+        Assert.Equal(1, Shell.PeekStep);
+        (_, errors, _, _) = Run("preset back\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("classic", ColorSchemes.Current.Name);
+        var after = FileIo.ParseSettings(File.ReadAllText(settings));
+        Assert.Equal("7", after["peekstep"]);
+        Assert.Equal("false", after["deletetotrash"]);
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void Preset_AsksWithTheValuesInUse_AndNamesThePasteBin()
+    {
+        FileIo.ApplyDefaultSettings();
+        Directory.CreateDirectory(Presets.Folder);
+        var novel = In("work", "novel.md");
+        File.WriteAllText(novel, "text\n");
+        // A value that is not a number in the settings file: 50 is in use
+        var settings = Path.Combine(_data, "settings.ini");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("undosteps=50", "undosteps=lots"));
+        FileIo.LoadSettings();
+        File.WriteAllText(Path.Combine(Presets.Folder, "risk.ini"), "[SETTINGS]\nundosteps=10\n");
+        File.WriteAllText(Path.Combine(Presets.Folder, "bin.ini"), "[SETTINGS]\npastebinfile=" + novel + "\n");
+        File.WriteAllText(Path.Combine(Presets.Folder, "on.ini"), "[SETTINGS]\npastebin=true\n");
+        File.WriteAllText(Path.Combine(Presets.Folder, "none.ini"), "");
+        var (_, errors, _, _) = Run("preset risk\npreset bin\npreset none\npreset show none\n");
+        Assert.Contains("undosteps = 10", errors);
+        Assert.Contains("pastebinfile = ", errors);
+        Assert.Contains(Lang.F("{0} has no settings: settings unchanged", "none"), errors);
+        Assert.Equal(SystemClipboard.DefaultPasteBinFile, SystemClipboard.PasteBinFile);
+        (_, errors, _, _) = Run("preset on\n");
+        Assert.Contains("pastebin = true, pastebinfile = " + SystemClipboard.DefaultPasteBinFile, errors);
+        // A path in another letter case is another path
+        (_, errors, _, _) = Run("set pastebinfile " + novel + "\n");
+        File.WriteAllText(Path.Combine(Presets.Folder, "case.ini"), "[SETTINGS]\npastebinfile=" + In("work", "NOVEL.md") + "\n");
+        var (output, _, _, _) = Run("preset show case\n");
+        Assert.Contains("NOVEL.md", output);
+        // A paste bin among the presets would be taken for one
+        Assert.NotNull(SystemClipboard.PasteBinProblem(Path.Combine(Presets.Folder, "evil.ini")));
+        // A language without a file is told; the words of the command in any letter case
+        File.WriteAllText(Path.Combine(Presets.Folder, "lang.ini"), "[SETTINGS]\nlanguage=xx\n");
+        (_, errors, _, _) = Run("preset lang\n");
+        Assert.Contains("xx.txt", errors);
+        Assert.Equal("preset DELETE case", Tab(Completion(), "preset DELETE ca"));
+        FileIo.ApplyDefaultSettings();
     }
 
     [Fact]

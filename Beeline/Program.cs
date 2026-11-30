@@ -12,9 +12,10 @@ internal static class Program
     {
         // (the window opens at the size of the settings columns, rows and fontsize, in the font of "font": read before it
         // opens)
-        var (columns, rows, fontSize, font) = FileIo.WindowSize();
-        var (frame, frameStyle) = FileIo.WindowFrame();
-        var scheme = FileIo.WindowScheme();
+        var settings = FileIo.SettingsOnDisk();
+        var (columns, rows, fontSize, font) = FileIo.WindowSize(settings);
+        var (frame, frameStyle) = FileIo.WindowFrame(settings);
+        var scheme = FileIo.WindowScheme(settings);
         return CanvasApp.Run(RunAsync, new CanvasAppOptions
         {
             Title = DialogText.ApplicationName,

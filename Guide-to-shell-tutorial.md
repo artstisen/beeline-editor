@@ -282,7 +282,7 @@ $file:7> .
 - `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it
 - `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines, as `c` in `ed`: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
-- A line that starts with `+` and a number works on that line of `$file`: `+4 The letter is wet.` puts in line 4, `+4! The letter is dry.` puts a text in place of it, `+4= dry burnt` replaces a text in it, `+4> Again.` adds to the end of it and `+4< Then` to the start, `+4#` numbers the words, and `+4` shows the file from there. `+.` is the line you are at: `+.> Again.` (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
+- A line that starts with `+` and a number works on that line of `$file`: `+4 The letter is wet.` puts in line 4, `+4! The letter is dry.` replaces the line, `+4= dry burnt` replaces a word, `+4> Again.` adds to the end and `+4< Then` to the start, `+4#` numbers the words, and `+4` shows the file from there. `+.` is the line you are at: `+.> Again.` (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
 - `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
 - The line commands can also be typed without blanks: `a+4` is `a +4`, and `peek%` is `peek %`
 - Text copied in another program can be pasted at the prompt of `input`: each line of the text goes in as a line, so a whole paragraph goes in at once. A pasted line that is only `.` ends `input`, so look for one first. `clip lines plot.md 4-9` copies lines the other way, to paste somewhere else. See [Pasting lines in](Guide-to-shell.md#pasting-lines-in)
@@ -669,7 +669,7 @@ dusk: 9 settings changed (preset back undoes it)
 preset back: 9 settings changed (preset back undoes it)
 ```
 
-A built-in look changes the font, the frame, the colors and the texture, and nothing else. `preset save mine` keeps all your settings as a preset, `preset mine` loads it, and `preset mine look` takes only the look of it (see [Presets](Guide-to-shell.md#presets)).
+A built-in look changes the font, the frame, the colors and the texture, and nothing else. `preset save mine` keeps all your settings as a preset, `preset mine` loads it, and `preset mine look` takes only the look (see [Presets](Guide-to-shell.md#presets)).
 
 You can also change settings in the settings file itself. `data` goes to the data directory of Beeline, where the file is (`~/beeline/data` when Beeline is in `~/beeline`). When you edit it in another program, `reload` uses what you saved, without starting Beeline again:
 

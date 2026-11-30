@@ -70,6 +70,11 @@ internal static class ColorSchemes
     internal static Scheme Current { get; set; } = All[0];
 
     /// <summary>
+    /// The scheme Beeline starts with
+    /// </summary>
+    internal static void SetDefaults() => Current = Parse(Default);
+
+    /// <summary>
     /// The scheme of a setting: the one of that name, or else classic
     /// </summary>
     internal static Scheme Parse(string? value)
