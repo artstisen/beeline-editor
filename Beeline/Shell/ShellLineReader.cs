@@ -341,7 +341,9 @@ internal sealed class ShellLineReader
         int Columns(int from, int to) => at[to] - at[from];
         // The part of the line shown: the cursor in it (the line scrolled sideways)
         if (_cursor < _scroll) _scroll = _cursor;
-        while (Columns(_scroll, _cursor) > room - 1)
+        // (with the char the cursor is on: it is drawn too, as the last char of the line in Normal mode)
+        var shownTo = _cursor < _text.Length ? _cursor + TextMetrics.ElementLength(_text, _cursor) : _cursor;
+        while (_scroll < _cursor && Columns(_scroll, shownTo) > room - 1)
         {
             _scroll += TextMetrics.ElementLength(_text, _scroll);
         }

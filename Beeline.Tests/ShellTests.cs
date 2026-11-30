@@ -12560,6 +12560,46 @@ public class ShellTests : IDisposable
         }
     }
 
+    // The row of the line typed after some keys, and the column of the cursor
+    private static (string Row, int Cursor) RowAfter(string start, int width, string keys, int? normalAt = null)
+    {
+        var queue = new Queue<ConsoleKeyInfo>(keys.Select(c =>
+            new ConsoleKeyInfo(c, c == '\u001b' ? ConsoleKey.Escape : ConsoleKey.A, false, false, false)));
+        var output = new StringWriter();
+        var reader = new ShellLineReader(() => queue.Count > 0 ? queue.Dequeue() : throw new OperationCanceledException(), output,
+            () => width, (line, _) => line);
+        Assert.Throws<OperationCanceledException>(() => reader.Read("$file:2> ", true, start, normalAt));
+        var parts = output.ToString().Split('\r');
+        return (parts[^2].TrimEnd(), TextMetrics.WidthOf(parts[^1]));
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("\u6f22")]
+    public void ALineWiderThanTheWindow_ShowsTheCharTheCursorIsOn(string letter)
+    {
+        Shell.EditMode = Shell.VimEditMode;
+        foreach (var width in Enumerable.Range(20, 60))
+        {
+            foreach (var length in (int[])[60, 61, 200])
+            {
+                var text = string.Concat(Enumerable.Repeat(letter, length)) + ".";
+                // At the end of the line: the last char is shown, in Normal mode ($, k to the line, Esc) and Insert mode (A)
+                foreach (var keys in (string[])["", "\u001b", "\u001b0$", "\u001b0A"]) Assert.EndsWith(".", RowAfter(text, width, keys).Row);
+                var (row, cursor) = RowAfter(text, width, string.Empty, text.Length);
+                Assert.EndsWith(".", row);
+                Assert.Equal(TextMetrics.WidthOf(row) - 1, cursor);
+                // And on the way there
+                foreach (var steps in (int[])[1, 10, 37, 59])
+                {
+                    (row, cursor) = RowAfter(text, width, "\u001b0" + new string('l', steps));
+                    Assert.True(TextMetrics.WidthOf(row) > cursor, width + " " + length + " " + steps);
+                    Assert.True(TextMetrics.WidthOf(row) < width);
+                }
+            }
+        }
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
