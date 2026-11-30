@@ -80,7 +80,7 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 ```
 
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
-- `pb` reminds you of the window you were at: `pb storm` brings it back. `pb` alone brings back the window saved without a name
+- `pb` reminds you of the window you were at: `pb storm` brings it back. `pb` alone brings back the window saved without a name, or, when there is none, the window the info line shows
 - The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` the parts it starts with (`@ pb &`), and `set infoline false` leaves the line out
 - `set shortprompt false` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out
 - A line wider than the window is cut, so each takes one row. The examples in the guides leave the info line out
@@ -200,7 +200,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
 | `preset` | List the presets, numbered: the built-in looks, and the settings you saved. See [Presets](#presets) |
-| `preset name\|n [look]` | Load a preset: `preset harbor`, `preset 2`. With `look`, only the font, frame, colors and texture change: `preset mine look` |
+| `preset name\|n [look]` | Load a preset: `preset lush`, `preset 2`. With `look`, only the font, frame, colors and texture change: `preset mine look` |
 | `preset save name` | Save all the settings as a preset (asks before it replaces one) |
 | `preset show name\|n [look]` | Show what loading a preset would change |
 | `preset delete name\|n` | Delete a preset you saved (asks first) |
@@ -598,7 +598,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 - A window kept is the file, the first line and how many lines, never the text: `peek back` shows the lines as the file is now. Lines put in above the window move the text down, so `peek back` shows the same line numbers, not the same text
 - After `peek back` the window is the last peek, so `+`, `.` and `G` go on from it
 - `ps` is short for `peek save` and `pb` for `peek back`: `ps storm`, then `pb storm`; `pb` alone, `pb 2` and `ps -d storm` work as the long forms do, and `Tab` offers the names after `pb`
-- The info line above the prompt shows the window saved or brought back last, by name: `pb storm`, or `pb (default)` for the window saved without a name. It reminds you which window you were at. `pb` alone always brings back the window saved without a name, also while the info line shows another one: type the name to go back to that one
+- The info line above the prompt shows the window saved or brought back last, by name: `pb storm`, or `pb (default)` for the window saved without a name. It reminds you which window you were at. `pb` alone brings back the window saved without a name, also while the info line shows another one: type the name to go back to that one. When no window is saved without a name, `pb` alone brings back the window the info line shows, so `ps storm` and then `pb` works (before one is saved or brought back since Beeline started: the last row of `peek saved`)
 
 ```
 ~/novel> peek plot.md +3 2
@@ -663,10 +663,10 @@ A preset keeps settings under a name. Three are built in, and change only the lo
 ```
 ~/novel> preset
   1  classic  built in: the look Beeline starts with
-  2  harbor   built in: colors of Dracula, a box as frame, larger text
+  2  lush     built in: colors of ayu, a box as frame, larger text
   3  dusk     built in: colors of Tokyo Night, a line on top, Cascadia Mono
-~/novel> preset harbor
-harbor: 7 settings changed (preset back undoes it)
+~/novel> preset lush
+lush: 7 settings changed (preset back undoes it)
 ~/novel> preset save mine
 Preset mine saved: 51 settings
 ```
@@ -674,7 +674,7 @@ Preset mine saved: 51 settings
 | Built-in look | Colors | Font | Frame | Texture | Cursor in Insert mode |
 |---|---|---|---|---|---|
 | `classic` | classic | JetBrains Mono, 18 | that of the system | gray | green |
-| `harbor` | dracula | JetBrains Mono, 20 | a purple box around the window | ocean (blue and teal) | magenta |
+| `lush` | ayu | JetBrains Mono, 20 | an orange box around the window | ocean (blue and teal) | yellow |
 | `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
 - A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting

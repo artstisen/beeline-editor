@@ -111,5 +111,5 @@ These settings change the window (see [Window](Guide-to-shell.md#window) in the 
 | ayu | blue-black, with orange and gold (the dark variant) | orange |
 
 - The colors of the cursor (`cursornormal`, `cursorinsert`) and of the texture are separate settings. The cursor colors are those of the scheme (`magenta` is pink in `dracula`)
-- The built-in looks have a scheme each: `classic` has classic, `harbor` dracula and `dusk` tokyonight (see [Presets](Guide-to-shell.md#presets)). `set colorscheme` afterwards gives a look another scheme
+- The built-in looks have a scheme each: `classic` has classic, `lush` ayu and `dusk` tokyonight (see [Presets](Guide-to-shell.md#presets)). `set colorscheme` afterwards gives a look another scheme
 - The schemes follow these works, with some colors changed so that the gray text is seen well, and colors that stand side by side are told apart: [Dracula](https://draculatheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme) by Enkia, [Nord](https://www.nordtheme.com) by Sven Greb, Monokai by Wimer Hazenberg, and [ayu](https://github.com/dempfi/ayu) by Ike Ku. Thanks to the authors. Beeline is not made or endorsed by them

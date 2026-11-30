@@ -11839,7 +11839,7 @@ public class ShellTests : IDisposable
         var (output, errors, _, session) = Run("ls\npreset save mine\npreset\n");
         Assert.Equal(string.Empty, errors);
         Assert.Contains("  1  classic  " + Lang.T("built in: the look Beeline starts with") + "\n", output);
-        Assert.Contains("  2  harbor   ", output);
+        Assert.Contains("  2  lush     ", output);
         Assert.Contains("  3  dusk     ", output);
         Assert.Contains("  4  mine     saved 2", output);
         Assert.Contains(Lang.F("Preset {0} saved: {1} settings", "mine", SettingsNow().Count - 3), output);
@@ -11859,16 +11859,16 @@ public class ShellTests : IDisposable
         FileIo.SaveSettings();
         Run("set texture false\nset peeklines 7\nset columns 90\nset autopeek true\nset gutter 2\nset syntaxcolors false\n");
         var before = SettingsNow();
-        var (output, errors, code, _) = Run("preset HARBOR\n");
+        var (output, errors, code, _) = Run("preset LUSH\n");
         Assert.Equal((string.Empty, 0), (errors, code));
-        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "harbor", 8), output);
+        Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "lush", 8), output);
         var after = SettingsNow();
-        Assert.Equal(("canvas", "box", "20", "magenta"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
+        Assert.Equal(("canvas", "box", "20", "yellow"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
         Assert.Equal(("true", "ocean", "8", "80"), (after["texture"], after["texturecolor"], after["texturestrength"], after["texturefade"]));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
-        Assert.Equal("dracula", after["colorscheme"]);
+        Assert.Equal("ayu", after["colorscheme"]);
         Assert.Equal("set colorscheme nord", Tab(Completion(), "set colorscheme n"));
-        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "colorscheme", "pink", "dracula"), Run("set colorscheme pink\n").Errors);
+        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "colorscheme", "pink", "ayu"), Run("set colorscheme pink\n").Errors);
         // The settings file is written
         Assert.Equal("ocean", FileIo.ParseSettings(File.ReadAllText(Path.Combine(_data, "settings.ini")))["texturecolor"]);
         Run("preset dusk\n");
@@ -11892,13 +11892,13 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No preset loaded yet (preset lists them)"), Run("preset back\n").Errors);
         var before = SettingsNow();
         // A setting changed since, which the load did not touch, stays
-        Run("preset harbor\nset peekstep 9\npreset back\n");
+        Run("preset lush\nset peekstep 9\npreset back\n");
         before["peekstep"] = "9";
         Assert.Equal(before, SettingsNow());
         Run("preset back\n");
         Assert.Equal("ocean", WindowTexture.Color);
         // A load that changes nothing keeps it
-        Run("preset harbor\npreset back\n");
+        Run("preset lush\npreset back\n");
         Assert.Equal("gray", WindowTexture.Color);
     }
 
@@ -11977,13 +11977,13 @@ public class ShellTests : IDisposable
     public void Preset_Names_AndWordsAfterIt_AreChecked()
     {
         FileIo.SaveSettings();
-        foreach (var name in (string[])["classic", "Harbor", "save", "look", "back"])
+        foreach (var name in (string[])["classic", "Lush", "save", "look", "back"])
             Assert.Contains(Lang.F("{0} is a name of Beeline: give the preset another name", name), Run("preset save " + name + "\n").Errors);
         foreach (var name in (string[])["2x", "a/b", "../x", "$back", "con"])
             Assert.Contains(Lang.F("Not a name for a preset: {0} (a letter first, then letters, digits, - and _)", name),
                 Run("preset save " + name + "\n").Errors);
-        foreach (var words in (string[])["save", "save a b", "delete", "show", "back x", "harbor x", "harbor look x", "show a b"])
-            Assert.Contains(Lang.T("preset lists them: preset harbor, preset mine look, preset save mine, preset back"),
+        foreach (var words in (string[])["save", "save a b", "delete", "show", "back x", "lush x", "lush look x", "show a b"])
+            Assert.Contains(Lang.T("preset lists them: preset lush, preset mine look, preset save mine, preset back"),
                 Run("preset " + words + "\n").Errors);
         Assert.False(Directory.Exists(Path.Combine(_data, "presets")));
     }
@@ -12011,7 +12011,7 @@ public class ShellTests : IDisposable
         Run("preset save mine\n");
         Assert.NotNull(FileRules.ProtectionOf(PresetFile("mine"), false));
         Assert.NotNull(FileRules.ProtectionOf(Path.Combine(_data, "presets"), true));
-        Assert.Equal("preset harbor", Tab(Completion(), "preset h"));
+        Assert.Equal("preset lush", Tab(Completion(), "preset l"));
         Assert.Equal("preset mine look", Tab(Completion(), "preset mine l"));
         Assert.Equal("preset show dusk", Tab(Completion(), "preset show d"));
         Assert.Equal("preset delete mine", Tab(Completion(), "preset delete "));
@@ -12203,14 +12203,14 @@ public class ShellTests : IDisposable
     {
         FileIo.ApplyDefaultSettings();
         var settings = Path.Combine(_data, "settings.ini");
-        Run("preset harbor\n");
+        Run("preset lush\n");
         var before = File.ReadAllText(settings);
         File.SetAttributes(settings, FileAttributes.ReadOnly);
         var (_, errors, _, _) = Run("preset dusk\n");
         Assert.NotEqual(string.Empty, errors);
         // (nothing is changed, in the file or in the window)
         Assert.Equal(before, File.ReadAllText(settings));
-        Assert.Equal("dracula", ColorSchemes.Current.Name);
+        Assert.Equal("ayu", ColorSchemes.Current.Name);
         File.SetAttributes(settings, FileAttributes.Normal);
         Run("preset back\n");
         Assert.Equal("classic", ColorSchemes.Current.Name);
@@ -12226,7 +12226,7 @@ public class ShellTests : IDisposable
         FileIo.LoadSettings();
         File.WriteAllText(settings, File.ReadAllText(settings).Replace("peekstep=1", "peekstep=7").Replace("deletetotrash=true", "deletetotrash=false"));
         var text = File.ReadAllText(settings);
-        Run("preset show harbor\n");
+        Run("preset show lush\n");
         Assert.Equal(text, File.ReadAllText(settings));
         var (_, errors, _, _) = Run("preset dusk\n");
         Assert.Equal(string.Empty, errors);
@@ -12276,6 +12276,32 @@ public class ShellTests : IDisposable
         Assert.Contains("xx.txt", errors);
         Assert.Equal("preset DELETE case", Tab(Completion(), "preset DELETE ca"));
         FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void PeekBack_WithoutAName_GoesToTheLastNamedPeek_WhenNoneIsSavedWithoutAName()
+    {
+        File.WriteAllText(In("work", "a.md"), string.Concat(Enumerable.Range(1, 30).Select(n => "A" + n + "\n")));
+        // Nothing saved: told
+        var (_, errors, _, _) = Run("pb\n");
+        Assert.Contains(Lang.T("No peeks saved yet: peek save keeps the window of the last peek"), errors);
+        // The one saved last, then the one brought back last
+        var (output, _, _, _) = Run("peek a.md 1-2\nps one\npeek a.md 11-12\nps two\npeek a.md 21-22\nclear\npb\n");
+        Assert.Contains("A12", output.Split("A22")[^1]);
+        (output, errors, _, _) = Run("pb one\npeek a.md 21-22\npeek back\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("A2\n", output.Replace("\r", string.Empty).Split("A22")[^1]);
+        // In a new session: the last of peek saved; also when the one brought back last is deleted
+        (output, _, _, _) = Run("pb\n");
+        Assert.Contains("A12", output);
+        (output, _, _, _) = Run("pb two\nps -d two\npeek a.md 21-22\npb\n");
+        Assert.Contains("A2\n", output.Replace("\r", string.Empty).Split("A22")[^1]);
+        // One saved without a name is first, as before
+        (output, _, _, _) = Run("peek a.md 5-6\nps\npb one\npeek a.md 21-22\npb\n");
+        Assert.Contains("A6", output.Split("A22")[^1]);
+        // A name that is not there is not another one
+        (_, errors, _, _) = Run("pb three\n");
+        Assert.Contains(Lang.F("No saved peek named {0} (peek saved lists them)", "three"), errors);
     }
 
     [Fact]

@@ -6,7 +6,7 @@
 /// </summary>
 internal sealed partial class ShellSession
 {
-    // "preset": the list, numbered; "preset harbor", "preset 2": loaded; "preset mine look": its look alone; "preset save
+    // "preset": the list, numbered; "preset lush", "preset 2": loaded; "preset mine look": its look alone; "preset save
     // mine", "preset delete mine", "preset show mine", "preset back". A number is a row of "preset", whatever the last
     // list is, and "preset" leaves the last list as it was
     private void Preset(string argument)
@@ -37,7 +37,7 @@ internal sealed partial class ShellSession
 
         if (Presets.Words.Contains(word) || words.Count > 2 || (words.Count == 2 && !IsLookWord(words[1])))
         {
-            Error(Lang.T("preset lists them: preset harbor, preset mine look, preset save mine, preset back"));
+            Error(Lang.T("preset lists them: preset lush, preset mine look, preset save mine, preset back"));
             return;
         }
 
@@ -60,7 +60,7 @@ internal sealed partial class ShellSession
             {
                 _ when preset.Saved is { } saved => Lang.F("saved {0}", IsoDateTime.Local(saved, HistoryTime)),
                 "classic" => Lang.T("built in: the look Beeline starts with"),
-                "harbor" => Lang.T("built in: colors of Dracula, a box as frame, larger text"),
+                "lush" => Lang.T("built in: colors of ayu, a box as frame, larger text"),
                 "dusk" => Lang.T("built in: colors of Tokyo Night, a line on top, Cascadia Mono"),
                 _ => string.Empty
             };

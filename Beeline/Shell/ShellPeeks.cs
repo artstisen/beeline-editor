@@ -192,14 +192,19 @@ internal sealed partial class ShellSession
         else
         {
             name = words.Count == 1 ? words[0] : string.Empty;
+            // ("peek back" with no window saved without a name: the one saved or brought back last, as the info line
+            // shows it, or else the last of "peek saved")
+            if (name.Length == 0 && saved.Count > 0 && PeekMarks.Get(name) is null)
+            {
+                name = saved.Any(entry => entry.Name == _lastWindow) ? _lastWindow! : saved[^1].Name;
+            }
+
             window = PeekMarks.Get(name);
             if (window is null)
             {
                 Error(name.Length > 0
                     ? Lang.F("No saved peek named {0} (peek saved lists them)", name)
-                    : saved.Count == 0
-                        ? Lang.T("No peeks saved yet: peek save keeps the window of the last peek")
-                        : Lang.T("No peek saved without a name (peek saved lists them)"));
+                    : Lang.T("No peeks saved yet: peek save keeps the window of the last peek"));
                 return;
             }
         }
