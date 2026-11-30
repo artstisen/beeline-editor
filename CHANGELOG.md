@@ -1,5 +1,7 @@
 # Changes
 
+## v0.4.3 (not released)
+
 ## v0.4.2 (2026-11-30)
 
 - **First steps**: the tutorial begins with a short session: create a file, write in it, change it, and delete it. See [First steps](Guide-to-shell-tutorial.md#first-steps)

@@ -79,7 +79,7 @@ The screenshots are from a made-up writing project.
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
 
 ## Getting started
-1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.2-win-x64-setup.exe`.
+1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.3-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there: Beeline takes nothing from the command line.
 3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
 4. Create a file, write in it, and change it:
@@ -107,7 +107,7 @@ See the [guide to installation](Guide-to-installation.md) for the builds and the
 
 The guides are also put together as a **user manual**, in two forms:
 - **Markdown** (`Beeline-User-Manual.md`), in every release archive next to the program
-- **PDF** (`Beeline-User-Manual-0.4.2.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
+- **PDF** (`Beeline-User-Manual-0.4.3.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
 
 ## Specifications
 | | |
@@ -118,7 +118,7 @@ The guides are also put together as a **user manual**, in two forms:
 | Core code base | Agnostic: no OS-specific logic, .NET handles the differences between the platforms |
 | Text encoding | UTF-8 |
 | Syntax highlighting | Markdown, Typst, HTML, CSS, JavaScript, C#, C/C++, Rust, PHP, Python, PowerShell, shell scripts, batch files, JSON, XML, INI and diffs |
-| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.2.zip`) |
+| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.3.zip`) |
 | Date/time format | ISO 8601 |
 | Software license | [MIT](LICENSE). The licenses of the software that comes with Beeline are in `THIRD-PARTY-NOTICES.txt`, next to the program |
 
