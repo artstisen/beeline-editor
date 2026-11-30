@@ -1,11 +1,13 @@
 # Beeline
-Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no editor window, just command input and text output - simple and powerful. You edit and manage files with commands and scripts, as in `ed` and other line editors. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
+Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, as in `ed` and other line editors. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
 
 The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture (see [Window](Guide-to-settings-file.md#window)).
 
 Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [github.com/artstisen/beeline-editor](https://github.com/artstisen/beeline-editor).
 
 ![Beeline: the start, a search in a chapter with the lines found marked, and the words of the line found, numbered](docs/screenshots/hero.png)
+
+Beeline comes with a comprehensive user manual with tutorials, so you can dive into the wonderful concept of line editing. It is a Markdown file next to the program, which you can open in Beeline, and a PDF on the [releases page](https://github.com/artstisen/beeline-editor/releases).
 
 The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
 
