@@ -1,27 +1,17 @@
 # Beeline
-Beeline is a modern line editor, drawn on a fluid character-cell canvas. You change files by typing commands at a prompt, as in `ed`: no full screen, no cursor to move around in the text, only lines. A _beeline_ is the straightest way to a place.
+Beeline is a modern line editor, drawn on a fluid character-cell canvas. You edit and manage files with commands, as in `ed` and other line editors. There is no cursor to move around in the text, only lines, commands and scripts. The workflow is fast, precise and flexible. A _beeline_ is the straightest way to a place.
 
-The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console: what the commands show scrolls in the upper part, and the line you type stays at the bottom, with the keys of Vim to edit it. The window shows the lines of a peek in colors by the kind of file, with long lines broken at a blank, and paints a texture of dark shades behind the text that fades out to the left (see [Window](Guide-to-settings-file.md#window)).
+The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture (see [Window](Guide-to-settings-file.md#window)).
 
 Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [github.com/artstisen/beeline-editor](https://github.com/artstisen/beeline-editor).
 
-```
- ._\ /_.   ___ ___ ___ _    ___ _  _ ___
- \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
- /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
-   \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.4.2
-help lists the commands, exit leaves
-~/Writing>
-```
+![Beeline: the start, a search in a chapter with the lines found marked, and the words of the line found, numbered](docs/screenshots/hero.png)
 
 The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
 
-![Beeline: the start, a search in a chapter with the lines found marked, and the words of the line found, numbered](docs/screenshots/hero.png)
-
 ## Why a line editor
 
-Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECO-C and SciTECO are character-oriented editors, while Vi, Vim and Emacs are screen-oriented. Beeline keeps to what a line editor means:
+Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and `j`, `k` and `G` move a peek, but none is needed.
