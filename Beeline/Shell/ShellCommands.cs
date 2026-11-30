@@ -226,37 +226,8 @@ internal sealed partial class ShellSession
         // which commands and parts). First, so the history, again and the log keep it with the blanks
         line = JoinedCommand.Spaced(line);
         var typedLine = line;
-        // "$ed $file": a register of one line that starts with a command ("reg ed open") as the start of the
-        // command, the rest after it. First, so "$a" with "again 3" is again; the registers read again before
-        if (CommandLine.Name(line) is ['$', .. var start] && ShellRegisters.IsName(start) &&
-            !ShellRegisters.IsReserved(start))
-        {
-            ShellRegisters.Refresh();
-            if (ShellRegisters.Get(start) is { } value)
-            {
-                start = start.ToLowerInvariant();
-                if (value.Contains('\n'))
-                {
-                    NewPage();
-                    Error(Lang.F("${0} has more than one line: run ${0} runs it", start));
-                    return true;
-                }
-
-                // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run, and neither is
-                // "$r" alone of a text that starts as "+1 for the plan")
-                var first = CommandLine.Name(value.Trim());
-                if (!Commands.IsKnown(first.ToLowerInvariant()) && !first.StartsWith('!') &&
-                    !(PlusCommand.Is(value.Trim()) && (!PlusCommand.IsInsert(value.Trim()) || CommandLine.Argument(line).Length > 0)))
-                {
-                    NewPage();
-                    Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
-                    return true;
-                }
-
-                var rest = CommandLine.Argument(line);
-                line = (value.Trim() + (rest.Length > 0 ? " " + rest : string.Empty)).Trim();
-            }
-        }
+        if (WithRegister(line) is not { } withRegister) return true;
+        line = withRegister;
 
         // "!!", "!3", "again 3": a command typed before, written out and run again (as typed then)
         var again = AgainNumber(line);
@@ -284,19 +255,28 @@ internal sealed partial class ShellSession
                 return true;
             }
 
-            line = kept[number - 1];
+            typedLine = kept[number - 1];
             NewPage();
-            Line(line);
+            Line(typedLine);
+            // ("$w X" as it was typed: the register put in)
+            if (WithRegister(typedLine) is not { } keptLine) return true;
+            // (a register set since then: not another command typed before)
+            if (AgainNumber(keptLine) is not null)
+            {
+                Error(Lang.T("again, !n and !! are refused in a run: it would repeat itself"));
+                return true;
+            }
+
+            line = keptLine;
         }
 
         // Typed at the prompt: kept for Up and Down and for "again" (the command an "again" ran, not the "again";
         // "$w notes.md 12" as typed)
-        if (_typed && !_notKept && !CommandLine.Name(line).Equals("again", StringComparison.OrdinalIgnoreCase))
+        if (_typed && !_notKept && !CommandLine.Name(again is null ? line : typedLine).Equals("again", StringComparison.OrdinalIgnoreCase))
         {
-            var kept = again is null ? typedLine : line;
-            CommandHistory.Add(kept);
+            CommandHistory.Add(typedLine);
             // (and in commandhistory.txt, for the next start)
-            ShellHistory.Add(kept);
+            ShellHistory.Add(typedLine);
         }
 
         // By name only (never what follows it: a path, a name, the value of a register)
@@ -307,7 +287,13 @@ internal sealed partial class ShellSession
         {
             NewPage();
             plus = PlusOf(line);
-            if (plus is null) return true;
+            if (plus is null)
+            {
+                // (a change refused: nothing for &, which would else repeat the one before)
+                if (PlusCommand.IsChange(line)) _repeat = null;
+                return true;
+            }
+
             line = plus.Value.Command;
         }
 
@@ -393,6 +379,7 @@ internal sealed partial class ShellSession
         // ("+12! $name" without a value: not a line deleted, as change without a text does)
         if (plus is { Sign: "!" } replaced && AfterWords(argument, 2).Length == 0)
         {
+            _repeat = null;
             Error(NoTextFor(replaced.Lines));
             return true;
         }
@@ -447,6 +434,43 @@ internal sealed partial class ShellSession
         // not each: once, after the run)
         if (going && _runDepth == 0) AutoPeek(name);
         return going;
+    }
+
+    // "$ed $file": a register of one line that starts with a command ("reg ed open") as the start of the command, the rest
+    // after it. First, so "$a" with "again 3" is again; the registers read again before. Another line as it is; null (and
+    // told) when the register cannot be run so
+    private string? WithRegister(string line)
+    {
+        if (CommandLine.Name(line) is not ['$', .. var start] || !ShellRegisters.IsName(start) ||
+            ShellRegisters.IsReserved(start))
+        {
+            return line;
+        }
+
+        ShellRegisters.Refresh();
+        if (ShellRegisters.Get(start) is not { } value) return line;
+        start = start.ToLowerInvariant();
+        if (value.Contains('\n'))
+        {
+            NewPage();
+            Error(Lang.F("${0} has more than one line: run ${0} runs it", start));
+            return null;
+        }
+
+        value = value.Trim();
+        var first = CommandLine.Name(value);
+        var rest = CommandLine.Argument(line);
+        // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run, and neither is "$r" alone of
+        // a text that starts as "+1 for the plan")
+        if (Commands.IsKnown(first.ToLowerInvariant()) || first.StartsWith('!') ||
+            (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))))
+        {
+            return (value + (rest.Length > 0 ? " " + rest : string.Empty)).Trim();
+        }
+
+        NewPage();
+        Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
+        return null;
     }
 
     // The row of help the commands on a line of $file are found by
@@ -2485,7 +2509,8 @@ internal sealed partial class ShellSession
         var name = string.Join(' ', words.Where(word => !IsLine(word)));
         // (an empty name, "open """ or a register without text, is not $file)
         var fileLeftOut = words.Count == 0 ? string.IsNullOrWhiteSpace(_typedArgument)
-            : words.All(IsLine) && Words(_typedArgument ?? argument).All(IsLine);
+            : words.All(IsLine) && Words(_typedArgument ?? argument) is var typed &&
+              (words.Count == 1 ? typed.Count == 1 : typed.All(IsLine));
         if (fileLeftOut && _file is not null)
         {
             OpenFile(new Item(_file, false), line);

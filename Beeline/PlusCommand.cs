@@ -58,9 +58,14 @@ internal static partial class PlusCommand
     internal static bool Is(string line) => Pattern().IsMatch(line);
 
     /// <summary>
-    /// True for a line that puts a text in as a new line ("+12 text")
+    /// True for a line with a text that changes the file ("+12 text", "+12! text", "+12= old new" ...)
     /// </summary>
-    internal static bool IsInsert(string line) => Of(line) is { Sign: [var sign] } && char.IsWhiteSpace(sign);
+    internal static bool HasText(string line) => Of(line) is { Text.Length: > 0, Sign: not "/" };
+
+    /// <summary>
+    /// True for a line that is a change of the file, also one that is refused as it has no text ("+12!")
+    /// </summary>
+    internal static bool IsChange(string line) => HasText(line) || Of(line) is { Sign: "!" or "=" or ">" or "<" };
 
     /// <summary>
     /// "+. text" with a line in the place of the "."

@@ -687,6 +687,35 @@ internal static class FileIo
     }
 
     /// <summary>
+    /// Use some settings with other values, the rest as they are in use (nothing is written)
+    /// </summary>
+    /// <param name="now">The settings in use</param>
+    /// <param name="changes">Those that change</param>
+    internal static void ApplySettingChanges(IReadOnlyDictionary<string, string> now, IReadOnlyDictionary<string, string> changes) =>
+        ApplySettings(now.ToDictionary(setting => setting.Key, setting => changes.GetValueOrDefault(setting.Key, setting.Value),
+            StringComparer.OrdinalIgnoreCase), changes);
+
+    /// <summary>
+    /// The settings as they would be in use with some of them changed: a value a setting cannot have is not taken. They are
+    /// in use as before when this returns
+    /// </summary>
+    internal static Dictionary<string, string> TrySettings(IReadOnlyDictionary<string, string> now,
+        IReadOnlyDictionary<string, string> changes)
+    {
+        var pasteBinFile = SystemClipboard.PasteBinFile;
+        try
+        {
+            ApplySettingChanges(now, changes);
+            return ParseSettings(SettingsText());
+        }
+        finally
+        {
+            ApplySettingChanges(now, new Dictionary<string, string>());
+            SystemClipboard.PasteBinFile = pasteBinFile;
+        }
+    }
+
+    /// <summary>
     /// Get the "name=value" pairs of a settings file. Sections, comments and blank lines are skipped.
     /// </summary>
     internal static Dictionary<string, string> ParseSettings(string content)
@@ -706,7 +735,7 @@ internal static class FileIo
         return settings;
     }
 
-    private static void ApplySettings(Dictionary<string, string> settings)
+    private static void ApplySettings(Dictionary<string, string> settings, IReadOnlyDictionary<string, string>? changes = null)
     {
         string Get(string name) => settings.GetValueOrDefault(name, string.Empty);
         // (a setting of true or false: on unless "false", or off unless "true")
@@ -714,8 +743,13 @@ internal static class FileIo
         bool OffUnlessOn(string name) => Tools.TrimToLower(Get(name)) == DialogText.BTrue;
 
         var language = Tools.TrimToLower(Get("language"));
-        Lang.Missing = null;
-        if (!Lang.Set(language) && language.Length > 0) Lang.Missing = language;
+        // (some settings changed: the files of those that are not are not looked at again, as they can be gone by now)
+        if (changes?.ContainsKey("language") != false)
+        {
+            Lang.Missing = null;
+            if (!Lang.Set(language) && language.Length > 0) Lang.Missing = language;
+        }
+
         // The kind of new files (Markdown unless another of the list is set)
         FileOperations.DefaultExtension = FileOperations.ParseFileType(Get("filetype")) ?? FileOperations.MarkdownExtension;
         var lineEndings = Tools.TrimToLower(Get("newlineendings"));
@@ -730,9 +764,13 @@ internal static class FileIo
         SystemClipboard.PasteBinAppend = OffUnlessOn("pastebinappend");
         var pasteBinFile = Get("pastebinfile").Trim();
         // (one of Beeline's own files, written in the settings file by hand, is not used)
-        SystemClipboard.PasteBinFile = pasteBinFile.Length > 0 && SystemClipboard.PasteBinProblem(pasteBinFile) is null
-            ? pasteBinFile
-            : SystemClipboard.DefaultPasteBinFile;
+        if (changes?.ContainsKey("pastebinfile") != false)
+        {
+            SystemClipboard.PasteBinFile = pasteBinFile.Length > 0 && SystemClipboard.PasteBinProblem(pasteBinFile) is null
+                ? pasteBinFile
+                : SystemClipboard.DefaultPasteBinFile;
+        }
+
         Shell.Paging = OnUnlessOff("paging");
         Shell.Completion = OnUnlessOff("completion");
         Shell.RecentFirst = OnUnlessOff("recentfirst");
@@ -809,9 +847,7 @@ internal static class FileIo
             text = null;
         }
 
-        if (text is null) return WriteSettingsFile(SettingsText());
-
-        var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+        var lines = (text ?? SettingsText()).Replace("\r\n", "\n").Split('\n').ToList();
         foreach (var (name, value) in values)
         {
             var line = name + "=" + value;

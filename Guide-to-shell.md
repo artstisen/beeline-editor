@@ -598,7 +598,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 - A window kept is the file, the first line and how many lines, never the text: `peek back` shows the lines as the file is now. Lines put in above the window move the text down, so `peek back` shows the same line numbers, not the same text
 - After `peek back` the window is the last peek, so `+`, `.` and `G` go on from it
 - `ps` is short for `peek save` and `pb` for `peek back`: `ps storm`, then `pb storm`; `pb` alone, `pb 2` and `ps -d storm` work as the long forms do, and `Tab` offers the names after `pb`
-- The info line above the prompt shows the window saved or brought back last, by name: `pb storm`, or `pb (default)` for the window saved without a name. It reminds you which window you were at. `pb` alone brings back the window saved without a name, also while the info line shows another one: type the name to go back to that one. When no window is saved without a name, `pb` alone brings back the window the info line shows, so `ps storm` and then `pb` works (before one is saved or brought back since Beeline started: the last row of `peek saved`)
+- The info line above the prompt shows the window saved or brought back last, by name: `pb storm`, or `pb (default)` for the window saved without a name. It reminds you which window you were at. `pb` alone brings back the window saved without a name, also while the info line shows another one: type the name to go back to that one. When no window is saved without a name, `pb` alone brings back the window the info line shows, so `ps storm` and then `pb` works (when the info line shows none, as after a start or when that window is deleted: the last row of `peek saved`)
 
 ```
 ~/novel> peek plot.md +3 2
@@ -681,7 +681,7 @@ Preset mine saved: 51 settings
 - `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
 - `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` still takes a row of the last list
-- A preset has all the settings except `lastdir`, `lastfile` and `lastline`, which tell where you were. A setting that is missing from a preset stays as it is, and so does one whose value cannot be used (a directory that is not there): Beeline tells which
+- A preset has all the settings except `lastdir`, `lastfile` and `lastline`, which tell where you were. A setting that is missing from a preset stays as it is, and so does one whose value cannot be used (a directory that is not there): Beeline tells which. When the file of the paste bin cannot be used, `pastebin` and `pastebinappend` stay as they are too, so another file is not written over
 - When a preset you saved changes a setting that can cost you something, Beeline shows it and asks first: `deletetotrash` off, fewer commands, undo steps or rows kept, or text copied going to a paste bin file
 - The name is a letter first, then letters, digits, `-` and `_`. The presets are files in the folder `presets` of the data directory (`mine.ini`, with lines as in the settings file), so one can be copied to another computer. A name has at most 40 characters, and is not one Windows keeps for devices (`con`, `com1`)
 
@@ -1398,7 +1398,7 @@ Undone: change $file +12 Anna closed the shutters.
 ```
 
 - Beeline runs the whole command, so the rules are the same: a text with blanks is in quotes after `=` (and `-x` takes a regular expression), `$name` puts in a value, and `&`, `undo` and `changes` work as after the whole command. `Up` and `again` show the line as you typed it. For another file, use the whole command
-- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign and one after it (`+12 = old new`, `+12 < text`), or before `/` (`+12 /text`), nothing is put in, and Beeline tells you so. The same goes for two signs (`+12!!`). `insert +12 = old new` puts in such a text
+- The sign is right after the number, with or without a blank after it: `+12! text` and `+12!text` are the same. With a blank before the sign and one after it (`+12 = old new`, `+12 < text`), or before `/` (`+12 /text`), nothing is put in, and Beeline tells you so. The same goes for a sign right after `!` (`+12!!`, `+12!= old new`, `+12!#plan`): with a blank, `+12! #plan`, it is text. `insert +12 = old new` puts in such a text
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
 - A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
 - `+12> text` and `+12< text` add a blank between the text and the line, as `lines` does. In quotes the text is put as typed: `+12> ", and more"`. `+12> $notes` puts the value of the register at the end of the line (one line); to keep the line in the register, use `lines +12 > $notes`
@@ -2024,4 +2024,4 @@ reg ed open
 $ed plot.md                             runs: open plot.md
 ```
 
-The register is put in front of the rest of the line, when it starts with a command: a register that holds a path (`file x > $r`) or a text is put in a command instead (`open $r`), and a register of several lines is run with `run`. A name set by Beeline (`$file`, `$clip` ...) is not a command. The words given to a script are put in once: a `$` in them stays a `$`, and a word with blanks and quotes in it cannot be given (it would be split).
+The register is put in front of the rest of the line, when it starts with a command: a register that holds a path (`file x > $r`) or a text is put in a command instead (`open $r`), and a register of several lines is run with `run`. A register with `+12!` can be the start of a command too (`reg w = +12!`, then `$w New text`). One that already has the text (`+1 for the plan`) is not run when the name is typed alone, as it can be a note: `run $r` runs it. A name set by Beeline (`$file`, `$clip` ...) is not a command. The words given to a script are put in once: a `$` in them stays a `$`, and a word with blanks and quotes in it cannot be given (it would be split).

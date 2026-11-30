@@ -37,6 +37,20 @@ public class PlusCommandTests
     }
 
     [Theory]
+    [InlineData("+1 for the plan", true)]
+    [InlineData("+1! text", true)]
+    [InlineData("+1= one two", true)]
+    [InlineData("+1> text", true)]
+    [InlineData("+.< text", true)]
+    [InlineData("+1 20", true)]
+    [InlineData("+1!", false)]
+    [InlineData("+1", false)]
+    [InlineData("+1/text", false)]
+    [InlineData("+1#", false)]
+    [InlineData("open a.md", false)]
+    public void HasText_IsALineThatWouldChangeTheFile(string line, bool expected) => Assert.Equal(expected, PlusCommand.HasText(line));
+
+    [Theory]
     [InlineData("+0", nameof(PlusCommand.Slip.NotLines))]
     [InlineData("+6-4! text", nameof(PlusCommand.Slip.NotLines))]
     [InlineData("+99999999999 text", nameof(PlusCommand.Slip.NotLines))]
@@ -53,6 +67,10 @@ public class PlusCommandTests
     [InlineData("+4-6#", nameof(PlusCommand.Slip.OneLine))]
     [InlineData("+. 20", nameof(PlusCommand.Slip.Number))]
     [InlineData("+12 < text", nameof(PlusCommand.Slip.Blank))]
+    [InlineData("+12!<x", nameof(PlusCommand.Slip.TwoSigns))]
+    [InlineData("+12!/x", nameof(PlusCommand.Slip.TwoSigns))]
+    [InlineData("+12!>x", nameof(PlusCommand.Slip.TwoSigns))]
+    [InlineData("+12!#x", nameof(PlusCommand.Slip.TwoSigns))]
     [InlineData("+12!!", nameof(PlusCommand.Slip.TwoSigns))]
     [InlineData("+12!= old new", nameof(PlusCommand.Slip.TwoSigns))]
     [InlineData("+12 !\ttext", nameof(PlusCommand.Slip.Blank))]

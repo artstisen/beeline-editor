@@ -115,31 +115,63 @@ internal sealed partial class ShellSession
             .ToDictionary(setting => setting.Key.ToLowerInvariant(), setting => settings[setting.Key].Trim(), StringComparer.OrdinalIgnoreCase);
 
     // The settings as they are in use: not those of the settings file, which can have a value Beeline could not take, or
-    // one changed by hand and not read yet. Null (and told) when the file cannot be read
+    // one changed by hand and not read yet. Null (and told) when the file is there and cannot be read
     private Dictionary<string, string>? SettingsNow()
     {
-        if (FileIo.ReadSettingsFile(out var problem) is not null) return FileIo.ParseSettings(FileIo.SettingsText());
+        if (FileIo.ReadSettingsFile(out var problem) is not null || problem == DialogText.FileNotFound)
+        {
+            return FileIo.ParseSettings(FileIo.SettingsText());
+        }
+
         Error(Lang.F("{0}: {1}", problem, FileIo.SettingsFileName));
         return null;
+    }
+
+    // What a load changes: the settings it gives another value, with the value as Beeline writes it, and those left out,
+    // as they cannot be used here. What is shown, asked about and loaded is this
+    private static (Dictionary<string, string> Changes, List<string> Left) PlanOf(Dictionary<string, string> now,
+        Dictionary<string, string> settings)
+    {
+        var changes = ChangesTo(now, settings);
+        // (a path that is not there, as in a preset from another computer)
+        List<string> left = [.. changes.Where(change => !IsPathThere(change.Key, change.Value)).Select(change => change.Key)];
+        // (any language is taken: one without a file is kept, and told; but not an empty one)
+        if (changes.TryGetValue("language", out var language) && language.Length == 0) left.Add("language");
+        var tried = FileIo.TrySettings(now, changes.Where(change => change.Key != "language").ToDictionary());
+        left.AddRange(changes.Where(change => change.Key != "language" && !left.Contains(change.Key) &&
+                                              !IsSettingNow(change.Key, tried[change.Key], change.Value)).Select(change => change.Key));
+        // (a paste bin is not turned on, or made to write over, for another file than the one the preset was saved with)
+        if (left.Contains("pastebinfile") && Tools.TrimToLower(left.Contains("pastebin") ? now["pastebin"]
+                : changes.GetValueOrDefault("pastebin", now["pastebin"])) == DialogText.BTrue)
+        {
+            left.AddRange([.. ((string[])["pastebin", "pastebinappend"]).Where(setting => changes.ContainsKey(setting) && !left.Contains(setting))]);
+        }
+
+        return (changes.Where(change => !left.Contains(change.Key)).ToDictionary(change => change.Key,
+            change => change.Key == "language" ? Tools.TrimToLower(change.Value) : tried[change.Key], StringComparer.OrdinalIgnoreCase), left);
     }
 
     // "preset show mine": what loading it would change
     private void ShowPreset(string word, bool look)
     {
         if (PresetOf(word, look) is not { } found || SettingsNow() is not { } now) return;
-        var changes = ChangesTo(now, found.Settings);
-        RemovePathsNotThere(changes);
+        var (changes, left) = PlanOf(now, found.Settings);
         if (changes.Count == 0)
         {
-            Line(Lang.F("{0}: the settings are like this now", found.Preset.Name));
-            return;
+            Line(left.Count == 0
+                ? Lang.F("{0}: the settings are like this now", found.Preset.Name)
+                : Lang.F("{0}: no settings changed", found.Preset.Name));
+        }
+        else
+        {
+            var width = changes.Keys.Max(name => name.Length) + 1;
+            foreach (var (name, value) in changes)
+            {
+                TextLine("  " + name.PadRight(width) + "= " + ValueShown(now[name]) + " -> " + ValueShown(value));
+            }
         }
 
-        var width = changes.Keys.Max(name => name.Length) + 1;
-        foreach (var (name, value) in changes)
-        {
-            TextLine("  " + name.PadRight(width) + "= " + ValueShown(now[name]) + " -> " + ValueShown(value));
-        }
+        if (left.Count > 0) Line(Lang.F("Not taken, as they cannot be used here: {0}", string.Join(", ", left)));
     }
 
     // "preset save mine": the settings as they are, kept as a preset
@@ -209,43 +241,32 @@ internal sealed partial class ShellSession
     private void LoadSettings(string name, Dictionary<string, string> settings)
     {
         if (SettingsNow() is not { } now) return;
-        var changes = ChangesTo(now, settings);
-        // (a path that is not there, as in a preset from another computer)
-        var left = RemovePathsNotThere(changes);
+        var (changes, left) = PlanOf(now, settings);
+        var canLose = Presets.CanLose(now, changes);
+        if (canLose.Count > 0 && !ChoiceBox.Confirm(DialogText.CaptionsSettings, Lang.F("Load {0}? It also changes:", name),
+                string.Join(", ", WithPasteBinFile(canLose, changes, now).Select(setting =>
+                    OnOneLine(setting + " = " + ValueShown(changes.GetValueOrDefault(setting, now[setting]))))), true))
+        {
+            Line(Lang.T("Settings unchanged"));
+            return;
+        }
+
+        // (written first: when that fails, nothing is changed)
+        if (Write(now, changes, settings.Keys.Where(setting => !left.Contains(setting, StringComparer.OrdinalIgnoreCase)), out var written) is { } problem)
+        {
+            Error(problem);
+            return;
+        }
+
         if (changes.Count > 0)
         {
-            var canLose = Presets.CanLose(now, changes);
-            if (canLose.Count > 0 && !ChoiceBox.Confirm(DialogText.CaptionsSettings, Lang.F("Load {0}? It also changes:", name),
-                    string.Join(", ", WithPasteBinFile(canLose, changes, now).Select(setting =>
-                        OnOneLine(setting + " = " + ValueShown(changes.GetValueOrDefault(setting, now[setting]))))), true))
-            {
-                Line(Lang.T("Settings unchanged"));
-                return;
-            }
-
-            // The settings taken first, and a value that is not one put back: only those taken are written
-            var after = Take(now, changes);
-            List<string> refused = [.. changes.Keys.Where(setting => !IsSettingNow(setting, after[setting], changes[setting]))];
-            if (refused.Count > 0)
-            {
-                foreach (var setting in refused) changes.Remove(setting);
-                left.AddRange(refused);
-                after = Take(now, changes);
-            }
-
-            // (a write that fails: the settings as they were, and "preset back" goes back to what it did)
-            if (changes.Count > 0 && Write(now, changes, after) is { } problem)
-            {
-                _ = Take(now, []);
-                Error(problem);
-                return;
-            }
-
+            FileIo.ApplySettingChanges(now, changes);
             EventLog.Add(DialogText.LogShell + ": preset loaded"); // English: the log
         }
 
         Line(changes.Count switch
         {
+            0 when written => Lang.F("{0}: no settings changed (the settings file was not like this: written)", name),
             0 => Lang.F("{0}: no settings changed", name),
             1 => Lang.F("{0}: 1 setting changed (preset back undoes it)", name),
             _ => Lang.F("{0}: {1} settings changed (preset back undoes it)", name, changes.Count)
@@ -258,33 +279,30 @@ internal sealed partial class ShellSession
         if (left.Count > 0) Error(Lang.F("Not taken, as they cannot be used here: {0}", string.Join(", ", left)));
     }
 
-    // The settings in use with some of them changed, and how they are after it (a value a setting cannot have is not taken)
-    private static Dictionary<string, string> Take(Dictionary<string, string> now, Dictionary<string, string> changes)
+    // The settings of a load written in the settings file, where it has other values (as after a change by hand that was
+    // not read) or lacks some, its other lines as they are, and those changed kept for "preset back" as they were. Null,
+    // or what went wrong, with the settings file as it was
+    private static string? Write(Dictionary<string, string> now, Dictionary<string, string> changes, IEnumerable<string> loaded, out bool written)
     {
-        _ = FileIo.ApplySettingsText(string.Join('\n', now.Select(setting =>
-            setting.Key + "=" + changes.GetValueOrDefault(setting.Key, setting.Value))));
-        return FileIo.ParseSettings(FileIo.SettingsText());
-    }
-
-    // The settings changed written in the settings file (its other lines as they are, also those changed by hand), and kept
-    // for "preset back" as they were. Null, or what went wrong, with both files as they were
-    private static string? Write(Dictionary<string, string> now, Dictionary<string, string> changes, Dictionary<string, string> after)
-    {
+        written = false;
+        var inFile = FileIo.SettingsOnDisk();
+        var wanted = new HashSet<string>(loaded, StringComparer.OrdinalIgnoreCase);
+        List<(string Name, string Value)> values =
+        [
+            .. now.Where(setting => !inFile.TryGetValue(setting.Key, out var value) || changes.ContainsKey(setting.Key) ||
+                                    (wanted.Contains(setting.Key) && !IsSettingNow(setting.Key, setting.Value, value)))
+                .Select(setting => (setting.Key, changes.GetValueOrDefault(setting.Key, setting.Value)))
+        ];
+        if (values.Count == 0) return null;
         var backBefore = Presets.ReadBack(out _);
-        var result = Presets.SaveBack(now.Where(setting => changes.ContainsKey(setting.Key)));
+        var result = DialogText.Success;
+        if (changes.Count > 0) result = Presets.SaveBack(now.Where(setting => changes.ContainsKey(setting.Key)));
         if (result != DialogText.Success) return result;
-        result = FileIo.WriteSettingValues([.. changes.Keys.Select(setting => (setting, after[setting]))]);
-        if (result == DialogText.Success) return null;
-        if (backBefore is not null) _ = Presets.SaveBack(backBefore);
+        result = FileIo.WriteSettingValues(values);
+        written = result == DialogText.Success;
+        if (written) return null;
+        if (changes.Count > 0 && backBefore is not null) _ = Presets.SaveBack(backBefore);
         return result;
-    }
-
-    // The settings that are paths not there taken out of the changes, and their names
-    private static List<string> RemovePathsNotThere(Dictionary<string, string> changes)
-    {
-        List<string> left = [.. changes.Where(change => !IsPathThere(change.Key, change.Value)).Select(change => change.Key)];
-        foreach (var setting in left) changes.Remove(setting);
-        return left;
     }
 
     // The settings to ask about, with the file of the paste bin when one of them turns the paste bin on, or lets it write

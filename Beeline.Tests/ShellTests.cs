@@ -12304,6 +12304,262 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("No saved peek named {0} (peek saved lists them)", "three"), errors);
     }
 
+    // The settings file has a value of a setting
+    private string InSettings(string name) => FileIo.ParseSettings(File.ReadAllText(Path.Combine(_data, "settings.ini"))).GetValueOrDefault(name, "(none)");
+
+    private void PresetFile(string name, string settings)
+    {
+        Directory.CreateDirectory(Presets.Folder);
+        File.WriteAllText(Path.Combine(Presets.Folder, name + ".ini"), "[SETTINGS]\n" + settings);
+    }
+
+    [Fact]
+    public void Preset_WithAPasteBinFileThatCannotBeUsed_DoesNotTurnThePasteBinOnForAnother()
+    {
+        FileIo.ApplyDefaultSettings();
+        var novel = In("work", "novel.md");
+        File.WriteAllText(novel, "NOVEL");
+        File.WriteAllText(Path.Combine(_data, "copies.txt"), "copy");
+        Run("set pastebinfile " + novel + "\n");
+        // (a file in the data directory is refused; also one in a directory that is not there)
+        foreach (var file in (string[])["copies.txt", In("nowhere", "x.txt")])
+        {
+            PresetFile("mine", "pastebin=true\npastebinappend=true\npastebinfile=" + file + "\npeekstep=4\n");
+            Run("set peekstep 1\n");
+            var (output, errors, _, _) = Run("preset show mine\n");
+            Assert.DoesNotContain("pastebin ", output);
+            Assert.Contains(Lang.F("Not taken, as they cannot be used here: {0}", "pastebinfile, pastebin, pastebinappend"), output);
+            (_, errors, _, _) = Run("preset mine\n", yes: true);
+            Assert.Contains("pastebinfile, pastebin, pastebinappend", errors);
+            Assert.DoesNotContain(Lang.F("Load {0}? It also changes:", "mine"), errors);
+            Assert.False(SystemClipboard.PasteBin);
+            Assert.Equal(novel, SystemClipboard.PasteBinFile);
+            Assert.Equal(("false", novel, "4"), (InSettings("pastebin"), InSettings("pastebinfile"), InSettings("peekstep")));
+        }
+
+        // What is asked is what is taken; turning it off is never left out
+        PresetFile("off", "pastebin=false\npastebinfile=copies.txt\n");
+        Run("set pastebin true\npreset off\n", yes: true);
+        Assert.False(SystemClipboard.PasteBin);
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void Preset_LeavesTheSettingsItDoesNotChange_InMemoryToo()
+    {
+        FileIo.ApplyDefaultSettings();
+        Run("set pastebinfile copies.txt\n");
+        // (the file is there now, and would be refused if it was looked at again)
+        File.WriteAllText(Path.Combine(_data, "copies.txt"), "copy");
+        // (the language in use stays too, also when the file of it is gone by now, and when another is only shown)
+        try
+        {
+            Assert.True(Lang.Set("de"));
+            Lang.Missing = "xx";
+            PresetFile("lang", "language=yy\n");
+            Run("preset show lang\npreset show dusk\npreset dusk\npreset back\n");
+            Assert.Equal("de", Lang.Current);
+            Assert.Equal("copies.txt", SystemClipboard.PasteBinFile);
+            Assert.Equal("copies.txt", InSettings("pastebinfile"));
+            Assert.Equal("xx", Lang.Missing);
+        }
+        finally
+        {
+            Lang.Missing = null;
+            Lang.Set("en");
+        }
+
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void Preset_KeepsACopyOfASettingsFileThatCouldNotBeRead()
+    {
+        FileIo.ApplyDefaultSettings();
+        var settings = Path.Combine(_data, "settings.ini");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("colorscheme=classic", "colorscheme=nord").Replace("peekstep=1", "peekstep=9"));
+        var text = File.ReadAllText(settings);
+        using (File.Open(settings, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.False(FileIo.LoadSettings());
+        Assert.Equal("classic", ColorSchemes.Current.Name);
+        Run("preset show dusk\npreset dusk\n");
+        Assert.Equal(text, File.ReadAllText(settings + FileIo.UnreadSettingsExtension));
+        // (the file is as the settings in use are: what was not read is in the copy)
+        Assert.Equal("1", InSettings("peekstep"));
+        Assert.Equal("tokyonight", InSettings("colorscheme"));
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void Preset_WritesTheSettingsFile_WhereItDiffers_IsEmpty_OrIsGone()
+    {
+        FileIo.ApplyDefaultSettings();
+        var settings = Path.Combine(_data, "settings.ini");
+        Run("preset lush\npreset save mine\n");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("colorscheme=ayu", "colorscheme=nord"));
+        var (output, _, _, _) = Run("preset mine\n");
+        Assert.Contains(Lang.F("{0}: no settings changed (the settings file was not like this: written)", "mine"), output);
+        Assert.Equal("ayu", InSettings("colorscheme"));
+        // (nothing changed: "preset back" still goes back to what lush changed)
+        Run("preset back\n");
+        Assert.Equal("classic", ColorSchemes.Current.Name);
+        Run("preset back\n");
+        (output, _, _, _) = Run("preset mine\n");
+        Assert.Contains(Lang.F("{0}: no settings changed", "mine") + "\n", output.Replace("\r", string.Empty));
+        // Emptied, or gone: all the settings are in it after a load
+        Run("set peekstep 8\n");
+        File.WriteAllText(settings, string.Empty);
+        Run("preset dusk\n");
+        Assert.Equal(("8", "tokyonight"), (InSettings("peekstep"), InSettings("colorscheme")));
+        File.Delete(settings);
+        var (_, errors, _, _) = Run("preset lush\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(("8", "ayu"), (InSettings("peekstep"), InSettings("colorscheme")));
+        // preset back still goes back to what the last load changed
+        Run("preset back\n");
+        Assert.Equal("tokyonight", ColorSchemes.Current.Name);
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void PresetShow_AndTheLoad_TellTheSame()
+    {
+        FileIo.ApplyDefaultSettings();
+        PresetFile("odd", "peekstep=never\ncolorscheme=solarized\nstartdir=" + In("nowhere") + "\nscrollback= 020 \ncommandhistory=x1\npeekbigstep=07\n");
+        var (output, _, _, _) = Run("preset show odd\n");
+        Assert.DoesNotContain("never", output);
+        Assert.Contains("peekbigstep = 5 -> 7", output.Replace("  ", " "));
+        Assert.Contains("startdir", output.Split(Lang.F("Not taken, as they cannot be used here: {0}", string.Empty))[^1]);
+        // (a number with blanks around it is compared as a number: fewer rows are asked about)
+        var (_, errors, _, _) = Run("preset odd\n");
+        Assert.Contains("scrollback = 20", errors);
+        Assert.DoesNotContain("commandhistory", errors);
+        // Saved over one that is there: asked
+        (output, _, _, _) = Run("preset save odd\n");
+        Assert.Contains(Lang.F("Preset {0} unchanged", "odd"), output);
+        // $back that cannot be written: nothing is changed
+        Directory.CreateDirectory(Path.Combine(Presets.Folder, "$back.ini"));
+        (_, errors, _, _) = Run("preset dusk\n");
+        Assert.NotEqual(string.Empty, errors);
+        Assert.Equal(("classic", "classic"), (ColorSchemes.Current.Name, InSettings("colorscheme")));
+        Assert.Equal("preset look ", Tab(Completion(), "preset look "));
+        // reload takes infoline=true for the parts it stands for
+        var settings = Path.Combine(_data, "settings.ini");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("infoline=" + InSettings("infoline"), "infoline=true"));
+        (_, errors, _, _) = Run("reload\n");
+        Assert.Equal(string.Empty, errors);
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void Open_TakesALineFromARegister_AndARegisterWithATextIsNotRunAlone()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
+        var (output, errors, _, _) = Run("open n.md +2\nline 3\nopen +$line\nreg n = +2\nopen $n\nline\n");
+        Assert.Equal(string.Empty, errors);
+        foreach (var text in (string[])["+1! stolen", "+1= a x", "+1> x", "+1< x", "+1 x"])
+        {
+            (_, errors, _, _) = Run("reg t = " + text + "\nopen n.md\n$t\n");
+            Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "t"), errors);
+            Assert.Equal("a\nb\nc\n", Text("n.md"));
+        }
+
+        (_, errors, _, _) = Run("reg t = +1! taken\nopen n.md\nrun $t\n", yes: true);
+        Assert.Equal("taken\nb\nc\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void Again_RunsACommandThatStartedWithARegister()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\n");
+        CommandHistory.Clear();
+        CommandHistory.Add("$w X");
+        try
+        {
+            var (output, errors, _, _) = Run("reg w = +1!\nopen n.md\n!!\n");
+            Assert.Equal(string.Empty, errors);
+            Assert.Contains("$w X\n", output);
+            Assert.Equal("X\nb\n", Text("n.md"));
+            // (the same checks: a text alone is not run)
+            CommandHistory.Add("$t");
+            (_, errors, _, _) = Run("reg t = +1! stolen\nopen n.md\n!!\n");
+            Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "t"), errors);
+            Assert.Equal("X\nb\n", Text("n.md"));
+        }
+        finally
+        {
+            CommandHistory.Clear();
+        }
+    }
+
+    [Fact]
+    public void ARefusedLineCommand_LeavesNothingForAmpersand()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\n");
+        foreach (var refused in (string[])["+0 x", "+1!", "+1=", "+1>", "+1!!", "+1! $e"])
+        {
+            var (_, errors, _, _) = Run("reg e = \"\"\nopen n.md\n+1! one\n" + refused + "\n& two\n");
+            Assert.Contains(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"), errors);
+            Assert.Equal("one\nb\n", Text("n.md"));
+        }
+    }
+
+    [Fact]
+    public void PeekBack_WithAFileThatCannotBeRead_SaysSo_AndADeletedWindowIsNotTheLast()
+    {
+        File.WriteAllText(In("work", "a.md"), "A1\nA2\nA3\n");
+        Run("peek a.md 1-1\nps one\npeek a.md 3-3\nps two\n");
+        // (the window brought back last taken out of peeks.txt by hand)
+        var reader = new ChangingReader("pb two\npb\n", 2, () => File.WriteAllLines(PeekMarks.FilePath,
+            File.ReadAllLines(PeekMarks.FilePath).Where(line => !line.StartsWith("two"))));
+        var output = new StringWriter();
+        Shell.Run(new ShellSession(reader, output, new StringWriter(), In("work"), false));
+        Assert.Contains("A1", output.ToString());
+        using var locked = File.Open(PeekMarks.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+        var (_, errors, _, _) = Run("pb\npeek saved\n");
+        Assert.DoesNotContain(Lang.T("No peeks saved yet: peek save keeps the window of the last peek"), errors);
+        Assert.Contains(PeekMarks.FileName + ": ", errors);
+    }
+
+    [Fact]
+    public void Preset_LeavesOutAnEmptyLanguage_AndAnInvalidPasteBin_OnceEach()
+    {
+        FileIo.ApplyDefaultSettings();
+        PresetFile("lang", "language=\n");
+        var (output, errors, _, _) = Run("preset show lang\npreset lang\n");
+        Assert.Contains(Lang.F("{0}: no settings changed", "lang"), output);
+        Assert.DoesNotContain(Lang.F("{0}: the settings are like this now", "lang"), output);
+        Assert.EndsWith(Lang.F("Not taken, as they cannot be used here: {0}", "language") + "\n", errors.Replace("\r", string.Empty));
+        // pastebin=maybe is not taken, so it is on as before, and is not made to write over
+        Run("set pastebinfile " + In("work", "novel.md") + "\nset pastebin true\nset pastebinappend true\n");
+        PresetFile("odd", "pastebin=maybe\npastebinappend=false\npastebinfile=" + In("nowhere", "x.txt") + "\n");
+        (_, errors, _, _) = Run("preset odd\n", yes: true);
+        Assert.EndsWith(Lang.F("Not taken, as they cannot be used here: {0}", "pastebinfile, pastebin, pastebinappend") + "\n", errors.Replace("\r", string.Empty));
+        Assert.True(SystemClipboard.PasteBinAppend);
+        FileIo.ApplyDefaultSettings();
+    }
+
+    [Fact]
+    public void ARefusedLineCommand_ThatChangesNothing_KeepsAmpersand_AndOpenTakesOneRegister()
+    {
+        File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
+        var (_, errors, _, _) = Run("open n.md\n+1! one\n+0\n& two\n");
+        Assert.Equal("two\nb\nc\n", Text("n.md"));
+        (_, errors, _, _) = Run("open n.md\nreg x = +2\nopen $x +3\n");
+        Assert.Contains(Lang.T("Open what? open notes.md, or open 3 (a row of the last list)"), errors);
+        // A register set to another again since the line was kept
+        CommandHistory.Clear();
+        try
+        {
+            CommandHistory.Add("$b");
+            (_, errors, _, _) = Run("reg b = !!\n!!\n");
+            Assert.Contains(Lang.T("again, !n and !! are refused in a run: it would repeat itself"), errors);
+        }
+        finally
+        {
+            CommandHistory.Clear();
+        }
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

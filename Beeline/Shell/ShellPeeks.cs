@@ -170,7 +170,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        PeekMarks.Load();
+        if (!PeeksRead()) return;
         var saved = PeekMarks.Saved;
         PeekMarks.Window? window;
         string name;
@@ -221,6 +221,14 @@ internal sealed partial class ShellSession
         PeekLinesFrom(window.Path, window.First, window.Count, sized: PeekSize.Lines);
     }
 
+    // The windows kept, read from the file now; false (and told) when it cannot be read: what is saved is not known
+    private bool PeeksRead()
+    {
+        PeekMarks.Load();
+        if (PeekMarks.IsUnreadable) Error(Lang.F("{0}: {1}", PeekMarks.FileName, DialogText.ErrorReadingFile));
+        return !PeekMarks.IsUnreadable;
+    }
+
     // "peek saved": the windows kept, numbered for "peek back 2": the name ("-" for the one without a name), the lines
     // and the file, marked "(missing)" when it is not there. "filter storm": those with a text in the name or the path
     // (or a pattern that fits the name or the name of the file: "ch*"); "-t harbour": those with a text in the lines
@@ -249,7 +257,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        PeekMarks.Load();
+        if (!PeeksRead()) return;
         var saved = PeekMarks.Saved;
         if (saved.Count == 0)
         {

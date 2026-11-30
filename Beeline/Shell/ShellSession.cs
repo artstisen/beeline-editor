@@ -637,7 +637,8 @@ internal sealed partial class ShellSession
     };
 
     // The window of peek saved or brought back last, by its name ("": the one without a name; null: none yet), for
-    // the part "pb" of the info line ("pb intro" goes back to it; pb alone to the one without a name)
+    // the part "pb" of the info line ("pb intro" goes back to it; pb alone too, when none is saved
+    // without a name)
     private string? _lastWindow;
 
     // The last list, as the window tells it: the command that showed it and how many rows it has, or the file or

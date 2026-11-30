@@ -59,6 +59,11 @@ internal static class PeekMarks
     internal static IReadOnlyList<(string Name, Window Window)> Saved => [.. Entries];
 
     /// <summary>
+    /// The file could not be read: what is saved is not known
+    /// </summary>
+    internal static bool IsUnreadable => _unreadable;
+
+    /// <summary>
     /// The window of the last peek of the shell left last (null: none)
     /// </summary>
     internal static Window? Last => _last;
