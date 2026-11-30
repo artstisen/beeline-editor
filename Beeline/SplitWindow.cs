@@ -33,6 +33,11 @@ internal sealed class SplitWindow
     private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
 
+    // While a command works, what is written is shown as one picture when the next key is awaited, and not at each write:
+    // a peek drawn line by line flickers. A command that takes longer is shown on the way, this often
+    private readonly Timer _showing;
+    private bool _held;
+
     internal SplitWindow(CellCanvas canvas)
     {
         _canvas = canvas;
@@ -42,6 +47,51 @@ internal sealed class SplitWindow
         // (the window made larger or smaller: told when a key is read, on the thread of the shell)
         Input.Resized += Draw;
         canvas.ScrollbackPinnedRows = _height;
+        _showing = new Timer(_ => canvas.Present());
+    }
+
+    /// <summary>
+    /// How often what a command writes is shown while it works, in milliseconds (a test gives its own)
+    /// </summary>
+    internal int ShownEvery { get; init; } = 30;
+
+    /// <summary>
+    /// Something read from the user (a key, a line), with all that is written shown first. What is written from here to
+    /// the next read is held back, and shown as one picture (or on the way, when it takes longer)
+    /// </summary>
+    internal T Shown<T>(Func<T> read)
+    {
+        Show();
+        var value = read();
+        _held = true;
+        (Output.AutoPresent, Input.AutoPresent) = (false, false);
+        _showing.Change(ShownEvery, ShownEvery);
+        return value;
+    }
+
+    /// <summary>
+    /// All that is written shown, and what is written from here at once
+    /// </summary>
+    internal void Show()
+    {
+        _showing.Change(Timeout.Infinite, Timeout.Infinite);
+        _held = false;
+        (Output.AutoPresent, Input.AutoPresent) = (true, true);
+        _canvas.Present();
+    }
+
+    /// <summary>
+    /// What is typed, read from the last row, as it is read by line (setting "completion" off): shown first, as for a key
+    /// </summary>
+    internal TextReader Reader => field ??= new ShownReader(this);
+
+    private sealed class ShownReader(SplitWindow window) : TextReader
+    {
+        public override string? ReadLine() => window.Shown(window.Input.In.ReadLine);
+
+        public override int Read() => window.Shown(window.Input.In.Read);
+
+        public override int Peek() => window.Input.In.Peek();
     }
 
     /// <summary>
@@ -226,7 +276,7 @@ internal sealed class SplitWindow
             }
         }
 
-        _canvas.Present();
+        if (!_held) _canvas.Present();
     }
 
     /// <summary>
@@ -358,7 +408,7 @@ internal sealed class SplitWindow
             y++;
         }
 
-        _canvas.Present();
+        if (!_held) _canvas.Present();
     }
 
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):

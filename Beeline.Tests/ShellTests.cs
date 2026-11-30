@@ -12770,6 +12770,161 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("peekstep", Run("help enter\n").Output);
     }
 
+    // A window with the shell in it, for what it shows: the pictures published, each with its rows, from a key typed
+    private async Task<List<string>> Pictures(string line, Func<AsciiCanvas.CellCanvas, bool> done, string before = "")
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(90, 30);
+        canvas.ScrollbackLimit = 1000;
+        // (nothing shown on the way, so the pictures are those of the reads, on a slow computer too)
+        var window = new SplitWindow(canvas) { ShownEvery = 60000 };
+        List<string> pictures = [];
+        var counting = false;
+        canvas.Presented += () =>
+        {
+            lock (pictures)
+            {
+                if (counting) pictures.Add(RowsOf(canvas));
+            }
+        };
+        AsciiCanvas.TerminalConsole.Attach(window.Input);
+        var shell = Task.Run(() => Shell.Run(window, In("work")));
+        try
+        {
+            Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            foreach (var (text, last) in ((string, bool)[])[(before, false), (line, true)])
+            {
+                if (text.Length == 0) continue;
+                canvas.Input.Post(new AsciiCanvas.TextEvent(text));
+                Assert.True(await Until(() => RowOf(canvas, 29).EndsWith(text, StringComparison.Ordinal)), RowsOf(canvas));
+                lock (pictures) counting = last;
+                canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+                if (!last) Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            }
+
+            Assert.True(await Until(() => done(canvas)), RowsOf(canvas));
+            await Task.Delay(60);
+            lock (pictures) return [.. pictures];
+        }
+        finally
+        {
+            canvas.Close();
+            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+            AsciiCanvas.TerminalConsole.Detach(window.Input);
+        }
+    }
+
+    [Theory]
+    [InlineData("peek n.md +50")]
+    [InlineData("help")]
+    public async Task TheWindow_ShowsWhatACommandWrites_AsFewPictures(string command)
+    {
+        Shell.Paging = false;
+        Shell.SyntaxColors = true;
+        (Shell.Markers, Shell.PeekLinesAuto) = (true, true);
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line **" + n + "** of `code`\n")));
+        var pictures = await Pictures(command, canvas => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal), command);
+
+        // (the one before the next key is awaited; the mode of the line typed can be drawn with one more)
+        Assert.InRange(pictures.Count, 1, 2);
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsAQuestion_BeforeItWaitsForTheAnswer()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+
+        var pictures = await Pictures("change n.md +1", canvas => RowsOf(canvas).Contains("Delete line 1 of n.md?"));
+
+        Assert.Contains("N No", pictures[^1]);
+        Assert.Equal("one\ntwo\n", Text("n.md"));
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsAllOfIt_WhenBeelineEnds()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(90, 30);
+        var window = new SplitWindow(canvas) { ShownEvery = 60000 };
+        AsciiCanvas.TerminalConsole.Attach(window.Input);
+        var shell = Task.Run(() => Shell.Run(window, In("work")));
+        try
+        {
+            Assert.True(await Until(() => RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            canvas.Input.Post(new AsciiCanvas.TextEvent("exit"));
+            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Contains("> exit", RowsOf(canvas));
+            window.Output.WriteLine("at once");
+            Assert.Contains("at once", RowsOf(canvas));
+        }
+        finally
+        {
+            canvas.Close();
+            AsciiCanvas.TerminalConsole.Detach(window.Input);
+        }
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsThePauseOfALongOutput()
+    {
+        Shell.Paging = true;
+
+        var pictures = await Pictures("help", canvas => RowsOf(canvas).Contains("-- More"));
+
+        Assert.Contains("-- More", pictures[^1]);
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsWhatIsWrittenMeanwhile_WhenACommandTakesLong()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(60, 10);
+        var window = new SplitWindow(canvas);
+        window.Shown(() => 0);
+        window.Output.WriteLine("on the way");
+        // (nothing yet: it is held back, and shown a moment later, without another write or a key)
+        Assert.True(await Until(() => RowsOf(canvas).Contains("on the way")));
+        window.Output.WriteLine("and more");
+        Assert.True(await Until(() => RowsOf(canvas).Contains("and more")));
+        // Shown at once when asked, and from there at each write
+        window.Shown(() => 0);
+        window.Output.WriteLine("the end");
+        window.Show();
+        Assert.Contains("the end", RowsOf(canvas));
+        window.Output.WriteLine("after it");
+        Assert.Contains("after it", RowsOf(canvas));
+        // A read that fails (the window closed) holds nothing back
+        Assert.Throws<OperationCanceledException>(() => window.Shown<int>(() => throw new OperationCanceledException()));
+        window.Output.WriteLine("closed");
+        Assert.Contains("closed", RowsOf(canvas));
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsEachPictureWhole()
+    {
+        (Shell.Markers, Shell.PeekLinesAuto) = (true, true);
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Range(1, 200).Select(n => "Line " + n + "\n")));
+
+        var pictures = await Pictures("peek n.md +50", canvas => RowsOf(canvas).Contains("50-") && RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal), "peek n.md +50");
+
+        // (no picture with some of the lines alone)
+        Assert.Contains("lines 50-", pictures[^1]);
+        Assert.All(pictures, picture => Assert.Contains("lines 50-", picture));
+    }
+
+    [Fact]
+    public async Task TheWindow_WithoutLineEditing_ShowsWhatIsTyped()
+    {
+        Shell.Completion = false;
+        try
+        {
+            var pictures = await Pictures("pwd", canvas => RowsOf(canvas).Contains(Path.GetFileName(_directory)) && RowOf(canvas, 29).EndsWith("work>", StringComparison.Ordinal));
+            Assert.NotEmpty(pictures);
+        }
+        finally
+        {
+            Shell.Completion = true;
+        }
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

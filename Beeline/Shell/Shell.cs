@@ -541,10 +541,10 @@ internal static class Shell
         CloseRequest = () => canvas.Input.Post(new CloseRequestedEvent());
 
         // A key typed in the window, not shown (the shell shows what it takes itself), read by the last row of the
-        // window (TerminalConsole is given it). Ctrl+C is a key there
-        static ConsoleKeyInfo ReadKey() => TerminalConsole.ReadKey(true);
+        // window (TerminalConsole is given it). Ctrl+C is a key there. (What is written is shown before it waits)
+        ConsoleKeyInfo ReadKey() => window.Shown(() => TerminalConsole.ReadKey(true));
 
-        var session = new ShellSession(window.Input.In, window.Output.Out, window.Errors, directory, true)
+        var session = new ShellSession(window.Reader, window.Output.Out, window.Errors, directory, true)
         {
             AroundCommand = run => WithCloseHeld(canvas, run),
             StartNote = note,
@@ -578,6 +578,7 @@ internal static class Shell
         finally
         {
             CloseRequest = null;
+            window.Show();
             RememberLast(session.Directory, session.WorkedFile, session.WorkedLine);
         }
     }
