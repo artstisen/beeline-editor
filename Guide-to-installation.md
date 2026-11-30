@@ -62,9 +62,11 @@ Only the portable version needs this. Make sure the .NET 10 runtime is installed
 - [Download the .NET Runtime 10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
 ## Good to know
-Beeline keeps its settings and lists (the history, the hotlist, the tags, the registers, the commands typed ...) in a directory named "data", next to the program, so the folder of Beeline can be moved, or put on a USB stick, and the settings go with it. If the directory Beeline is started in has a directory "data" with Beeline's settings in it (`settings.ini`), that one is used instead (a folder "data" that belongs to something else, such as a web site, is left alone). `data` goes to the data directory.
+Beeline keeps its settings and lists (the history, the hotlist, the tags, the registers, the commands typed ...) in a directory named "data", next to the program, so the folder of Beeline can be moved, or put on a USB stick, and the settings go with it. If the directory Beeline is started in has a directory "data" with Beeline's settings in it (`settings.ini`), that one is used instead (a folder "data" that belongs to something else, such as a web site, is left alone). Type `data` at the prompt to go to the data directory.
 
-Keep the program in a separate folder, not with your writing: if the program folder is replaced by a new version, or removed, none of your files go with it.
+Keep the program in a separate folder, not with your writing: then none of your texts are lost when the program folder is replaced or removed.
+
+To update Beeline, close it and unpack the new archive over the old folder (or run the new installer). Keep the folder `data`: it has your settings and lists. To have the same settings on another computer, copy `data` there.
 
 If the program directory cannot be written to (as for a program installed for all users), or the "data" directory there was made by another user (when Beeline was run once with `sudo`), the data directory is "Beeline/data" in your application data (`~/.local/share` on Linux, `~/Library/Application Support` on macOS, `AppData\Local` on Windows).
 
@@ -93,8 +95,8 @@ The languages other than English are files in the folder "lang" next to the prog
 Beeline takes nothing from the command line: start it, and the window of Beeline opens with the prompt at the bottom. Everything is typed there, and `exit` (or the close button of the window) leaves it.
 
 - Beeline starts in the directory it was started in (started with a double-click, usually the folder of the program; a shortcut can set another), unless the setting `startdir` names another: `set startdir ~/projects`, or `set startdir last` to go on where you left it (see [Start directory](Guide-to-shell.md#start-directory))
-- `cd`, `open` and `peek` take you to the directory and the file you want; `recent` and `hot` list the files and directories you used last
-- The size of the window, the font, the font size and the colors are settings: `set columns 120`, `set fontsize 22`, `set font 2` (see [Window](Guide-to-settings-file.md#window))
+- `cd`, `open` and `peek` take you to the directory and the file you want, and `open` alone shows the file you worked on last; `recent` and `hot` list the files and directories you used last
+- The size of the window, the font, the font size and the colors are settings: `set columns 120`, `set fontsize 22`, `set font 2`, `set colorscheme nord` (see [Window](Guide-to-settings-file.md#window)). `preset lush` changes the whole look at once (see [Presets](Guide-to-shell.md#presets))
 - `Alt+Enter` or `F11` switches the window to full screen and back (on macOS `Ctrl+Cmd+F`)
 
 The [guide to the line editor](Guide-to-shell.md) describes the commands, and the [tutorial](Guide-to-shell-tutorial.md) shows how to work with Beeline.
@@ -121,7 +123,7 @@ pl: "Usuń plik"
 A translation left empty, or missing, is shown in English. Keep the placeholders (`{0}`) and the commands as they are. In the source, `python tools/langfile.py pl path/to/pl.txt` makes a file with all the texts of Beeline (or brings one up to date, keeping the translations), and `python tools/checklang.py pl path/to/pl.txt` checks it.
 
 ## Building from source
-With the .NET 10 SDK installed, get AsciiCanvas, the grid of characters the window is drawn on, and build:
+With the .NET 10 SDK, Git and PowerShell installed, get AsciiCanvas (the grid of characters the window is drawn on) and build:
 
 ```
 ./tools/get-asciicanvas.ps1
@@ -134,6 +136,6 @@ To build programs that include the .NET runtime (so nothing has to be installed 
 
 It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_, and the language file pack (`Beeline-languages-0.4.2.zip`). `./publish.ps1 win-x64,languages` builds only the ones named.
 
-It needs PowerShell 7.3 or later. It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
+`publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 
 When a build is published again, the archives in _publish/release_ are replaced, so only the new ones are there.

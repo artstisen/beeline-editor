@@ -280,6 +280,9 @@ def md_link(m, guide, targets):
 
 # ---- Typst
 
+# The lines of an example, and the rows of a table, that are kept together on a page
+KEPT_LINES, KEPT_ROWS = 24, 8
+
 SPECIAL = set('\\#$*_`<>@[]~/=+-"\'')
 
 
@@ -288,7 +291,8 @@ def escape(text):
     out = []
     for c in text:
         out.append('\\' + c if c in SPECIAL else c)
-    return ''.join(out)
+    # ("1. " at the start would be the item of a list, also in bold)
+    return re.sub(r'^(\d+)\.', r'\1\\.', ''.join(out))
 
 
 def typst_string(text):
@@ -380,7 +384,9 @@ def table_columns(rows):
         return '(%s,)' % ', '.join(['auto'] * len(widths))
     # (a name in the font of code is wider than text)
     first = [min(width + width // 4 + 2, quarter) for width in widths[:-1]]
-    return '(%s,)' % ', '.join('%dfr' % width for width in first + [page - sum(first)])
+    # (with many columns, the last has the room its text needs, as the others)
+    last = max(page - sum(first), min(widths[-1] + 2, quarter))
+    return '(%s,)' % ', '.join('%dfr' % width for width in first + [last])
 
 
 def block(lines, guide, targets):
@@ -394,8 +400,9 @@ def block(lines, guide, targets):
             while j < len(lines) and not lines[j].startswith('```'):
                 j += 1
             code = '\n'.join(lines[i + 1:j])
-            out.append('#raw(block: true, lang: ' + (typst_string(lang) if lang else 'none') + ', ' +
-                       typst_string(code) + ')')
+            # (a short example is not split over two pages)
+            raw = 'raw(block: true, lang: %s, %s)' % (typst_string(lang) if lang else 'none', typst_string(code))
+            out.append('#block(width: 100%, breakable: false, ' + raw + ')' if j - i <= KEPT_LINES else '#' + raw)
             i = j + 1
             continue
         if line.lstrip().startswith('|') and i + 1 < len(lines) and re.match(r'^\s*\|?\s*:?-{3,}', lines[i + 1]):
@@ -411,8 +418,9 @@ def block(lines, guide, targets):
                 cells += ['[' + inline(c, guide, targets) + ']' for c in row]
             # (the heading of a table is shown again on each page the table goes on to)
             head, body = cells[:len(header)], cells[len(header):]
-            out.append('#table(columns: %s, table.header(%s), %s)' % (
-                table_columns([header] + rows), ', '.join(head), ', '.join(body)))
+            table = 'table(columns: %s, table.header(%s), %s)' % (
+                table_columns([header] + rows), ', '.join(head), ', '.join(body))
+            out.append('#block(breakable: false, ' + table + ')' if len(rows) <= KEPT_ROWS else '#' + table)
             i = j
             continue
         m = re.match(r'^(\s*)([-*]|\d+\.) (.*)$', line)
@@ -427,7 +435,12 @@ def block(lines, guide, targets):
         else:
             # A paragraph, or the lines that go on a list item (indented as they are)
             indent = len(line) - len(line.lstrip())
-            out.append(' ' * indent + inline(line.strip(), guide, targets))
+            text = inline(line.strip(), guide, targets)
+            # (a paragraph that tells of the example below it stays on the same page)
+            alone = indent == 0 and (i == 0 or not lines[i - 1].strip())
+            if alone and i + 2 < len(lines) and not lines[i + 1].strip() and lines[i + 2].startswith('```'):
+                text = '#block(sticky: true)[' + text + ']'
+            out.append(' ' * indent + text)
         i += 1
     return '\n'.join(out)
 

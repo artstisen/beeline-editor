@@ -3,7 +3,7 @@ Beeline is a line editor: you type a command at the prompt, at the bottom of the
 
 As in `ed`, Beeline keeps the file and the line you are at (`@`), and you change lines and words by number, and type lines into a file with `input`.
 
-This tutorial goes through a day of work on a small novel project, one task at a time. Each part shows what you type after the prompt, and what Beeline writes back. The last part, [Practice](#practice), has fourteen short steps to try on two new files, ending with editing in a window and `undo`. The [guide to the line editor](Guide-to-shell.md) describes all the commands in detail.
+New to Beeline? Begin with [First steps](#first-steps): create a file, write in it, change it, and delete it. After that, this tutorial goes through a day of work on a small novel project, one task at a time. Each part shows what you type after the prompt, and what Beeline writes back. The last part, [Practice](#practice), has fourteen short steps to try on two new files, ending with editing in a window and `undo`. The [guide to the line editor](Guide-to-shell.md) describes all the commands in detail.
 
 The project used in the examples is in `~/novel` (`/home/anna/novel`):
 
@@ -37,6 +37,116 @@ help lists the commands, exit leaves
 The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the ones used the most, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
+
+## First steps
+Five minutes with Beeline: create a file, write in it, change it, and delete it. Make a folder to practice in first, and go into it:
+
+```
+~/../Beeline> home
+~> mkdir letters
+Made: /home/anna/letters
+~> cd letters
+```
+
+**Create a file.** `new` makes an empty file. A name without an extension gets `.md` (Markdown, a plain text file):
+
+```
+~/letters> new letter
+Made: /home/anna/letters/letter.md
+```
+
+The new file is the one you work on. Beeline calls it `$file`, and the info line above the prompt shows it after `@`.
+
+**Write in it.** `input` lets you type lines, one after another. The prompt shows the number of the line you type. A line with only a `.` ends the typing:
+
+```
+~/letters> input
+$file:1> Dear Marit,
+$file:2> The boat comes on Friday.
+$file:3> .
+/home/anna/letters/letter.md: lines 1-2 put in
+```
+
+There is nothing to save: each line is written to the file when you press `Enter`.
+
+**Look at it.** `peek` shows the lines, with line numbers. You use the numbers to change lines:
+
+```
+~/letters> peek letter.md
+-> letter.md
+  1  Dear Marit,
+  2  The boat comes on Friday.
+<- lines 1-2 of 2
+```
+
+**Change it.** Type `+`, the number of a line, and what to do with that line:
+
+```
+~/letters> +3 Anna
+/home/anna/letters/letter.md: line 3 put in
+~/letters> +2> Bring a coat.
+  2  The boat comes on Friday. Bring a coat.
+/home/anna/letters/letter.md: line 2 changed
+~/letters> +2= Friday Sunday
+  2  The boat comes on Sunday. Bring a coat.
+/home/anna/letters/letter.md: line 2 changed
+~/letters> +1! Dear Jon,
+/home/anna/letters/letter.md: line 1 changed
+```
+
+| Typed | What it does |
+|---|---|
+| `+3 Anna` | Puts a new line in as line 3 |
+| `+2> Bring a coat.` | Adds the text at the end of line 2 (`+2<` adds it at the start) |
+| `+2= Friday Sunday` | Replaces _Friday_ with _Sunday_ in line 2 |
+| `+1! Dear Jon,` | Replaces all of line 1 |
+
+**Take a change back.** `undo` takes back the last change, and `peek` alone shows the same lines again:
+
+```
+~/letters> undo
+Undone: change $file +1 Dear Jon,
+~/letters> peek
+-> letter.md
+  1  Dear Marit,
+  2  The boat comes on Sunday. Bring a coat.
+  3  Anna
+<- lines 1-3 of 3
+```
+
+`redo` makes the change again.
+
+**Delete a line.** `change` without a text deletes the line. Beeline shows the line and asks first:
+
+```
+~/letters> change +3
+-^ letter.md
+  3  Anna
+<- lines 3-3 of 3
+Delete lines: Delete line 3 of letter.md?
+  Y Yes  N No*: y
+/home/anna/letters/letter.md: line 3 deleted
+```
+
+The `*` marks the answer `Enter` gives, here No.
+
+**Rename the file, and delete it.** `delete` moves the file to the trash. It asks first, and only `yes` typed in full deletes:
+
+```
+~/letters> rename letter.md boat.md
+Renamed: /home/anna/letters/boat.md
+~/letters> delete boat.md
+Delete file: Move "boat.md" to the trash?
+  It can be found again in the trash (trash in the data directory)
+  Type Yes to go ahead (anything else: no): yes
+Moved to the trash: /home/anna/letters/boat.md
+```
+
+- To work on a file that is there already, type `ls` to list the folder, and `open 2` to open row 2 of the list
+- A mistake on the line you type: `Backspace`, or the arrow keys. `Up` brings back the command you typed before
+- `help` lists the commands, `help +12` those that start with a line, and `exit` leaves Beeline
+
+The rest of this tutorial shows more of each step.
 
 ## Editing the line you type
 The line you type has the keys of Vim. It starts in Insert mode, where you type as usual. `Esc` goes to Normal mode, where keys move on the line and change it, and the info line shows `NORMAL`:
@@ -87,6 +197,7 @@ The numbers are the key to Beeline. A number given to a command means that row o
 ```
 ~/novel> cd chapters/02-storm.md
 In /home/anna/novel/chapters (the directory of 02-storm.md)
+~/../chapters> up
 ```
 
 A list longer than the window comes in pages: `Enter` or `Space` gives the next page, and `q` stops it.
@@ -95,7 +206,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 `peek` shows the numbered lines of a text file (and never changes the file):
 
 ```
-~/novel> peek 3
+~/novel> peek plot.md
 -> plot.md
   1  # Plot
   2  
@@ -113,7 +224,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
 - `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file (`set enterstep 10` takes bigger steps)
-- The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a magenta `>`, and the other lines with the text a gray one
+- The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a `>` in a bright color, and the other lines with the text a gray one
 - To read a text without the line numbers, `set peeknumbers false` shows the lines alone, and `peek -n` shows the numbers again for one peek
 - `peek chapters/02-storm.md +3 2` shows 2 lines from line 3. The file then becomes the last list, at that line, so `open 1` opens the file right there:
 
@@ -158,11 +269,14 @@ After working on other things, `find` alone shows the last search again, from wh
 `open` makes a file the one you work on (`$file`), and shows the lines, as `peek` does:
 
 ```
-~/novel> open plot.md
-~/novel> open 3 +12
+~/novel> open plot.md +3
+-^ plot.md
+  3  Anna finds a letter in the attic.
+  4  The storm comes that night.
+<- lines 3-4 of 4
 ```
 
-`+12` shows the file from line 12, and makes line 12 the line you are at (`@`); in a file with fewer lines, the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
+`+3` shows the file from line 3, and makes line 3 the line you are at (`@`). In a file with fewer lines, it is the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
 
 Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alone takes you back to where you were:
 
@@ -209,7 +323,7 @@ Delete directory: Move "old" to the trash?
 Moved to the trash: /home/anna/novel/old
 ```
 
-The trash is the folder `trash` in the data directory: `data`, then `cd trash` and `ls`. In the trash, the date and time of the delete are put in front of the name (`2026-11-15 14.02.11 old`), and `trash.txt` lists where each one was. To put a file back, `move` it to where it was, and `rename` it to the old name.
+The trash is the folder `trash` in the data directory: `data`, then `cd trash` and `ls`. In the trash, the date and time of the delete are put in front of the name (`2026-11-15 14.02.11 old`), and `trash.txt` lists where each one was. To put a file back, `move` it to where it was, and `rename` the file to the old name.
 
 ## Adding and changing lines
 `insert` adds a line of text to a file, for quick notes: at the `top`, at the `bottom`, or as line 12 (`+12`). The text is everything after the place, as you type it:
@@ -282,7 +396,7 @@ $file:7> .
 - `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it
 - `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines, as `c` in `ed`: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
-- A line that starts with `+` and a number works on that line of `$file`: `+4 The letter is wet.` puts in line 4, `+4! The letter is dry.` replaces the line, `+4= dry burnt` replaces a word, `+4> Again.` adds to the end and `+4< Then` to the start, `+4#` numbers the words, and `+4` shows the file from there. `+.` is the line you are at: `+.> Again.` (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
+- The commands that start with a line, from [First steps](#first-steps), work on any line of `$file`. `+.` is the line you are at: `+.> Again.` adds to the end of that line. `+4#` numbers the words of line 4, and `+4` shows the file from there (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
 - `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
 - The line commands can also be typed without blanks: `a+4` is `a +4`, and `peek%` is `peek %`
 - Text copied in another program can be pasted at the prompt of `input`: each line of the text goes in as a line, so a whole paragraph goes in at once. A pasted line that is only `.` ends `input`, so look for one first. `clip lines plot.md 4-9` copies lines the other way, to paste somewhere else. See [Pasting lines in](Guide-to-shell.md#pasting-lines-in)
@@ -317,7 +431,7 @@ To change one word, without typing the line again, see the words of the line num
 - `shift @ up` moves the line one line up, and `@` goes with it: `shift @ up` again moves it further. `shift -s plot.md Ideas down` moves a whole section, with the heading
 - The full stop after `mother` stays where it is: punctuation is not part of a word. With `-p` a word is all between blanks, so `word -p @ 6 replace aunt!` takes the full stop too, and the line ends with `her aunt!`. Use `-p` on both or on neither: `words -p` can number the words differently (a `-` alone is a word with `-p` only), and Beeline refuses `word` without `-p` after `words -p` of the same line when the numbers differ
 
-`undo` takes back the last change made by `insert`, `input`, `blank`, `change`, `lines` (also a sort), `word` or `shift` while Beeline is running (`redo` makes it again, and `changes` lists the changes). Still, `peek` first to be sure of the line numbers. The line endings and any byte order mark of a file stay as they were, and these commands leave the files Beeline uses alone.
+`undo` takes back the last change of the text in a file (`insert`, `input`, `get`, `change`, `c`, `lines`, `word`, `replace` ...) while Beeline is running. `redo` makes the change again, and `changes` lists the changes. `peek` first to be sure of the line numbers. The line endings and any byte order mark of a file stay as they were, and these commands leave the files Beeline uses alone.
 
 To replace a name everywhere in a file, use `replace`. With `-n` it first shows what would change, and asks: `y` replaces, and `Enter` alone (No) leaves the file as it is. `undo` takes a replace back:
 
@@ -515,6 +629,9 @@ Or keep a text, everything after the name:
   $chap /home/anna/novel/chapters
   $note Check the dates in chapter two
   $plot /home/anna/novel/plot.md
+Set by Beeline:
+  $pwd  /home/anna/novel
+  ...
 ```
 
 Then use them anywhere:
@@ -543,12 +660,12 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 /home/anna/novel/chapters/02-storm.md: line 6 put in
 ```
 
-`file chapters/02-storm.md > $other` keeps the full path of chapter 2 in `$other`, and `$file` stays `places.md`. Line 2 of the notes is now at the end of chapter 2, and `$other` still points to chapter 2 for the next command. `file 3 > $other` keeps a row of the last list, and `reg other $file` the file you are working on.
+`file chapters/02-storm.md > $other` keeps the full path of chapter 2 in `$other`, and leaves `$file` as it is (`places.md`). `lines` then puts line 2 of the notes at the end of chapter 2, which becomes `$file`. `$other` is chapter 2 until you change it. `file 3 > $other` keeps a row of the last list, and `reg other $file` the file you are working on.
 
 - `reg -d note` removes a register, and `reg -d all` removes every register
 - `reg -t storm` finds the registers with _storm_ in the name or the value, when there are many
 - `calc 22 * 3500 > $words` keeps a result under a name, so several can be kept (`$calc` holds only the last)
-- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek` and the last peek, `$calc`, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
+- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek` and the last peek, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
 - `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks and the hotlist
@@ -766,6 +883,7 @@ A register of one line can be the start of a command, like a short name: after `
 Fourteen steps to practice the commands of this tutorial on two new files. Type each command after the prompt: what Beeline writes back is shown under it. To keep the practice files separate, first make a directory for them, and go into it:
 
 ```
+~/novel> home
 ~> mkdir practice
 Made: /home/anna/practice
 ~> cd practice

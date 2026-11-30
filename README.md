@@ -34,7 +34,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `get 20-37` brings lines to the prompt one by one, to change in place; `get $out` brings the lines a command wrote, to take a part of one
 - Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked
-- `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
+- `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`
 - `undo` and `redo` for every change, and `changes` lists them
@@ -92,6 +92,20 @@ The screenshots are from a made-up writing project.
 1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.2-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there: Beeline takes nothing from the command line.
 3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
+4. Create a file, write in it, and change it:
+
+```
+~> new letter
+~> input
+$file:1> Dear Marit,
+$file:2> The boat comes on Friday.
+$file:3> .
+~> peek letter.md
+~> +2> Bring a coat.
+~> undo
+```
+
+The [first steps](Guide-to-shell-tutorial.md#first-steps) of the tutorial explain each command, and how to delete a file again.
 
 See the [guide to installation](Guide-to-installation.md) for the builds and the details.
 
