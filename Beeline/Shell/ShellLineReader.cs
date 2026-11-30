@@ -31,6 +31,7 @@ internal sealed class ShellLineReader
     private int _cursor; // In _text (a char index)
     private int _scroll; // The first char shown, for a line wider than the window
     private int _drawn; // The columns written after the prompt the last time (written over with blanks)
+    private bool _center; // The line is drawn with the cursor in the middle of the row, the next time
     private bool _afterReturn; // The line before ended with a carriage return: a line feed right after it is its pair
     private bool _vimOn; // The setting editmode is vim, for the line read now
 
@@ -93,17 +94,20 @@ internal sealed class ShellLineReader
     /// "start": the line to start from (a line taken back to edit), the cursor at its end. "normalAt": with the keys of
     /// Vim, the line starts in Normal mode, the cursor at that column (a line of input gone to with k or j).
     /// "broughtBack": a line of text that is there already, brought to the prompt to edit (Esc in Normal mode asks if it is
-    /// to be left as it was, and not dropped)
+    /// to be left as it was, and not dropped). "cursorAt": where the cursor is in the line (a char index; the line is shown
+    /// with it in the middle of the row), in Insert mode
     /// </summary>
     /// <returns>The line (empty after Ctrl+C), or null at the end of the input (Ctrl+D on an empty line)</returns>
-    internal string? Read(string prompt, bool text = false, string start = "", int? normalAt = null, bool broughtBack = false)
+    internal string? Read(string prompt, bool text = false, string start = "", int? normalAt = null, bool broughtBack = false,
+        int? cursorAt = null)
     {
         Dropped = false;
         Moved = 0;
         Opened = 0;
         ShiftEnter = false;
         _text = start;
-        _cursor = start.Length;
+        _cursor = Math.Clamp(cursorAt ?? start.Length, 0, start.Length);
+        _center = cursorAt is not null;
         _scroll = 0;
         _drawn = 0;
         _vimOn = Shell.EditMode == Shell.VimEditMode;
@@ -346,6 +350,17 @@ internal sealed class ShellLineReader
         var tabs = Shell.TabSpaces;
         var at = TextMetrics.Columns(_text, tabs);
         int Columns(int from, int to) => at[to] - at[from];
+        // (the cursor in the middle, or nearer an end of the line where the row would not be full)
+        if (_center)
+        {
+            _center = false;
+            _scroll = 0;
+            while (_scroll < _cursor && Columns(_scroll, _cursor) > room / 2 && Columns(_scroll, _text.Length) > room - 1)
+            {
+                _scroll += TextMetrics.ElementLength(_text, _scroll);
+            }
+        }
+
         // The part of the line shown: the cursor in it (the line scrolled sideways)
         if (_cursor < _scroll) _scroll = _cursor;
         // (with the char the cursor is on: it is drawn too, as the last char of the line in Normal mode)

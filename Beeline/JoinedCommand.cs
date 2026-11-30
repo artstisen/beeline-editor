@@ -43,6 +43,8 @@ namespace Beeline;
 /// run as typed, and refused as before.</item>
 /// <item>No number without + right after the command: in "a6", 6 would be a row of the last list, not line 6, so
 /// "a6" is not read apart. The + makes a line clear ("+12 is always line 12", as help says).</item>
+/// <item>After the parts, a text to look for, with get, g, words, and with a and input when -e is one of the parts:
+/// "g+12/some text" is "g +12 /some text".</item>
 /// </list>
 /// </summary>
 internal static partial class JoinedCommand
@@ -55,7 +57,7 @@ internal static partial class JoinedCommand
         {
             ("a", "e"), ("i", "e"), ("input", "e"), ("insert", ""), ("blank", ""), ("peek", "wxn"), ("open", ""),
             ("file", ""), ("line", ""), ("words", "p"), ("word", "p"), ("change", ""), ("c", ""), ("shift", "s"), ("shift!", "s"),
-            ("lines", ""), ("clip", "")
+            ("lines", ""), ("clip", ""), ("get", ""), ("g", "")
         }.OrderByDescending(command => command.Name.Length)
     ];
 
@@ -77,7 +79,15 @@ internal static partial class JoinedCommand
         {
             if (first.Length <= name.Length || !first.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
             // (the longest name that starts the word decides: "lines4" is not read as "line s4")
-            return Parts(first[name.Length..], options) is { } parts
+            var joined = first[name.Length..];
+            var text = joined.IndexOf('/');
+            if (text > 0 && Parts(joined[..text], options) is { } before &&
+                (name is "get" or "g" or "words" || (name is "a" or "input" && before.Contains("-e"))))
+            {
+                return first[..name.Length] + " " + string.Join(' ', before) + " " + joined[text..] + rest;
+            }
+
+            return Parts(joined, options) is { } parts
                 ? first[..name.Length] + " " + string.Join(' ', parts) + rest
                 : line;
         }

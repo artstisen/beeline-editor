@@ -2,6 +2,7 @@
 
 ## v0.4.3 (not released)
 
+- **Edit a part of a long line**: `g+12/text` (`get +12 /text`) and `a-e+12/text` (`input -e +12 /text`) bring the line to the prompt with the cursor on the text, in the middle of the row. `get` and `g` can be typed without blanks too (`g+12`). See [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)
 - **Calmer output**: what a command shows is drawn as one picture, not line by line, so moving through a peek does not flicker. A command that takes longer is shown on the way
 - **Preset `lush`**: larger text (22), a green cursor in Insert mode, and a texture in soft patches (without dither) that fades out over the whole width of the window
 - **`Shift+Enter` moves a peek up**: on an empty line right after a peek, `Enter` moves the window down and `Shift+Enter` moves it up, both by `enterstep` lines

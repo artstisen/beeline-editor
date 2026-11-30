@@ -44,6 +44,14 @@ public class JoinedCommandTests
     [InlineData("shift-s% Plot top", "shift -s % Plot top")]
     [InlineData("lines%4,7 upper", "lines % 4,7 upper")]
     [InlineData("clip%", "clip %")]
+    [InlineData("g+12", "g +12")]
+    [InlineData("get%+3-5", "get % +3-5")]
+    [InlineData("g+12/would", "g +12 /would")]
+    [InlineData("g@/some text/more", "g @ /some text/more")]
+    [InlineData("a-e+12/would like", "a -e +12 /would like")]
+    [InlineData("input-e%+3/x", "input -e % +3 /x")]
+    [InlineData("a-e/would", "a -e /would")]
+    [InlineData("words+3/storm", "words +3 /storm")]
     [InlineData("A%+6", "A % +6")]
     public void Spaced_PutsTheBlanksBetweenTheParts_OfAJoinedLineCommand(string typed, string read) =>
         Assert.Equal(read, JoinedCommand.Spaced(typed));
@@ -57,6 +65,13 @@ public class JoinedCommandTests
     [InlineData("a % +6")]
     // a number without + right after the command would be a row of the last list
     [InlineData("a6")]
+    [InlineData("g6")]
+    [InlineData("g/would")]
+    [InlineData("a+12/would")]
+    [InlineData("i-e+12/would")]
+    [InlineData("insert+12/would")]
+    [InlineData("open+12/would")]
+    [InlineData("gnotes.md/x")]
     [InlineData("peek3")]
     [InlineData("lines4")]
     [InlineData("c4-6")]

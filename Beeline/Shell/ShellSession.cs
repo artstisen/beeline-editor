@@ -483,13 +483,13 @@ internal sealed partial class ShellSession
 
     // A line of input taken back to edit (.e, .u): read with the text to start from. Null at the end of the input, or
     // after Ctrl+C ("dropped": the line stays as it was)
-    private string? ReadEdited(string prompt, string start, out bool dropped, int? normalAt = null) =>
-        ReadAtPrompt(prompt, true, start, out dropped, normalAt, true);
+    private string? ReadEdited(string prompt, string start, out bool dropped, int? normalAt = null, int? cursorAt = null) =>
+        ReadAtPrompt(prompt, true, start, out dropped, normalAt, true, cursorAt);
 
     // (a line to edit: "start", which Ctrl+C drops, ending the reading; without line editing it is shown above the
     // prompt, to be typed again)
     private string? ReadAtPrompt(string prompt, bool text, string? start, out bool dropped, int? normalAt = null,
-        bool broughtBack = false)
+        bool broughtBack = false, int? cursorAt = null)
     {
         dropped = false;
         while (true)
@@ -497,7 +497,7 @@ internal sealed partial class ShellSession
             string? line;
             if (LineEditing)
             {
-                line = _lineReader.Read(prompt, text, start ?? string.Empty, normalAt, broughtBack);
+                line = _lineReader.Read(prompt, text, start ?? string.Empty, normalAt, broughtBack, cursorAt);
                 if (_lineReader.Dropped)
                 {
                     // (the line dropped, the next one starts anew, in Insert mode)

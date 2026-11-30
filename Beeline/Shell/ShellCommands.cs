@@ -79,7 +79,7 @@ internal sealed partial class ShellSession
         ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
         ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
         ("+12= old new", Lang.T("Replace a text in line 12 (+4-6= too; as lines)")),
-        ("+12/text", Lang.T("Color the words in line 12 that have the text (as words)")),
+        ("+12/text", Lang.T("Show the words of line 12, those with the text in color")),
         ("+12> text", Lang.T("Put the text at the end of line 12 (+12<: at the start; as lines)")),
         ("+12#", Lang.T("Number the words of line 12 (as words)")),
         ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#")),
@@ -89,6 +89,7 @@ internal sealed partial class ShellSession
         ("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
         ("input before", Lang.T("Type lines into a file before $line; a line with . ends")),
         ("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after it (a -e too)")),
+        ("input -e [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
         ("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
         ("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show them")),
         ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
@@ -98,6 +99,7 @@ internal sealed partial class ShellSession
         ("c [file|n] [+line|from-to]", Lang.T("As c in ed: type lines in place of the lines (alone: $line)")),
         ("c ... text", Lang.T("With a text after the lines: as change")),
         ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
+        ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
         // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
         ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
         ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
@@ -127,7 +129,7 @@ internal sealed partial class ShellSession
         ("replace -i", Lang.T("Replace in any letter case")),
         ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
         ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
-        ("words [file|n] [line] /text", Lang.T("Color words with a text (keep, keep*); / alone: text of peek")),
+        ("words [file|n] [line] /text", Lang.T("Show the words, those with a text in color (keep, keep*; / alone: text of peek)")),
         ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
         ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
         ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
@@ -314,7 +316,12 @@ internal sealed partial class ShellSession
         // ("word @ 9 replace wish": @ is $file at $line)
         // ("words @ /storm": the phrase is put back after the file and the line)
         string? phrase = null;
-        if (name == "words") (argument, phrase) = WordsPhrase(argument);
+        // ("get +12 /text", "input -e /text": the same)
+        if (name is "words" or "get" or "g" || (name is "input" or "a" && HasEditOption(argument)))
+        {
+            (argument, phrase) = WordsPhrase(argument);
+        }
+
         if (WithAt(name, argument) is not { } atPutIn)
         {
             NewPage();
@@ -357,7 +364,7 @@ internal sealed partial class ShellSession
                 // (input: the text after the place, the first line typed)
                 "insert" or "change" or "c" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
                 // (the phrase of "words 12 /the $name" as it is)
-                "words" when phrase is not null => Words(atPutIn).Count,
+                "words" or "get" or "g" or "input" or "a" when phrase is not null => Words(atPutIn).Count,
                 // (the text of "& new text": the values as they are, as in the text of the command it repeats)
                 "&" => 0,
                 // (the text of "word notes.md 12 9 replace ..." as it is)

@@ -190,6 +190,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
 | `c [file\|n] [+line\|from-to] [text]` | As the `c` of `ed`: type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. See [Editing lines in place](#editing-lines-in-place) |
+| `get [file] [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
 | `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` puts the line at the prompt, to change and run. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
 | `& text` | Run the last `insert`, `change`, `c`, `word` or `lines` that ended with a text again, with a new text: `insert $file +25 some text`, then `& some other text` puts it after that line. See [Text and settings](#text-and-settings) |
 | `shift file\|n lines place` | Move lines in a file: under a heading (`shift todo.md 4-6 Done`), at the end of the section under the heading (`Done+`), before a line (`+12`), to the `top` or the `bottom`. See [Moving lines](#moving-lines) |
@@ -383,9 +384,11 @@ The commands that work on the lines of a file can also be typed without blanks b
 | `c+12` | `c +12` | a line of `$file`, to type in place of |
 | `change%+4-6` | `change % +4-6` | the lines 4 to 6, with `+` |
 | `open$notes+3` | `open $notes +3` | a register, then a line |
+| `g+12/some text` | `g +12 /some text` | a text to start at, after the line |
 
-- The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `shift`, `shift!`, `lines` and `clip`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
+- The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `shift`, `shift!`, `lines`, `clip`, `get` and `g`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
 - The parts that can be joined: `@`, `%`, a `$name`, a line with `+` (`+12`, or the lines `+4-6`), an option the command takes (`-e`, `-w`, `-x`, `-n`, `-p`, `-s`), the steps `+`, `++`, `-` and `--`, and `+=`, `-=` and `=` with a number. After a file (`%`, `@` or a `$name`) also lines without `+`: `change%2-4`, `lines%4,7 upper`
+- After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
 - A number without `+` right after the command is not read apart: in `a6` the `6` would be a row of the last list, not line 6, so write `a+6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
 - A command typed with blanks means the same with the blanks as without them
@@ -1185,6 +1188,7 @@ $file:14> .
 
 - `input -e` alone takes `$line`, and `input -e +12` line 12 of `$file`. A file and a line can be given: `input -e notes.md +12`, and `top` and `bottom` take the first and the last line. A file alone takes the last line, as `input notes.md` goes on at the bottom: `input -e notes.md` edits the last line and then types on below it. `input -e top` and `input -e bottom` alone take the first and the last line of `$file`
 - The line comes with the line number in the prompt, and the cursor at the end. `Enter` writes it in place of the old line (nothing is written when it is the same), and `Ctrl+C` leaves it as it was. Then you type the next lines
+- In a long line, give a text to start at: `input -e +12 /storm` (or `a-e+12/storm`) puts the cursor on _storm_, in the middle of the row, with the text around it in view. See [Editing a part of a long line](#editing-a-part-of-a-long-line)
 - To end at once, press `Ctrl+C` and then type `.`: a `.` typed after the text of the line is part of the line
 - The dot commands work as in any `input`: `.e` and `.u` bring back the last line typed, or the line edited when no line was typed after it (or all were deleted), and `.d` deletes only the lines typed, not the line that was there before. `a -e` works as `input -e` (`a` is `input`), and `Tab` offers `-e` after both; `i -e` is refused, as `i` is `input before`, and a line edited goes on after it. `undo` takes back the change and the lines in one step
 - At the prompt only: in a script for `run` it is refused (and the lines of text after it skipped). There, `change notes.md +12 New text` and then `input` do the same. Without line editing (`set completion false`), the line is shown above the prompt: type it again, or press `Enter` alone to keep it
@@ -1210,6 +1214,27 @@ Line 20 came as `The ferry was laet` and was fixed before `Enter`; `Enter` on li
 - At the prompt only: in a script for `run`, `get` is refused. There, use `change notes.md +20 New text`
 - `get` takes only lines that are there: to type new lines after them, use `input` (or `a`) afterwards, which goes on after `$line`
 - `get $out` brings the lines the last command wrote (`$out`) to the prompt the same way, to take from them: a path in a message, a row of a list, a line of `help`. Nothing is written. `k` and `j` go up and down the lines, and `y` copies a part to `$clip` (`yiw`, `y$`), for `p` at the prompt afterwards. `Enter` ends it with the line at the prompt, as it is then, to edit and run; `Ctrl+C`, or `Esc` in Normal mode and then `y`, ends it with nothing there. `get $out +30` starts at line 30, and `get $out 3-5` takes lines 3 to 5. At the prompt only: in a script for `run`, use `$out[3]`
+
+### Editing a part of a long line
+A line wider than the window is shown in part, and `input -e` and `get` start at the end. To go right to the words you want to change, give a text after the line:
+
+```
+get +12 /would                       line 12, with the cursor on "would"
+g+12/would                           the same, shorter
+a-e+12/would                         the same, then type lines below it
+g /would                             the line you are at
+```
+
+```
+~/novel> g+12/would
+$file:12> e text that I would like to edit a
+```
+
+- The whole line is there: the row shows the part around the text, and follows the cursor. `Enter` writes the line, as always
+- The text is found as `words` finds it: a part of a word, several words (`g+12/would like`), or with wildcards the whole word (`/ed*`). Letter case does not matter. The first place is taken, and the cursor is at the start of the word. A text with punctuation (`/part of,`) is found too
+- `/` alone is the text you searched for last with `peek`: after `peek notes.md /storm`, `g /` edits the line found, at the word
+- A text that is not in the line is told, and no line is brought. It goes with one line: `g 12-15 /text` is refused
+- You start in Insert mode. With the keys of Vim, `Esc` and then `w` is on the word, so `cw` changes it
 
 ### Typing lines in place of lines
 `c` (as the `c` of `ed`) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.

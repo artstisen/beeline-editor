@@ -98,7 +98,7 @@ internal sealed partial class ShellSession
     private (string Before, string? Phrase) WordsPhrase(string argument)
     {
         var words = Words(argument);
-        var file = words is ["-p", ..] ? 1 : 0;
+        var file = words is ["-p" or "-e", ..] ? 1 : 0;
         var at = words.FindIndex(word => word.StartsWith('/'));
         if (at < 0) return (argument, null);
         if (at <= file && words[at].Length > 1 &&
@@ -110,6 +110,22 @@ internal sealed partial class ShellSession
 
         var phrase = AfterWords(argument, at).Trim();
         return (argument.TrimEnd()[..^phrase.Length].Trim(), phrase);
+    }
+
+    // Where a text is in a line ("/storm", as words finds words, or else the text as it is, with the marks between the
+    // words; "/" alone: the search of the last peek): the char it starts at, the first when there are more. Null, and told,
+    // when it is not there
+    private int? PlaceOfText(string phrase, string line, int number)
+    {
+        if (FoundWords(phrase, line, false) is not { } found) return null;
+        if (found.Count > 0) return LineWords.Find(line)[found[0].First - 1].Start;
+        var text = (Unquoted(phrase) ?? phrase)[1..].Trim();
+        text = Unquoted(text) ?? text;
+        var at = text.Length > 0 ? line.IndexOf(text, StringComparison.OrdinalIgnoreCase) : -1;
+        if (at >= 0) return at;
+        // (a text typed: not kept in the log, and shown as it is)
+        Error(text.Length > 0 ? Lang.F("{0} is not in line {1}", text, number) : Lang.F("The last search finds nothing in line {0}", number));
+        return null;
     }
 
     // The words a phrase of "words" finds ("/storm", in quotes or not; "/" alone: the search of the last peek). Null, and

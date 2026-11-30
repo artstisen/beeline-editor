@@ -463,6 +463,8 @@ The line came as `Maren finds a letter in the attic.`, and the end was typed bef
 
 What a command wrote can be taken back to the prompt too. `get $out` brings the lines the last command wrote, one by one: after `find -t storm`, `j` goes down to the row you want, `yiw` copies a word of that row, and `Enter` puts the line at the prompt, to change and run. Nothing is written by `get $out`.
 
+In a long line, give a text to start at: `g+3/letter` brings line 3 with the cursor on _letter_, and the text around it in view (see [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)).
+
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:
 

@@ -194,10 +194,11 @@ internal sealed partial class ShellSession
     // of the file kept, only a file in UTF-8, and not one Beeline uses; the file is then the last list, at the first
     // line put in, and $line is the last. "replacing" (c, see ChangeTyped): the lines typed go in before those lines,
     // which are taken out when input ends
-    private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
+    private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null,
+        string? phrase = null)
     {
         // (".." ended it: the lines typed are shown, with $line and the last list as input left them)
-        if (InputLines(argument, name, replacing, getting) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
+        if (InputLines(argument, name, replacing, getting, phrase) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
     }
 
     // "..": the window of a peek with the lines typed in the middle (by the rows they take in the window; the odd row below
@@ -214,9 +215,11 @@ internal sealed partial class ShellSession
 
     // The lines of input, get and c: the file and the lines typed, when ".." ended them (null: not to be shown)
     private (string Path, int First, int Last)? InputLines(string argument, string name, (int First, int Last)? replacing,
-        (int First, int Last)? getting)
+        (int First, int Last)? getting, string? phrase)
     {
         // ("input" alone, "input @", "i" and "input +12" are "$file +line", put in before: see WithAt)
+        // ("input -e +12 /text": the cursor on the text, in the line)
+        if (HasEditOption(argument)) (argument, phrase) = WordsPhrase(argument);
         var words = Words(argument);
         // "input -e notes.md +12" ("input -e" alone: $line): line 12 at the prompt to edit first, then the lines typed
         // after it, as always. Only at a terminal: a line cannot be put before you to change in a script or a pipe.
@@ -289,6 +292,15 @@ internal sealed partial class ShellSession
                 });
                 return null;
             }
+        }
+
+        // (where the cursor is in the first line brought to the prompt; a text that is not there: no line is brought)
+        int? cursorAt = null;
+        if (phrase is not null && (edit || getting is not null))
+        {
+            var number = edit ? editLine : getting!.Value.First;
+            cursorAt = PlaceOfText(phrase, fileLines[number - 1], number);
+            if (cursorAt is null) return null;
         }
 
         // (the lines of text after it are read here: from a file or a pipe they are not skipped, see SkipInputText)
@@ -506,7 +518,8 @@ internal sealed partial class ShellSession
                         var normalColumn = column;
                         while (true)
                         {
-                            var edited = ReadEdited(PromptAt(target), start, out var dropped, normalColumn);
+                            var edited = ReadEdited(PromptAt(target), start, out var dropped, normalColumn, cursorAt);
+                            cursorAt = null;
                             normalColumn = null;
                             if (edited is null)
                             {
@@ -764,6 +777,8 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // ("get +12 /text": the cursor on the text, in the line)
+        (argument, var phrase) = WordsPhrase(argument);
         var words = Words(argument);
         // ("g 20": a number alone could be a row of the last list; a line is given with +)
         if (words is [var number] && number.All(char.IsAsciiDigit))
@@ -800,7 +815,13 @@ internal sealed partial class ShellSession
         }
 
         last = Math.Min(last, count);
-        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last));
+        if (phrase is not null && last > first)
+        {
+            Error(Lang.T("A text goes with one line: g +12 /text"));
+            return;
+        }
+
+        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last), phrase);
     }
 
     // "get $out", "get $out +30", "get $out 3-5": the lines the last command wrote brought to the prompt one by one, as get

@@ -12925,6 +12925,169 @@ public class ShellTests : IDisposable
         }
     }
 
+    // The rows of the line at the prompt, as the keys of a script are typed: what is shown, with the cursor as a column
+    private (string Row, int Column, string Errors, string Output) AtPrompt(string commands, string keys, int width = 40)
+    {
+        var queue = new Queue<ConsoleKeyInfo>((commands + keys).Select(c => c switch
+        {
+            '\n' => new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false),
+            '\u001b' => new ConsoleKeyInfo(c, ConsoleKey.Escape, false, false, false),
+            '\u0003' => new ConsoleKeyInfo(c, ConsoleKey.C, false, false, true),
+            _ => new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false)
+        }));
+        var (output, errors, prompt) = (new StringWriter(), new StringWriter(), new StringWriter());
+        var session = new ShellSession(new StringReader(string.Empty), output, errors, In("work"), true) { PromptOutput = prompt };
+        session.ReadLinesWith(() => queue.Count > 0 ? queue.Dequeue() : throw new OperationCanceledException(), () => width);
+        try
+        {
+            Shell.Run(session);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        var parts = prompt.ToString().Split('\r');
+        return (parts[^2].TrimEnd(), TextMetrics.WidthOf(parts[^1]), errors.ToString(), output.ToString());
+    }
+
+    private const string LongLine = "This is some example text that I would like to edit a part of, as it would be too long to see.";
+
+    [Theory]
+    [InlineData("get +2 /would", "would like")]
+    [InlineData("g+2/would", "would like")]
+    [InlineData("a -e +2 /would", "would like")]
+    [InlineData("a-e+2/would", "would like")]
+    [InlineData("input -e n.md +2 /would", "would like")]
+    [InlineData("get n.md +2 /WOULD", "would like")]
+    [InlineData("a-e%+2/would like", "would like")]
+    [InlineData("g+2/edi*", "edit a")]
+    [InlineData("g+2/\"part of\"", "part of")]
+    [InlineData("g+2/part of,", "part of,")]
+    [InlineData("g+2/ould b", "would be")]
+    public void ALineBroughtToThePrompt_HasTheCursorOnTheText(string command, string at)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
+        var (row, column, errors, _) = AtPrompt("open n.md\n" + command + "\n", string.Empty);
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("$file:2> ", row);
+        Assert.StartsWith(at, row[column..]);
+        // In the middle of the row (30 columns after the prompt)
+        if (at == "would like") Assert.Equal("$file:2> ".Length + 15, column);
+        Assert.True(row.Length <= 39);
+    }
+
+    [Fact]
+    public void ALineBroughtToThePrompt_WithAText_IsEditedThere_AndWrittenWhole()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
+        AtPrompt("open n.md\n", "g+2/would\nREALLY \n");
+        Assert.Equal("one\n" + LongLine.Replace("I would like", "I REALLY would like") + "\nthree\n", Text("n.md"));
+        // With the keys of Vim: Esc goes on the char before the cursor, as after any typing
+        AtPrompt("open n.md\n", "g+2/REALLY\n\u001bwdw\n");
+        Assert.Equal("one\n" + LongLine + "\nthree\n", Text("n.md"));
+        // input -e goes on with lines typed below it, at their ends
+        AtPrompt("open n.md\n", "a-e+2/some\nSOME \nbelow\n.\n");
+        Assert.Equal("one\n" + LongLine.Replace("some", "SOME some") + "\nbelow\nthree\n", Text("n.md"));
+        // Without a line: the line you are at
+        AtPrompt("open n.md +4\n", "g /ree\nX\na -e /three\nY\n.\n");
+        Assert.EndsWith("YXthree\n", Text("n.md"));
+        // (the cursor is at the start of the word, also when the text is a part of it)
+        // Ctrl+C leaves it
+        var before = Text("n.md");
+        AtPrompt("open n.md\n", "g+2/would\nXXX\u0003");
+        Assert.Equal(before, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("get +2 /nothing")]
+    [InlineData("a-e+2/nothing here")]
+    public void ATextThatIsNotInTheLine_BringsNoLine(string command)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
+        EventLog.Clear();
+        // (what is typed next is a command, not text)
+        var (_, _, errors, output) = AtPrompt("open n.md\n" + command + "\necho still here\n", string.Empty);
+        Assert.Contains("nothing", errors);
+        Assert.Contains("still here", output);
+        Assert.Equal("one\n" + LongLine + "\nthree\n", Text("n.md"));
+        Assert.DoesNotContain(EventLog.All, line => line.Contains("nothing"));
+    }
+
+    [Fact]
+    public void ATextAfterLines_IsRefusedForMoreThanOne_AndUsesTheLastSearch()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
+        Assert.Contains(Lang.T("A text goes with one line: g +12 /text"), AtPrompt("open n.md\ng+1-2/would\n", string.Empty).Errors);
+        // "/" alone: the text searched for with peek
+        var (row, column, _, _) = AtPrompt("peek n.md /would\ng /\n", string.Empty);
+        Assert.StartsWith("would", row[column..]);
+        Assert.Contains(Lang.F("The last search finds nothing in line {0}", 1), AtPrompt("peek n.md /would\ng +1 /\n", string.Empty).Errors);
+        Assert.Contains(Lang.T("Nothing searched yet: peek notes.md /storm"), AtPrompt("open n.md\ng +1 /\n", string.Empty).Errors);
+        // A value put in, and a text of input without -e is text, as before
+        (row, column, _, _) = AtPrompt("open n.md\nreg w = like to\ng +2 /$w\n", string.Empty);
+        Assert.StartsWith("like to", row[column..]);
+        AtPrompt("open n.md\n", "a +2 /text\n\n.\n");
+        Assert.Equal("one\n/text\n" + LongLine + "\nthree\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void TheCursorOnAText_IsInTheMiddleOfTheRow_OrTheRowIsFull()
+    {
+        Shell.EditMode = Shell.VimEditMode;
+        foreach (var width in (int[])[20, 33, 60, 120])
+        {
+            for (var at = 0; at <= 100; at++)
+            {
+                var text = string.Concat(Enumerable.Range(0, 100).Select(n => (char)('a' + n % 26)));
+                var output = new StringWriter();
+                var reader = new ShellLineReader(() => throw new OperationCanceledException(), output, () => width, (line, _) => line);
+                Assert.Throws<OperationCanceledException>(() => reader.Read("> ", true, text, cursorAt: at));
+                var parts = output.ToString().Split('\r');
+                var (row, column, room) = (parts[^2].TrimEnd()[2..], parts[^1].Length - 2, width - 3);
+                if (at < 100) Assert.Equal(text[at], row[column]);
+                Assert.Equal(Math.Min(100, room - 1), row.Length);
+                if (at > room && at < 100 - room) Assert.Equal(room / 2, column);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheWindow_ShowsThePartOfALongLine_WithTheText()
+    {
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Repeat("before ", 30)) + "would like " +
+            string.Concat(Enumerable.Repeat("after ", 30)));
+        var pictures = await Pictures("get n.md +1 /would", canvas => RowOf(canvas, 29).Contains("would"));
+        var row = pictures[^1].ReplaceLineEndings("|").Split('|').Last(line => line.Trim().Length > 0)["29: ".Length..];
+        var prompt = row.IndexOf('>') + 2;
+        Assert.True(row.IndexOf("would", StringComparison.Ordinal) == prompt + ((89 - prompt) / 2), "[" + row + "]");
+        Assert.Contains("before would like after", row);
+        Assert.InRange(row.TrimEnd().Length, 85, 90);
+    }
+
+    [Fact]
+    public void ALineBroughtWithAText_GoesBackToTheEnd_WhenBroughtAgain()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\nsome would like text\nthree\n");
+        // (Esc and $ go to the end, a goes on there; .u brings the line back without the last word)
+        AtPrompt("open n.md\n", "g+2/would\n\u001b$a .u\nLAST\n");
+        Assert.Equal("one\nsome would like LAST\nthree\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void ATextThatIsAPath_IsTheFile_AndAValueWithBlanksIsPutInAsItIs()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
+        foreach (var command in (string[])["a -e /not/there.md", "get /not/there.md"])
+        {
+            var errors = AtPrompt("open n.md\n" + command + "\n", string.Empty).Errors;
+            Assert.NotEqual(string.Empty, errors);
+            Assert.DoesNotContain("is not in line", errors);
+        }
+
+        var (row, column, _, _) = AtPrompt("open n.md\nreg w = to edit\ng +2 /like $w\n", string.Empty);
+        Assert.StartsWith("like to edit", row[column..]);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
