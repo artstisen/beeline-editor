@@ -9,14 +9,14 @@
 #   languages   The language file pack: a zip with the language files (lang) and a read-me, to be downloaded
 #               on its own
 # Each version is also packed for a release in "publish/release", named by the version of Beeline: a zip for
-# Windows and the portable version (Beeline-0.4.3-win-x64.zip), and a tar.gz for Linux and macOS
-# (Beeline-0.4.3-linux-x64.tar.gz), where the program (Beeline, the AssemblyName of Beeline.csproj) is marked as
+# Windows and the portable version (Beeline-0.4.4-win-x64.zip), and a tar.gz for Linux and macOS
+# (Beeline-0.4.4-linux-x64.tar.gz), where the program (Beeline, the AssemblyName of Beeline.csproj) is marked as
 # one that can be run. Each has a folder
-# "Beeline" with the files in it. The language pack is Beeline-languages-0.4.3.zip
+# "Beeline" with the files in it. The language pack is Beeline-languages-0.4.4.zip
 # The user manual is made from the guides first (tools/manual.py, which needs Python, and Typst for the PDF): the
 # Markdown version (Beeline-User-Manual.md) goes in every archive next to the program, and the PDF is a download of
-# its own (Beeline-User-Manual-0.4.3.pdf)
-# Last, Beeline-0.4.3-checksums.txt lists the SHA256 checksum of each file of the release, so a download can be
+# its own (Beeline-User-Manual-0.4.4.pdf)
+# Last, Beeline-0.4.4-checksums.txt lists the SHA256 checksum of each file of the release, so a download can be
 # checked: sha256sum -c (Linux), shasum -a 256 -c (macOS), or Get-FileHash (Windows)
 # The tests are run first (nothing is published when one fails), and the version must be the same in all the
 # places it is set: Version, AssemblyVersion and FileVersion in Beeline.csproj, and DialogText.ApplicationVersion.
@@ -41,7 +41,7 @@ foreach ($platform in $Platforms) {
     if ($known -notcontains $platform) { throw "Unknown version: '$platform' (known: $($known -join ', '))" }
 }
 
-# The version of Beeline (0.4.3), for the names of the archives: the same in all four places
+# The version of Beeline (0.4.4), for the names of the archives: the same in all four places
 [xml]$csproj = Get-Content $project
 function Get-Property([string]$name) {
     $csproj.Project.PropertyGroup | ForEach-Object { $_.$name } | Where-Object { $_ } | Select-Object -First 1
@@ -100,7 +100,7 @@ function Find-InnoSetup {
     $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }
 
-# The installer of a build for Windows (tools/installer.iss), beside the zip: Beeline-0.4.3-win-x64-setup.exe
+# The installer of a build for Windows (tools/installer.iss), beside the zip: Beeline-0.4.4-win-x64-setup.exe
 function New-Installer([string]$platform, [string]$folder) {
     $iscc = Find-InnoSetup
     if (-not $iscc) { throw "Inno Setup 6 was not found (set INNO_SETUP to the path of ISCC.exe): no installer was made" }
@@ -170,7 +170,7 @@ foreach ($platform in $Platforms) {
         Get-ChildItem $release -Filter "Beeline-*-$platform-setup.exe" -File | Remove-Item
     }
     if ($platform -eq "languages") {
-        # The zip is named by the version of Beeline (Beeline-languages-0.4.3.zip)
+        # The zip is named by the version of Beeline (Beeline-languages-0.4.4.zip)
         $lang = Join-Path $PSScriptRoot "Beeline/Lang"
         $staging = Join-Path ([System.IO.Path]::GetTempPath()) ("beeline-languages-" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Force (Join-Path $staging "lang") | Out-Null

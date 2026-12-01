@@ -11,25 +11,25 @@ Download the latest Beeline archive for your platform from the [releases page](h
 
 Keep the folder _lang_ next to the program: it holds the languages other than English.
 
-Next to the program is also the user manual, _Beeline-User-Manual.md_ (all the guides of Beeline in one file). The manual is also on the releases page as a PDF (`Beeline-User-Manual-0.4.3.pdf`), to read or print.
+Next to the program is also the user manual, _Beeline-User-Manual.md_ (all the guides of Beeline in one file). The manual is also on the releases page as a PDF (`Beeline-User-Manual-0.4.4.pdf`), to read or print.
 
 _LICENSE.txt_ there is the license of Beeline (MIT), and _THIRD-PARTY-NOTICES.txt_ has the licenses of the software that comes with Beeline: AsciiCanvas, the fonts, Avalonia, Skia, HarfBuzz, .NET and the color schemes.
 
 | Platform | Download |
 |---|---|
-| Windows (most PCs) | `Beeline-0.4.3-win-x64-setup.exe` (installer) or `Beeline-0.4.3-win-x64.zip` |
-| Windows on ARM | `Beeline-0.4.3-win-arm64-setup.exe` (installer) or `Beeline-0.4.3-win-arm64.zip` |
-| Linux (most PCs) | `Beeline-0.4.3-linux-x64.tar.gz` |
-| Linux on 64-bit ARM (Raspberry Pi with a 64-bit system) | `Beeline-0.4.3-linux-arm64.tar.gz` |
-| Linux on 32-bit ARM (Raspberry Pi with a 32-bit system) | `Beeline-0.4.3-linux-arm.tar.gz` |
-| macOS on Apple silicon (M1 and later) | `Beeline-0.4.3-osx-arm64.tar.gz` |
-| macOS on Intel | `Beeline-0.4.3-osx-x64.tar.gz` |
-| Any platform, with .NET 10 installed | `Beeline-0.4.3-portable.zip` |
+| Windows (most PCs) | `Beeline-0.4.4-win-x64-setup.exe` (installer) or `Beeline-0.4.4-win-x64.zip` |
+| Windows on ARM | `Beeline-0.4.4-win-arm64-setup.exe` (installer) or `Beeline-0.4.4-win-arm64.zip` |
+| Linux (most PCs) | `Beeline-0.4.4-linux-x64.tar.gz` |
+| Linux on 64-bit ARM (Raspberry Pi with a 64-bit system) | `Beeline-0.4.4-linux-arm64.tar.gz` |
+| Linux on 32-bit ARM (Raspberry Pi with a 32-bit system) | `Beeline-0.4.4-linux-arm.tar.gz` |
+| macOS on Apple silicon (M1 and later) | `Beeline-0.4.4-osx-arm64.tar.gz` |
+| macOS on Intel | `Beeline-0.4.4-osx-x64.tar.gz` |
+| Any platform, with .NET 10 installed | `Beeline-0.4.4-portable.zip` |
 
-On Linux and macOS, unpack the archive with ```tar -xzf Beeline-0.4.3-linux-x64.tar.gz``` (use the name of the file you downloaded): the program is then ready to run.
+On Linux and macOS, unpack the archive with ```tar -xzf Beeline-0.4.4-linux-x64.tar.gz``` (use the name of the file you downloaded): the program is then ready to run.
 
 ### Installer for Windows
-Run `Beeline-0.4.3-win-x64-setup.exe` (`win-arm64` on Windows on ARM). It installs Beeline for you, without administrator rights, or for all users, if you choose that in the first dialog. It adds Beeline to the start menu, and to the desktop if you want, and Beeline can be uninstalled in the settings of Windows (Apps).
+Run `Beeline-0.4.4-win-x64-setup.exe` (`win-arm64` on Windows on ARM). It installs Beeline for you, without administrator rights, or for all users, if you choose that in the first dialog. It adds Beeline to the start menu, and to the desktop if you want, and Beeline can be uninstalled in the settings of Windows (Apps).
 
 - Started from the start menu or the desktop, Beeline starts in your Documents folder (unless the setting `startdir` names another)
 - Installed for you, Beeline keeps its data in the folder `data` next to the program; installed for all users, in "Beeline/data" in your application data (see [Good to know](#good-to-know)). Uninstalling leaves the data, your settings and lists
@@ -44,14 +44,14 @@ Start the program in the folder _Beeline_:
 The window of Beeline opens, and everything is typed at the prompt there. To start it from anywhere, make a shortcut to the program, or put the folder on your `PATH`.
 
 ### Portable version
-Unzip `Beeline-0.4.3-portable.zip`: the folder _Beeline_ in it has _Beeline.dll_ and the files it needs, the folder _lang_ and the user manual. Open a terminal in the folder and type ```dotnet Beeline.dll```.
+Unzip `Beeline-0.4.4-portable.zip`: the folder _Beeline_ in it has _Beeline.dll_ and the files it needs, the folder _lang_ and the user manual. Open a terminal in the folder and type ```dotnet Beeline.dll```.
 
 ### Check the download
-The releases page also has `Beeline-0.4.3-checksums.txt`: the SHA256 checksum of each file in the release. With it you can check that a file arrived whole and unchanged. Put it in the folder with your download, and:
+The releases page also has `Beeline-0.4.4-checksums.txt`: the SHA256 checksum of each file in the release. With it you can check that a file arrived whole and unchanged. Put it in the folder with your download, and:
 
-- **Linux**: `sha256sum -c Beeline-0.4.3-checksums.txt --ignore-missing` checks the files you downloaded, and says `OK` for each
-- **macOS**: `shasum -a 256 -c Beeline-0.4.3-checksums.txt --ignore-missing` does the same
-- **Windows**: `Get-FileHash Beeline-0.4.3-win-x64.zip` in PowerShell shows the checksum: compare it with the line for that file in `Beeline-0.4.3-checksums.txt` (upper or lower case does not matter)
+- **Linux**: `sha256sum -c Beeline-0.4.4-checksums.txt --ignore-missing` checks the files you downloaded, and says `OK` for each
+- **macOS**: `shasum -a 256 -c Beeline-0.4.4-checksums.txt --ignore-missing` does the same
+- **Windows**: `Get-FileHash Beeline-0.4.4-win-x64.zip` in PowerShell shows the checksum: compare it with the line for that file in `Beeline-0.4.4-checksums.txt` (upper or lower case does not matter)
 
 ## Install .NET
 Only the portable version needs this. Make sure the .NET 10 runtime is installed on your system. If it is not, you can get it here:
@@ -106,7 +106,7 @@ English is built into Beeline. The other languages are text files in a folder na
 
 They come with Beeline; keep the folder next to the program when you copy or move the program. If the folder is missing, those languages cannot be used (and if one of them was chosen, Beeline starts in English and keeps the choice for when the file is back).
 
-The language files can also be downloaded separately, as the **language file pack** on the [releases page](https://github.com/artstisen/beeline-editor/releases) (`Beeline-languages-0.4.3.zip`): the folder `lang` with the language files, a read-me and the license. Unzip it next to the Beeline program to put the folder `lang` in place. In the source, the files are in `Beeline/Lang/External`, and `./publish.ps1 languages` makes the pack in _publish/languages_.
+The language files can also be downloaded separately, as the **language file pack** on the [releases page](https://github.com/artstisen/beeline-editor/releases) (`Beeline-languages-0.4.4.zip`): the folder `lang` with the language files, a read-me and the license. Unzip it next to the Beeline program to put the folder `lang` in place. In the source, the files are in `Beeline/Lang/External`, and `./publish.ps1 languages` makes the pack in _publish/languages_.
 
 Beeline also looks for a folder `lang` in the data directory, and uses it first. A language file there (or next to the program):
 
@@ -134,7 +134,7 @@ The program files are then in _Beeline/bin/Release/net10.0_.
 
 To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_, and the portable version for all platforms (which needs the .NET runtime, and is started with ```dotnet Beeline.dll```) in _publish/portable_.
 
-It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.4.3.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
+It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.4.4.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
 
 `publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 
