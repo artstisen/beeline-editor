@@ -798,6 +798,7 @@ internal sealed class VimLine
     // The last char of the line (0 for an empty line)
     private int LastChar() => Text.Length == 0 ? 0 : Text.Length - TextMetrics.PreviousElementLength(Text, Text.Length);
 
-    // A place on a char of the line, as the cursor is in Normal mode (not after the end)
-    private int OnChar(int at) => Math.Clamp(at, 0, LastChar());
+    // A place on a char of the line, as the cursor is in Normal mode (not after the end, and at the start of a letter with
+    // accents or an emoji, never inside it)
+    private int OnChar(int at) => Text.Length == 0 ? 0 : TextMetrics.ElementStart(Text, Math.Clamp(at, 0, LastChar()));
 }

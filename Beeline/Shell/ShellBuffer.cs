@@ -300,8 +300,9 @@ internal sealed partial class ShellSession
             ForgetBufferSteps();
             if (_lastList.Exists(item => FileOperations.SamePath(item.Path, buffer.Path)))
             {
-                _lastList = [.. _lastList.Where(item => !FileOperations.SamePath(item.Path, buffer.Path))];
-                _listName = null;
+                // (a row that is gone keeps the number, so the rows below it keep theirs)
+                _lastList = _lastList.Count == 1 ? [] : [.. _lastList.Select(item => FileOperations.SamePath(item.Path, buffer.Path) ? item with { Path = string.Empty } : item)];
+                if (_lastList.Count == 0) _listName = null;
             }
         }
 

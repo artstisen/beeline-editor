@@ -592,7 +592,7 @@ internal sealed partial class ShellSession
         var kind = sized ?? (given ? PeekSize.Lines : same && (again || place is not null) ? _peekSize : DefaultPeekSize);
         var top = auto ? Lang.F("{0} (peek again)", Path.GetFileName(item.Path)) : Path.GetFileName(item.Path);
         // ($tag, when it follows the file, is told above the lines: below them it would be a row too many)
-        if (!auto) TagFollowsPeek(path);
+        var tagRows = auto ? 0 : TagFollowsPeek(path);
         var fresh = false;
         var room = given || place is { Place: PeekPlace.All } || IsCommandsFile(path) ? null : PeekRoom(top, out fresh);
         // (as high as the room, and no room to fit, as in a script: the lines of the setting, the same in any window)
@@ -730,10 +730,11 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (too little room was left below what is written already: a page with the peek alone, after a pause)
+        // (too little room was left below what is written already: a page with the peek alone, after a pause. Not for the line
+        // that tells $tag alone)
         if (fresh && PageSize() is { } page)
         {
-            if (_rows > 1 && !Pause(page.Width)) _stopped = true;
+            if (_rows - tagRows > 1 && !Pause(page.Width)) _stopped = true;
             _rows = 0;
         }
 

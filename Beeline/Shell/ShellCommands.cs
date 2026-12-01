@@ -99,6 +99,7 @@ internal sealed partial class ShellSession
         ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
         ("c [file|n] [+line|from-to]", Lang.T("As c in ed: type lines in place of the lines (alone: $line)")),
         ("c ... text", Lang.T("With a text after the lines: as change")),
+        ("c: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
         ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
         // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
@@ -412,8 +413,8 @@ internal sealed partial class ShellSession
         // (a command on the file of "again edit": $file and $line put back when it ends)
         var outerTouched = _commandsTouched;
         _commandsTouched = false;
-        var outerWorked = _workedBefore;
-        _workedBefore = (was._file, name);
+        var outerCommand = _command;
+        _command = (true, was._file);
         bool going;
         try
         {
@@ -421,12 +422,12 @@ internal sealed partial class ShellSession
         }
         finally
         {
-            _workedBefore = outerWorked;
+            _command = outerCommand;
             if (_commandsTouched) (_file, _line) = was;
             _commandsTouched = outerTouched;
             EndStep(line, outer, was);
             // ($tag follows the file worked on, when it has tags)
-            TagFollowsFile(was.Item1, name);
+            TagFollowsFile(was._file, name);
             if (!_directoryFollowed && !FileOperations.SamePath(directoryBefore, Directory)) _previousDirectory = directoryBefore;
             _directoryFollowed |= outerFollowed;
             // (the line "words" numbered can have moved: insert, shift, change, undo ...)
@@ -2340,7 +2341,7 @@ internal sealed partial class ShellSession
                 : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "enter" && r.Command == "Shift+Enter") ||
                                         (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
-                                        (full == "change" && r.Command.StartsWith("c ", StringComparison.Ordinal)) ||
+                                        (full == "change" && r.Command.Split(':')[0].Split(' ')[0] == "c") ||
                                         (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
             if (found.Count == 0)
             {

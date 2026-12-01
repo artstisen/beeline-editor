@@ -32,7 +32,7 @@ internal sealed partial class ShellSession
     // The rows there are for the lines of a peek, after what is written already (the command, a message) and its
     // markers. Null: not in a window, or in a script (its peeks are as many lines in any window, and so is $peek)
     // "fresh": little room is left below what is written already (less than half a page): the room of a whole page, which
-    // the peek then has for itself
+    // the peek then has for itself.
     private int? PeekRoom(string top, out bool fresh)
     {
         fresh = false;

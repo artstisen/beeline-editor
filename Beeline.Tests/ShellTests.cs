@@ -13916,6 +13916,302 @@ public class ShellTests : IDisposable
         Assert.Equal("1\nThe ferry was late.\nThen Maren waited.\n", Text("n.md"));
     }
 
+    [Theory]
+    [InlineData("one\n  two\n", "g +2\n\u001b0i^X\n", "one\n\n  Xtwo\n")]
+    [InlineData("one\n  two\n", "g +2\n\u001b0li^X\n", "one\n\n  Xtwo\n")]
+    [InlineData("one  \ntwo\n", "g +1\n\u001b$i^x\n", "one  \nx\ntwo\n")]
+    [InlineData("1\n", "a n.md +1\nab cd\te\u001bFci^\n.\n", "ab\ncd   e\n1\n")]
+    [InlineData("a\tb cd\n", "g +1\n\u001bIZ\u001b$Fci^\n", "Za\tb\ncd\n")]
+    [InlineData("1\n", "a n.md +1\nnew\n.d ^x\n.\n", "x\n1\n")]
+    [InlineData("1\n", "a n.md +1\nnew\n..  \u001b0i^", "new\n1\n")]
+    [InlineData("one\ntwo three four\nend\n", "a -e +2\n\u001b0wi^\u001b0wi^\u001bkkA!\n.\n", "one\ntwo!\nthree\nfour\nend\n")]
+    [InlineData("one\ntwo three\nend\n", "g +2\n^\u001bA .d\n\u0003", "one\ntwo three\n .d\nend\n")]
+    [InlineData("one\ntwo three four\n", "a -e +2\n\u001b0wi^\u001bA .j\n.\n", null)]
+    [InlineData("1\n", "a n.md +1\nab cd\n.k\n\u001b0wi^\n.d\n.d\nx\n.\n", "x\n1\n")]
+    [InlineData("one\ntwo three four\nend\n", "a -e +2\n\u001b0wi^\u001bA .k\n!\n.\n", "one\ntwo!\nthree four\nend\n")]
+    [InlineData("one\ntwo three four\nend\n", "g +2\n\u001b0wi^\u0003", "one\ntwo\nthree four\nend\n")]
+    [InlineData("one\n  two three\n", "g +2\n\u001bFti^X\n", "one\n  two\n  Xthree\n")]
+    [InlineData("one\ntwo three four\nend\n", "a -e +2\n\u001b0wi^\nnew\n.d 3\n.\n", "one\ntwo\nthree four\nnew\nend\n")]
+    [InlineData("1\n", "a n.md +1\nab\n.k\n\u001box\n.d\n.d\ny\n.\n", "y\n1\n")]
+    [InlineData("1\n", "a n.md +1\nab cd\u001bFci^\u001bcc.\necho hi\n", "ab\ncd\n1\n")]
+    [InlineData("one\ntwo three\nend\n", "g +2\n^.d\n\u0003", "one\ntwo three\n\nend\n")]
+    public void ShiftEnter_InTheOddPlaces(string before, string keys, string? text)
+    {
+        Shell.TabSpaces = 4;
+        File.WriteAllText(In("work", "n.md"), before);
+        var (_, _, _, output) = AtPrompt("open n.md\n", keys);
+        if (text is null) Assert.Contains(Lang.T("No line below: this is the last line of the input"), output);
+        else Assert.Equal(text, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("a -e +2\n\u001bOnew\n.d\n.\n", "one\nnew\ntwo three four\nend\n")]
+    [InlineData("a -e +2\n\u001b0wi^\n.k\n.k\n^x\n.d\n.\n", "one\ntwo\nx\nthree four\nend\n")]
+    [InlineData("a -e +2\n\u001b0wi^\n.k\n.k\n\u001box\n.d\n.\n", "one\ntwo\nx\nthree four\nend\n")]
+    [InlineData("a -e +2\n^typed\n.d\n.\n", "one\ntwo three four\nend\n")]
+    [InlineData("a -e +2\n\u001b0wi^\n.k\n.k\n^\u0003y\n.d\n.d\n.\n", "one\ntwo\nthree four\nend\n")]
+    public void ADotD_InInputE_NeverTakesOutALineOfTheFile(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo three four\nend\n");
+        AtPrompt("open n.md\n", keys);
+        Assert.Equal(text, Text("n.md"));
+    }
+
+    [Fact]
+    public void ShiftEnter_BeforeCompletionIsTurnedOff_BreaksNothing()
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n");
+        FileIo.SaveSettings();
+        var keys = new Queue<ConsoleKeyInfo>("set completion false^".Select(KeyOf));
+        var errors = new StringWriter();
+        var session = new ShellSession(new StringReader("a n.md\nab cd ef gh ij kl mn op qr\n.\nexit\n"), new StringWriter(), errors, In("work"), true);
+        session.ReadLinesWith(keys.Dequeue, () => 80);
+        Shell.Run(session);
+        Assert.Equal((string.Empty, "1\nab cd ef gh ij kl mn op qr\n"), (errors.ToString(), Text("n.md")));
+    }
+
+    [Fact]
+    public void ShiftEnter_InAFileChangedMeanwhile_WritesNothing()
+    {
+        foreach (var start in (string[])["g +1\n", "a n.md +1\nab cd"])
+        {
+            File.WriteAllText(In("work", "n.md"), "one two\n");
+            var all = "open n.md\n" + start + (start[0] == 'g' ? "\u001b0wi" : "\u001bFci");
+            var keys = new Queue<ConsoleKeyInfo>((all + "^XYZ\n.\n\u0004\u0004").Select(KeyOf));
+            var errors = new StringWriter();
+            var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), errors, In("work"), true);
+            session.ReadLinesWith(() =>
+            {
+                if (keys.Count == "^XYZ\n.\n\u0004\u0004".Length) File.AppendAllText(In("work", "n.md"), "other\n");
+                return keys.Count > 0 ? keys.Dequeue() : throw new OperationCanceledException();
+            }, () => 80);
+            try
+            {
+                Shell.Run(session);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            Assert.Equal("one two\nother\n", Text("n.md"));
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(errors.ToString(), "changed meanwhile"));
+        }
+    }
+
+    [Fact]
+    public void DollarTag_OfAPeek_IsToldAfterARun()
+    {
+        TagTwoFiles();
+        var output = Run("tag one\npeek a.md\nreg r = file a.md\nrun $r\npeek b.md\n", terminal: true).Output;
+        Assert.Contains("$tag = two", output);
+        output = Run("set autopeek true\ntag one\npeek a.md\ninsert b.md top x\necho at $tag\n", terminal: true).Output;
+        Assert.Contains("at two", output);
+    }
+
+    [Theory]
+    [InlineData("a n.md +1\nnew^.\n", "new\none\ntwo\n")]
+    [InlineData("g +2\n\u001bcc..\u001b0i^", "one\ntwo\n")]
+    [InlineData("g +2\n\u001bcc..  \u001b0i^", "one\ntwo\n")]
+    // A line that is "." below a break, or in the file, is kept by Enter
+    [InlineData("a n.md +1\nfoo .\u001bi^\nnext\n.\n", "foo\n.\nnext\none\ntwo\n")]
+    // A dot command after the text of a line brought back runs, as with Enter
+    [InlineData("a n.md +1\nnew line\n.e\n .d^x\n.\n", "x\none\ntwo\n")]
+    [InlineData("a n.md +1\nnew line\n.e\n.u^\n.\n", "new \none\ntwo\n")]
+    // The blank line of a break is taken away again, also after .p and .?
+    [InlineData("g +1\n^.p\n\u0003", "one\ntwo\n")]
+    [InlineData("g +1\n^.?\n\u0003", "one\ntwo\n")]
+    public void ShiftEnter_NeverBreaksADotCommand_AndLeavesNoBlankLine(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        AtPrompt(string.Empty, "open n.md\n" + keys);
+        Assert.Equal(text, Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("a\U0001F600\U0001F601 b", "\u001b0e", "a\U0001F600\n\U0001F601 b")]
+    [InlineData("\U0001F600 b", "\u001b0ylp", null)]
+    [InlineData("\U0001F469\u200D\U0001F4BB b", "\u001b0viw\u001b", null)]
+    [InlineData("\U0001F469\u200D\U0001F4BB b", "\u001b0ylpx", null)]
+    [InlineData("cafe\u0301 x", "\u001b0e", null)]
+    [InlineData("\u0301bc", "\u001b0ix", null)]
+    public void TheKeysOfVim_NeverLeaveTheCursorInsideACharacter(string line, string keys, string? text)
+    {
+        File.WriteAllText(In("work", "n.md"), line + "\n");
+        AtPrompt("open n.md\n", "g +1\n" + keys + "^");
+        if (text is not null) Assert.Equal(text + "\n", Text("n.md"));
+        Assert.DoesNotContain('\uFFFD', Text("n.md"));
+        // And going to another line in the same column, in windows of any width
+        foreach (var width in (int[])[1, 2, 4, 7, 9, 80])
+        {
+            File.WriteAllText(In("work", "n.md"), "abcdefgh\n" + line + "\n");
+            foreach (var at in (int[])[1, 2, 3, 4])
+            {
+                var errors = AtPrompt("open n.md\n", "g 1-2\n\u001b0" + new string('l', at) + "j^", width).Errors;
+                Assert.Equal(string.Empty, errors);
+                Assert.DoesNotContain('\uFFFD', Text("n.md"));
+                File.WriteAllText(In("work", "n.md"), "abcdefgh\n" + line + "\n");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("g +1\n\u001b0wi", "$file:1> one", "$file:2> two")]
+    [InlineData("a n.md +1\nab cd\u001bFci", "$file:1> ab", "$file:2> cd")]
+    public void ShiftEnter_ThatCannotBeWritten_ShowsBothParts(string start, string first, string second)
+    {
+        File.WriteAllText(In("work", "n.md"), "one two\n");
+        var keys = new Queue<ConsoleKeyInfo>(("open n.md\n" + start + "^").Select(KeyOf));
+        List<string> typed = [];
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true) { ShowTyped = typed.Add };
+        session.ReadLinesWith(() =>
+        {
+            if (keys.Count == 1) File.AppendAllText(In("work", "n.md"), "other\n");
+            return keys.Count > 0 ? keys.Dequeue() : throw new OperationCanceledException();
+        }, () => 80);
+        Assert.Throws<OperationCanceledException>(() => Shell.Run(session));
+        Assert.Contains(first, typed);
+        Assert.Contains(second, typed);
+        Assert.Equal("one two\nother\n", Text("n.md"));
+    }
+
+    [Theory]
+    [InlineData("drop")]
+    [InlineData("buffer other.md")]
+    [InlineData("buffer new")]
+    public void Undo_GoesPastAFileThatGotLinesOfABufferThatIsGone(string command)
+    {
+        foreach (var name in (string[])["a", "b", "c", "other"]) File.WriteAllText(In("work", name + ".md"), NumberedLines(5));
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("change c.md +2 X\nchange a.md +1 Y\nreplace a.md L3 Z\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\ninsert c.md top W\nwrite\n" +
+                                         command + "\nundo\nundo\nundo\n", yes: true, terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(NumberedLines(5), Text("c.md"));
+        Assert.Equal("Y\nL2\nZ\nL4\nL5\nL1\n", Text("a.md"));
+        Assert.Contains(Lang.F("({0} older changes cannot be undone now: lines of those files came from $buffer)", 2), output);
+        Assert.Contains(Lang.T("Nothing more to undo (redo does it again)"), output);
+    }
+
+    [Fact]
+    public void Redo_IsNeverBlocked_ByAStepWithABufferThatIsGone()
+    {
+        foreach (var name in (string[])["a", "b", "c"]) File.WriteAllText(In("work", name + ".md"), NumberedLines(5));
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("insert c.md top W\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\ninsert a.md bottom typed\nundo 3\ndrop\nredo\nredo\n", yes: true, terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("W\n" + NumberedLines(5), Text("c.md"));
+        Assert.Equal(NumberedLines(5), Text("a.md"));
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+        // One older change is told as one
+        (output, _, _, _) = Run("change a.md +1 Y\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\nwrite\ndrop\n", yes: true, terminal: true);
+        Assert.Contains(Lang.T("(1 older change cannot be undone now: lines of that file came from $buffer)"), output);
+    }
+
+    [Fact]
+    public void Undo_TakesBackLinesMovedFromTheCommandsFile()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        File.WriteAllText(In("work", "c.md"), NumberedLines(3));
+        CommandHistory.Clear();
+        var (_, _, errors, output) = AtPrompt("echo x\nchange c.md +2 X\nagain edit 2\nlines $cmd 1 > a.md bottom cut\nagain edit 1\nundo\n", string.Empty);
+        Assert.Contains("Undone: lines $cmd 1", output);
+        Assert.Equal("one\n", Text("a.md"));
+        (_, _, errors, output) = AtPrompt("redo\n", string.Empty);
+        // Undone before it is made anew: done again, as the lines are put in
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        CommandHistory.Clear();
+        (_, _, errors, output) = AtPrompt("echo x\nagain edit 1\nlines $cmd 1 > a.md bottom cut\nundo\nagain edit 1\nredo\n", string.Empty);
+        Assert.Contains("Redone: lines $cmd 1", output);
+        Assert.Equal("one\necho x\n", Text("a.md"));
+        // But never lines taken out, to a file that is gone
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        CommandHistory.Clear();
+        (_, _, errors, output) = AtPrompt("echo x\nagain edit 1\nlines a.md 1 > $cmd bottom cut\nundo\nagain edit 1\nredo\n", string.Empty);
+        Assert.Equal("one\ntwo\n", Text("a.md"));
+        // Lines moved to it are put back, and not taken out again
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        CommandHistory.Clear();
+        (_, _, errors, output) = AtPrompt("echo x\nagain edit 1\nlines a.md 1 > $cmd bottom cut\nagain edit 1\nundo\nredo\n", string.Empty);
+        Assert.Equal("one\ntwo\n", Text("a.md"));
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+    }
+
+    [Fact]
+    public void DollarTag_AboveAPeek_IsNoReasonForANewPage()
+    {
+        TagTwoFiles();
+        (Shell.Paging, Shell.Markers) = (true, true);
+        FileIo.SaveSettings();
+        List<(int Width, int Height, int More)> counts = [];
+        foreach (var width in (int[])[20, 44, 80])
+        {
+            foreach (var height in Enumerable.Range(4, 20))
+            {
+                int Pauses(string tag)
+                {
+                    var (pauses, queue) = (0, new Queue<ConsoleKeyInfo>(("set peeklines auto\ntag " + tag + "\nopen b.md\necho at\n\u0004").Select(KeyOf)));
+                    var output = new StringWriter();
+                    var session = new ShellSession(new StringReader(string.Empty), output, new StringWriter(), In("work"), true)
+                    {
+                        WindowSize = () => (width, height),
+                        ReadKey = () =>
+                        {
+                            pauses++;
+                            return KeyOf(' ');
+                        }
+                    };
+                    session.ReadLinesWith(queue.Dequeue, () => width);
+                    Shell.Run(session);
+                    return pauses;
+                }
+
+                counts.Add((width, height, Pauses("one") - Pauses("two")));
+            }
+        }
+        Assert.DoesNotContain(counts, count => count.More != 0);
+    }
+
+    [Theory]
+    [InlineData("Line 2 of a.md", "\\s+a", "a.md")]
+    [InlineData("one, two", ", t", "two")]
+    [InlineData("one, two", "[,]", ", two")]
+    public void ASearchWithBlanksOrMarksFirst_HasTheCursorAtTheWord(string line, string pattern, string at)
+    {
+        File.WriteAllText(In("work", "n.md"), line + "\n");
+        var (row, column, errors, _) = AtPrompt("peek -x n.md /" + pattern + "\ng +1 /\n", string.Empty, 60);
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith(at, row[column..]);
+    }
+
+    [Fact]
+    public void Drop_KeepsTheNumbersOfAListShown()
+    {
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("buffer new\ncd \"" + Buffers.Folder + "\"\nls\ndrop\ninfo 2\ninfo 1\n", yes: true, terminal: true);
+        Assert.Contains("buffer.info", output);
+        Assert.Contains("No row 1", errors + output);
+        Assert.DoesNotContain("No row 2", errors + output);
+    }
+
+    [Fact]
+    public void AShiftEnter_IsToldInTheHelpOfC() => Assert.Contains("break the line", System.Text.RegularExpressions.Regex.Replace(Run("help c\n").Output, @"\s+", " "));
+
+    [Fact]
+    public void ALineWithTheCursorInsideACharacter_IsDrawn_InAnyWidth()
+    {
+        Shell.EditMode = Shell.VimEditMode;
+        foreach (var line in (string[])["\U0001F469\u200D\U0001F4BB", "\u6f22\u5b57 a\U0001F469\u200D\U0001F4BBb", "\U0001F1E9\U0001F1F0\U0001F1E9\U0001F1F0", "e\u0301\u0301\u0301x"])
+        {
+            foreach (var width in Enumerable.Range(1, 12))
+            {
+                foreach (var at in Enumerable.Range(0, line.Length + 1))
+                {
+                    var reader = new ShellLineReader(() => throw new OperationCanceledException(), new StringWriter(), () => width, (text, _) => text);
+                    Assert.Throws<OperationCanceledException>(() => reader.Read("> ", true, line, cursorAt: at));
+                }
+            }
+        }
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

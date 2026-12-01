@@ -478,13 +478,16 @@ internal sealed partial class ShellSession
         if (command is not ("tag" or "tags") && _file is not null) TagFollows(before, _file);
     }
 
-    // The file a command worked on when it started (null: none, or no command is running), for a peek that shows another:
-    // $tag is told before the lines of the file, so the peek has room for it
-    private (string? File, string Command)? _workedBefore;
+    // A command is running, and the file worked on when it started, for a peek that shows another: $tag is told before the
+    // lines of the file, so the peek has room for it
+    private (bool Running, string? File) _command;
 
-    private void TagFollowsPeek(string path)
+    // The rows it takes
+    private int TagFollowsPeek(string path)
     {
-        if (_workedBefore is { Command: not ("tag" or "tags") } before && !IsCommandsFile(path)) TagFollows(before.File, path);
+        var before = _rows;
+        if (_command.Running && !IsCommandsFile(path)) TagFollows(_command.File, path);
+        return _rows - before;
     }
 
     private void TagFollows(string? before, string file)

@@ -154,6 +154,17 @@ internal sealed partial class ShellSession
     internal static bool HasEditOption(string argument) =>
         Words(argument) is ["-e", ..] && argument.TrimStart().StartsWith("-e", StringComparison.Ordinal);
 
+    // A dot command typed after the text of a line brought back to the prompt, left as it is ("start"): after a blank any
+    // ("The ferry .u" takes off another word, "Next .d" deletes the line); right after the text all but .d ("The ferry was
+    // late.k" goes a line up), so "Next.d" is text, never the line deleted
+    private static (char Command, int? Line)? AppendedDot(string edited, string start)
+    {
+        if (start.Length == 0 || !edited.StartsWith(start, StringComparison.Ordinal)) return null;
+        var added = edited[start.Length..];
+        var appended = InputDot(added.TrimStart());
+        return appended is { Command: 'd' } && added is not [' ' or '\t', ..] && !char.IsWhiteSpace(start[^1]) ? null : appended;
+    }
+
     // The line that ends input: only "." (blanks after it too; one before it is text: " ." is put in)
     private static bool IsInputEnd(string line) => line.TrimEnd() == ".";
 
@@ -441,13 +452,18 @@ internal sealed partial class ShellSession
             // above it, to type in at once (o puts in the line as Enter does, and the prompt for the next is below it)
             var openAbove = move is null && open is false;
             // Shift+Enter: the line broken at the cursor, both put in, and the second brought to the prompt to go on in
-            var broken = move is null && open is null && dots && !asText ? LineBreak : null;
+            var broken = move is null && open is null && dots && !asText ? _lineBreak : null;
             // (with a move: nothing typed is not a line, and "." or a dot command is not put in as text)
             if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && InputDot(typed) is null))
             {
                 List<string> added = openAbove ? [string.Empty, typed] : broken is { } parts ? [parts.First, parts.Second] : [typed];
                 var (text, number) = WithLinesAt(file.Text, added, next - 1);
-                if (!Written(text, number)) break;
+                if (!Written(text, number))
+                {
+                    if (broken is { } lost) ShowLost(number + 1, lost.Second);
+                    break;
+                }
+
                 count += added.Count;
                 next = number + added.Count;
                 if (openAbove)
@@ -498,12 +514,6 @@ internal sealed partial class ShellSession
             }
 
             var last = next - 1;
-            if (command == 'd' && last < firstTakenOut)
-            {
-                NoLineTyped();
-                return true;
-            }
-
             // (".k" at the prompt: the line above it, the last typed; ".j": none below the prompt)
             if (command == 'j')
             {
@@ -552,12 +562,14 @@ internal sealed partial class ShellSession
                                     if (!Written(WithLinesChanged(file.Text, target, target, null).Text, target)) return false;
                                     count--;
                                     next--;
+                                    if (target < firstTakenOut) firstTakenOut--;
                                 }
 
                                 openedLine = 0;
                                 return dropped;
                             }
 
+                            var openedHere = openedLine;
                             openedLine = 0;
                             // k and j in Normal mode (the keys of Vim): the line kept as it is now, as Enter keeps it,
                             // then the line above or below; below the last line, the prompt for a new line
@@ -568,7 +580,6 @@ internal sealed partial class ShellSession
                                     return false;
                                 }
 
-                                lines = LinesOfText(file.Text);
                                 var other = Math.Max(first, target + move.Lines);
                                 if (other > next - 1)
                                 {
@@ -587,10 +598,7 @@ internal sealed partial class ShellSession
                                 {
                                     Line(Lang.T("No line above: this is the first line of the input"));
                                 }
-                                target = other;
-                                line = lines[target - 1];
-                                start = line;
-                                adding = false;
+                                Bring(other);
                                 normalColumn = move.Column;
                                 continue;
                             }
@@ -609,59 +617,47 @@ internal sealed partial class ShellSession
                                 count++;
                                 next++;
                                 // (get: no line of the file is one that was typed)
-                                if (getting is not null) firstTakenOut++;
-                                lines = LinesOfText(file.Text);
-                                target = number;
+                                if (getting is not null || number < firstTakenOut) firstTakenOut++;
+                                Bring(number);
                                 openedLine = number;
-                                line = string.Empty;
-                                start = line;
-                                adding = false;
                                 continue;
                             }
 
                             // Shift+Enter: the line broken at the cursor, and the second line brought to the prompt
-                            if (LineBreak is { } parts)
+                            if (_lineBreak is { } parts)
                             {
-                                var above = edited == line && parts.First == line ? file.Text : WithLinesChanged(file.Text, target, target, parts.First).Text;
+                                var above = parts.First == line ? file.Text : WithLinesChanged(file.Text, target, target, parts.First).Text;
                                 var (text, number) = WithLinesAt(above, [parts.Second], target);
-                                if (!Written(text, number)) return false;
+                                if (!Written(text, number))
+                                {
+                                    ShowLost(number, parts.Second);
+                                    return false;
+                                }
+
                                 count++;
                                 next++;
-                                if (getting is not null || (target < firstTakenOut && parts.Second.Length > 0)) firstTakenOut++;
-                                lines = LinesOfText(file.Text);
-                                target = number;
+                                // (the rest of a line of the file is one that is not taken out, and a line put in above one
+                                // moves it down)
+                                if (getting is not null || number < firstTakenOut || (number == firstTakenOut && parts.Second.Length > 0)) firstTakenOut++;
+                                Bring(number);
                                 // (a blank line put in below, and left again: it was not there before)
                                 openedLine = parts.Second.Length == 0 ? number : 0;
-                                line = parts.Second;
-                                start = line;
-                                adding = false;
                                 cursorAt = parts.Cursor;
                                 continue;
                             }
 
-                            if (IsInputEnd(edited)) return false;
-                            // (Enter on the line as it is keeps it, also a line that reads as a dot command: ".p" in a
-                            // file, edited with -e)
+                            // (Enter on the line as it is keeps it, also a line that reads as "." or a dot command: ".p" in
+                            // a file, edited with -e, or "." left below a break)
                             var unchanged = LineEditing && edited == start;
+                            if (!unchanged && IsInputEnd(edited)) return false;
                             if (!unchanged && IsPeekEnd(edited))
                             {
                                 peekAfter = true;
                                 return false;
                             }
 
-                            // (a dot command typed alone, or after the text at the prompt left as it is: after a blank
-                            // any ("The ferry .u" takes off another word, "Next .d" deletes the line); right after the
-                            // text all but .d ("The ferry was late.k" goes a line up), so "Next.d" is text, never the
-                            // line deleted)
-                            var added = start.Length > 0 && edited.StartsWith(start, StringComparison.Ordinal)
-                                ? edited[start.Length..]
-                                : null;
-                            var appended = added is null ? null : InputDot(added.TrimStart());
-                            if (appended is { Command: 'd' } && added is not [' ' or '\t', ..] && !char.IsWhiteSpace(start[^1]))
-                            {
-                                appended = null;
-                            }
-                            if (!unchanged && (InputDot(edited) ?? appended) is { } again)
+                            // (a dot command typed alone, or after the text at the prompt left as it is)
+                            if (!unchanged && (InputDot(edited) ?? AppendedDot(edited, start)) is { } again)
                             {
                                 if (again.Command == 'd')
                                 {
@@ -673,6 +669,8 @@ internal sealed partial class ShellSession
                                 if (again.Command is 'p' or '?')
                                 {
                                     DotCommand(again.Command);
+                                    // (a blank line opened is still one to leave)
+                                    openedLine = openedHere;
                                     continue;
                                 }
 
@@ -694,10 +692,7 @@ internal sealed partial class ShellSession
                                     }
 
                                     if (!Reachable(again.Command, other)) continue;
-                                    target = other;
-                                    line = lines[target - 1];
-                                    start = line;
-                                    adding = false;
+                                    Bring(other);
                                 }
 
                                 if (again.Command == 'e') (start, adding) = (line, false);
@@ -713,8 +708,14 @@ internal sealed partial class ShellSession
 
                             // (get: Enter goes on to the next line of the range, and after the last one get ends)
                             if (getting is null || target >= next - 1) return true;
+                            Bring(target + 1);
+                        }
+
+                        // A line brought to the prompt, as it is in the file now
+                        void Bring(int number)
+                        {
                             lines = LinesOfText(file.Text);
-                            target++;
+                            target = number;
                             line = lines[target - 1];
                             start = line;
                             adding = false;
@@ -722,6 +723,10 @@ internal sealed partial class ShellSession
                     }
             }
         }
+
+        // The part of a line below a break that was not written: shown as the part above it was, so nothing typed is gone from
+        // the screen
+        void ShowLost(int number, string part) => ShowTyped?.Invoke(PromptAt(number) + part);
 
         // No line for a dot command: none typed yet, or all the lines typed deleted
         void NoLineTyped() => Line(deleted

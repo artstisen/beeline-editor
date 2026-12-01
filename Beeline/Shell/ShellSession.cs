@@ -444,14 +444,16 @@ internal sealed partial class ShellSession
 
     // The last line of text read ended with Shift+Enter: the two lines it is broken into at the cursor, and where the
     // cursor is in the second. Null when it ended otherwise
-    private (string First, string Second, int Cursor)? LineBreak { get; set; }
+    private (string First, string Second, int Cursor)? _lineBreak;
 
     // A line broken at the cursor, as "lines ... break" breaks it (no blanks left at the break, the second line with the
     // indent). At the start of the text a blank line goes above it, and at the end (of a line brought to the prompt; a new
-    // line just ends there) one below it. "." and the dot commands are never broken
-    private static (string First, string Second, int Cursor)? BrokenAt(string line, int at, bool broughtBack)
+    // line just ends there) one below it. "." and the dot commands, also after the text of a line brought back ("start"),
+    // are never broken
+    private static (string First, string Second, int Cursor)? BrokenAtCursor(string line, int at, bool broughtBack, string? start)
     {
         if (IsInputEnd(line) || line.TrimEnd() == ".." || InputDot(line) is not null) return null;
+        if (broughtBack && start is not null && AppendedDot(line, start) is not null) return null;
         if (line[at..].Trim().Length == 0) return broughtBack ? (line, string.Empty, 0) : null;
         var indent = line.Length - line.TrimStart().Length;
         return LineWords.Broken(line, at) is { } parts ? (parts.First, parts.Second, indent) : (string.Empty, line, indent);
@@ -515,7 +517,7 @@ internal sealed partial class ShellSession
         bool broughtBack = false, int? cursorAt = null)
     {
         dropped = false;
-        LineBreak = null;
+        _lineBreak = null;
         while (true)
         {
             string? line;
@@ -561,12 +563,12 @@ internal sealed partial class ShellSession
                 if (_breaksLines && LineEditing && _lineReader.ShiftEnter)
                 {
                     var after = TypedTabsToBlanks(read, start, _lineReader.EnteredAt).Length - read.Length;
-                    LineBreak = BrokenAt(line, _lineReader.EnteredAt + after, broughtBack);
+                    _lineBreak = BrokenAtCursor(line, _lineReader.EnteredAt + after, broughtBack, start);
                 }
             }
 
             // (broken: the line above the break, as the rest is brought to the prompt)
-            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + (LineBreak?.First ?? line));
+            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + (_lineBreak?.First ?? line));
             if (line is not null) return line;
             if (Terminal) _output.WriteLine();
             return null;

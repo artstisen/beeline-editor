@@ -372,6 +372,8 @@ internal sealed class ShellLineReader
             _scroll += TextMetrics.ElementLength(_text, _scroll);
         }
 
+        // (a cursor inside an emoji, as after a letter typed before a combining mark: not scrolled past)
+        if (_scroll > _cursor) _scroll = TextMetrics.ElementStart(_text, _cursor);
         var end = _scroll;
         while (end < _text.Length && Columns(_scroll, end + TextMetrics.ElementLength(_text, end)) <= room - 1)
         {

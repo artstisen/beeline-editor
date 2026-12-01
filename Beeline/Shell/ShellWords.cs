@@ -132,7 +132,7 @@ internal sealed partial class ShellSession
         // ("12", "+12", "12-15", "4,7", "top", and "$line" and "+$line", which is put in later)
         static bool IsLineOrPlace(string word) =>
             InsertPlace(word) is not null || LinesToChange(word, out _, out _) || (word.Contains(',') && LineSet(word, 0, out _)) ||
-            word.TrimStart('+').StartsWith("$line", StringComparison.OrdinalIgnoreCase);
+            ShellRegisters.NamesIn(word).FirstOrDefault() is { } name && name.Equals("line", StringComparison.OrdinalIgnoreCase) && word.TrimStart('+').StartsWith('$');
     }
 
     // The text of a text to look for, without the "/" ("/storm", in quotes or not): empty for "/" alone
@@ -162,12 +162,13 @@ internal sealed partial class ShellSession
     {
         var text = PhraseText(phrase);
         int at;
+        var length = 0;
         if (text.Length == 0)
         {
             if (LastSearchPattern() is not { } pattern) return null;
             try
             {
-                at = FirstOf(pattern.Matches(line));
+                (at, length) = FirstOf(pattern.Matches(line));
             }
             catch (RegexMatchTimeoutException)
             {
@@ -181,9 +182,9 @@ internal sealed partial class ShellSession
                 return null;
             }
 
-            // (at the start of the word it is in)
+            // (at the start of the first word of it)
             var words = LineWords.Find(line);
-            var word = words.FindIndex(word => word.Start <= at && at < word.Start + word.Length);
+            var word = words.FindIndex(word => word.Start < at + length && at < word.Start + word.Length);
             if (word >= 0) return words[word].Start;
         }
         else
@@ -202,7 +203,8 @@ internal sealed partial class ShellSession
         return TextMetrics.ElementStart(line, at);
 
         // (a match of nothing, as "x*" where there is no x, is none)
-        static int FirstOf(MatchCollection matches) => matches.FirstOrDefault(match => match.Length > 0)?.Index ?? -1;
+        static (int At, int Length) FirstOf(MatchCollection matches) =>
+            matches.FirstOrDefault(match => match.Length > 0) is { } match ? (match.Index, match.Length) : (-1, 0);
     }
 
     // The words a text to look for finds. Null, and told, when it is "/" alone and nothing has been searched for

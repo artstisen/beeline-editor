@@ -145,35 +145,53 @@ internal sealed partial class ShellSession
         (_changing, _changingLost) = outer;
     }
 
-    // The changes of the file of "again edit" taken out of undo and redo, when it is deleted or written anew
-    private void ForgetCommandsSteps() => ForgetSteps(IsCommandsFile);
+    // The changes of the file of "again edit" taken out of undo and redo, when it is deleted or written anew. Lines moved from
+    // it are only a copy of the commands typed, so they can be taken out of the other file again
+    private void ForgetCommandsSteps() => ForgetSteps(IsCommandsFile, true);
 
     // The changes of the buffer taken out of undo and redo, when it is dropped or another takes its place: told by undo
     // when there is nothing else to undo
-    private void ForgetBufferSteps() => _changeLost |= ForgetSteps(Buffers.IsBufferPath);
+    private void ForgetBufferSteps()
+    {
+        var (any, others) = ForgetSteps(Buffers.IsBufferPath, false);
+        _changeLost |= any;
+        if (others == 0) return;
+        Line(others == 1
+            ? Lang.T("(1 older change cannot be undone now: lines of that file came from $buffer)")
+            : Lang.F("({0} older changes cannot be undone now: lines of those files came from $buffer)", others));
+    }
 
     // The changes of some files that are gone taken out of undo and redo: undo would stop at them, and the steps before
     // them could not be undone. A step that moved lines between such a file and another goes whole, as half of it would
-    // take the lines away and put them nowhere; but for one that took them from the other file: undo puts them back
-    // there (and cannot redo it). A place in a file that is gone is no place to go back to. True: there were some to undo
-    private bool ForgetSteps(Func<string, bool> gone)
+    // take the lines away and put them nowhere, and with it the steps that come after it in the list and need the other file
+    // as it was; but for one that took the lines from the other file: undo puts them back there (and cannot redo it). "copies":
+    // the lines of the file that is gone are copies, so taking them away loses nothing. A place in a file that is gone is no
+    // place to go back to. Any: there were some to undo; Others: how many steps to undo went with them
+    private (bool Any, int Others) ForgetSteps(Func<string, bool> gone, bool copies)
     {
-        var any = false;
+        var (any, others) = (false, 0);
         foreach (var steps in new[] { _undo, _redo })
         {
+            var undo = steps == _undo;
+            List<string> blocked = [];
             for (var i = steps.Count - 1; i >= 0; i--)
             {
                 var files = steps[i].Files.Where(file => !gone(file.Path)).ToList();
-                if (files.Count == steps[i].Files.Count) continue;
-                any |= steps == _undo;
-                if (steps == _undo && files.Count > 0 && files.TrueForAll(file => file.Before.Length > file.After.Length))
+                var touched = files.Count < steps[i].Files.Count;
+                var needsOther = files.Exists(file => blocked.Exists(path => FileOperations.SamePath(path, file.Path)));
+                if (!touched && !needsOther) continue;
+                any |= undo;
+                // (undo: the file gets the lines back; redo: it gets them again)
+                var putsBack = files.TrueForAll(file => undo ? file.Before.Length > file.After.Length : file.After.Length > file.Before.Length);
+                if (files.Count > 0 && !needsOther && ((undo && putsBack) || (copies && (undo || putsBack))))
                 {
-                    steps[i] = steps[i] with { Files = files, NoRedo = true };
+                    steps[i] = steps[i] with { Files = files, NoRedo = undo && putsBack };
+                    continue;
                 }
-                else
-                {
-                    steps.RemoveAt(i);
-                }
+
+                if (undo && !touched) others++;
+                blocked.AddRange(files.Select(file => file.Path));
+                steps.RemoveAt(i);
             }
 
             for (var i = 0; i < steps.Count; i++)
@@ -183,7 +201,7 @@ internal sealed partial class ShellSession
             }
         }
 
-        return any;
+        return (any, others);
     }
 
     // The oldest steps let go: past the setting (also made smaller meanwhile), or past UndoMaxBytes in all (the
