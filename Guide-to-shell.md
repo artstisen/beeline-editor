@@ -1775,7 +1775,7 @@ To find a file among the tagged ones, search them: by name with `filter`, by the
 `$tag` is the tag you work with, as `$file` is the file. `tag` alone lists the files of `$tag`, and `echo $tag` shows it. **It changes as you work, so check it before you use it**:
 
 - `tag add` and `tag draft` set it: that is how you set it yourself
-- When a command works on another file (`open`, `peek`, `file 2`, `rename` ...) and that file has tags, but not `$tag`, `$tag` becomes the tag the file got last, and Beeline says so: `  $tag = research`
+- When a command works on another file (`open`, `peek`, `file 2`, `rename` ...) and that file has tags, but not `$tag`, `$tag` becomes the tag the file got last, and Beeline says so: `  $tag = research` (above the lines, when the command shows lines of the file)
 - A file with `$tag` among the tags leaves `$tag` as it is, so `$tag` stays while you go through the files of a tag. A file without tags leaves it too
 
 ```
@@ -1784,11 +1784,11 @@ To find a file among the tagged ones, search them: by name with `filter`, by the
   2  chapter-1.md
   3  chapter-4.md
 ~/novel> peek notes/ferry.md
+  $tag = research
 -> ferry.md
   1  # The ferry
   2  Jon Arvik runs it twice a day.
 <- lines 1-2 of 2
-  $tag = research
 ~/novel> tag
   1  ferry.md
 ```

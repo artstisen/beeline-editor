@@ -10,6 +10,7 @@
 - **`again edit`**: `get`, `a` and `c` on `$cmd` that change nothing leave `$file` and `$line` as they were
 - **`undo` after `drop`**: `undo` goes past the changes of a buffer that is gone, and takes back the changes to files before them
 - **`$line` after nothing is changed**: after `get` with no line changed, and after `c` ended at once, `$line` is the first of the lines, not the line above. `i` and `a` ended at once leave `$line` as it was
+- **`$tag` is told above a peek**: when `$tag` changes with the file, the line comes before the lines of the file, so the peek fits in the window
 - **Resizing the window**: fixed rare errors that could end Beeline or stop it when the window was made smaller while a command wrote, and lines that were lost or mixed on the screen then
 
 ## v0.4.2 (2026-11-30)

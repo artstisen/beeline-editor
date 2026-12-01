@@ -564,6 +564,23 @@ internal sealed partial class ShellSession
             return;
         }
 
+        if (place is null && words.Count >= 2 && !LinesOf(words[1], words.Count == 3 ? words[2] : null, out _, out _))
+        {
+            Error(Lang.F("Not lines: {0} (as 40, 100-120, or +100 30)", string.Join(' ', words.Skip(1))));
+            return;
+        }
+
+        string text;
+        try
+        {
+            text = loaded ?? TextFile.Load(item.Path).Text;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (!auto) Error(Lang.F("{0} cannot be read: {1}", item.Path, e.Message));
+            return;
+        }
+
         // The window it is moved from: the last peek of this file, as large; for another file the first lines
         // (a step from its top: "peek other.md +" from line 2)
         var path = Path.GetFullPath(item.Path);
@@ -574,6 +591,8 @@ internal sealed partial class ShellSession
                     (words.Count == 3 || (words.Count == 2 && !words[1].StartsWith('+')));
         var kind = sized ?? (given ? PeekSize.Lines : same && (again || place is not null) ? _peekSize : DefaultPeekSize);
         var top = auto ? Lang.F("{0} (peek again)", Path.GetFileName(item.Path)) : Path.GetFileName(item.Path);
+        // ($tag, when it follows the file, is told above the lines: below them it would be a row too many)
+        if (!auto) TagFollowsPeek(path);
         var fresh = false;
         var room = given || place is { Place: PeekPlace.All } || IsCommandsFile(path) ? null : PeekRoom(top, out fresh);
         // (as high as the room, and no room to fit, as in a script: the lines of the setting, the same in any window)
@@ -587,10 +606,9 @@ internal sealed partial class ShellSession
             first = (int)Math.Clamp(from, 1, int.MaxValue);
             last = (int)Math.Min((long)first + size - 1, int.MaxValue);
         }
-        else if (place is null && words.Count >= 2 && !LinesOf(words[1], words.Count == 3 ? words[2] : null, out first, out last))
+        else if (place is null && words.Count >= 2)
         {
-            Error(Lang.F("Not lines: {0} (as 40, 100-120, or +100 30)", string.Join(' ', words.Skip(1))));
-            return;
+            LinesOf(words[1], words.Count == 3 ? words[2] : null, out first, out last);
         }
 
         // (auto: as many lines as there are rows, from the line asked for)
@@ -598,17 +616,6 @@ internal sealed partial class ShellSession
         {
             first = Math.Min(first, int.MaxValue - size);
             last = first + size - 1;
-        }
-
-        string text;
-        try
-        {
-            text = loaded ?? TextFile.Load(item.Path).Text;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            if (!auto) Error(Lang.F("{0} cannot be read: {1}", item.Path, e.Message));
-            return;
         }
 
         // (a peek made anew, or of another file: the marks of the search before it end)

@@ -13673,6 +13673,66 @@ public class ShellTests : IDisposable
         Assert.All(pictures, picture => Assert.DoesNotContain("line", picture));
     }
 
+    private void TagTwoFiles()
+    {
+        FileIo.SaveSettings();
+        File.WriteAllText(In("work", "a.md"), NumberedLines(60));
+        File.WriteAllText(In("work", "b.md"), NumberedLines(60));
+        Run("tag add a.md one\ntag add b.md two\n");
+    }
+
+    [Theory]
+    [InlineData("peek b.md", 80)]
+    [InlineData("open b.md", 80)]
+    [InlineData("peek b.md /L30", 80)]
+    [InlineData("peek b.md bottom", 80)]
+    [InlineData("peek b.md", 30)]
+    public void DollarTag_IsToldAboveAPeek_WhichFitsTheWindow(string command, int width)
+    {
+        TagTwoFiles();
+        (Shell.Paging, Shell.Markers) = (true, true);
+        FileIo.SaveSettings();
+        // (a pause would throw: none is needed)
+        var output = InWindow("set peeklines auto\ntag one\nclear\n" + command + "\necho at $tag\n", (width, 20)).Output;
+        output = output[output.IndexOf("  $tag = two", StringComparison.Ordinal)..];
+        Assert.Contains("at two", output);
+        Assert.True(output.IndexOf("$tag = two", StringComparison.Ordinal) < output.IndexOf("b.md", StringComparison.Ordinal), output);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\$tag = two"));
+        // The command, $tag, the peek with its markers, and the row for the pause: all of the window
+        var rows = output[..output.IndexOf("at two", StringComparison.Ordinal)].Split('\n').Count(line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^[ >]+\d+  L\d+"));
+        Assert.InRange(rows, width == 80 ? 14 : 12, 16);
+    }
+
+    [Fact]
+    public void DollarTag_IsToldOnce_AndOnlyWhenItChanges()
+    {
+        TagTwoFiles();
+        int Told(string script) => System.Text.RegularExpressions.Regex.Matches(Run(script, terminal: true).Output, @"\$tag = ").Count;
+        Assert.Equal(1, Told("tag one\npeek a.md\npeek b.md\npeek b.md\n"));
+        // A peek that is refused or fails tells nothing, and $tag stays
+        Assert.Equal(0, Told("tag one\npeek a.md\npeek b.md x-y\n"));
+        File.WriteAllBytes(In("work", "bytes.md"), [0, 1, 2, 0, 255, 0]);
+        Run("tag add bytes.md three\n");
+        Assert.Equal(0, Told("tag one\npeek a.md\npeek bytes.md\n"));
+        // A tag set by hand stays while the same file is worked on
+        Assert.Equal(0, Told("peek a.md\ntag two\npeek a.md\n"));
+        // Without a peek at the end; with input and "..", and in a run
+        Assert.Equal(1, Told("tag one\npeek a.md\nfile b.md\n"));
+        Assert.Equal(1, Told("tag one\npeek a.md\nreg r = peek b.md\nrun $r\n"));
+        Assert.Equal(1, Told("tag one\npeek a.md\ninsert b.md top x\n"));
+    }
+
+    [Fact]
+    public void DollarTag_IsToldAboveThePeekOfTwoDots()
+    {
+        TagTwoFiles();
+        (Shell.PeekLinesAuto, Shell.Markers) = (true, true);
+        var output = Keys("tag one\npeek a.md\na b.md\nnew\n..\n\u0004", 20).Output;
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\$tag = two"));
+        Assert.True(output.IndexOf("$tag = two", StringComparison.Ordinal) < output.LastIndexOf("b.md\n", StringComparison.Ordinal), output);
+        Assert.DoesNotContain("-- More", output);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

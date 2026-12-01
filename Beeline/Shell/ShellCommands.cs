@@ -410,6 +410,8 @@ internal sealed partial class ShellSession
         // (a command on the file of "again edit": $file and $line put back when it ends)
         var outerTouched = _commandsTouched;
         _commandsTouched = false;
+        var outerWorked = _workedBefore;
+        _workedBefore = (was._file, name);
         bool going;
         try
         {
@@ -417,6 +419,7 @@ internal sealed partial class ShellSession
         }
         finally
         {
+            _workedBefore = outerWorked;
             if (_commandsTouched) (_file, _line) = was;
             _commandsTouched = outerTouched;
             EndStep(line, outer, was);

@@ -475,14 +475,23 @@ internal sealed partial class ShellSession
     // "tags", which set it themselves
     private void TagFollowsFile(string? before, string command)
     {
-        if (command is "tag" or "tags" || _file is null ||
-            (before is not null && FileOperations.NameComparer.Equals(before, _file)))
-        {
-            return;
-        }
+        if (command is not ("tag" or "tags") && _file is not null) TagFollows(before, _file);
+    }
 
+    // The file a command worked on when it started (null: none, or no command is running), for a peek that shows another:
+    // $tag is told before the lines of the file, so the peek has room for it
+    private (string? File, string Command)? _workedBefore;
+
+    private void TagFollowsPeek(string path)
+    {
+        if (_workedBefore is { Command: not ("tag" or "tags") } before && !IsCommandsFile(path)) TagFollows(before.File, path);
+    }
+
+    private void TagFollows(string? before, string file)
+    {
+        if (before is not null && FileOperations.NameComparer.Equals(before, file)) return;
         FileTags.Load();
-        var tags = FileTags.TagsOf(_file);
+        var tags = FileTags.TagsOf(file);
         if (tags.Count == 0 || (_tag is not null && tags.Contains(_tag))) return;
         _tag = tags[^1];
         Line("  $tag = " + _tag); // English: a name set, as reg shows a register
