@@ -6,7 +6,7 @@ Beeline is copied from its build (publish/win-x64, made by publish.ps1 win-x64, 
 folder) into a folder of its own in the temp folder, with a data directory made for the screenshots, so nothing of the
 user's is shown or changed. The demo project is a made-up writing project in C:\\Writing. Each scene starts the window
 in the project, types the commands (pasted, so the layout of the keyboard does not matter) and keys, and saves the
-window as a PNG in docs/screenshots, in the look of one of the presets (LOOKS and LOOK_OF). Run it again
+window as a PNG in docs/screenshots, each in another look (LOOK_OF). Run it again
 after a change of the screens. Leave the computer alone meanwhile: the window must stay in front while it is typed in
 and taken.
 
@@ -566,49 +566,56 @@ SCENES = [
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The look of the window: the built-in presets (Beeline/Presets.cs), each with all the settings it has, so the pictures
-# are not all alike. The font is a little smaller than in the presets, so the pictures stay small. To give a scene
-# another look, change LOOK_OF (the settings of the scene, in SCENES, come first)
+# The look of the window: a different one in each picture, so they show what the settings can do. Each picture has another
+# pair of color scheme and frame, and two pictures after each other differ in the scheme, the frame and the color of the
+# texture. The font is a little smaller than in the presets, so the pictures stay small. To give a scene another look,
+# change LOOK_OF (the settings of the scene, in SCENES, come first)
 
-def look(font, size, frame, style, scheme, insert, color, strength, fade, dither):
-    return {'font': str(font), 'fontsize': str(size), 'frame': frame, 'framestyle': style, 'colorscheme': scheme,
-            'cursornormal': 'blue', 'cursorinsert': insert, 'texture': 'true', 'texturecolor': color,
-            'texturestrength': str(strength), 'texturefade': str(fade), 'texturedither': 'true' if dither else 'false',
-            'texturerows': 'all'}
-
-
-LOOKS = {
-    'classic': look(1, 16, 'system', 'box', 'classic', 'green', 'gray', 7, 60, True),
-    'lush': look(1, 18, 'canvas', 'box', 'ayu', 'green', 'ocean', 8, 100, False),
-    'dusk': look(2, 16, 'canvas', 'line', 'tokyonight', 'yellow', 'sunset', 8, 80, False),
+# The color of the cursor in Insert mode that goes with a scheme
+CURSORS = {
+    'ayu': 'green',
+    'tokyonight': 'yellow',
+    'classic': 'green',
+    'dracula': 'magenta',
+    'nord': 'cyan',
+    'monokai': 'yellow',
 }
 
-# In the order the pictures have in the tutorial and the guide, so two after each other differ
+
+def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False):
+    """The settings of a look: the frame is 'system', or the style of a frame drawn in cells"""
+    return {'font': str(font), 'fontsize': '16', 'frame': 'system' if frame == 'system' else 'canvas',
+            'framestyle': 'box' if frame == 'system' else frame, 'colorscheme': scheme, 'cursornormal': 'blue',
+            'cursorinsert': CURSORS[scheme], 'texture': 'true', 'texturecolor': color, 'texturestrength': str(strength),
+            'texturefade': str(fade), 'texturedither': 'true' if dither else 'false', 'texturerows': 'all'}
+
+
+# In the order the pictures have in the tutorial and the guide
 LOOK_OF = {
-    'shell-todo': 'lush',
-    'shell': 'dusk',
-    'shell-start': 'classic',
-    'shell-infoline': 'lush',
-    'shell-dates': 'dusk',
-    'shell-peek-enter': 'classic',
-    'shell-peeks': 'lush',
-    'shell-repeat': 'dusk',
-    'shell-convert': 'lush',
-    'shell-join': 'classic',
-    'shell-replace': 'dusk',
-    'shell-regex': 'lush',
-    'shell-words': 'dusk',
-    'shell-break': 'classic',
-    'shell-input': 'lush',
-    'shell-edit-line': 'dusk',
-    'shell-fix-line': 'classic',
-    'shell-fix-lines': 'lush',
-    'shell-at': 'dusk',
-    'shell-buffer': 'lush',
-    'shell-window': 'dusk',
-    'shell-tags': 'classic',
-    'shell-calc': 'lush',
-    'shell-again': 'dusk',
+    'shell-todo': look('ayu', 'box', 'ocean', fade=100),
+    'shell': look('tokyonight', 'line', 'sunset', font=2),
+    'shell-start': look('classic', 'system', 'gray', dither=True),
+    'shell-infoline': look('dracula', 'bar', 'magenta'),
+    'shell-dates': look('nord', 'box', 'frost'),
+    'shell-peek-enter': look('monokai', 'line', 'ember', font=2, dither=True, fade=100),
+    'shell-peeks': look('ayu', 'bar', 'amber'),
+    'shell-repeat': look('tokyonight', 'box', 'blue'),
+    'shell-convert': look('classic', 'line', 'green', dither=True),
+    'shell-join': look('dracula', 'system', 'purple', font=2),
+    'shell-replace': look('nord', 'bar', 'cyan', fade=100),
+    'shell-regex': look('monokai', 'box', 'green', dither=True),
+    'shell-words': look('ayu', 'system', 'teal'),
+    'shell-break': look('tokyonight', 'bar', 'purple', font=2),
+    'shell-input': look('classic', 'box', 'frost', dither=True),
+    'shell-edit-line': look('dracula', 'line', 'pink', fade=100),
+    'shell-fix-line': look('nord', 'system', 'darkblue'),
+    'shell-fix-lines': look('monokai', 'bar', 'aurora', font=2, dither=True),
+    'shell-at': look('ayu', 'line', 'ember'),
+    'shell-buffer': look('tokyonight', 'system', 'aurora'),
+    'shell-window': look('classic', 'bar', 'cyan', dither=True, fade=100),
+    'shell-tags': look('dracula', 'box', 'sunset', font=2),
+    'shell-calc': look('nord', 'line', 'teal'),
+    'shell-again': look('monokai', 'system', 'red', dither=True),
 }
 
 
@@ -636,7 +643,7 @@ def main():
     parser.add_argument('scenes', nargs='*', help='the scenes to make (all when none is given)')
     options = parser.parse_args()
     check_program(options.program)
-    without = [scene[0] for scene in SCENES if LOOK_OF.get(scene[0]) not in LOOKS]
+    without = [scene[0] for scene in SCENES if scene[0] not in LOOK_OF]
     if without:
         sys.exit('Give a look in LOOK_OF to: ' + ', '.join(without))
     os.makedirs(OUT, exist_ok=True)
@@ -646,7 +653,7 @@ def main():
             continue
         # (the demo made again for each scene: a scene that changes a file does not change the next one)
         make_demo()
-        settings = {**LOOKS[LOOK_OF[name]], **settings}
+        settings = {**LOOK_OF[name], **settings}
         here = settings.pop(WORK_IN, work)
         install(options.program, here)
         make_data(here, settings)

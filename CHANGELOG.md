@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.3 (not released)
+## v0.4.3 (2026-12-01)
 
 - **`Shift+Enter` breaks a line** while you type lines (`input`, `a`, `i`, `c`) or edit them (`get`, `input -e`): the line is broken in two at the cursor, and the second part comes to the prompt. See [Breaking a line](Guide-to-shell.md#breaking-a-line)
 - **`.d` in `get` and `input -e`** never takes out a line of the file, also after a blank line was put in with `o` or `O`
