@@ -294,8 +294,18 @@ internal sealed partial class ShellSession
 
         var result = Buffers.Drop(buffer);
         FileRules.LogFileOperation("Drop buffer", buffer.Source ?? "(new)", result);
+        // (also when only its info could not be deleted: the buffer is gone)
+        if (!File.Exists(buffer.Path))
+        {
+            ForgetBufferSteps();
+            if (_lastList.Exists(item => FileOperations.SamePath(item.Path, buffer.Path)))
+            {
+                _lastList = [.. _lastList.Where(item => !FileOperations.SamePath(item.Path, buffer.Path))];
+                _listName = null;
+            }
+        }
+
         if (Failed(result)) return;
-        ForgetBufferSteps();
         if (_file is not null && FileOperations.SamePath(_file, buffer.Path))
         {
             _file = buffer.Source is { } source && File.Exists(source) ? source : null;

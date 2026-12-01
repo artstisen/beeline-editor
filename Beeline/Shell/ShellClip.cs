@@ -207,8 +207,8 @@ internal sealed partial class ShellSession
         text = line[start..(found[last - 1].Start + found[last - 1].Length)];
         var path = Path.GetFullPath(at.Item.Path);
         shown = first == last
-            ? Lang.F("Word {0} of line {1} of {2}", first, number, path)
-            : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, number, path);
+            ? Lang.F("Word {0} of line {1} of {2}", first, number, Buffers.Shown(path))
+            : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, number, Buffers.Shown(path));
         return true;
     }
 
@@ -239,8 +239,8 @@ internal sealed partial class ShellSession
         var path = Path.GetFullPath(at.Item.Path);
         // (copied first: in $clip whether or not the clipboard took it)
         if (!CopyClip("words", taken, first == last
-                ? Lang.F("Word {0} of line {1} of {2}", first, at.Line, path)
-                : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, at.Line, path)))
+                ? Lang.F("Word {0} of line {1} of {2}", first, at.Line, Buffers.Shown(path))
+                : Lang.F("Words {0}-{1} of line {2} of {3}", first, last, at.Line, Buffers.Shown(path))))
         {
             return;
         }

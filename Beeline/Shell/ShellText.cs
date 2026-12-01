@@ -194,11 +194,10 @@ internal sealed partial class ShellSession
     // of the file kept, only a file in UTF-8, and not one Beeline uses; the file is then the last list, at the first
     // line put in, and $line is the last. "replacing" (c, see ChangeTyped): the lines typed go in before those lines,
     // which are taken out when input ends
-    private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null,
-        string? phrase = null)
+    private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
     {
         // (".." ended it: the lines typed are shown, with $line and the last list as input left them)
-        if (InputLines(argument, name, replacing, getting, phrase) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
+        if (InputLines(argument, name, replacing, getting) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
     }
 
     // "..": the window of a peek with the lines typed in the middle (by the rows they take in the window; the odd row below
@@ -215,7 +214,7 @@ internal sealed partial class ShellSession
 
     // The lines of input, get and c: the file and the lines typed, when ".." ended them (null: not to be shown)
     private (string Path, int First, int Last)? InputLines(string argument, string name, (int First, int Last)? replacing,
-        (int First, int Last)? getting, string? phrase)
+        (int First, int Last)? getting)
     {
         // ("input" alone, "input @", "i" and "input +12" are "$file +line", put in before: see WithAt)
         var words = Words(argument);
@@ -294,7 +293,7 @@ internal sealed partial class ShellSession
 
         // (where the cursor is in the first line brought to the prompt; a text that is not there: no line is brought)
         int? cursorAt = null;
-        if (phrase is not null)
+        if (_phrase is { } phrase)
         {
             var number = getting?.First ?? editLine;
             cursorAt = PlaceOfText(phrase, fileLines[number - 1], number);
@@ -308,6 +307,9 @@ internal sealed partial class ShellSession
         var endsWithBreak = file.Text.Length == 0 || TextBuffer.Normalize(file.Text).EndsWith('\n');
         var next = edit ? editLine + 1 : (int)Math.Min(place.Value, lineCount + 1L);
         // (the file the lines go in is $file, at the line before them, from the start: the prompt names $file)
+        // ($cmd: not a file worked on, also when nothing is put in: $file and $line are put back when the command ends)
+        var lineBefore = _file is not null && FileOperations.SamePath(_file, item.Path) ? FileLine : null;
+        if (IsCommandsFile(Path.GetFullPath(item.Path))) _commandsTouched = true;
         _file = Path.GetFullPath(item.Path);
         _line = next - 1;
         // The lines of this input are first to next - 1: with -e the line edited first, then the lines typed (.d takes
@@ -707,15 +709,14 @@ internal sealed partial class ShellSession
         if (getting is not null)
         {
             // (also when nothing is changed, so $line is the line it was asked for, not the one before)
-            _line = first;
             if (file.Text == textBefore)
             {
+                _line = first;
                 Line(Lang.T("Nothing changed: the lines are as they were"));
                 return shown;
             }
 
             LastList = [new(item.Path, false, (first, 1))];
-            _line = first;
             TellChanged(item.Path, first, next - 1);
             return shown;
         }
@@ -731,6 +732,8 @@ internal sealed partial class ShellSession
             }
 
             var (from, to) = (old.First + count, old.Last + count);
+            // (the last line typed, also when the old lines cannot be taken out)
+            _line = first + count - 1;
             if (Changed(item.Path, file))
             {
                 Error(Lang.F("{0} was changed meanwhile: the lines typed are in, and the old lines are kept", item.Path));
@@ -751,6 +754,8 @@ internal sealed partial class ShellSession
         var typedCount = edit ? count - 1 : count;
         if (typedCount == 0 && !changed)
         {
+            // ($line as it was, or the line before the place in a file with lines: 0 is the top of an empty one)
+            if (!edit) _line = lineBefore ?? Math.Max(next - 1, Math.Min(1, LinesOfText(file.Text).Count));
             Line(Lang.T("Nothing put in"));
             return shown;
         }
@@ -769,7 +774,7 @@ internal sealed partial class ShellSession
     // ends it at once, Ctrl+C leaves the line at the prompt as it was and ends. With the keys of Vim, k and j go up and
     // down the lines, o and O put in a blank line below or above, and the line left is kept as changed. At a terminal
     // only: the lines cannot be put before you in a script. All of it is one step of undo
-    private void Get(string argument, string? phrase)
+    private void Get(string argument)
     {
         // ("get $out": as typed, before $out is put in)
         if (Words(_typedArgument ?? argument) is [var named, .. var range] && named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase))
@@ -787,7 +792,7 @@ internal sealed partial class ShellSession
         }
 
         // ("get % /text": the line you are at)
-        if (phrase is not null && words is [var alone] && _file is not null && FileLine is > 0 and var here &&
+        if (_phrase is not null && words is [var alone] && _file is not null && FileLine is > 0 and var here &&
             (alone == "%" || FileOperations.SamePath(PathOf(alone), _file)))
         {
             words.Add("+" + here.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -820,14 +825,14 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (phrase is not null && last > first)
+        if (_phrase is not null && last > first)
         {
             Error(Lang.T("A text goes with one line: g +12 /text"));
             return;
         }
 
         last = Math.Min(last, count);
-        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last), phrase);
+        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last));
     }
 
     // "get $out", "get $out +30", "get $out 3-5": the lines the last command wrote brought to the prompt one by one, as get

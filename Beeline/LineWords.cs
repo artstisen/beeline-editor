@@ -208,14 +208,17 @@ internal static partial class LineWords
     {
         var words = Find(line, blanks);
         var found = new List<(int, int)>();
+        // (the matches and the words come in order, so a word is passed once, also in a line of many of both)
+        var first = 0;
         try
         {
             // (a match of nothing, as "x*" where there is no x, covers no word)
             foreach (var match in pattern.Matches(line).Where(match => match.Length > 0))
             {
-                var first = words.FindIndex(word => word.Start + word.Length > match.Index && word.Start < match.Index + match.Length);
-                var last = words.FindLastIndex(word => word.Start + word.Length > match.Index && word.Start < match.Index + match.Length);
-                if (first >= 0) found.Add((first + 1, last + 1));
+                while (first < words.Count && words[first].Start + words[first].Length <= match.Index) first++;
+                var last = first;
+                while (last < words.Count && words[last].Start < match.Index + match.Length) last++;
+                if (last > first) found.Add((first + 1, last));
             }
         }
         catch (RegexMatchTimeoutException)

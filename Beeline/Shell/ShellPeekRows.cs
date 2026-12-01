@@ -116,20 +116,22 @@ internal sealed partial class ShellSession
         if (start.Place == PeekPlace.Bottom || (start.Movable && first > end)) first = end;
         if (first > lines.Count) return null;
         if (start.Place == PeekPlace.Middle) first = Math.Max(first, Above((lines.Count + 1) / 2, rows / 2, 1));
-        // (the lines in the middle, when they all fit; at the end of the file the window is full)
+        // (the lines in the middle, when they all fit; at the end of the file the window is full. Else the last of them, with
+        // none below)
+        var most = int.MaxValue;
         if (start.Around is { } around)
         {
-            into = Math.Max(into, Math.Min(around.Last, lines.Count));
-            first = Math.Min(end, around.First <= into && RowsBetween(around.First, into) is var taken && taken <= rows
-                ? Centered(around.First, rows - taken)
-                : Above(into, rows - RowsTaken(into), 1));
+            into = Math.Min(around.Last, lines.Count);
+            var taken = RowsBetween(around.First, into);
+            first = Math.Min(end, Centered(around.First, rows - taken));
+            if (taken > rows) most = into;
         }
 
         if (into >= first) first = Math.Max(first, Above(into, rows - RowsTaken(into), 1));
 
         var last = first;
         var used = RowsTaken(first);
-        var most = Math.Min((long)first + asked - 1, lines.Count);
+        most = (int)Math.Min(Math.Min((long)first + asked - 1, lines.Count), most);
         while (last < most && used < rows) used += RowsTaken(++last);
         int? cut = used > rows ? rows - (used - RowsTaken(last)) : null;
         var below = last < lines.Count || (cut is not null && first < end);

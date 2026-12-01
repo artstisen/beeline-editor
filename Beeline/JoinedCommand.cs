@@ -38,14 +38,17 @@ namespace Beeline;
 /// <item>The first word starts with one of the commands of Joinable: commands that work on the lines of a file. Not
 /// the commands that change files as a whole (delete, rename, move, copy, convert, replace, trim, tag), nor cd and
 /// ls.</item>
-/// <item>The rest of the word is made of these parts only: @, %, a $name, a line with + (+12, or the lines +4-6), an option the command
+/// <item>The rest of the word is made of these parts only: @, %, a $name, a line with + (+12, or the lines +4-6), an
+/// option the command
 /// takes (-e), a step (+, ++, -, --), +=, -= or = with a number, and after a file (%, @ or a $name) also lines
-/// without + (2, 2-4, 2,5), and a text at the end (below). Anything else (a letter of a name or a text) and nothing is read apart: the line is
+/// without + (2, 2-4, 2,5), and a text at the end (below). Anything else (a letter of a name or a text) and nothing is
+/// read apart: the line is
 /// run as typed, and refused as before.</item>
 /// <item>No number without + right after the command: in "a6", 6 would be a row of the last list, not line 6, so
 /// "a6" is not read apart. The + makes a line clear ("+12 is always line 12", as help says).</item>
 /// <item>After the parts, a text to look for, with the commands that take one (TakesText): "g+12/some text" is
-/// "g +12 /some text", and "a-e/some text" is "a -e @ /some text". Not right after a $name, where "/" goes on with a path:
+/// "g +12 /some text", and "a-e/some text" is "a -e @ /some text". Not right after a $name, where "/" goes on with a
+/// path:
 /// "open$d/notes.md".</item>
 /// <item>"G" is the key of Vim (the bottom of the file), so "G+12" is not "g +12".</item>
 /// </list>
@@ -91,7 +94,7 @@ internal static partial class JoinedCommand
             {
                 if (!TakesText(name, parts.Contains("-e")) || parts[^1].StartsWith('$')) return line;
                 // (after a line or a file, the text is never taken for a path)
-                if (parts is ["-e"]) parts.Add("@");
+                if (parts is ["-e"] or ["-p"]) parts.Add("@");
                 parts.Add(text);
             }
 

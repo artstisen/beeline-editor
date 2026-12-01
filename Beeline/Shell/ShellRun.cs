@@ -79,6 +79,13 @@ internal sealed partial class ShellSession
         }
         else
         {
+            // (some lines of a register, or $out with more lines: no path)
+            if (argument.Contains('\n') && typed.StartsWith('$'))
+            {
+                Error(Lang.F("run takes a whole register, $clip or $peek, not {0}", typed));
+                return;
+            }
+
             // (one path: in quotes, or with blanks from a $name put in)
             var path = argument.Trim();
             path = Unquoted(path) ?? path;

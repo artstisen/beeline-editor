@@ -2627,6 +2627,8 @@ public class ShellTests : IDisposable
     {
         ShellRegisters.Set("docs", "x");
         ShellRegisters.Set("draft", "y");
+        // (written, as a command does: they are read again when the file differs)
+        ShellRegisters.Save();
         var completion = Completion();
         Assert.Equal("cd $docs", Tab(completion, "cd $do"));
         Assert.Equal("copy plot.md $draft", Tab(completion, "copy plot.md $dr"));
@@ -6272,7 +6274,7 @@ public class ShellTests : IDisposable
         {
             MemoryBefore();
             var (output, errors, _, session) = Run(Memory + "forget\nfind -r\nundo\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"),
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"),
                 output);
             Assert.Empty(CommandHistory.Of());
             Assert.Null(ShellRegisters.Clip);
@@ -8895,7 +8897,7 @@ public class ShellTests : IDisposable
             Assert.Contains(DialogText.FileUsedByBeeline, errors);
             // forget deletes it
             var (output, _, _, _) = Run("forget\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"), output);
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"), output);
             Assert.False(File.Exists(ShellHistory.FilePath));
             // 0: the commands are kept while Beeline runs, not in the file
             Shell.HistoryCount = 0;
@@ -12796,9 +12798,12 @@ public class ShellTests : IDisposable
         finally
         {
             canvas.Close();
-            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+            // (not thrown from here: it would hide what the test found)
+            await Task.WhenAny(shell, Task.Delay(TimeSpan.FromSeconds(20)));
             AsciiCanvas.TerminalConsole.Detach(window.Input);
         }
+
+        Assert.True(shell.IsCompletedSuccessfully);
     }
 
     private static bool AtThePrompt(AsciiCanvas.CellCanvas canvas) =>
@@ -13108,6 +13113,7 @@ public class ShellTests : IDisposable
 
     [Theory]
     [InlineData("say, yes", "peek n.md /,\ng /\n", ", yes")]
+    [InlineData("one two", "peek n.md /wo\ng /\n", "two")]
     [InlineData("a ... b", "peek -x n.md /[.]+\ng /\n", "... b")]
     [InlineData("this and/or that", "open n.md\ng /and/or\n", "and/or")]
     [InlineData("this and/or that", "open n.md\na-e/and/or\n", "and/or")]
@@ -13156,7 +13162,6 @@ public class ShellTests : IDisposable
         // A full path that is there is the file
         var path = In("work", "other.md");
         if (Path.GetPathRoot(path) is { Length: > 1 } root) path = "/" + path[root.Length..].Replace('\\', '/');
-        if (!File.Exists(path)) return;
         Assert.StartsWith("$file:2> ", AtPrompt("open n.md\na -e " + path + " /two\n", string.Empty).Row);
         Assert.Contains(usage, AtPrompt("open n.md\nget " + path + "\n", string.Empty).Errors);
     }
@@ -13273,7 +13278,8 @@ public class ShellTests : IDisposable
         var (pictures, first, watch) = (0, 0L, System.Diagnostics.Stopwatch.StartNew());
         canvas.Presented += () =>
         {
-            if (Interlocked.Increment(ref pictures) == 1) first = watch.ElapsedMilliseconds;
+            if (Volatile.Read(ref pictures) == 0) first = watch.ElapsedMilliseconds;
+            Interlocked.Increment(ref pictures);
         };
         window.Shown(() =>
         {
@@ -13284,16 +13290,23 @@ public class ShellTests : IDisposable
         window.ShowLines(["info", "path"]);
         window.ShowLineMode(VimMode.Normal, null);
         // (a moment only: on a slow computer the first picture on the way may be there)
-        if (watch.ElapsedMilliseconds < 100) Assert.Equal(0, pictures);
+        var soFar = Volatile.Read(ref pictures);
+        if (watch.ElapsedMilliseconds < 100) Assert.Equal(0, soFar);
         window.Output.WriteLine("more");
         Assert.True(await Until(() => Volatile.Read(ref pictures) > 0));
         Assert.True(first >= 100, first + " ms");
         // Shown: nothing comes on its own after it
         window.Show();
         await Task.Delay(60);
-        Interlocked.Exchange(ref pictures, 0);
-        await Task.Delay(120);
-        Assert.Equal(0, pictures);
+        canvas.Write(0, 0, "half");
+        await Task.Delay(200);
+        Assert.DoesNotContain("half", RowsOf(canvas));
+        // Nor after the window is disposed
+        window.Shown(() => 0);
+        window.Dispose();
+        canvas.Write(0, 0, "late");
+        await Task.Delay(300);
+        Assert.DoesNotContain("late", RowsOf(canvas));
     }
 
     [Theory]
@@ -13320,10 +13333,20 @@ public class ShellTests : IDisposable
         Shell.StartBuffer = false;
         var (output, _, _, _) = Run("buffer new\ninsert $buffer bottom a\nwrite b.md\ndrop\nundo\n", yes: true, terminal: true);
         Assert.Contains(Lang.T("Nothing to undo: the changes made here cannot be undone"), output);
-        // A step of the buffer and a file: the file goes back
-        (output, var errors, _, _) = Run("buffer new\ninsert $buffer bottom a\nlines $buffer 1 > n.md bottom cut\nwrite c.md\ndrop\nundo\n", yes: true, terminal: true);
+        // Lines moved from the buffer stay in the file: undone, they would be nowhere
+        (output, var errors, _, _) = Run("buffer new\ninsert $buffer bottom a\nlines $buffer 1 > n.md bottom cut\nwrite c.md\ndrop\nundo\nundo\nredo\n", yes: true, terminal: true);
+        Assert.Equal((string.Empty, "one\na\n"), (errors, Text("n.md")));
+        Assert.DoesNotContain("Undone", output);
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        // Lines moved to the buffer are put back in the file, and not taken out again
+        (output, errors, _, _) = Run("buffer new\nlines n.md 1 > $buffer bottom cut\nwrite e.md\ndrop\nundo\nredo\n", yes: true, terminal: true);
         Assert.Equal((string.Empty, "one\n"), (errors, Text("n.md")));
-        Assert.Contains("Undone: lines $buffer", output);
+        Assert.Contains("Undone: lines n.md 1", output);
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+        // Nor when it was undone before the buffer went
+        (output, errors, _, _) = Run("buffer new\nlines n.md 1 > $buffer bottom cut\nundo\ndrop\nredo\n", yes: true, terminal: true);
+        Assert.Equal((string.Empty, "one\n"), (errors, Text("n.md")));
+        Assert.Contains(Lang.T("Nothing to redo"), output);
         // The step before the buffer was $file: $file is not the buffer that is gone
         (output, errors, _, _) = Run("buffer new\ninsert $buffer bottom a\ninsert n.md bottom x\nwrite d.md\ndrop\nundo\necho file $file\n", yes: true, terminal: true);
         Assert.Equal(string.Empty, errors);
@@ -13352,6 +13375,302 @@ public class ShellTests : IDisposable
         var (_, errors, _, _) = Run("reg notes = echo a\nreg notes += echo b\npeek $notes[1-2]\npeek $notes\n");
         Assert.Contains(Lang.F("${0}[{1}] is more than one line: only insert, change, reg and echo take it", "notes", "1-2"), errors);
         Assert.Contains(Lang.F("${0} has more than one line: only insert, change, reg, clip, run and echo take it", "notes"), errors);
+    }
+
+    private static string NumberedLines(int count) => string.Concat(Enumerable.Range(1, count).Select(n => "L" + n + "\n"));
+
+    // A full path with "/" first, on Windows without the drive (the drive of the directory the shell is in)
+    private string Rooted(string name) => In("work", name) is var path && Path.GetPathRoot(path) is { Length: > 1 } root
+        ? "/" + path[root.Length..].Replace('\\', '/')
+        : In("work", name);
+
+    [Theory]
+    // $line as it was, or the line asked for in a file not worked on yet
+    [InlineData("open n.md +3\ni\n.\n", 3)]
+    [InlineData("open n.md +3\ni\n.\ni\n.\n", 3)]
+    [InlineData("open n.md +3\na +1\n.\n", 3)]
+    [InlineData("open n.md +3\na top\n..\n", 3)]
+    [InlineData("open n.md +3\na\n.\n", 3)]
+    [InlineData("open n.md +3\na\nx\n.d\n.\n", 3)]
+    [InlineData("open n.md +3\na -e +5\n\n.\n", 5)]
+    [InlineData("i n.md\n.\n", 1)]
+    [InlineData("a n.md\n.\n", 6)]
+    [InlineData("a n.md +4\n.\n", 3)]
+    public void InputEndedAtOnce_LeavesTheLine(string keys, int line)
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n2\n3\n4\n5\n6\n");
+        Assert.Contains("at " + line + "\n", AtPrompt(keys + "echo at $line\n", string.Empty).Output.ReplaceLineEndings("\n"));
+        File.WriteAllText(In("work", "empty.md"), string.Empty);
+        Assert.Contains("at 0\n", AtPrompt("a empty.md\n.\necho at $line\n", string.Empty).Output.ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("g $cmd +1\n\n")]
+    [InlineData("g $cmd +1\n\u0003")]
+    [InlineData("a $cmd\n.\n")]
+    [InlineData("a -e $cmd +1\n\n.\n")]
+    [InlineData("c $cmd +1\n.\n")]
+    public void TheCommandsFile_IsNoFileWorkedOn_AlsoWhenNothingIsChanged(string keys)
+    {
+        File.WriteAllText(In("work", "m.md"), "one\ntwo\nthree\n");
+        CommandHistory.Clear();
+        var output = AtPrompt("open m.md +2\necho x\nagain edit\n" + keys + "echo at $file $line\n", string.Empty).Output;
+        Assert.Contains("at " + In("work", "m.md") + " 2", output);
+    }
+
+    [Fact]
+    public void C_StoppedHalfway_HasTheLineAtTheLastLineTyped()
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n2\n3\n");
+        var keys = new Queue<ConsoleKeyInfo>("open n.md\nc +3\nnew\n.\necho at $line\n\u0004".Select(KeyOf));
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        var session = new ShellSession(new StringReader(string.Empty), output, errors, In("work"), true);
+        session.ReadLinesWith(() =>
+        {
+            // (another program writes the file before the "." is typed)
+            if (keys.Count == "\n.\necho at $line\n\u0004".Length - 1) File.AppendAllText(In("work", "n.md"), "other\n");
+            return keys.Dequeue();
+        }, () => 80);
+        Shell.Run(session);
+        Assert.Contains("the old lines are kept", errors.ToString());
+        Assert.Contains("at 3", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("buffer new")]
+    [InlineData("buffer other.md")]
+    [InlineData("drop")]
+    public void Undo_NeverPutsThePlaceInAnotherBuffer(string command)
+    {
+        File.WriteAllText(In("work", "a.md"), NumberedLines(20));
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "other.md"), NumberedLines(30));
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("buffer a.md\ninsert n.md top ZZ\n" + command + "\nopen a.md\nundo\necho at $file\n", yes: true, terminal: true);
+        Assert.Equal((string.Empty, "one\n"), (errors, Text("n.md")));
+        Assert.Contains("at " + In("work", "n.md"), output);
+    }
+
+    [Fact]
+    public void Drop_TakesTheBufferOutOfTheLastList_AndTheMessagesNameTheBuffer()
+    {
+        File.WriteAllText(In("work", "n.md"), "one two three\n");
+        Shell.StartBuffer = false;
+        var (output, errors, _, _) = Run("buffer new\ninsert $buffer bottom x\nwrite f.md\ninsert $buffer bottom y\nwrite\npeek $buffer\ndrop\nopen 1\n", yes: true, terminal: true);
+        Assert.DoesNotContain("$buffer.md", output + errors);
+        Assert.Contains("No row 1", errors + output);
+        (output, errors, _, _) = Run("buffer n.md\nclip words $buffer 1 1\nclip words $buffer 1 1-2\nclip words $buffer 1 1 cut\nclip words $buffer 1 1-2 cut\n", yes: true, terminal: true);
+        Assert.DoesNotContain("buffers", output + errors);
+        Assert.Contains(Lang.F("Word {0} of line {1} of {2}", 1, 1, "$buffer"), output);
+    }
+
+    [Fact]
+    public void Undo_OfABuffer_TellsWhatThereIs()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Shell.StartBuffer = false;
+        var none = Lang.T("Nothing to undo: no file has been changed since Beeline started");
+        var lost = Lang.T("Nothing to undo: the changes made here cannot be undone");
+        Assert.Contains(none, Run("buffer new\ndrop\nundo\n", yes: true, terminal: true).Output);
+        // (all of it undone before)
+        Assert.Contains(none, Run("buffer new\ninsert $buffer bottom a\nundo\ndrop\nundo\n", yes: true, terminal: true).Output);
+        Assert.Contains(Lang.T("Nothing to redo"), Run("buffer new\ninsert $buffer bottom a\nundo\ndrop\nredo\n", yes: true, terminal: true).Output);
+        Assert.Contains(lost, Run("buffer new\ninsert $buffer bottom a\nwrite b.md\ndrop\nbuffer new\ndrop\nundo\n", yes: true, terminal: true).Output);
+        // A buffer that is there is a place to go back to
+        Assert.Contains("buffers", Run("buffer new\ninsert $buffer bottom a\ninsert n.md bottom b\nundo\necho at $file\n", yes: true, terminal: true).Output.Split("at ")[^1]);
+    }
+
+    [Fact]
+    public void ASearchThatTakesTooLong_IsToldByTheLine()
+    {
+        File.WriteAllText(In("work", "n.md"), "aaa\n");
+        var (_, _, errors, _) = AtPrompt("peek -x n.md /(a+)+$\nchange +1 " + new string('a', 40) + "!\nget +1 /\n", string.Empty);
+        Assert.Contains(Lang.F("-x: the regular expression took too long at line {0}", 1), errors);
+        Assert.DoesNotContain("The command failed", errors);
+    }
+
+    [Fact]
+    public void ALineOfVeryManyWords_IsLookedThroughOnce()
+    {
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Repeat("word ", 40000)) + "\n");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal((1, 1), LineWords.Covered(string.Concat(Enumerable.Repeat("word ", 40000)), new System.Text.RegularExpressions.Regex("word"))[0]);
+        Assert.StartsWith("$file:1> word", AtPrompt("peek n.md /word\ng +1 /\n", string.Empty).Row);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), watch.Elapsed.ToString());
+        // (words a match covers, with those it only touches, and none for a match of blanks)
+        Assert.Equal([(1, 2), (3, 3)], LineWords.Covered("ab cd ef gh", new System.Text.RegularExpressions.Regex("b c|f")));
+        Assert.Equal([(1, 1), (2, 2)], LineWords.Covered("ab cd", new System.Text.RegularExpressions.Regex("a| |c")));
+        Assert.Equal([(1, 1)], LineWords.Covered("ab cd", new System.Text.RegularExpressions.Regex("a|b")));
+        Assert.Empty(LineWords.Covered("ab cd", new System.Text.RegularExpressions.Regex(" ")));
+        Assert.Equal([(1, 1)], LineWords.Covered("ab cd", new System.Text.RegularExpressions.Regex("ab ")));
+    }
+
+    [Theory]
+    [InlineData("get /nope.md $line")]
+    [InlineData("get /nope.md +$line")]
+    [InlineData("get /nope.md 4,5")]
+    [InlineData("a -e /nope.md $line")]
+    [InlineData("get /gone.md 12 /x")]
+    [InlineData("input -e /a/b")]
+    public void APathThatIsNotThere_IsNotATextToLookFor(string command)
+    {
+        File.WriteAllText(In("work", "n.md"), "nope.md 2\nnope.md 2\n");
+        // (refused as a path, whatever is wrong with it)
+        var errors = AtPrompt("open n.md +2\n" + command + "\n", string.Empty).Errors;
+        Assert.NotEqual(string.Empty, errors);
+        Assert.DoesNotContain("is not in line", errors);
+    }
+
+    [Fact]
+    public void ATextToLookFor_InTheOddCases()
+    {
+        var usage = Lang.T("Give the lines: g, g +12, g 20-37, g notes.md 20-37");
+        File.WriteAllText(In("work", "n.md"), "ab ,x\n... two\none two\n");
+        Assert.Contains("more than one line", AtPrompt("open n.md\nreg two = a\nreg two += b\ng +1 /$two\n", string.Empty).Errors);
+        Assert.Contains(usage, AtPrompt("open n.md\nget n.md\n", string.Empty).Errors);
+        Assert.Contains(Lang.F("{0} is not in line {1}", "zzz", 1), AtPrompt("open n.md\ng+1/zzz\n", string.Empty).Errors);
+        // A match of nothing is none, and a text at the start of the line has no word
+        var (row, column, errors, _) = AtPrompt("peek -x n.md /,*\ng +1 /\n", string.Empty, 60);
+        Assert.StartsWith(",x", row[column..]);
+        (row, column, errors, _) = AtPrompt("open n.md\ng +2 /...\n", string.Empty, 60);
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("... two", row[column..]);
+        // Nothing searched yet: told, and no line brought
+        ForgetSearches();
+        (row, _, errors, _) = AtPrompt("open n.md\ng +1 /\n", string.Empty);
+        Assert.Contains(Lang.T("Nothing searched yet: peek notes.md /storm"), errors);
+        Assert.DoesNotContain("$file", row);
+        // words: a path, also of a directory, and with a line the text
+        Assert.Contains("found: #2", Run("open n.md\nwords -p " + Rooted("n.md") + " 3 /two\n").Output);
+        Assert.Contains(Lang.T("Give a file and a line: words notes.md 12"), Run("open n.md\nwords /and/or\n").Errors);
+        Assert.Contains(Lang.T("Give a file and a line: words notes.md 12"), Run("open n.md\nwords /" + Rooted("n.md").Split('/')[1] + "\n").Errors);
+        Assert.Contains("found: #2", Run("peek n.md /two\nwords -p n.md 3 /\n").Output);
+        // Past the end: the lines that are there
+        (_, _, errors, var output) = AtPrompt("open n.md\n", "g 2-99\nX\nY\n");
+        Assert.Equal((string.Empty, "ab ,x\n... twoX\none twoY\n"), (errors, Text("n.md")));
+        Assert.Contains("2-3", output);
+    }
+
+    // (the search of a session is the session's: a new one has none)
+    private static void ForgetSearches() => ShellRegisters.Peek = null;
+
+    [Fact]
+    public void RefusedCommands_AreToldAsTheyAre()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G+1"), AtPrompt("open n.md\nG+1\n", string.Empty).Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "xyzzy"), Run("XYZZY\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "grep"), Run("GREP\n").Errors);
+        Run("reg notes = echo a\nreg notes += echo b\n");
+        Assert.Contains("$notes has", Run("cd $NOTES\n").Errors);
+        Assert.Contains("$notes[1-2]", Run("cd $NOTES[1-2]\n").Errors);
+        Assert.Contains(Lang.F("run takes a whole register, $clip or $peek, not {0}", "$notes[1-2]"), Run("run $notes[1-2]\n").Errors);
+        Assert.Contains(Lang.F("run takes a whole register, $clip or $peek, not {0}", "$out"), Run("ls\nhelp echo\nhelp run\nrun $out\n", terminal: true).Errors);
+        var (output, errors, _, _) = Run("help ..\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("..", output);
+    }
+
+    [Fact]
+    public void Peeks_InTheOddCases()
+    {
+        Shell.PeekLinesAuto = true;
+        File.WriteAllText(In("work", "n.md"), NumberedLines(40));
+        Assert.Equal(["38-40"], WindowsShown(Keys("peek n.md +38\n\u0004").Output));
+        // The middle, with lines that wrap before it
+        File.WriteAllText(In("work", "w.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "L" + n + (n <= 30 ? string.Concat(Enumerable.Repeat(" word", 60)) : string.Empty) + "\n")));
+        Assert.Contains("L31", Keys("peek w.md middle\n\u0004", 14, 60).Output);
+        // Shift+Enter in a file that got shorter meanwhile
+        (Shell.PeekLinesAuto, Shell.PeekLines, Shell.PeekEnter, Shell.Markers) = (false, 5, true, true);
+        var keys = new Queue<ConsoleKeyInfo>("peek n.md +30\n^\u0004".Select(KeyOf));
+        var output = new StringWriter();
+        var session = new ShellSession(new StringReader(string.Empty), output, new StringWriter(), In("work"), true) { WindowSize = () => (80, 12) };
+        session.ReadLinesWith(() =>
+        {
+            if (keys.Count == 2) File.WriteAllText(In("work", "n.md"), NumberedLines(10));
+            return keys.Dequeue();
+        }, () => 80);
+        Shell.Run(session);
+        Assert.Equal(["30-34", "6-10"], WindowsShown(output.ToString()));
+        // A line gone to with k is not put in the middle of the row
+        Shell.EditMode = Shell.VimEditMode;
+        var (row, column) = RowAfter(string.Concat(Enumerable.Range(0, 100).Select(n => (char)('a' + n % 26))), 40, string.Empty, 25);
+        Assert.StartsWith("$file:2> abc", row);
+        Assert.Equal(34, column);
+    }
+
+    [Fact]
+    public void InputEndedWithTwoDots_NeverShowsALineBelow_WhenTheLinesTypedDoNotAllFit()
+    {
+        FileIo.SaveSettings();
+        File.WriteAllText(In("work", "n.md"), NumberedLines(10));
+        var output = InWindow("set peeklines 5\na n.md +5\n" + new string('A', 160) + "\n" + new string('B', 160) + "\nCCC\n..\n", (80, 25)).Output;
+        Assert.Contains("CCC", output);
+        Assert.Equal(["6-7"], WindowsShown(output));
+    }
+
+    [Fact]
+    public async Task TheWindow_WithoutLineEditing_ShowsNoMode_AndRemembersTheFile()
+    {
+        Shell.InfoLine = Shell.DefaultInfoLine;
+        FileIo.SaveSettings();
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        await InTheWindow(100, 12, async (canvas, _, shell) =>
+        {
+            Assert.Contains(" INSERT ", RowsOf(canvas));
+            TypeLine(canvas, "set completion false");
+            Assert.True(await Until(() => !RowsOf(canvas).Contains(" INSERT ")), RowsOf(canvas));
+            TypeLine(canvas, "set completion true");
+            Assert.True(await Until(() => RowsOf(canvas).Contains(" INSERT ")), RowsOf(canvas));
+            TypeLine(canvas, "open n.md");
+            Assert.True(await Until(() => RowsOf(canvas).Contains("n.md:1")), RowsOf(canvas));
+            TypeLine(canvas, "exit");
+            await shell.WaitAsync(TimeSpan.FromSeconds(20));
+        });
+        Assert.Equal(In("work", "n.md"), Shell.LastFile);
+    }
+
+    [Fact]
+    public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText()
+    {
+        Shell.Separator = true;
+        Shell.InfoLine = Shell.DefaultInfoLine;
+        for (var round = 0; round < 200; round++)
+        {
+            using var canvas = new AsciiCanvas.CellCanvas(40, 30);
+            using var window = new SplitWindow(canvas);
+            window.ShowLines(["info"]);
+            var resizing = Task.Run(() =>
+            {
+                Thread.SpinWait(Random.Shared.Next(20000));
+                canvas.Resize(40, 50);
+            });
+            window.ShowLines(["info", "path"]);
+            window.ShowLines(["info"]);
+            await resizing;
+            // (as the resize is told at the next key)
+            window.ShowLines(["info"]);
+            var rows = Enumerable.Range(0, 50).Select(y => RowOf(canvas, y)).ToList();
+            Assert.Equal([48], Enumerable.Range(0, 50).Where(y => rows[y].Contains("info")));
+            Assert.Equal([47], Enumerable.Range(0, 50).Where(y => rows[y].Contains("──")));
+        }
+    }
+
+    [Fact]
+    public void TheWindow_Cleared_WhileItIsScrolledBack_ShowsNoneOfTheTextBefore()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(40, 10);
+        canvas.ScrollbackLimit = 100;
+        using var window = new SplitWindow(canvas) { ShownEvery = 60000 };
+        for (var i = 0; i < 30; i++) window.Output.WriteLine("line " + i);
+        canvas.ScrollBack(5);
+        window.Shown(() => 0);
+        canvas.ScrollBack(5);
+        List<string> pictures = [];
+        canvas.Presented += () => pictures.Add(RowsOf(canvas));
+        window.Clear();
+        Assert.NotEmpty(pictures);
+        Assert.All(pictures, picture => Assert.DoesNotContain("line", picture));
     }
 
     [Fact]
@@ -14340,21 +14659,19 @@ public class ShellTests : IDisposable
             Assert.True(await Until(() => RowOf(canvas, 8).StartsWith(" INSERT ", StringComparison.Ordinal)), RowsOf(canvas));
             Assert.Equal((AsciiCanvas.CursorShape.Bar, AsciiCanvas.CellColor.BrightGreen), (canvas.CursorShape, canvas.CursorColor));
 
-            canvas.Input.Post(new AsciiCanvas.TextEvent("pwd"));
-            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            TypeLine(canvas, "echo typed");
 
             // (both waited for: the command shown and what it wrote are drawn one after the other)
-            Assert.True(await Until(() => RowsOf(canvas).Contains("> pwd") && RowsOf(canvas).Contains(In("work"))),
+            Assert.True(await Until(() => RowsOf(canvas).Contains("> echo typed") && RowsOf(canvas).Contains(" typed\n")),
                 RowsOf(canvas));
             // (after the gutter, one blank column from the start: setting gutter)
-            Assert.StartsWith(" " + In("work").Substring(0, 3), RowOf(canvas, RowIndexOf(canvas, In("work"))));
-            Assert.Equal(' ', (char)canvas.GetCell(0, RowIndexOf(canvas, "> pwd")).Rune.Value);
-            Assert.Equal(AsciiCanvas.CellColor.BrightGreen, canvas.GetCell(Shell.Gutter, RowIndexOf(canvas, "> pwd")).Style.Foreground);
+            Assert.Equal(" typed", RowOf(canvas, RowIndexOf(canvas, "> echo typed") + 1));
+            Assert.Equal(' ', (char)canvas.GetCell(0, RowIndexOf(canvas, "> echo typed")).Rune.Value);
+            Assert.Equal(AsciiCanvas.CellColor.BrightGreen, canvas.GetCell(Shell.Gutter, RowIndexOf(canvas, "> echo typed")).Style.Foreground);
             Assert.True(await Until(() => RowOf(canvas, 9).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
             Assert.Equal(new string('─', 150), RowOf(canvas, 7));
 
-            canvas.Input.Post(new AsciiCanvas.TextEvent("exit"));
-            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            TypeLine(canvas, "exit");
             // (exit ends the shell)
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
         });
@@ -14403,17 +14720,16 @@ public class ShellTests : IDisposable
                                           RowOf(canvas, 5) == new string('─', 150)), RowsOf(canvas));
             Assert.StartsWith(" INSERT  @ ", RowOf(canvas, 6));
 
-            canvas.Input.Post(new AsciiCanvas.TextEvent("exit"));
-            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+            TypeLine(canvas, "exit");
             // (exit ends the shell)
             await shell.WaitAsync(TimeSpan.FromSeconds(10));
         });
     }
 
-    // Waits (at most 5 seconds) for what the shell in the window shows
+    // Waits (at most 20 seconds, for a busy computer) for what the shell in the window shows
     private static async Task<bool> Until(Func<bool> shown)
     {
-        for (var i = 0; i < 500; i++)
+        for (var i = 0; i < 2000; i++)
         {
             if (shown()) return true;
             await Task.Delay(10);

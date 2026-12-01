@@ -26,6 +26,10 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal static readonly CellStyle ErrorStyle = new(CellColor.BrightYellow);
 
+    // When a command that works is shown on the way the first time: not so soon that one that takes a moment (a large file
+    // read) is more than one picture
+    private const int FirstShownAfter = 120; // In milliseconds
+
     private readonly CellCanvas _canvas;
     private IReadOnlyList<string> _lines = [];
     private string _list = string.Empty; // The last list, told at the right of the line across
@@ -34,11 +38,8 @@ internal sealed class SplitWindow : IDisposable
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
 
     // While a command works, what is written is shown as one picture when the next key is awaited, and not at each write:
-    // a peek drawn line by line flickers. A command that takes longer is shown on the way, this often
+    // a peek drawn line by line flickers. A command that takes longer is shown on the way (ShownEvery)
     private readonly Timer _showing;
-
-    // The first time after longer, so a command that takes a moment (a large file read) is one picture too
-    private const int FirstShownAfter = 120; // In milliseconds
 
     internal SplitWindow(CellCanvas canvas)
     {
@@ -53,7 +54,8 @@ internal sealed class SplitWindow : IDisposable
     }
 
     /// <summary>
-    /// How often what a command writes is shown while it works, in milliseconds (a test gives its own)
+    /// How often what a command writes is shown while it works, in milliseconds (a test gives its own). The first time
+    /// after FirstShownAfter
     /// </summary>
     internal int ShownEvery { get; init; } = 30;
 
@@ -131,6 +133,19 @@ internal sealed class SplitWindow : IDisposable
     internal void ShowLines(IReadOnlyList<string> lines)
     {
         _lines = [.. lines];
+        ApplySettings();
+        // (one step: a window made larger or smaller meanwhile would leave a part of it among the text)
+        _canvas.Update(() =>
+        {
+            SetHeight();
+            DrawLower();
+        });
+        Present();
+    }
+
+    // The lower part as high as the lines in it need
+    private void SetHeight()
+    {
         var height = Math.Min((Shell.Separator ? 1 : 0) + _lines.Count + 1, Math.Max(1, _canvas.Rows - 1));
         if (height != _height)
         {
@@ -154,8 +169,6 @@ internal sealed class SplitWindow : IDisposable
             _canvas.ScrollbackPinnedRows = height;
             Output.SetCursorPosition(column, Math.Max(0, row));
         }
-
-        Draw();
     }
 
     /// <summary>
@@ -190,8 +203,13 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void Clear()
     {
-        Output.Clear();
-        _canvas.ClearScrollback();
+        _canvas.Update(() =>
+        {
+            Output.Clear();
+            _canvas.ClearScrollback();
+            // (with the view at the end again, also while a command works: not the text before for a moment)
+            _canvas.Present();
+        });
     }
 
     /// <summary>
@@ -266,6 +284,12 @@ internal sealed class SplitWindow : IDisposable
         // (a shape or a color changed shows at the next Present, as a cell changed: presented here, not at the next key)
         if (_canvas.CursorShape != shape) _canvas.CursorShape = shape;
         if (_canvas.CursorColor != color) _canvas.CursorColor = color;
+        _canvas.Update(() => DrawMode(mode, selected));
+        Present();
+    }
+
+    private void DrawMode(VimMode mode, (int From, int To)? selected)
+    {
         // (the mode at the start of the info line, drawn again when it changed)
         if (mode != _mode)
         {
@@ -282,8 +306,6 @@ internal sealed class SplitWindow : IDisposable
                 _canvas.SetCell(x, row, cell.Rune, cell.Style with { Attributes = cell.Style.Attributes | CellAttributes.Reverse });
             }
         }
-
-        Present();
     }
 
     /// <summary>
@@ -382,10 +404,16 @@ internal sealed class SplitWindow : IDisposable
     // pinned rows at the bottom itself; the line across is drawn again for the new width)
     private void Draw()
     {
+        ApplySettings();
+        _canvas.Update(DrawLower);
+        Present();
+    }
+
+    private void DrawLower()
+    {
         var rows = _canvas.Rows;
         var columns = _canvas.Columns;
         var y = Math.Max(0, rows - _height);
-        ApplySettings();
         if (Shell.Separator && y < rows - 1)
         {
             _canvas.HLine(0, y, columns, BoxStyle.SingleLine, LineStyle);
@@ -414,15 +442,14 @@ internal sealed class SplitWindow : IDisposable
 
             y++;
         }
-
-        Present();
     }
 
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):
-    // null without the keys of Vim or the info line, or when the window has no room for it
+    // null without the keys of Vim (also with the setting completion off) or the info line, or when the window has no room for
+    // it
     private int? ModeRow()
     {
-        if (Shell.EditMode != Shell.VimEditMode || Shell.InfoLine.Count == 0 || _lines.Count == 0) return null;
+        if (!Shell.Completion || Shell.EditMode != Shell.VimEditMode || Shell.InfoLine.Count == 0 || _lines.Count == 0) return null;
         var row = Math.Max(0, _canvas.Rows - _height) + (Shell.Separator ? 1 : 0);
         return row < _canvas.Rows - 1 ? row : null;
     }

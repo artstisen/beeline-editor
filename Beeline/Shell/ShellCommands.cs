@@ -311,6 +311,8 @@ internal sealed partial class ShellSession
         var typed = CommandLine.Name(line);
         var name = typed == "G" ? typed : typed.ToLowerInvariant();
         if (name is "j" or "jj" or "k" or "kk" or "gg" && typed != name) name = typed;
+        // (nor is "G+12" the g+12 it is not read as: told as it is typed)
+        else if (typed.StartsWith('G') && JoinedCommand.Spaced(name) != name) name = typed;
         var argument = CommandLine.Argument(line);
         // (an input from a file of commands or a pipe: until it reads its lines of text, they are skipped if it is
         // refused; in a run the script stops)
@@ -1367,8 +1369,8 @@ internal sealed partial class ShellSession
         var commands = Math.Max(0, CommandHistory.Of().Count - (_typed && !_notKept ? 1 : 0));
         var note = ShellHistory.Kept
             ? Lang.F("Commands typed: {0}, also those kept in commandhistory.txt. Undo steps: {1}. And $clip, $peek, " +
-                     "$out, $calc and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
-            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $out, $calc and the last search. " +
+                     "$out, $calc, what & repeats and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
+            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $out, $calc, what & repeats and the last search. " +
                      "Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
         if (!ChoiceBox.Confirm(Lang.T("Memory"), Lang.T("Forget what Beeline keeps?"), note, true))
         {
@@ -1403,7 +1405,7 @@ internal sealed partial class ShellSession
         _undo.Clear();
         _redo.Clear();
         _changeLost = false;
-        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, the last search and the undo steps"));
+        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"));
     }
 
     // "echo $file", "echo Tidied on $date": the text written as typed, with the $names put in ("$$": a "$"), a value
@@ -1601,7 +1603,7 @@ internal sealed partial class ShellSession
             case "input":
             case "a":
             case "i":
-                Input(argument, name, phrase: _phrase);
+                Input(argument, name);
                 break;
             case "shift":
                 Shift(argument, false);
@@ -1620,7 +1622,7 @@ internal sealed partial class ShellSession
                 break;
             case "get":
             case "g":
-                Get(argument, _phrase);
+                Get(argument);
                 break;
             case "&":
                 Repeat(argument);
@@ -1684,7 +1686,7 @@ internal sealed partial class ShellSession
                 Calc(argument);
                 break;
             case "words":
-                WordsCommand(argument, _phrase);
+                WordsCommand(argument);
                 break;
             case "word":
                 WordCommand(argument);

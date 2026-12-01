@@ -21,7 +21,7 @@ internal sealed partial class ShellSession
     // A change: the command, and the files it changed, each with its content before and after
     // (and where $file and $line were before the command and after it: undo and redo put "@" back there)
     private sealed record UndoStep(string Command, List<(string Path, byte[] Before, byte[] After)> Files,
-        (string? File, int? Line) Was, (string? File, int? Line) Now)
+        (string? File, int? Line) Was, (string? File, int? Line) Now, bool NoRedo = false)
     {
         internal long Bytes => Files.Sum(file => (long)file.Before.Length + file.After.Length);
     }
@@ -152,8 +152,10 @@ internal sealed partial class ShellSession
     // when there is nothing else to undo
     private void ForgetBufferSteps() => _changeLost |= ForgetSteps(Buffers.IsBufferPath);
 
-    // The changes of some files taken out of undo and redo: undo would stop at them (the file is gone, or has changed),
-    // and the steps before them could not be undone. A step of those files alone goes. True: there were some
+    // The changes of some files that are gone taken out of undo and redo: undo would stop at them, and the steps before
+    // them could not be undone. A step that moved lines between such a file and another goes whole, as half of it would
+    // take the lines away and put them nowhere; but for one that took them from the other file: undo puts them back
+    // there (and cannot redo it). A place in a file that is gone is no place to go back to. True: there were some to undo
     private bool ForgetSteps(Func<string, bool> gone)
     {
         var any = false;
@@ -163,9 +165,21 @@ internal sealed partial class ShellSession
             {
                 var files = steps[i].Files.Where(file => !gone(file.Path)).ToList();
                 if (files.Count == steps[i].Files.Count) continue;
-                any = true;
-                if (files.Count == 0) steps.RemoveAt(i);
-                else steps[i] = steps[i] with { Files = files };
+                any |= steps == _undo;
+                if (steps == _undo && files.Count > 0 && files.TrueForAll(file => file.Before.Length > file.After.Length))
+                {
+                    steps[i] = steps[i] with { Files = files, NoRedo = true };
+                }
+                else
+                {
+                    steps.RemoveAt(i);
+                }
+            }
+
+            for (var i = 0; i < steps.Count; i++)
+            {
+                if (steps[i].Was.File is { } was && gone(was)) steps[i] = steps[i] with { Was = (null, null) };
+                if (steps[i].Now.File is { } now && gone(now)) steps[i] = steps[i] with { Now = (null, null) };
             }
         }
 
@@ -263,7 +277,9 @@ internal sealed partial class ShellSession
             _changedFiles.AddRange(written.Select(file => Path.GetFullPath(file.Path)));
             done = step;
             from.RemoveAt(from.Count - 1);
-            (redo ? _undo : _redo).Add(step);
+            // (half of a step that a buffer had a part in: not redone, nor what was undone before it)
+            if (step.NoRedo) _redo.Clear();
+            else (redo ? _undo : _redo).Add(step);
             // English: the log (the command by name only)
             EventLog.Add(DialogText.LogShell + (redo ? ": redo: " : ": undo: ") + EventLog.CommandName(step.Command));
             Line(redo ? Lang.F("Redone: {0}", step.Command) : Lang.F("Undone: {0}", step.Command));
@@ -278,8 +294,7 @@ internal sealed partial class ShellSession
             if (files.Count > 0) LastList = [.. files.DistinctBy(item => item.Path)];
             if (done is null) return;
             // (no $file before the command: the line it left is no line of the file as it is now)
-            // (nor a buffer that is gone)
-            if ((redo ? done.Now : done.Was) is { File: { } file } place && (!Buffers.IsBufferPath(file) || File.Exists(file)))
+            if ((redo ? done.Now : done.Was) is { File: { } file } place)
             {
                 _file = file;
                 _line = place.Line;
