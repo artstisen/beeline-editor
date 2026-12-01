@@ -438,6 +438,25 @@ internal sealed partial class ShellSession
     private (int Lines, int Column)? LineMove =>
         _runNext is null && LineEditing && _lineReader.Moved != 0 ? (_lineReader.Moved, _lineReader.MovedColumn) : null;
 
+    // Lines of a file are typed or edited (input, c, get): Shift+Enter breaks the line at the cursor. Not while a command is
+    // typed, or the lines of $out are brought to the prompt
+    private bool _breaksLines;
+
+    // The last line of text read ended with Shift+Enter: the two lines it is broken into at the cursor, and where the
+    // cursor is in the second. Null when it ended otherwise
+    private (string First, string Second, int Cursor)? LineBreak { get; set; }
+
+    // A line broken at the cursor, as "lines ... break" breaks it (no blanks left at the break, the second line with the
+    // indent). At the start of the text a blank line goes above it, and at the end (of a line brought to the prompt; a new
+    // line just ends there) one below it. "." and the dot commands are never broken
+    private static (string First, string Second, int Cursor)? BrokenAt(string line, int at, bool broughtBack)
+    {
+        if (IsInputEnd(line) || line.TrimEnd() == ".." || InputDot(line) is not null) return null;
+        if (line[at..].Trim().Length == 0) return broughtBack ? (line, string.Empty, 0) : null;
+        var indent = line.Length - line.TrimStart().Length;
+        return LineWords.Broken(line, at) is { } parts ? (parts.First, parts.Second, indent) : (string.Empty, line, indent);
+    }
+
     // Nothing read yet (the first line of a file of commands can start with a byte order mark)
     private bool _firstRead = true;
 
@@ -470,15 +489,19 @@ internal sealed partial class ShellSession
     /// ("start": input -e, .e) keeps the tabs it had: only the part between what is the same at its start and at its
     /// end, the part changed, has its tabs made blanks, so a tab-indented file (a Makefile) keeps its tabs
     /// </summary>
-    internal static string TypedTabsToBlanks(string line, string? start)
+    /// <param name="line">The line typed</param>
+    /// <param name="start">The line it was before (null: a new one)</param>
+    /// <param name="before">Only the tabs before this place (a char index; null: all)</param>
+    internal static string TypedTabsToBlanks(string line, string? start, int? before = null)
     {
         if (!line.Contains('\t')) return line;
-        if (string.IsNullOrEmpty(start)) return TextMetrics.TabsToBlanks(line, Shell.TabSpaces);
+        if (string.IsNullOrEmpty(start)) return TextMetrics.TabsToBlanks(line, 0, before ?? line.Length, Shell.TabSpaces);
         var same = 0;
         while (same < line.Length && same < start.Length && line[same] == start[same]) same++;
         var end = 0;
         while (end < line.Length - same && end < start.Length - same && line[^(end + 1)] == start[^(end + 1)]) end++;
-        return TextMetrics.TabsToBlanks(line, same, line.Length - end, Shell.TabSpaces);
+        var until = Math.Min(line.Length - end, before ?? line.Length);
+        return until <= same ? line : TextMetrics.TabsToBlanks(line, same, until, Shell.TabSpaces);
     }
 
     // A line of input taken back to edit (.e, .u): read with the text to start from. Null at the end of the input, or
@@ -492,6 +515,7 @@ internal sealed partial class ShellSession
         bool broughtBack = false, int? cursorAt = null)
     {
         dropped = false;
+        LineBreak = null;
         while (true)
         {
             string? line;
@@ -529,8 +553,20 @@ internal sealed partial class ShellSession
             // A line of text typed at a terminal: the tabs typed or pasted made blanks up to the tab stops (setting
             // tabspaces), as the line reader showed them (without it, setting completion off, the terminal shows a tab
             // itself, often 8 wide). Lines of a script are put in as they are
-            if (line is not null && text && Terminal) line = TypedTabsToBlanks(line, start);
-            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + line);
+            if (line is not null && text && Terminal)
+            {
+                var read = line;
+                line = TypedTabsToBlanks(read, start);
+                // (the place of the cursor in the line as it is now: the blanks of the tabs before it counted)
+                if (_breaksLines && LineEditing && _lineReader.ShiftEnter)
+                {
+                    var after = TypedTabsToBlanks(read, start, _lineReader.EnteredAt).Length - read.Length;
+                    LineBreak = BrokenAt(line, _lineReader.EnteredAt + after, broughtBack);
+                }
+            }
+
+            // (broken: the line above the break, as the rest is brought to the prompt)
+            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + (LineBreak?.First ?? line));
             if (line is not null) return line;
             if (Terminal) _output.WriteLine();
             return null;

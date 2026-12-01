@@ -196,8 +196,19 @@ internal sealed partial class ShellSession
     // which are taken out when input ends
     private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
     {
+        (string Path, int First, int Last)? shown;
+        _breaksLines = true;
+        try
+        {
+            shown = InputLines(argument, name, replacing, getting);
+        }
+        finally
+        {
+            _breaksLines = false;
+        }
+
         // (".." ended it: the lines typed are shown, with $line and the last list as input left them)
-        if (InputLines(argument, name, replacing, getting) is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
+        if (shown is { } typed) PeekTyped(typed.Path, typed.First, typed.Last);
     }
 
     // "..": the window of a peek with the lines typed in the middle (by the rows they take in the window; the odd row below
@@ -321,6 +332,8 @@ internal sealed partial class ShellSession
         // (".." was typed: the lines are shown when input ends)
         var peekAfter = false;
         var firstTyped = edit ? first + 1 : first;
+        // (.d takes out the lines typed, from this one: not the rest of a line that was there, broken with Shift+Enter)
+        var firstTakenOut = firstTyped;
         var editedBefore = edit ? fileLines[editLine - 1] : null;
         // (get: the lines of the file from first to last are those of this input, each brought to the prompt in turn,
         // and no line is typed after them. The file as it was, to tell whether any of them changed)
@@ -331,6 +344,7 @@ internal sealed partial class ShellSession
             next = got.Last + 1;
             count = next - first;
             firstTyped = next;
+            firstTakenOut = next;
         }
         // (the dot commands only typed at a terminal: from a script, a file or a pipe the lines are text, up to ".")
         var dots = _runNext is null && Terminal;
@@ -426,10 +440,12 @@ internal sealed partial class ShellSession
             // O in Normal mode (the keys of Vim) at the prompt for a new line: the line typed is put in, and a blank line
             // above it, to type in at once (o puts in the line as Enter does, and the prompt for the next is below it)
             var openAbove = move is null && open is false;
+            // Shift+Enter: the line broken at the cursor, both put in, and the second brought to the prompt to go on in
+            var broken = move is null && open is null && dots && !asText ? LineBreak : null;
             // (with a move: nothing typed is not a line, and "." or a dot command is not put in as text)
             if (move is null || (typed.Length > 0 && !IsInputEnd(typed) && InputDot(typed) is null))
             {
-                List<string> added = openAbove ? [string.Empty, typed] : [typed];
+                List<string> added = openAbove ? [string.Empty, typed] : broken is { } parts ? [parts.First, parts.Second] : [typed];
                 var (text, number) = WithLinesAt(file.Text, added, next - 1);
                 if (!Written(text, number)) break;
                 count += added.Count;
@@ -438,6 +454,13 @@ internal sealed partial class ShellSession
                 {
                     openedLine = number;
                     if (!DotCommand('e', number)) break;
+                    continue;
+                }
+
+                if (broken is { } second)
+                {
+                    cursorAt = second.Cursor;
+                    if (!DotCommand('e', next - 1)) break;
                     continue;
                 }
             }
@@ -475,7 +498,7 @@ internal sealed partial class ShellSession
             }
 
             var last = next - 1;
-            if (command == 'd' && last < firstTyped)
+            if (command == 'd' && last < firstTakenOut)
             {
                 NoLineTyped();
                 return true;
@@ -585,12 +608,34 @@ internal sealed partial class ShellSession
                                 if (!Written(opened, number)) return false;
                                 count++;
                                 next++;
+                                // (get: no line of the file is one that was typed)
+                                if (getting is not null) firstTakenOut++;
                                 lines = LinesOfText(file.Text);
                                 target = number;
                                 openedLine = number;
                                 line = string.Empty;
                                 start = line;
                                 adding = false;
+                                continue;
+                            }
+
+                            // Shift+Enter: the line broken at the cursor, and the second line brought to the prompt
+                            if (LineBreak is { } parts)
+                            {
+                                var above = edited == line && parts.First == line ? file.Text : WithLinesChanged(file.Text, target, target, parts.First).Text;
+                                var (text, number) = WithLinesAt(above, [parts.Second], target);
+                                if (!Written(text, number)) return false;
+                                count++;
+                                next++;
+                                if (getting is not null || (target < firstTakenOut && parts.Second.Length > 0)) firstTakenOut++;
+                                lines = LinesOfText(file.Text);
+                                target = number;
+                                // (a blank line put in below, and left again: it was not there before)
+                                openedLine = parts.Second.Length == 0 ? number : 0;
+                                line = parts.Second;
+                                start = line;
+                                adding = false;
+                                cursorAt = parts.Cursor;
                                 continue;
                             }
 
@@ -640,7 +685,7 @@ internal sealed partial class ShellSession
                                 };
                                 if (other != target)
                                 {
-                                    if (again.Command is 'k' or 'j' && (other < first || other > last))
+                                    if (again.Command is 'k' or 'j' && (other < first || other > next - 1))
                                     {
                                         Line(other < first
                                             ? Lang.T("No line above: this is the first line of the input")
@@ -687,7 +732,7 @@ internal sealed partial class ShellSession
         // when it is not
         bool Reachable(char command, int line)
         {
-            var lowest = command == 'd' ? firstTyped : first;
+            var lowest = command == 'd' ? firstTakenOut : first;
             var highest = next - 1;
             if (line >= lowest && line <= highest) return true;
             // (.d with -e before a line is typed, or after all are deleted: none it can take out)

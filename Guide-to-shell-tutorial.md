@@ -465,6 +465,8 @@ What a command wrote can be taken back to the prompt too. `get $out` brings the 
 
 In a long line, give a text to start at: `g+3/letter` brings line 3 with the cursor on _letter_, and the text around it in view (see [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)).
 
+`Shift+Enter` breaks the line in two at the cursor, also while you type lines with `input`: the second part comes to the prompt, to go on in (see [Breaking a line](Guide-to-shell.md#breaking-a-line)).
+
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:
 

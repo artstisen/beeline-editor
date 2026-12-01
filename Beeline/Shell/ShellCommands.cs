@@ -95,6 +95,7 @@ internal sealed partial class ShellSession
         ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
         // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
         ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
+        ("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
         ("c [file|n] [+line|from-to]", Lang.T("As c in ed: type lines in place of the lines (alone: $line)")),
         ("c ... text", Lang.T("With a text after the lines: as change")),
@@ -102,6 +103,7 @@ internal sealed partial class ShellSession
         ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
         // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
         ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
+        ("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
         ("& text", Lang.T("The last insert, change, c, word or lines again, with a new text")),
         ("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
@@ -2336,6 +2338,7 @@ internal sealed partial class ShellSession
             var found = full == PlusHelp ? rows.Where(r => PlusCommand.Is(r.Command)).ToList()
                 : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "enter" && r.Command == "Shift+Enter") ||
+                                        (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
                                         (full == "change" && r.Command.StartsWith("c ", StringComparison.Ordinal)) ||
                                         (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
             if (found.Count == 0)

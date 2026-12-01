@@ -155,6 +155,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `peek save [name]`, `peek back [name\|n]`, `peek saved` | Keep the window of the last peek, show it again later, and list the windows kept (`peek save -d name` deletes one). `peek saved filter storm` lists those with the text in the name or the path, and `peek saved -t harbour` those with the text in the lines of the window. See [Come back to a peek](#come-back-to-a-peek) |
 | `peek [file\|n] +\|++\|-\|--` | Move the window of the last peek: `+` 1 line further down, `++` 5, `-` and `--` up again (the settings `peekstep` and `peekbigstep`: `set peekstep 2`; 1 to 1000, and `reset` puts back 1 and 5), with the same number of lines (`peek plot.md +`, then `peek +`: the file peeked last; `+`, `++`, `-` or `--` alone on the line do the same, also after other commands; a number after them is a count of steps: `+ 20`). The lines shown are `$peek`. A file other than the one peeked last starts from the top (`peek other.md +`: from line 2); at the end the last lines are shown |
 | `j`, `jj`, `k`, `kk`, `gg`, `G` | The keys of Vim: `j` and `jj` are `+` and `++`, `k` and `kk` are `-` and `--` (`j 20` too), `gg` is `peek top` and `G` is `peek bottom` (`G notes.md`: the end of that file). Typed as they are: `J` and `GG` are not commands |
+| `Shift+Enter` | While you type lines with `input` (`a`, `i`, `c`) or edit lines with `get`: break the line in two at the cursor. See [Breaking a line](#breaking-a-line) |
 | `Enter`, `Shift+Enter` | On an empty line right after a peek: move the window down or up, 2 lines (the setting `enterstep`; `set peekenter false` turns it off). See [Peeking into a file](#peeking-into-a-file) |
 | `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
 | `find -x [pattern] [-t pattern]` | Find files by regular expressions: the name (`find -x "^chapter-\d+\.md$"`, the whole name), the text in them (`find -x -t "^- \[ \]"`), or both. See [Regular expressions](#regular-expressions) |
@@ -336,7 +337,7 @@ The line you type has the modes of Vim (setting `editmode`, `vim` from the start
 | `iw`, `aw`, `i"`, `a"`, `i(`, `a(` ... | After `d`, `c`, `y` or in Visual mode: the word (`aw`: with the blank after it), the text in quotes or brackets (`a"`: with them); also `'`, `` ` ``, `[`, `{`, `<`, `b` and `B` |
 | `p`, `P` | Put what was taken last after the cursor, or before it: what `y` copied or `clip` copied (`$clip`), or what `d`, `c`, `x` or `s` took, whichever came last |
 | `u`, `Ctrl+R` | Undo, redo (what was typed in Insert mode is one change, also before the first `Esc`). The changes are those of the line at the prompt: `undo` takes back what a command wrote |
-| `o`, `O` | While you edit lines with `get` or `input`: a blank line below or above the line, to type in (see [Editing lines in place](#editing-lines-in-place)) |
+| `o`, `O` | While you edit lines with `get` or `input`: a blank line below or above the line, to type in (see [Editing lines in place](#editing-lines-in-place)). `Shift+Enter` breaks the line at the cursor (see [Breaking a line](#breaking-a-line)) |
 | `v`, `V` | Visual mode: select from the cursor (`viw` selects a word), or the whole line; then `d`, `c`, `y`, `p`, `r`, `~`, `u`, `U`, and `o` for the other end |
 | `k`, `j` | The command typed before, and after it, as `Up` and `Down`. While you type lines with `input` or edit lines with `get`: the line above and below (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
 | A number | The count: `3w`, `2dw`, `d3w`, `5x` |
@@ -567,7 +568,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - `+`, `++`, `-` and `--` move the window of the last peek, with the same number of lines: 1 or 5 lines (the settings `peekstep` and `peekbigstep`), or as many steps as the number after the sign (`+ 20`). At the top and the end of the file the window stops
 - Alone on the line, they go on in the file peeked last, also after other commands, so you can read, edit and read on. A file other than the one peeked last starts from the top (`peek other.md +` shows it from line 2)
 - Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `+`, `j`, `G`, `pb`, `/text`, `open`, `+12`, `..` after lines typed, `Enter` itself, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
-- `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, while you type lines with `input`, or with the setting `completion` off, `Shift+Enter` is the same as `Enter`
+- `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, or with the setting `completion` off, `Shift+Enter` is the same as `Enter`. While you type or edit lines it breaks the line (see [Breaking a line](#breaking-a-line))
 - `peek -w notes.md` shows the blank space of the lines: a space as `.`, a tab as `>` (with blanks up to the tab stop), other blank space (a no-break space) as `·`, and the end of a line as `$`. `Some text..$` has two blanks at the end, and `>   Indented` starts with a tab. A last line without a line break has no `$`
 - Each mark takes the place of one character, so nothing moves. In the window the marks are gray, so a `.` of the text is told apart from a space
 - `-w` is for that peek alone: `peek`, `.` and `+` show the plain text again, and `peek -w` alone shows the last peek with the marks. `$peek` keeps the lines as they are
@@ -1240,6 +1241,29 @@ $file:12> example text that I would like to edit a
 - In another file, `get` takes the line too: `get notes.md +12 /would`. `input -e notes.md /would` takes the last line of the file
 - A word with `/` first can also be a file: one that is there, or one with a line after it (`get /home/anna/plan.md 12`). After `input -e`, so is a word with another `/` in it. To look for such a text, give the line: `g+12/and/or`, `a-e+12/and/or`
 - You start in Insert mode, so what you type goes in before the text. To change a word with the keys of Vim, press `Esc`, then `l` (as `Esc` moves the cursor one character left, except at the start of the line), and then `cw`
+
+### Breaking a line
+`Shift+Enter` breaks the line you type or edit in two at the cursor. It works in `input`, `a`, `i`, `c` and `get`, for a new line and for one brought to the prompt:
+
+```
+~/novel> g +20
+$file:20> The ferry was late. Maren waited.
+```
+
+With the cursor on the _M_, `Shift+Enter` gives:
+
+```
+$file:20> The ferry was late.
+$file:21> Maren waited.
+```
+
+- Both lines are written, and the second one is at the prompt with the cursor at the start, to type in or to break again. `Enter` keeps the line and goes on as always: to the next line of `get`, or to a new line of `input`
+- The blanks at the break are left out, and the second line gets the indent of the first, as `lines ... break` breaks a line
+- At the start of the line, `Shift+Enter` puts a blank line above. At the end of a line brought to the prompt, it puts a blank line below, at the prompt to type in (`Ctrl+C` takes the blank line away again). At the end of a new line it is the same as `Enter`
+- In Normal mode the character the cursor is on goes to the second line
+- `Ctrl+C` at the second line leaves the line as it is after the break. `undo` takes back the whole `input` or `get`
+- To join lines again, use `lines 20-21 join`
+- With `set completion false`, and for the lines of `get $out`, `Shift+Enter` is the same as `Enter`
 
 ### Typing lines in place of lines
 `c` (as the `c` of `ed`) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.

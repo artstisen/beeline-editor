@@ -2,6 +2,8 @@
 
 ## v0.4.3 (not released)
 
+- **`Shift+Enter` breaks a line** while you type lines (`input`, `a`, `i`, `c`) or edit them (`get`, `input -e`): the line is broken in two at the cursor, and the second part comes to the prompt. See [Breaking a line](Guide-to-shell.md#breaking-a-line)
+- **`.d` in `get`** never takes out a line of the file, also after a blank line was put in with `o` or `O`
 - **Edit a part of a long line**: `g+12/text` (`get +12 /text`) and `a-e+12/text` (`input -e +12 /text`) bring the line to the prompt with the cursor on the text, in the middle of the row. `get` and `g` can be typed without blanks too (`g+12`). See [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)
 - **Calmer output**: what a command shows is drawn as one picture, not line by line, so moving through a peek does not flicker. A command that takes longer is shown on the way
 - **Preset `lush`**: a green cursor in Insert mode, and a texture in soft patches (without dither) that fades out over the whole width of the window

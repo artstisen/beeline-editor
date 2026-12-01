@@ -69,6 +69,11 @@ internal sealed class ShellLineReader
     internal bool ShiftEnter { get; private set; }
 
     /// <summary>
+    /// Where the cursor was in the line read (a char index) when Enter ended it: where Shift+Enter breaks a line of text
+    /// </summary>
+    internal int EnteredAt { get; private set; }
+
+    /// <summary>
     /// The last line of text read ended with o (1: a new line below it) or O (-1: above it) in Normal mode, as in Vim;
     /// 0 when it ended otherwise
     /// </summary>
@@ -138,6 +143,7 @@ internal sealed class ShellLineReader
             {
                 _afterReturn = key.KeyChar == '\r';
                 ShiftEnter = (key.Modifiers & ConsoleModifiers.Shift) != 0;
+                EnteredAt = _cursor;
                 _output.WriteLine();
                 return _text;
             }

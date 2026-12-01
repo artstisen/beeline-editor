@@ -13733,6 +13733,189 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("-- More", output);
     }
 
+    // "^" is Shift+Enter; the keys of Vim are used to go to a place: Esc and then fx
+    [Theory]
+    // A new line broken in the middle: both are put in, and the second is at the prompt, typing goes on at its start
+    [InlineData("a n.md +2\nfirst second\u001bFsi^X\n.\n", "1\nfirst\nXsecond\n2\n3\n")]
+    // The blanks at the break go, and the indent comes along
+    [InlineData("a n.md +2\n  first   second\u001bFsi^\nthird\n.\n", "1\n  first\n  second\nthird\n2\n3\n")]
+    // In Normal mode the char under the cursor goes to the new line
+    [InlineData("a n.md +2\nab cd\u001bFc^\n.\n", "1\nab\ncd\n2\n3\n")]
+    [InlineData("a n.md +2\n  ab cd\u001bFci^X\n.\n", "1\n  ab\n  Xcd\n2\n3\n")]
+    // Several breaks, one after another
+    [InlineData("a n.md +2\na b c\u001b0wi^\u001b0wi^\nend\n.\n", "1\na\nb\nc\nend\n2\n3\n")]
+    // At the end of a new line: as Enter, also for "." and ".."
+    [InlineData("a n.md +2\nnew^more\n.^", "1\nnew\nmore\n2\n3\n")]
+    [InlineData("a n.md +2\nnew\n..^", "1\nnew\n2\n3\n")]
+    [InlineData("a n.md +2\n^x\n.\n", "1\n\nx\n2\n3\n")]
+    // At the start: a blank line above
+    [InlineData("a n.md +2\nnew\u001b0i^\n.\n", "1\n\nnew\n2\n3\n")]
+    // A dot command is not broken
+    [InlineData("a n.md +2\nnew\n.d\u001b0i^x\n.\n", "1\nx\n2\n3\n")]
+    // input -e, i and c
+    [InlineData("a -e n.md +2\n\u001bA and more\u001bFai^\nx\n.\n", "1\n2\nand more\nx\n3\n")]
+    [InlineData("i n.md\nab cd\u001bFci^\n.\n", "ab\ncd\n1\n2\n3\n")]
+    [InlineData("c n.md 2\nab cd\u001bFci^\n.\n", "1\nab\ncd\n3\n")]
+    // Ctrl+C at the second line leaves it as it was put in
+    [InlineData("a n.md +2\nab cd\u001bFci^XX\u0003more\n.\n", "1\nab\ncd\nmore\n2\n3\n")]
+    // A line gone back to, and the dot commands after a break
+    [InlineData("a n.md +2\nab cd\n.k\n\u001b0wi^\nx\n.\n", "1\nab\ncd\nx\n2\n3\n")]
+    [InlineData("a n.md +2\nab cd\u001bFci^\n.d\n.d\nx\n.\n", "1\nx\n2\n3\n")]
+    public void ShiftEnter_BreaksALineTyped_AtTheCursor(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n2\n3\n");
+        var (_, _, errors, output) = AtPrompt(string.Empty, keys);
+        Assert.Equal((string.Empty, text), (errors, Text("n.md")));
+        // All of it is one step
+        Assert.DoesNotContain("The command failed", output);
+    }
+
+    [Theory]
+    // get: both lines, then the next of the range; the range grows with them
+    [InlineData("g 2-3\n\u001b0wi^\n\n", "one\ntwo\nthree four\nfive six\nseven\n")]
+    [InlineData("g 2-3\n\u001b0wi^\n\u001b0wi^\n", "one\ntwo\nthree four\nfive\nsix\nseven\n")]
+    [InlineData("g+2/three\n^X\n", "one\ntwo\nXthree four\nfive six\nseven\n")]
+    // At the end a blank line below to type in, and left with Ctrl+C it is gone again; at the start one above
+    [InlineData("g +2\n^new\n", "one\ntwo three four\nnew\nfive six\nseven\n")]
+    [InlineData("g +2\n^\u0003", "one\ntwo three four\nfive six\nseven\n")]
+    [InlineData("g +2\n\u001b0i^\n", "one\n\ntwo three four\nfive six\nseven\n")]
+    // What was typed before the break is kept, and k goes up to the first part
+    [InlineData("g +2\n!\u001b0wi^\u001bkA?\n\n", "one\ntwo?\nthree four!\nfive six\nseven\n")]
+    // (a line typed after a blank line left again can be taken out)
+    [InlineData("a -e +2\n^\u0003typed\n.d\n.\n", "one\ntwo three four\nfive six\nseven\n")]
+    // .j reaches the lines of a break
+    [InlineData("a -e +2\n\u001b0wi^\u001bkA\u001bA .j\n!\n.\n", "one\ntwo\nthree four!\nfive six\nseven\n")]
+    // "." and the dot commands are never broken
+    [InlineData("g +2\n\u001bcc.\u001b0i^", "one\ntwo three four\nfive six\nseven\n")]
+    [InlineData("a -e +2\n\u001bA .\u001bcc.k\u001b0i^\n.\n", "one\ntwo three four\nfive six\nseven\n")]
+    // No line of the file is taken out with .d, also not after a break or o
+    [InlineData("g +2\n\u001b0wi^\u001bA .d\n\u0003", "one\ntwo\nthree four\nfive six\nseven\n")]
+    [InlineData("g +2\n\u001bOnew\n\u001bA .d\n\u0003", "one\nnew\ntwo three four\nfive six\nseven\n")]
+    [InlineData("a -e +2\n\u001b0wi^\u001bA .d\n\u0003.\n", "one\ntwo\nthree four\nfive six\nseven\n")]
+    public void ShiftEnter_BreaksALineEdited_AtTheCursor(string keys, string text)
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo three four\nfive six\nseven\n");
+        var (_, _, errors, _) = AtPrompt("open n.md\n", keys);
+        Assert.Equal((string.Empty, text), (errors, Text("n.md")));
+    }
+
+    [Fact]
+    public void ShiftEnter_InALine_IsOneStepOfUndo_AndTellsTheLines()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo three\nfour\n");
+        var (_, _, _, output) = AtPrompt("open n.md\n", "g 2-3\n\u001b0wi^\n\nundo\n");
+        Assert.Contains("lines 2-4 changed", output);
+        Assert.Equal("one\ntwo three\nfour\n", Text("n.md"));
+        (_, _, _, output) = AtPrompt("open n.md\n", "a -e +2\n\u001b0wi^\n.\necho at $line\n");
+        Assert.Contains("line 2 changed", output);
+        Assert.Contains("line 3 put in", output);
+        Assert.Contains("at 3", output);
+        // The line shown as typed is the part above the break
+        var typed = new List<string>();
+        var keys = new Queue<ConsoleKeyInfo>("a n.md +1\nab cd\u001bFci^\n.\n\u0004".Select(KeyOf));
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true) { ShowTyped = typed.Add };
+        session.ReadLinesWith(keys.Dequeue, () => 80);
+        Shell.Run(session);
+        Assert.Contains("$file:1> ab", typed);
+        Assert.Contains("$file:2> cd", typed);
+        // But where nothing is broken (a command, the lines of $out), also after an input
+        typed.Clear();
+        keys = new Queue<ConsoleKeyInfo>("a n.md\nx\n.\necho one two\u001b0w^echo three four\nget $out\n\u001b0w^\u0003\u0004".Select(KeyOf));
+        session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true) { ShowTyped = typed.Add };
+        session.ReadLinesWith(() => keys.Count > 0 ? keys.Dequeue() : throw new OperationCanceledException(), () => 80);
+        try
+        {
+            Shell.Run(session);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        Assert.Contains(typed, line => line.EndsWith("echo one two", StringComparison.Ordinal));
+        Assert.Contains(typed, line => line.EndsWith("$out 1> three four", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ShiftEnter_InALine_WorksInThePlainMode_AndTabsAndEmojiAreKept()
+    {
+        File.WriteAllText(In("work", "n.md"), "\tone\ttwo\n");
+        Shell.EditMode = Shell.PlainEditMode;
+        Shell.TabSpaces = 4;
+        // (the tabs of the line that was there stay, and one typed is blanks; Home, then 5 to the right)
+        var keys = new Queue<ConsoleKeyInfo>(
+        [
+            .. "open n.md\na -e +1\n".Select(KeyOf), new ConsoleKeyInfo('\0', ConsoleKey.Home, false, false, false),
+            .. Enumerable.Repeat(new ConsoleKeyInfo('\0', ConsoleKey.RightArrow, false, false, false), 5), KeyOf('^'),
+            .. "\na\tb\u001b\u001b.\n".Where(c => c != '\u001b').Select(KeyOf), .. "\u0004\u0004".Select(KeyOf)
+        ]);
+        var errors = new StringWriter();
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), errors, In("work"), true);
+        session.ReadLinesWith(() => keys.Count > 0 ? keys.Dequeue() : throw new OperationCanceledException(), () => 80);
+        try
+        {
+            Shell.Run(session);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        Assert.StartsWith("\tone\n\ttwo\n", Text("n.md"));
+        // A tab typed before the break: the place is counted in the line as it is put in
+        Shell.EditMode = Shell.VimEditMode;
+        File.WriteAllText(In("work", "n.md"), "1\n");
+        AtPrompt(string.Empty, "a n.md +1\na\tb cd\u001bFci^\n.\n");
+        Assert.Equal("a   b\ncd\n1\n", Text("n.md"));
+        File.WriteAllText(In("work", "n.md"), "x\ty\n");
+        AtPrompt("open n.md\n", "g +1\n\tz\u001bFyi^\n");
+        Assert.Equal("x\n" + "y   z\n", Text("n.md").Replace("\t", string.Empty).Replace("y    z", "y   z"));
+        // Never inside an emoji
+        File.WriteAllText(In("work", "n.md"), "a\U0001F469\u200D\U0001F4BBb\n");
+        AtPrompt("open n.md\n", "g +1\n\u001b0l^\n");
+        Assert.Equal("a\n\U0001F469\u200D\U0001F4BBb\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void ShiftEnter_IsEnter_WhereNoLineOfAFileIsTyped()
+    {
+        File.WriteAllText(In("work", "n.md"), "one two\n");
+        // A command is run whole
+        var (_, _, errors, output) = AtPrompt("echo one two\u001b0w^", string.Empty);
+        Assert.Contains("one two", output);
+        // The lines of $out: to the prompt, whole
+        (var row, _, errors, _) = AtPrompt("echo one two\nget $out\n\u001b0w^", string.Empty, 200);
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith("one two", row);
+        Assert.Equal("one two\n", Text("n.md"));
+        // After an input, at the prompt again
+        (_, _, errors, output) = AtPrompt("a n.md\nx\n.\necho one two\u001b0w^", string.Empty);
+        Assert.Contains("one two", output);
+        Assert.Contains("break the line at the cursor", Run("help shift+enter\n").Output.ReplaceLineEndings(" "));
+        Assert.Contains("break the line", Run("help get\n").Output);
+        Assert.Contains("break the line", Run("help input\n").Output);
+    }
+
+    [Fact]
+    public async Task TheWindow_BreaksALine_WithShiftEnter()
+    {
+        File.WriteAllText(In("work", "n.md"), "1\n");
+        await InTheWindow(80, 14, async (canvas, _, _) =>
+        {
+            TypeLine(canvas, "a n.md");
+            Assert.True(await Until(() => RowOf(canvas, 13) == "$file:2>"), RowsOf(canvas));
+            canvas.Input.Post(new AsciiCanvas.TextEvent("The ferry was late. Maren waited."));
+            for (var i = 0; i < 13; i++) canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Left));
+            canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter, AsciiCanvas.KeyModifiers.Shift));
+            Assert.True(await Until(() => RowOf(canvas, 13) == "$file:3> Maren waited."), RowsOf(canvas));
+            Assert.Contains("$file:2> The ferry was late.\n", RowsOf(canvas));
+            Assert.Equal("$file:3> ".Length, canvas.CursorColumn);
+            TypeLine(canvas, "Then ");
+            Assert.True(await Until(() => RowOf(canvas, 13) == "$file:4>"), RowsOf(canvas));
+            TypeLine(canvas, ".");
+            Assert.True(await Until(() => AtThePrompt(canvas)), RowsOf(canvas));
+        });
+        Assert.Equal("1\nThe ferry was late.\nThen Maren waited.\n", Text("n.md"));
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
