@@ -2654,7 +2654,7 @@ internal sealed partial class ShellSession
         var at = given ?? (sameFile ? _line : null);
         var words = new List<string> { path };
         if (at is { } from) words.Add("+" + Math.Max(1, from).ToString(CultureInfo.InvariantCulture));
-        PeekWindow(words, null, 1, false, false);
+        PeekWindow(words, null, 1, false, false, fill: true);
         if (given is not null && _file is not null && FileOperations.NameComparer.Equals(_file, path)) _line = given;
     }
 

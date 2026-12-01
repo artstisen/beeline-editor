@@ -11865,7 +11865,7 @@ public class ShellTests : IDisposable
     [Fact]
     public void Open_Alone_ShowsFile_AtTheLine()
     {
-        File.WriteAllText(In("work", "long.md"), string.Join("\n", Enumerable.Range(1, 50).Select(n => "Line " + n)) + "\n");
+        File.WriteAllText(In("work", "long.md"), string.Join("\n", Enumerable.Range(1, 80).Select(n => "Line " + n)) + "\n");
         // The file is $file, at $line, also after another list and in another directory
         var (output, errors, _, session) = Run("file long.md 40\nls\ncd Draft\nopen\necho $line\n");
         Assert.Equal(string.Empty, errors);
@@ -14516,6 +14516,68 @@ public class ShellTests : IDisposable
         Assert.Contains("\n  2  a.md            1-2\n", output);
     }
 
+    // The lines of the peeks shown, without the markers
+    private static List<StyledLine> Lines(List<StyledLine> shown) =>
+        [.. shown.Where(line => line.Text.TrimStart().Length > 0 && char.IsAsciiDigit(line.Text.TrimStart()[0]))];
+
+    [Theory]
+    [InlineData("open big.md +290\n", 290)]
+    [InlineData("file big.md 290\nopen\n", 290)]
+    [InlineData("file big.md 290\nopen big.md\n", 290)]
+    [InlineData("find -t \"line 290\"\nopen 1\n", 290)]
+    [InlineData("open big.md +290\nopen 1\n", 290)]
+    [InlineData("open big.md +300\n", 300)]
+    [InlineData("open big.md +999\n", 300)]
+    public void Open_NearTheEnd_FillsTheWindow_AndLineStays(string script, int line)
+    {
+        File.WriteAllText(In("work", "big.md"), string.Concat(Enumerable.Range(1, 300).Select(i => "line " + i + "\n")));
+        Shell.PeekLinesAuto = true;
+        var (shown, session, _) = InWindow(script, (80, 20));
+        Assert.Equal(line, session.WorkedLine);
+        Assert.Equal((line, 1), session.LastList.Single().At);
+        Assert.Equal("line 300", Lines(shown)[^1].Text.TrimStart().Split("  ")[1]);
+        var rows = shown.Count(row => row.Text.Contains("line "));
+        Assert.True(rows >= 15, rows.ToString());
+        // In lines (a script, the setting peeklines): as many, up to the end
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 20;
+        var (output, _, _, script1) = Run(script);
+        Assert.Contains("  281  line 281\n", output);
+        Assert.DoesNotContain("  280  line 280\n", output);
+        Assert.Contains("  300  line 300\n", output);
+        Assert.Equal(line, script1.WorkedLine);
+    }
+
+    [Fact]
+    public void Open_InTheMiddle_IsAtTheLine_AndAFileShorterThanTheWindow_IsShownFromTheTop()
+    {
+        File.WriteAllText(In("work", "big.md"), string.Concat(Enumerable.Range(1, 300).Select(i => "line " + i + "\n")));
+        File.WriteAllText(In("work", "small.md"), "one\ntwo\nthree\n");
+        Shell.PeekLinesAuto = true;
+        var (shown, _, _) = InWindow("open big.md +100\n", (80, 20));
+        Assert.Contains("100  line 100", Lines(shown)[0].Text);
+        (shown, var session, _) = InWindow("open small.md +3\n", (80, 20));
+        Assert.Contains("1  one", Lines(shown)[0].Text);
+        Assert.Equal(3, Lines(shown).Count);
+        Assert.Equal(3, session.WorkedLine);
+        File.WriteAllText(In("work", "empty.md"), "");
+        Assert.Equal(0, Run("open empty.md\n").Session.WorkedLine);
+        // (nothing moved: not told)
+        Shell.Markers = false;
+        Assert.Equal("  1  one\n  2  two\n  3  three\n", Run("open small.md\n").Output);
+        Assert.Equal("  1  one\n  2  two\n  3  three\n", Run("open small.md +1\n").Output);
+        // peek is at the line asked for
+        (shown, _, _) = InWindow("peek big.md +290\n", (80, 20));
+        Assert.Contains("290  line 290", Lines(shown)[0].Text);
+        // Lines that wrap: the last is seen to its end, and the line is in the window
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 30).Select(i => "P" + i + " " + string.Concat(Enumerable.Repeat("words ", 40)) + "end" + i + "\n")));
+        (shown, session, _) = InWindow("open long.md +29\n", (80, 20));
+        Assert.Contains(shown, row => row.Text.Contains("29  P29"));
+        Assert.Contains("end30", Lines(shown)[^1].Text);
+        Assert.Contains(shown, row => row.Text.Contains("27  P27"));
+        Assert.Equal(29, session.WorkedLine);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
@@ -15091,7 +15153,7 @@ public class ShellTests : IDisposable
             Assert.StartsWith("  # Notes\n  The storm grew.\n  End\n  1  # Notes\n  2  The storm grew.\n  3  End\n" +
                               "  # Notes\n  The storm grew.\n  End\n(lines 1-3 of 3)\n  1  #.Notes$\n  2  The.storm.grew.$\n", output);
             Assert.Contains("> The storm grew.\n", output);
-            Assert.EndsWith("  End\n", output);
+            Assert.EndsWith("  # Notes\n  The storm grew.\n  End\n(lines 1-3 of 3)\n", output);
             // change and c show the lines they change with their numbers
             (output, _, _, _) = Run("file n.md\nc +2\n.\n");
             Assert.Contains("  2  The storm grew.\n", output);

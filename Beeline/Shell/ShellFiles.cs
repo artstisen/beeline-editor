@@ -549,10 +549,11 @@ internal sealed partial class ShellSession
     // "mark": a line marked with ">" (a line found), and "open 1" opens the file there; "match": which line found of
     // how many, told under the lines; "loaded": the text of the file, read already; "sized": what the height of the
     // window is, when the words do not tell; "around": lines the window is put around, with them in the middle; "into": a
-    // line that must be in the window
+    // line that must be in the window; "fill": a window that goes past the end of the file is moved up, so it is full
+    // (open: the file is at the line asked for, not at the first line shown)
     private void PeekWindow(List<string> words, (PeekPlace Place, int Value)? place, int count, bool again, bool auto,
         int mark = 0, (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
-        (int First, int Last)? around = null, int into = 0)
+        (int First, int Last)? around = null, int into = 0, bool fill = false)
     {
         Item item;
         if (auto)
@@ -662,7 +663,7 @@ internal sealed partial class ShellSession
         var firstAsked = first;
         int? shownLines = null;
         // Moved past the end (or the file got shorter): the last lines, as many as the window
-        var moved = (place is not null || again) && last > lines.Count && lines.Count > 0;
+        var moved = (place is not null || again || (fill && first > 1)) && last > lines.Count && lines.Count > 0;
         if (moved)
         {
             last = lines.Count;
@@ -682,7 +683,7 @@ internal sealed partial class ShellSession
             rowsGiven = rows;
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
-            var start = new PeekStart(first, place is not null || again, place?.Place, around, Math.Max(mark, into));
+            var start = new PeekStart(first, place is not null || again || fill, place?.Place, around, Math.Max(mark, into));
             if (FitPeek(lines, text, rows, asked, start, numbered) is { } fitted)
             {
                 // (a window shorter than asked for, by the rows: kept so by peek save)
@@ -720,7 +721,7 @@ internal sealed partial class ShellSession
         // (from a line: "open 1" opens the file there)
         if (!auto)
         {
-            var opened = mark > 0 ? mark : first;
+            var opened = mark > 0 ? mark : fill ? Math.Clamp(firstAsked, 1, Math.Max(1, lines.Count)) : first;
             // (@ is the line worked on: a window of the same file is a look and keeps it, a line found is the line,
             // and another file is at the first line shown)
             // (a window past the end of the file: no line there to take; an empty file is at its top)

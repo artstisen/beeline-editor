@@ -487,6 +487,8 @@ Three commands pick a file to work on (`$file`), and differ in what they do with
 | `open` | `$file` again, from where you are, also after other lists and in another directory | stays |
 | `file plot.md 12` | nothing | becomes line 12 |
 
+Near the end of the file, `open` also shows lines above the line, so the window is full. The line you are at is the same: in a file of 300 lines, `open plot.md +290` can show lines 276 to 300, and `$line` is 290. `peek plot.md +290` shows the lines from 290 only.
+
 ```
 peek chapter-3.md                        the first lines, as many as fit
 peek chapter-3.md 40                     the first 40 lines

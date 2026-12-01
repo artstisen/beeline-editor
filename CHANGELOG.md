@@ -3,6 +3,7 @@
 ## v0.4.4 (not released)
 
 - **`recent` lists the latest peeks** after the files: one row for each file, the newest first, and `open 10` (or `peek 10`) shows the window of row 10 again. `recent -p` lists the peeks alone, from row 1. They are kept for the next start, and written only when you peek another file or leave Beeline. See [Recent peeks](Guide-to-shell.md#recent-peeks)
+- **`open` near the end of a file** fills the window: lines above the line are shown too, where only the last few lines were shown. `$line` stays the line
 
 ## v0.4.3 (2026-12-01)
 
