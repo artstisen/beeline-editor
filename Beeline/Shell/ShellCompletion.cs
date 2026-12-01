@@ -387,7 +387,10 @@ internal sealed class ShellCompletion
                     // The options not given yet, after the options only ("recent -s -n", "hist -l filter draft")
                     if (after.Take(position).Any(word => !word.StartsWith('-'))) return (Kind.None, none);
                     var options = new[] { "-l", "-s", "-f", "-n" }.Except(after.Take(position));
-                    return (Kind.Words, command is "recent" or "rec" ? options : options.Append("filter"));
+                    if (command is not ("recent" or "rec")) return (Kind.Words, options.Append("filter"));
+                    // (the peeks alone have no sizes)
+                    if (after.Take(position).Contains("-p")) return (Kind.Words, options.Where(option => option != "-s"));
+                    return (Kind.Words, after.Take(position).Contains("-s") ? options : options.Append("-p"));
                 }
             case "tag":
                 {

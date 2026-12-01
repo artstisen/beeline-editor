@@ -666,7 +666,7 @@ internal static class Shell
         {
             // (typed in at the prompt: the window of the last peek, for the next shell, when this shell changed it; none
             // when it was forgotten. Also when the window was closed while a key was awaited)
-            if (session is { Terminal: true, LastPeekChanged: true }) PeekMarks.SetLast(session.LastPeekKept);
+            if (session is { Terminal: true, LastPeekChanged: true }) PeekMarks.SetLast(session.LastPeekKept, session.PeeksToKeep);
             Current = null;
             // (the file of "again edit": its commands are not kept on the disk)
             ShellSession.DeleteCommandsFile();

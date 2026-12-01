@@ -5,8 +5,10 @@ namespace Beeline;
 /// <summary>
 /// The windows of peek kept for the shell, in "peeks.txt" in the data directory: those saved with "peek save" (by a
 /// name, or without one), to come back to with "peek back", and the window of the last peek when a shell typed in at a
-/// terminal was left, so the next shell goes on from it. A window is a file, its first line and how many lines: never
-/// the text of the file. A line for each: the name ("*" for the last peek, "*=" when its height is rows, "" for the one saved without a name), a
+/// terminal was left, so the next shell goes on from it, and the latest peek of each of the files peeked last
+/// ("recent"). A window is a file, its first line and how many lines: never
+/// the text of the file. A line for each: the name ("*" for the last peek, "*=" when its height is rows, "+149" and
+/// "+=149" for a recent one, with the last line it showed, "" for the one saved without a name), a
 /// tab, the first line, a tab, the number of lines, a tab and the path. The windows follow a file that is renamed or
 /// moved
 /// </summary>
@@ -21,12 +23,24 @@ internal static class PeekMarks
     private const string LastRowsName = "*=";
 
     /// <summary>
-    /// A window of peek: the file, the first line and how many lines ("Rows": the rows it has at most, of the last peek)
+    /// A window of peek: the file, the first line and how many lines ("Rows": the rows it has at most, of the last peek
+    /// and the recent ones; "Last": the last line it showed, of the recent ones)
     /// </summary>
-    internal sealed record Window(string Path, int First, int Count, bool Rows = false);
+    internal sealed record Window(string Path, int First, int Count, bool Rows = false, int? Last = null);
 
     // The windows saved, in the order they were first saved
     private static readonly List<(string Name, Window Window)> Entries = [];
+
+    // What the name of a recent window starts with, before the last line it showed (and "=" when its height is rows)
+    private const char RecentMark = '+';
+
+    /// <summary>
+    /// The most recent windows kept: one more than "recent" lists, as the file peeked now is one it leaves out
+    /// </summary>
+    internal const int MostRecent = 10;
+
+    // The latest peek of each of the files peeked last, the newest first
+    private static readonly List<Window> RecentWindows = [];
 
     // The window of the last peek of the shell left last
     private static Window? _last;
@@ -69,11 +83,23 @@ internal static class PeekMarks
     internal static Window? Last => _last;
 
     /// <summary>
+    /// The latest peek of each of the files peeked last, the newest first
+    /// </summary>
+    internal static IReadOnlyList<Window> Recent => [.. RecentWindows];
+
+    /// <summary>
+    /// Windows put before others, the newest first: the latest of each file, and no more than are kept
+    /// </summary>
+    internal static List<Window> Latest(IEnumerable<Window> newer, IEnumerable<Window> older) =>
+        [.. newer.Concat(older).DistinctBy(window => window.Path, FileOperations.NameComparer).Take(MostRecent)];
+
+    /// <summary>
     /// Read the windows from the file
     /// </summary>
     internal static void Load()
     {
         Entries.Clear();
+        RecentWindows.Clear();
         _last = null;
         _unreadable = false;
         if (FileIo.ReadList(FilePath, out var error) is { } text)
@@ -94,6 +120,7 @@ internal static class PeekMarks
     internal static void Parse(string text)
     {
         Entries.Clear();
+        RecentWindows.Clear();
         _last = null;
         foreach (var line in text.Split('\n'))
         {
@@ -108,7 +135,24 @@ internal static class PeekMarks
             var window = new Window(parts[3], first, count);
             if (parts[0] is LastName or LastRowsName) _last = window with { Rows = parts[0] == LastRowsName };
             else if (parts[0].Length == 0 || IsName(parts[0])) Put(parts[0], window);
+            else if (parts[0][0] == RecentMark)
+            {
+                var rows = parts[0].StartsWith("+=", StringComparison.Ordinal);
+                if (int.TryParse(parts[0].AsSpan(rows ? 2 : 1), NumberStyles.None, CultureInfo.InvariantCulture, out var last) &&
+                    last >= first)
+                {
+                    RecentWindows.Add(window with { Rows = rows, Last = last });
+                }
+            }
         }
+
+        SetRecent(Latest(RecentWindows, []));
+    }
+
+    private static void SetRecent(List<Window> windows)
+    {
+        RecentWindows.Clear();
+        RecentWindows.AddRange(windows);
     }
 
     // The text of the file
@@ -116,6 +160,8 @@ internal static class PeekMarks
     {
         var all = Entries.Select(entry => (entry.Name, entry.Window)).ToList();
         if (_last is not null) all.Add((_last.Rows ? LastRowsName : LastName, _last));
+        all.AddRange(RecentWindows.Select(window => (RecentMark + (window.Rows ? "=" : string.Empty) +
+            (window.Last ?? window.First).ToString(CultureInfo.InvariantCulture), window)));
         return string.Concat(all.Where(entry => FileOperations.FitsOnALine(entry.Window.Path, true)).Select(entry =>
             entry.Name + "\t" + entry.Window.First.ToString(CultureInfo.InvariantCulture) + "\t" +
             entry.Window.Count.ToString(CultureInfo.InvariantCulture) + "\t" + entry.Window.Path + "\n"));
@@ -176,24 +222,59 @@ internal static class PeekMarks
     }
 
     /// <summary>
-    /// Keep the window of the last peek of a shell left (null: none), written when it changed
+    /// Keep the window of the last peek of a shell left (null: none), and the windows of the files peeked in it, the
+    /// newest first. Written once, and only when something changed
     /// </summary>
-    internal static void SetLast(Window? window)
+    internal static void SetLast(Window? window, IReadOnlyList<Window> peeked)
     {
         Load();
+        var changed = AddToRecent(peeked);
         if (window is not null && !FileOperations.FitsOnALine(window.Path, true)) window = null;
-        if (_last == window) return;
+        if (_last == window && !changed) return;
         _last = window;
+        SaveLogged();
+    }
+
+    /// <summary>
+    /// Keep the windows of files left for another file (the newest first), before those in the file. Written only when
+    /// the list changed
+    /// </summary>
+    /// <returns>False when they could not be written</returns>
+    internal static bool Add(IReadOnlyList<Window> peeked)
+    {
+        Load();
+        return !AddToRecent(peeked) || SaveLogged();
+    }
+
+    // The windows put first in the recent ones; false when nothing changed
+    private static bool AddToRecent(IReadOnlyList<Window> peeked)
+    {
+        var windows = Latest(peeked.Where(window => FileOperations.FitsOnALine(window.Path, true)), RecentWindows);
+        if (windows.SequenceEqual(RecentWindows)) return false;
+        SetRecent(windows);
+        return true;
+    }
+
+    /// <summary>
+    /// The last peek and the recent ones forgotten. Written when there were any
+    /// </summary>
+    internal static void Forget()
+    {
+        Load();
+        if (_last is null && RecentWindows.Count == 0) return;
+        _last = null;
+        RecentWindows.Clear();
         SaveLogged();
     }
 
     // The file written after a change Beeline made by itself (the last peek, a file renamed): a failure is logged, as
     // nobody asked for it to be told
-    private static void SaveLogged()
+    private static bool SaveLogged()
     {
         var result = Save();
         // English: the log (the path, never what is in it)
         if (result != DialogText.Success) EventLog.Add(DialogText.LogFile + "Peeks not saved: " + FilePath + ": " + result);
+        return result == DialogText.Success;
     }
 
     /// <summary>
@@ -216,6 +297,15 @@ internal static class PeekMarks
             changed = true;
         }
 
+        for (var i = 0; i < RecentWindows.Count; i++)
+        {
+            if (FileOperations.FollowedPath(RecentWindows[i].Path, oldPath, newPath) is not { } path) continue;
+            RecentWindows[i] = RecentWindows[i] with { Path = path };
+            changed = true;
+        }
+
+        // (a file that has the name of one gone before: one window of it)
+        if (changed) SetRecent(Latest(RecentWindows, []));
         if (changed) SaveLogged();
     }
 
@@ -225,6 +315,7 @@ internal static class PeekMarks
     internal static void Clear()
     {
         Entries.Clear();
+        RecentWindows.Clear();
         _last = null;
         _unreadable = false;
     }

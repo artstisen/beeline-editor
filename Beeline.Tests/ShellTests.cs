@@ -4617,7 +4617,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("No files with {0} in them", "nothing"), output);
         (_, errors, _, _) = Run("hist filter\nrecent filter x\n");
         Assert.Contains(Lang.T("Give a text: hist filter draft (or *.md)"), errors);
-        Assert.Contains(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", "filter x"), errors);
+        Assert.Contains(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name, -p peeks)", "filter x"), errors);
     }
 
     [Fact]
@@ -5704,7 +5704,7 @@ public class ShellTests : IDisposable
         Assert.Contains("  3  Notes/c.md", output);
         Assert.DoesNotContain("b.md", output);
         (_, errors, _, _) = Run("recent -s -x\nhist -q filter a\n");
-        Assert.Contains(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", "-x"), errors);
+        Assert.Contains(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name, -p peeks)", "-x"), errors);
         Assert.Contains(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", "-q"), errors);
     }
 
@@ -5717,6 +5717,11 @@ public class ShellTests : IDisposable
         Assert.Equal("hist -l -s -f -n filter", Tab(Completion(), "hist -l -s -f -n "));
         Assert.Equal("hist -n filter", Tab(Completion(), "hist -n f"));
         Assert.Equal("recent -f", Tab(Completion(), "recent -f"));
+        Assert.Equal("recent -p", Tab(Completion(), "recent -p"));
+        Assert.Equal("recent -p -l -f -n", Tab(Completion(), "recent -p -l -f -"));
+        Assert.Equal("recent -p -s", Tab(Completion(), "recent -p -s"));
+        Assert.Equal("recent -l -f -n -p", Tab(Completion(), "recent -l -f -n -p"));
+        Assert.Equal("hist -p", Tab(Completion(), "hist -p"));
     }
 
     // ---- edit, lines sort/upper/lower, fav move into a folder, Tab after rename
@@ -14210,6 +14215,305 @@ public class ShellTests : IDisposable
                 }
             }
         }
+    }
+
+    // Files of 60 lines, "a1", "a2" ... in a.md
+    private void PeekFiles(params string[] names)
+    {
+        foreach (var name in names) File.WriteAllText(In("work", name + ".md"), string.Concat(Enumerable.Range(1, 60).Select(i => name + i + "\n")));
+    }
+
+    // The rows of a list in the output of commands that ended with it
+    private static List<string> ListRows(string output) =>
+        [.. output.Split('\n').Where(line => line == "Peeks:" || System.Text.RegularExpressions.Regex.IsMatch(line, @"^ {1,3}\d+  \S+\.md"))];
+
+    [Fact]
+    public void Recent_ListsThePeeksAfterTheFiles_TheLatestOfEachFile_NewestFirst_NotTheOnePeekedNow()
+    {
+        PeekFiles("a", "b", "c");
+        var (output, errors, _, session) = Run("new n\npeek a.md +10 5\npeek b.md +20 3\n+\npeek a.md +30 4\npeek c.md 2\nrecent\n");
+        Assert.Equal(string.Empty, errors);
+        var rows = ListRows(output);
+        Assert.StartsWith("  1  n.md  ", rows[0]);
+        Assert.Equal(["Peeks:", "  2  a.md  30-33", "  3  b.md  21-23"], rows.Skip(1));
+        Assert.Equal(3, session.LastList.Count);
+        // The file peeked now comes when another is peeked, and that one is left out
+        rows = ListRows(Run("peek a.md +30 4\npeek c.md 2\npeek b.md 1\npeek a.md 1\nrecent\n").Output);
+        Assert.Equal(["Peeks:", "  2  b.md  1-1", "  3  c.md  1-2"], rows.Skip(1));
+        // Other lists have none
+        Assert.DoesNotContain("Peeks:", Run("peek a.md 1\npeek b.md 1\nhist\nrecent -t *\n").Output);
+    }
+
+    [Fact]
+    public void Recent_P_ListsThePeeksAlone_FromRow1()
+    {
+        PeekFiles("a", "b", "c");
+        const string peeks = "new n\npeek b.md 2\npeek a.md +3 2\npeek c.md 1\n";
+        var (output, errors, _, session) = Run(peeks + "recent -p\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith("  1  a.md  3-4\n  2  b.md  1-2\n", output);
+        Assert.DoesNotContain("Peeks:", output);
+        Assert.Equal(2, session.LastList.Count);
+        Assert.EndsWith("  1  a.md  3-4\n  2  b.md  1-2\n", Run(peeks + "peek b.md 2\npeek a.md +3 2\npeek c.md 1\nrec -p -n\n").Output);
+        Assert.EndsWith("  1  b.md  1-2\n  2  a.md  3-4\n", Run(peeks + "peek a.md +3 2\npeek b.md 2\npeek c.md 1\nrecent -p\n").Output);
+        Assert.EndsWith("  1  a.md  3-4\n  2  b.md  1-2\n", Run(peeks + "peek a.md +3 2\npeek b.md 2\npeek c.md 1\nrecent -p -n\n").Output);
+        Assert.EndsWith("  1  " + In("work", "a.md") + "  3-4\n  2  " + In("work", "b.md") + "  1-2\n", Run(peeks + "recent -p -l\n").Output);
+        Assert.EndsWith("  1  work/a.md  3-4\n  2  work/b.md  1-2\n", Run(peeks + "recent -f -p\n").Output);
+        foreach (var wrong in new[] { "recent -p -s", "recent -p -t a", "recent -p -t" })
+        {
+            Assert.Contains(wrong == "recent -p -t"
+                ? Lang.T("Give a text after -t: recent -t storm, recent -t *")
+                : Lang.T("recent -p lists peeks: -s and -t are for files (recent -p -f, recent -p -n)"), Run(wrong + "\n").Errors);
+        }
+
+        Assert.Contains("-p", Run("hist -p\n").Errors);
+        Assert.Contains(Lang.T("No recent peeks yet: peek a file, then another"), Run("recent -p\n").Output);
+        // In a register: the files alone, and with -p the peeks
+        Run(peeks + "recent > $files\nrecent -p > $peeked\n");
+        Assert.Equal(In("work", "n.md"), ShellRegisters.Get("files"));
+        Assert.Equal(In("work", "a.md") + "\n" + In("work", "b.md"), ShellRegisters.Get("peeked"));
+    }
+
+    [Fact]
+    public void Recent_OpenAndPeek_ShowTheWindowOfAPeek_AndTheOtherCommandsTakeTheFile()
+    {
+        PeekFiles("a", "b");
+        const string peeks = "new n\npeek a.md +30 4\npeek b.md 1\nrecent\n";
+        var (output, errors, _, session) = Run(peeks + "open 2\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  30  a30\n  31  a31\n  32  a32\n  33  a33\n", output);
+        Assert.Equal(In("work", "a.md"), session.WorkedFile);
+        Assert.Equal(30, session.WorkedLine);
+        // The line before the window was shown is not kept by open, and kept by peek
+        Assert.Equal(30, Run("peek a.md +30 4\nline 50\npeek b.md 1\nline 2\nrecent -p\nfile a.md 7\nrecent -p\nopen 1\n").Session.WorkedLine);
+        Assert.Equal(7, Run("peek a.md +30 4\nline 50\npeek b.md 1\nfile a.md 7\nrecent -p\npeek 1\n").Session.WorkedLine);
+        Assert.Contains("  30  a30\n  31  a31\n  32  a32\n  33  a33\n", Run(peeks + "peek 2\n").Output);
+        // After it the row is a file, as after any command on it, and the window is as large for the moves
+        Assert.Contains("  31  a31\n  32  a32\n  33  a33\n  34  a34\n", Run(peeks + "peek 2\n+\n").Output);
+        Assert.Null(Run(peeks + "peek 2\n").Session.LastList.Single().Window);
+        Assert.Null(Run(peeks + "trim 2\n").Session.LastList.Single().Window);
+        // A line given, row 1 (a file), and other commands: as always
+        Assert.Contains("\n   5  a5\n", "\n" + Run(peeks + "open 2 +5\n").Output.Replace("\n  5", "\n   5"));
+        Assert.Equal(5, Run(peeks + "open 2 +5\n").Session.WorkedLine);
+        Assert.Contains("$file: " + In("work", "a.md"), Run(peeks + "file 2\n").Output);
+        Run(peeks + "tag add 1-2 x\n");
+        Assert.Equal(2, FileTags.FilesWith("x").Count);
+        Assert.Empty(Run("peek a.md 1\npeek b.md 1\nopen a.md\npeek b.md 1\nrecent\ntag add 1-2 y\n").Errors);
+    }
+
+    [Fact]
+    public void Recent_APeekOfAFileThatGotShorter_IsFittedToTheEnd_AndOneOfAFileGoneIsTold()
+    {
+        PeekFiles("a", "b");
+        Run("peek a.md +50 5\npeek b.md 1\n", terminal: true);
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\nthree\n");
+        var (output, _, _, session) = Run("recent -p\nopen 2\n");
+        Assert.Contains("  1  one\n  2  two\n  3  three\n", output);
+        Assert.Equal(1, session.WorkedLine);
+        File.WriteAllText(In("work", "a.md"), "");
+        Assert.Equal(0, Run("recent -p\nopen 2\n").Session.WorkedLine);
+        File.Delete(In("work", "a.md"));
+        var (gone, errors, _, _) = Run("recent -p\nopen 2\n");
+        Assert.Contains("a.md " + DialogText.FavoriteMissing + "  50-54", gone);
+        Assert.Contains("a.md", errors);
+    }
+
+    [Fact]
+    public void Recent_KeepsNinePeeks_BesidesTheOnePeekedNow_AndTheSameOnesAtTheNextStart()
+    {
+        string[] names = [.. "abcdefghijkl".Select(c => c.ToString())];
+        PeekFiles(names);
+        Run(string.Concat(names.Select((name, i) => "peek " + name + ".md +" + (i + 1) + " 2\n")), terminal: true);
+        var (output, _, _, session) = Run("recent -p\n", terminal: true);
+        Assert.Equal(9, session.LastList.Count);
+        Assert.Contains("  1  k.md  11-12\n", output);
+        Assert.Contains("\n  9  c.md  3-4\n", output);
+        Assert.Equal(new PeekMarks.Window(In("work", "l.md"), 12, 2), PeekMarks.Last);
+        Assert.Equal(10, PeekMarks.Recent.Count);
+        Assert.Empty(PeekMarks.Saved);
+        // (nothing peeked now: nine of the ten kept)
+        Assert.Equal(9, Run("recent -p\n").Session.LastList.Count);
+        // (the file peeked when Beeline was left comes as soon as another is peeked)
+        Assert.Contains("  1  l.md  12-13\n", Run("peek a.md 1\nrecent -p\n", terminal: true).Output);
+    }
+
+    // How often peeks.txt is written while commands run at the prompt (in a file or not at all is the window left to
+    // the command given)
+    private int PeeksWritten(string script)
+    {
+        EventLog.Clear();
+        Run(script, terminal: true);
+        return EventLog.All.Count(line => line.Contains(PeekMarks.FileName));
+    }
+
+    [Fact]
+    public void RecentPeeks_AreWritten_OnlyWhenAnotherFileIsPeeked()
+    {
+        PeekFiles("a", "b", "c");
+        Run("peek a.md 5\n", terminal: true);
+        // (one write when the shell is left, as its last peek changed)
+        Assert.Equal(1, PeeksWritten("peek a.md 5\n" + string.Concat(Enumerable.Repeat("+\n++\n-\nG\npeek /a4\n.\n", 20))));
+        Assert.Equal(2, PeeksWritten("+\n-\n-\npeek b.md 5\n+\n+\n"));
+        Assert.Equal(3, PeeksWritten("+\npeek a.md 5\n+\npeek b.md 5\n+\n"));
+        // (a file left where it is kept already is not written again)
+        Assert.Equal(1, PeeksWritten("peek c.md 5\n+\n"));
+        Assert.Equal(0, PeeksWritten(".\n+\n-\n"));
+        // (back in the file Beeline was left in, where it was: only the order changes, and it is written)
+        Assert.Equal(2, PeeksWritten("peek a.md +20 3\n.\npeek c.md +2 5\n"));
+        PeekMarks.Load();
+        Assert.Equal(["c.md", "a.md", "b.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        // A script of commands is one write, at the prompt after it
+        Run("reg many = peek a.md 3\nreg many += peek b.md 3\nreg many += peek c.md 3\nreg many += peek a.md 4\nreg many += peek b.md 7\n");
+        Assert.Equal(2, PeeksWritten("run $many\n"));
+        Assert.Equal(0, PeeksWritten("pwd\nrecent\nrecent -p\n"));
+        // In a script of the tests nothing is written
+        var before = File.ReadAllText(PeekMarks.FilePath);
+        Run("peek a.md 1\npeek c.md 1\npeek b.md 1\n");
+        Assert.Equal(before, File.ReadAllText(PeekMarks.FilePath));
+    }
+
+    [Fact]
+    public void RecentPeeks_AreOnTheDisk_AsSoonAsAnotherFileIsPeeked()
+    {
+        PeekFiles("a", "b");
+        Run("peek a.md +10 5\npeek b.md 5\nclip text " + PeekMarks.FilePath + "\n", terminal: true);
+        // (what peeks.txt had at the second prompt: the paste bin of the test)
+        Assert.Contains("+14\t10\t5\t" + In("work", "a.md"), ShellRegisters.Clip);
+        Assert.DoesNotContain("b.md", ShellRegisters.Clip);
+    }
+
+    [Fact]
+    public void RecentPeeks_OfTwoWindows_AreMerged()
+    {
+        PeekFiles("a", "b", "c", "d");
+        Run("peek a.md 1\npeek b.md 1\n", terminal: true);
+        PeekMarks.Add([new(In("work", "d.md"), 4, 2, Last: 5)]);
+        Run("peek c.md 1\n", terminal: true);
+        Assert.Equal(["c.md", "b.md", "d.md", "a.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        // The saved peeks are not touched
+        Run("peek a.md +3 2\npeek save intro\npeek b.md 1\npeek c.md 1\n", terminal: true);
+        Assert.Equal("intro", Assert.Single(PeekMarks.Saved).Name);
+        Assert.Contains("  1  intro  3-4  ", Run("peek saved\n").Output);
+    }
+
+    [Fact]
+    public void RecentPeeks_ThatCannotBeRead_AreKeptInMemory_AndTheFileIsNotWrittenOver()
+    {
+        PeekFiles("a", "b");
+        File.WriteAllText(PeekMarks.FilePath, "intro\t1\t2\t" + In("work", "a.md") + "\n");
+        using (new FileStream(PeekMarks.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Contains("a.md  1-3", Run("peek a.md 3\npeek b.md 2\npwd\nrecent -p\n", terminal: true).Output);
+        }
+
+        Assert.Equal("intro\t1\t2\t" + In("work", "a.md") + "\n", File.ReadAllText(PeekMarks.FilePath));
+    }
+
+    [Fact]
+    public void RecentPeeks_FollowAFileRenamed_InMemoryAndOnTheDisk_AndAreClearedByForget()
+    {
+        PeekFiles("a", "b", "c");
+        Assert.Contains("  1  z.md  1-2", Run("peek a.md 2\npeek b.md 1\nrename a.md z.md\nrecent -p\n").Output);
+        Run("peek z.md 2\npeek b.md 1\nrename z.md y.md\n", terminal: true);
+        Assert.Contains(PeekMarks.Recent, window => window.Path == In("work", "y.md"));
+        Assert.DoesNotContain(PeekMarks.Recent, window => window.Path == In("work", "z.md"));
+        // (the name of a file gone, taken by another that was peeked: one row of it)
+        File.Delete(In("work", "b.md"));
+        Run("peek c.md 1\nrename y.md b.md\n", terminal: true);
+        Assert.Single(PeekMarks.Recent, window => window.Path == In("work", "b.md"));
+        var output = Run("peek b.md 1\npeek c.md 1\nforget\n" + DialogText.ChoiceYes + "\nrecent -p\n", terminal: true).Output;
+        Assert.Contains(Lang.T("No recent peeks yet: peek a file, then another"), output);
+        PeekMarks.Load();
+        Assert.Empty(PeekMarks.Recent);
+        // (those not written yet too)
+        Assert.Contains(Lang.T("No recent peeks yet: peek a file, then another"), Run("peek b.md 1\npeek c.md 1\nforget\nrecent -p\n", yes: true).Output);
+    }
+
+    [Fact]
+    public void RecentPeeks_LeaveOutTheBufferAndTheCommandsFile()
+    {
+        PeekFiles("a", "b");
+        Run("buffer new\ninsert $buffer bottom some text\npeek $buffer\npeek a.md 1\npeek $buffer\npeek a.md 2\n", terminal: true);
+        Assert.Equal(["a.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        var (output, _, _, _) = Run("peek $buffer\necho one\nagain edit\npeek $cmd\npeek a.md 1\npeek b.md 1\n", terminal: true);
+        Assert.Contains("  1  some text\n", output);
+        Assert.Contains("echo one\n", output);
+        Assert.Equal(["b.md", "a.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+    }
+
+    [Fact]
+    public void RecentPeeks_FilesOfOneName_HaveTheFolder_AlsoWhenOneIsAFileAndTheOtherAPeek()
+    {
+        PeekFiles("a", "b");
+        Directory.CreateDirectory(In("work", "sub"));
+        File.WriteAllText(In("work", "sub", "a.md"), "x\n");
+        var rows = ListRows(Run("new sub/q\ninsert sub/a.md bottom y\npeek a.md 2\npeek b.md 1\nrecent\n").Output);
+        Assert.Contains(rows, row => row.Contains("a.md (sub)"));
+        Assert.Contains(rows, row => row.Contains("a.md (work)  1-2"));
+    }
+
+    [Fact]
+    public void RecentPeeks_AsHighAsTheWindow_AreShownAsHighAsItIsThen()
+    {
+        PeekFiles("a", "b");
+        Shell.PeekLinesAuto = true;
+        Keys("peek a.md +10\npeek b.md\nexit\n", height: 20);
+        var kept = PeekMarks.Recent.Single(window => window.Path == In("work", "a.md"));
+        Assert.Equal((10, int.MaxValue - 9), (kept.First, kept.Count));
+        Assert.InRange(kept.Last!.Value, 15, 28);
+        // (read again, and shown in a window of another height)
+        PeekMarks.Load();
+        Assert.Contains(kept, PeekMarks.Recent);
+        var (output, errors, _) = Keys("recent -p\nopen 1\nexit\n", height: 12);
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("10  a10", output);
+        Assert.DoesNotContain("  " + kept.Last + "  a" + kept.Last, output);
+        Assert.Equal(kept with { Last = null }, PeekMarks.Last);
+        // (peeklines a number now: as many lines)
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 3;
+        PeekMarks.Add([kept]);
+        Assert.Contains("  12  a12\n-v lines 10-12 of 60\n", Run("peek b.md 1\nrecent -p\nopen 1\n").Output);
+        Shell.PeekLinesAuto = true;
+        // Rows given: kept as rows
+        Keys("peek a.md\npeek = 4\npeek b.md\nexit\n", height: 20);
+        Assert.Contains(File.ReadAllLines(PeekMarks.FilePath), line => line.StartsWith("+=4\t1\t4\t", StringComparison.Ordinal));
+        PeekMarks.Load();
+        Assert.True(PeekMarks.Recent.Single(window => window.Path == In("work", "a.md")).Rows);
+        Keys("recent -p\nopen 1\nexit\n", height: 20);
+        Assert.Equal(new PeekMarks.Window(In("work", "a.md"), 1, 4, true), PeekMarks.Last);
+    }
+
+    [Fact]
+    public void RecentPeeks_Parse_LeavesOutLinesItCannotRead()
+    {
+        var path = In("work", "long.md");
+        PeekMarks.Parse("+9\t5\t5\t" + path + "\n+3\t5\t5\t" + path + "2\n+x\t5\t5\t" + path + "3\n+\t5\t5\t" + path + "4\n+=\t5\t5\t" + path +
+                        "5\n+=8\t5\t5\t" + path + "6\n+7\t5\t2\t" + path + "\n");
+        Assert.Equal([new(path, 5, 5, Last: 9), new(path + "6", 5, 5, true, 8)], PeekMarks.Recent);
+        Assert.Empty(PeekMarks.Saved);
+        Assert.Null(PeekMarks.Last);
+    }
+
+    [Fact]
+    public void RecentPeeks_OfTheSameFile_AreOne_AlsoBeforeTheFileIsReadAgain()
+    {
+        PeekMarks.Window a = new(In("work", "a.md"), 1, 2, Last: 2), b = new(In("work", "b.md"), 3, 2, Last: 4);
+        Assert.True(PeekMarks.Add([a, b]));
+        Assert.True(PeekMarks.Add([a, b]));
+        PeekMarks.Follow(a.Path, b.Path);
+        Assert.Equal([a with { Path = b.Path }], PeekMarks.Recent);
+        // A path with a tab cannot be kept
+        PeekMarks.Add([a with { Path = a.Path + "\tx" }]);
+        Assert.Equal([a with { Path = b.Path }], PeekMarks.Recent);
+    }
+
+    [Fact]
+    public void Recent_LinesUpThePeeksWithTheFiles()
+    {
+        PeekFiles("a", "b");
+        var output = Run("new a-long-name\npeek a.md 2\npeek b.md 1\nrecent\n").Output;
+        Assert.Contains("\n  2  a.md            1-2\n", output);
     }
 
     [Fact]

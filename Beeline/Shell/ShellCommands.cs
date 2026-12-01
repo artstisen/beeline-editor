@@ -187,6 +187,7 @@ internal sealed partial class ShellSession
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist), options as for recent")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
         ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
+        ("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
         ("recent|hist ... -t text", Lang.T("Only the files with a text in a line, and the line (-t *: line 1)")),
         ("tag name", Lang.T("List the files with a tag (tag alone: the files of $tag)")),
         ("tag -l [name]", Lang.T("The files of a tag with the full paths")),
@@ -1394,6 +1395,8 @@ internal sealed partial class ShellSession
         ShellRegisters.Calc = null;
         ForgetFind();
         _lastPeek = null;
+        _peeksLeft.Clear();
+        _peeksUnwritten = false;
         _peekShownLines = null;
         _marked = null;
         _peekSeen = null;
@@ -1401,7 +1404,7 @@ internal sealed partial class ShellSession
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
         _lastPeekChanged = true;
         // (also in peeks.txt at once: a terminal closed before the shell is left does not keep it)
-        if (Terminal) PeekMarks.SetLast(null);
+        if (Terminal) PeekMarks.Forget();
         _wordsShown = null;
         _lastSearch = null;
         // (the rows of again and changes are gone; those of peek saved are kept)
@@ -2003,10 +2006,21 @@ internal sealed partial class ShellSession
             rest = string.Empty;
         }
 
-        var unknown = options.Where(option => option is not ("-l" or "-s" or "-f" or "-n")).Concat(Words(rest)).ToList();
+        // "recent -p": the peeks alone, without sizes and lines found
+        var peeks = most != int.MaxValue && options.Contains("-p");
+        if (peeks && (search is not null || options.Contains("-s")))
+        {
+            Error(Lang.T("recent -p lists peeks: -s and -t are for files (recent -p -f, recent -p -n)"));
+            return;
+        }
+
+        var unknown = options.Where(option => option is not ("-l" or "-s" or "-f" or "-n") && !(peeks && option == "-p"))
+            .Concat(Words(rest)).ToList();
         if (unknown.Count > 0)
         {
-            Error(Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", string.Join(' ', unknown)));
+            Error(most == int.MaxValue
+                ? Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", string.Join(' ', unknown))
+                : Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name, -p peeks)", string.Join(' ', unknown)));
             return;
         }
 
@@ -2014,9 +2028,15 @@ internal sealed partial class ShellSession
             (options.Contains("-l"), options.Contains("-s"), options.Contains("-f"), options.Contains("-n"));
         FileHistory.Load();
         var name = most == int.MaxValue ? "hist" : "recent";
-        var entries = FileHistory.Items.Take(most).ToList();
-        // (with the full paths the folder is in them already)
-        var names = Names(entries.Select(entry => (entry.Path, false)).ToList(), full, withFolder: folder && !full);
+        var entries = peeks ? [] : FileHistory.Items.Take(most).ToList();
+        List<PeekMarks.Window> windows = most == int.MaxValue || search is not null ? [] : RecentPeeks();
+        // (the names of the files and the peeks found together: two files with one name get the folder in both parts.
+        // With the full paths the folder is in them already)
+        List<string> paths = [.. entries.Select(entry => entry.Path).Concat(windows.Select(window => window.Path))
+            .Distinct(FileOperations.NameComparer)];
+        var shownNames = Names(paths.Select(path => (path, false)).ToList(), full, withFolder: folder && !full);
+        var nameOf = paths.Zip(shownNames).ToDictionary(pair => pair.First, pair => pair.Second, FileOperations.NameComparer);
+        List<string> names = [.. entries.Select(entry => nameOf[entry.Path])];
         // Sorted by what is shown (letter case alike), and the same names by path, so the order is always the same
         var order = Enumerable.Range(0, entries.Count).ToList();
         if (byName)
@@ -2027,10 +2047,10 @@ internal sealed partial class ShellSession
         entries = [.. order.Select(i => entries[i])];
         names = [.. order.Select(i => names[i])];
         // (the dates lined up after the names; after full paths not: the rows would be wider than the window)
-        var width = full || names.Count == 0 ? 0 : names.Max(TextMetrics.WidthOf);
+        var width = full || names.Count == 0 ? 0 : shownNames.Max(TextMetrics.WidthOf);
         var sizeTexts = sizes ? entries.Select(entry => SizeOf(entry.Path)).ToList() : null;
         var sizeWidth = sizeTexts is { Count: > 0 } ? sizeTexts.Max(TextMetrics.WidthOf) : 0;
-        var rows = entries.Select((entry, i) => (new Item(entry.Path, false),
+        var rows = entries.Select((entry, i) => (Item: new Item(entry.Path, false), Text:
             Padded(names[i], width) + "  " +
             // (a time not known, from a line that could not be read: blank)
             (entry.Opened == DateTime.MinValue ? new string(' ', HistoryTime.Length) : IsoDateTime.Local(entry.Opened, HistoryTime)) +
@@ -2052,7 +2072,40 @@ internal sealed partial class ShellSession
             return;
         }
 
-        List(rows, Lang.T("No files changed yet"), name);
+        if (windows.Count == 0)
+        {
+            if (peeks) List([], Lang.T("No recent peeks yet: peek a file, then another"), "recent -p");
+            else List(rows, Lang.T("No files changed yet"), name);
+            return;
+        }
+
+        // The peeks after the files, numbered on: the latest of each file, and the lines it showed
+        if (byName)
+        {
+            windows = [.. windows.OrderBy(window => nameOf[window.Path], StringComparer.OrdinalIgnoreCase)
+                .ThenBy(window => window.Path, StringComparer.Ordinal)];
+        }
+
+        var peekWidth = full ? 0 : windows.Max(window => TextMetrics.WidthOf(nameOf[window.Path]));
+        if (!peeks && !full) peekWidth = Math.Max(peekWidth, width);
+        List<(Item Item, string Text)> peekRows = [.. windows.Select(window => (new Item(window.Path, false, Window: window),
+            Padded(nameOf[window.Path], peekWidth) + "  " + window.First.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+            "-" + (window.Last ?? window.First).ToString(System.Globalization.CultureInfo.InvariantCulture)))];
+        ShowRows([.. rows.Concat(peekRows).Select(row => row.Item)], peeks ? "recent -p" : name);
+        var digits = (rows.Count + peekRows.Count).ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            Row(i + 1, digits, rows[i].Text);
+            RowShown(rows[i].Item);
+        }
+
+        // (recent > $files keeps the files alone, so a file is there once)
+        if (!peeks) Line(Lang.T("Peeks:"));
+        for (var i = 0; i < peekRows.Count; i++)
+        {
+            Row(rows.Count + i + 1, digits, peekRows[i].Text);
+            if (peeks) RowShown(peekRows[i].Item);
+        }
     }
 
     // The rows of a list that a filter fits, numbered as in the whole list, which is the last list ("open 7" is row 7
@@ -2581,6 +2634,14 @@ internal sealed partial class ShellSession
         if (!FileOperations.IsFileThere(path))
         {
             Error(Lang.F("{0} is not there: new {0} makes it", Path.GetFileName(path)));
+            return;
+        }
+
+        // (a peek of recent: its window, and $line its first line)
+        if (line is null && item.Window is { } window)
+        {
+            PeekRecent(window with { Path = path });
+            if (_lastPeek is { } shown && LineCount(path).Count is { } lines) _line = Math.Min(shown.First, lines);
             return;
         }
 

@@ -435,6 +435,13 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // A peek of "recent": its window
+        if (words.Count == 1 && RowOf(words[0]) is { Window: { } recent } peeked)
+        {
+            PeekRecent(recent with { Path = peeked.Path });
+            return;
+        }
+
         var place = words.Count is 1 or 2 ? PlaceOf(words[^1]) : null;
         var alone = words.Count == 1 && !File.Exists(PathOf(words[0])) && !System.IO.Directory.Exists(PathOf(words[0]));
         // "peek +120": the file peeked last, from line 120, its window as large
@@ -693,6 +700,7 @@ internal sealed partial class ShellSession
         var commands = IsCommandsFile(path);
         if (!commands)
         {
+            if (!same) PeekLeft();
             _lastPeekChanged = true;
             if (!all || !same) _peekSize = kind;
             if (!all) (_peekShownLines, _peekSeen, _peekRows) = (shownLines, seen, rowsGiven);
@@ -1142,6 +1150,7 @@ internal sealed partial class ShellSession
             _lastSearch = last with { Path = searched };
         }
 
+        PeeksLeftFollow(from, to);
         if (_lastPeek is { } previous && FileOperations.FollowedPath(previous.Path, from, to) is { } path)
         {
             _lastPeek = previous with { Path = path };

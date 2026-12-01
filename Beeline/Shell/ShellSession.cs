@@ -17,9 +17,9 @@ internal sealed partial class ShellSession
     /// A row of a list shown: a file or a directory
     /// </summary>
     // (Found: the text a line of it was found by, with find -t: "peek 3" shows that line, marked; Expression: the text
-    // is a regular expression, find -x)
+    // is a regular expression, find -x; Window: a peek of recent, shown by "open 10" and "peek 10")
     internal sealed record Item(string Path, bool IsDirectory, (int Line, int Column)? At = null, string? Found = null,
-        bool Expression = false);
+        bool Expression = false, PeekMarks.Window? Window = null);
 
     /// <summary>
     /// The shell runs in the window (a terminal in the terminal version): a prompt is shown, and questions are asked.
@@ -58,7 +58,7 @@ internal sealed partial class ShellSession
             }
 
             // (a line found is a row of find -t only: a command that works on the file makes it a file again)
-            _lastList = [.. value.Select(item => item.Found is null ? item : item with { Found = null })];
+            _lastList = [.. value.Select(item => item.Found is null && item.Window is null ? item : item with { Found = null, Window = null })];
             _listName = null;
             _listShown = true;
             _otherList = null;
@@ -313,6 +313,7 @@ internal sealed partial class ShellSession
             // the pause of the command before does not leave them out, and they never bring a pause of their own)
             if (Terminal)
             {
+                KeepPeeksLeft();
                 NewPage(0);
                 PromptLines();
             }

@@ -38,6 +38,82 @@ internal sealed partial class ShellSession
 
     private bool _lastPeekChanged;
 
+    // The windows of the files peeked in this shell and left for another, the newest first: in memory, until they are
+    // written at the next prompt (see KeepPeeksLeft). Moving around in a file is not leaving it, so it writes nothing
+    private List<PeekMarks.Window> _peeksLeft = [];
+
+    // One of them was added since they were written
+    private bool _peeksUnwritten;
+
+    // The last peek as "recent" lists it, with the last line it showed (null: none, or the buffer, which is no file)
+    private PeekMarks.Window? PeekListed =>
+        LastPeekKept is { } kept && ShownWindow() is { } shown && !Buffers.IsBufferPath(kept.Path)
+            ? kept with { Last = (int)Math.Min((long)shown.First + shown.Count - 1, int.MaxValue) }
+            : null;
+
+    // Another file is peeked: the window of the one before it is where it was left
+    private void PeekLeft()
+    {
+        if (PeekListed is not { } window) return;
+        _peeksLeft = PeekMarks.Latest([window], _peeksLeft);
+        _peeksUnwritten = true;
+    }
+
+    // At the prompt: the windows of the files left since the last one, written at once (a script that peeks many files
+    // is one write)
+    private void KeepPeeksLeft()
+    {
+        if (!_peeksUnwritten) return;
+        _peeksUnwritten = false;
+        // (written: another window of Beeline can put newer ones before them. Not written, they stay in memory)
+        if (PeekMarks.Add(_peeksLeft)) _peeksLeft.Clear();
+    }
+
+    /// <summary>
+    /// The windows not written yet when the shell is left, the newest first: the last peek too
+    /// </summary>
+    internal IReadOnlyList<PeekMarks.Window> PeeksToKeep =>
+        PeekMarks.Latest(PeekListed is { } window ? [window] : [], _peeksLeft);
+
+    // The rows "recent" has for peeks: the latest of each file, the newest first. Not the one of the file peeked now, as
+    // "." brings it back
+    private List<PeekMarks.Window> RecentPeeks()
+    {
+        PeekMarks.Load();
+        return [.. PeekMarks.Latest(_peeksLeft, PeekMarks.Recent)
+            .Where(window => _lastPeek is not { } now || !FileOperations.SamePath(now.Path, window.Path)).Take(RecentFiles)];
+    }
+
+    // The windows of the files left follow a file renamed or moved
+    private void PeeksLeftFollow(string from, string to) =>
+        _peeksLeft = PeekMarks.Latest(_peeksLeft.Select(window =>
+            FileOperations.FollowedPath(window.Path, from, to) is { } path ? window with { Path = path } : window), []);
+
+    // A window of "recent" shown again, as the file is now ("open 10", "peek 10"): as high as it was. One that was as
+    // high as the room there was is as high as the setting peeklines tells now
+    private void PeekRecent(PeekMarks.Window window)
+    {
+        var auto = window.Count == AutoCount(window.First);
+        PeekLinesFrom(window.Path, window.First, auto ? Shell.PeekLines : window.Count,
+            sized: window.Rows ? PeekSize.Rows : auto ? DefaultPeekSize : PeekSize.Lines);
+    }
+
+    // The window of the last peek as it was shown
+    private PeekMarks.Window? ShownWindow()
+    {
+        // (the lines shown, when there was no room for all of the window)
+        var kept = LastPeekWindow;
+        if (_peekShownLines is { } shownLines) kept = kept! with { Count = shownLines };
+        else if (kept is not null && _peekSize == PeekSize.Auto) kept = kept with { Count = HeightNow(kept.Path, kept.Count) };
+        // (never past the end of the file: those lines are not there)
+        if (kept is not null && LineCount(kept.Path).Count is { } there && (long)kept.First + kept.Count - 1 > there)
+        {
+            kept = kept with { Count = Math.Max(1, there - kept.First + 1) };
+        }
+
+        return kept;
+    }
+
     // The window of the last peek of the shell left last, when its file is there (a shell typed in at a terminal)
     private void RestoreLastPeek()
     {
@@ -121,17 +197,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (the lines shown, when there was no room for all of the window)
-        var kept = LastPeekWindow;
-        if (_peekShownLines is { } shownLines) kept = kept! with { Count = shownLines };
-        else if (kept is not null && _peekSize == PeekSize.Auto) kept = kept with { Count = HeightNow(kept.Path, kept.Count) };
-        // (never past the end of the file: those lines are not there)
-        if (kept is not null && LineCount(kept.Path).Count is { } there && (long)kept.First + kept.Count - 1 > there)
-        {
-            kept = kept with { Count = Math.Max(1, there - kept.First + 1) };
-        }
-
-        if (kept is not { } window)
+        if (ShownWindow() is not { } window)
         {
             Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));
             return;

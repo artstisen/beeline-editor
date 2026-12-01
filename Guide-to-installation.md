@@ -75,7 +75,7 @@ What is in the data directory:
 - `settings.ini`: the settings (see the [guide to the settings file](Guide-to-settings-file.md))
 - `history.txt`: the files made or changed by a command (`recent`, `history`)
 - `hotlist.txt`, `tags.txt` and `registers.txt`: the hotlist, the tags and the registers
-- `peeks.txt`: the windows of `peek` kept to come back to
+- `peeks.txt`: the windows of `peek` kept to come back to, and the recent peeks
 - `commandhistory.txt`: the commands typed, for `Up` and `again` at the next start
 - `presets`: the presets you saved, and the settings `preset back` goes back to
 - `log.txt`: the log, with what Beeline did with files (never what is in them)

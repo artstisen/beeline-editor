@@ -670,7 +670,7 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 - `reg -d note` removes a register, and `reg -d all` removes every register
 - `reg -t storm` finds the registers with _storm_ in the name or the value, when there are many
 - `calc 22 * 3500 > $words` keeps a result under a name, so several can be kept (`$calc` holds only the last)
-- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek` and the last peek, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
+- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek`, the last peek and the recent peeks, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
 - `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks and the hotlist
@@ -726,6 +726,7 @@ Added to the hotlist: /home/anna/novel
 - `recent -t storm` shows only the latest files with _storm_ in a line, and the line, as `find -t` does; `recent -t *` shows the first line of each file, a quick look at what the files hold. `hist` takes `-t` too
 - `recent -s` adds the size of each file, `recent -f` shows the folder before the name (`novel/plot.md`), and `recent -n` sorts the list by name. They work together (`recent -n -f -s`), and with `hist` too
 - The lists show names only. `info 1` tells where the file of row 1 is and shows the size and dates, and the list stays, so `info 2` and `open 2` work after it. `hist -l` shows the full paths
+- `recent` also lists the latest peeks, after the files: `open 5` brings you back to the lines you were reading in the file of row 5. `recent -p` lists the peeks alone, so `recent -p`, then `open 1`, goes back to the file you peeked before this one. Each file has one row
 - `hot` lists the directory hotlist, and `cd 2` goes to row 2. `hot add` adds the directory you are in, and `hot remove 2` takes row 2 off
 
 ## Tags
@@ -858,7 +859,7 @@ Keep each command on a separate line. Two commands typed on one line are one com
   $check = recent -s info 1
 ~/novel> run $check
 recent -s info 1
-Not taken: info 1 (-l full paths, -s sizes, -f folder/name, -n by name)
+Not taken: info 1 (-l full paths, -s sizes, -f folder/name, -n by name, -p peeks)
 run stopped at line 1 of $check: recent -s info 1
 ```
 
