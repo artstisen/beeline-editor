@@ -15473,6 +15473,112 @@ public class ShellTests : IDisposable
         Assert.Equal(("other", In("work", "n.md")), (TheBuffer.Id, TheBuffer.Source));
     }
 
+    // The lines of the last peek shown, by number ("40-49"), in a script (peeklines 10)
+    private string LastWindow(string script)
+    {
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 10;
+        Shell.Markers = true;
+        var output = Run(script).Output;
+        var shown = System.Text.RegularExpressions.Regex.Matches(output, @"lines (\d+-\d+) of");
+        return shown.Count == 0 ? output : shown[^1].Groups[1].Value;
+    }
+
+    private void LinesFile(string name = "long.md", int lines = 200) =>
+        File.WriteAllText(In("work", name), string.Concat(Enumerable.Range(1, lines).Select(i => "l" + i + "\n")));
+
+    [Fact]
+    public void PeekRecall_GoesBackToTheWindowTheFileWasOpenedWith_AfterMovingAround_AndBackAgain()
+    {
+        LinesFile();
+        Shell.Markers = false;
+        foreach (var start in new[] { "open long.md +40", "peek long.md +40", "peek long.md 40-49", "open long.md +40\nopen +40" })
+        {
+            foreach (var moves in new[] { "+", "++\n++\n-", "G", "gg", "peek /l150", "peek bottom", "peek = 4", "peek 70%", "peek +120", "\n" })
+            {
+                var script = start + "\n" + moves + "\n";
+                var moved = LastWindow(script);
+                Assert.Equal("40-49", LastWindow(script + "pr\n"));
+                // (pr again: where it was moved to)
+                Assert.Equal(moved, LastWindow(script + "pr\npr\n"));
+                Assert.Equal("40-49", LastWindow(script + "pr\npr\npeek recall\n"));
+            }
+        }
+    }
+
+    [Fact]
+    public void PeekRecall_StartsAgain_WithALookAtTheFile_AndAnotherFile()
+    {
+        LinesFile();
+        LinesFile("other.md");
+        Shell.Markers = false;
+        Assert.Equal("80-89", LastWindow("open long.md +40\nG\nopen +80\nG\npr\n"));
+        Assert.Equal("80-89", LastWindow("open long.md +40\nG\nopen long.md +80\n+\npr\n"));
+        Assert.Equal("80-89", LastWindow("peek long.md +40\nG\npeek long.md +80\n+\npr\n"));
+        Assert.Equal("5-14", LastWindow("peek long.md +40\npeek other.md +5\nG\npr\n"));
+        Assert.Equal("1-10", LastWindow("peek long.md +40\npeek other.md\nG\npr\n"));
+        // A search in a file named starts a look; one in the file peeked starts none
+        Assert.Equal("98-107", LastWindow("peek long.md +40\nG\npeek long.md /l100\nG\npr\n"));
+        Assert.Equal("98-107", LastWindow("peek long.md +40\nG\nfind -t l100\npeek 1\nG\npr\n"));
+        // (a peek of another file by a command that starts none: that window)
+        var typed = LastWindow("peek long.md +40\nG\na other.md +100\nmore\n..\n");
+        LinesFile("other.md");
+        Assert.Equal(typed, LastWindow("peek long.md +40\nG\na other.md +100\nmore\n..\nG\npr\n"));
+        LinesFile("other.md");
+        // (a peek that failed starts nothing after it)
+        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek nothere.md\nG\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek /l100\nG\npr\n"));
+        // A row of a list (here, the file of a peek: the last list), and peek back
+        Assert.Equal("1-10", LastWindow("peek long.md +40\nG\npeek other.md\nls\npeek long.md\nG\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek other.md\npb\nG\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek long.md +80\npb\nG\npr\n"));
+        // (and "G notes.md", a file named)
+        Assert.Contains("200", LastWindow("peek long.md +40\nG other.md\ngg\npr\n"));
+    }
+
+    [Fact]
+    public void PeekRecall_IsTold_WithNothingToGoBackTo_AndKeepsLine()
+    {
+        // (and nothing is offered after it)
+        Assert.Equal("peek recall ", Tab(Completion(), "peek recall "));
+        Assert.Equal("pr ", Tab(Completion(), "pr "));
+        LinesFile();
+        var (output, errors, _, _) = Run("pr\n");
+        Assert.Contains(Lang.T("Nothing to go back to: open or peek a file first, then pr brings back that window"), errors);
+        (_, errors, _, _) = Run("peek long.md\npr now\n");
+        Assert.Contains(Lang.T("peek recall takes nothing after it (pr goes back to where you opened the file)"), errors);
+        (_, errors, _, _) = Run("peek long.md\nforget\npr\n", yes: true);
+        Assert.Contains(Lang.T("Nothing to go back to: open or peek a file first, then pr brings back that window"), errors);
+        // $line stays, as after a peek
+        var (_, _, _, session) = Run("open long.md +40\nG\nfile long.md 150\npr\n");
+        Assert.Equal(150, session.WorkedLine);
+        Assert.Equal(string.Empty, output);
+    }
+
+    [Fact]
+    public void PeekRecall_InAFileThatGotShorter_IsAtTheEnd_AndFollowsAFileRenamed()
+    {
+        LinesFile();
+        Shell.Markers = false;
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 10;
+        var output = Between(true, "open long.md +150", "gg", () => LinesFile(lines: 100), "pr");
+        Assert.Contains("  100  l100", output[output.LastIndexOf("  91  ", StringComparison.Ordinal)..]);
+        LinesFile();
+        Assert.Equal("40-49", LastWindow("open long.md +40\nG\nrename long.md renamed.md\npr\n"));
+    }
+
+    [Fact]
+    public void PeekRecall_InTheWindow_IsAsHighAsTheWindowItWent()
+    {
+        LinesFile();
+        Shell.PeekLinesAuto = true;
+        var (shown, _, _) = InWindow("open long.md +100\npeek = 3\npr\n", (80, 24));
+        var lines = Lines(shown);
+        Assert.True(lines.Count > 10, lines.Count.ToString());
+        Assert.Contains(lines, line => line.Text.Contains("100  l100"));
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

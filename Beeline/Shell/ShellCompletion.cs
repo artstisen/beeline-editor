@@ -238,6 +238,8 @@ internal sealed class ShellCompletion
 
                 if (position == 1 && after[0].Equals("save", StringComparison.OrdinalIgnoreCase))
                     return (Kind.Words, ["-d"]);
+                // ("peek recall": nothing after it)
+                if (position >= 1 && after[0].Equals("recall", StringComparison.OrdinalIgnoreCase)) return (Kind.None, none);
                 // ("peek save -d storm": the names of the peeks saved)
                 if (position == 2 && after[0].Equals("save", StringComparison.OrdinalIgnoreCase) && after[1] == "-d")
                 {

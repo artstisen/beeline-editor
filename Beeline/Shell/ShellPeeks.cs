@@ -10,7 +10,15 @@ internal sealed partial class ShellSession
 {
     // The words after peek that save, show again and list the windows kept (taken as these, not as files: a file of
     // that name is "./save")
-    internal static readonly string[] PeekMarkWords = ["save", "back", "saved"];
+    internal static readonly string[] PeekMarkWords = ["save", "back", "saved", "recall"];
+
+    // The window a look at the file peeked now started with ("open plot.md +40", "peek plot.md", "peek back", a row of
+    // recent or find -t), as its height was then; "pr" goes back to it. Moving the window ("+", "G", "/storm") keeps it,
+    // and a peek of another file starts a new one. In memory only (null: none)
+    private (string Path, int First, int Count, PeekSize Size)? _peekRecalled;
+
+    // The command running now starts a look at a file: the window it shows is the one "pr" goes back to
+    private bool _lookStarts;
 
     // The window of the last peek of this shell, as PeekMarks keeps it (null: none)
     private PeekMarks.Window? LastPeekWindow =>
@@ -169,10 +177,42 @@ internal sealed partial class ShellSession
             case "save":
                 SavePeek([.. words.Skip(1)]);
                 return true;
+            case "recall":
+                PeekRecall(words.Count);
+                return true;
             default:
                 PeekBack([.. words.Skip(1)]);
                 return true;
         }
+    }
+
+    // "peek recall" ("pr"): the window the file peeked now was opened with, shown again as the file is now (at the end of a
+    // file that got shorter). The window it leaves is then the one to go back to: "pr" again goes there
+    private void PeekRecall(int words)
+    {
+        if (words > 1)
+        {
+            Error(Lang.T("peek recall takes nothing after it (pr goes back to where you opened the file)"));
+            return;
+        }
+
+        // (always of the file peeked now: a peek of another file keeps that one)
+        if (_peekRecalled is not { } recalled || _lastPeek is not { } now)
+        {
+            Error(Lang.T("Nothing to go back to: open or peek a file first, then pr brings back that window"));
+            return;
+        }
+
+        var left = (now.Path, now.First, now.Count, _peekSize);
+        PeekLinesFrom(recalled.Path, recalled.First, recalled.Count, sized: recalled.Size);
+        if (_lastPeek is { } shown && FileOperations.SamePath(shown.Path, recalled.Path)) _peekRecalled = left;
+    }
+
+    // A window of peek shown: the one "pr" goes back to, when it starts a look, or is of another file
+    private void KeepRecalled()
+    {
+        if (_lastPeek is not { } shown || (!_lookStarts && _peekRecalled is { } kept && FileOperations.SamePath(kept.Path, shown.Path))) return;
+        _peekRecalled = (shown.Path, shown.First, shown.Count, _peekSize);
     }
 
     // "peek save [name]": the window of the last peek kept; "peek save -d [name]": a window kept deleted
@@ -297,6 +337,7 @@ internal sealed partial class ShellSession
 
         // (the window to go back to, on the info line)
         _lastWindow = PeekMarks.KeyOf(name);
+        _lookStarts = true;
         // (as the window of the last peek is shown again: at the end of a file that got shorter)
         PeekLinesFrom(window.Path, window.First, window.Count, sized: PeekSize.Lines);
     }

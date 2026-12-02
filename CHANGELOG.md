@@ -4,6 +4,7 @@
 
 - **`recent` lists the latest peeks** after the files: one row for each file, the newest first, and `open 10` (or `peek 10`) shows the window of row 10 again. `recent -p` lists the peeks alone, from row 1. They are kept for the next start, and written only when you peek another file or leave Beeline. See [Recent peeks](Guide-to-shell.md#recent-peeks)
 - **`open` near the end of a file** fills the window: lines above the line are shown too, where only the last few lines were shown. `$line` stays the line
+- **`pr` (`peek recall`) goes back to where you opened the file**: `open` and `peek` with a file keep the window they show, and after moving around in the file `pr` brings it back; `pr` again goes back to where you were. See [Back to where you opened the file](Guide-to-shell.md#back-to-where-you-opened-the-file)
 - **`undo` takes back `write`**: a write over a file is a step, below what you typed in the buffer, so `undo` still takes back the typing first. Older changes of the file can be undone after it, where they were stopped with "has changed since". A file replaced with `write other.md` can be brought back
 - **`undo` past a file made again**: when a file was deleted or renamed, and a file is made with that name again (`write`, `new`, `rename`, `move`, `copy`), the older changes of that file are let go and told, so `undo` goes on with the changes before them. It stopped there
 - **`redo` keeps what you typed** when a buffer is dropped: the changes undone are redone from the files as they are

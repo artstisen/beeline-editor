@@ -433,6 +433,7 @@ internal sealed partial class ShellSession
                 return;
             }
 
+            _lookStarts = true;
             PeekSearch(words[0], text, 0, _expressionSearch);
             return;
         }
@@ -441,6 +442,7 @@ internal sealed partial class ShellSession
         // not a row is told by the peek below)
         if (words.Count == 1 && RowOf(words[0]) is { Found: { } searched, At: { } found } row)
         {
+            _lookStarts = true;
             PeekFound(row.Path, searched, found.Line, row.Expression);
             return;
         }
@@ -468,10 +470,12 @@ internal sealed partial class ShellSession
                 ? [previous.Path, words[0], previous.Count.ToString(CultureInfo.InvariantCulture)]
                 : [previous.Path, words[0]];
         }
-        else if (place is not null && words.Count == 1)
+        else
         {
+            // (a file named: a look at it starts)
+            _lookStarts = true;
             // (a file named "top", "+" ... here: that file)
-            place = null;
+            if (place is not null && words.Count == 1) place = null;
         }
 
         if (place is null && (words.Count > 3 || (words.Count == 3 && !words[1].StartsWith('+'))))
@@ -737,6 +741,7 @@ internal sealed partial class ShellSession
             _lastPeek = !all ? (path, first, asked, StampOf(item.Path), text.GetHashCode())
                 : same ? _lastPeek!.Value with { Stamp = StampOf(item.Path), Hash = text.GetHashCode() }
                 : (path, 1, size, StampOf(item.Path), text.GetHashCode());
+            KeepRecalled();
             // (a window shown: Enter on an empty line next moves it on, the setting peekenter. Not after a peek that
             // failed: a file not there, a directory)
             _peekShown = true;
@@ -1179,6 +1184,7 @@ internal sealed partial class ShellSession
         if (_lastPeek is { } previous && FileOperations.FollowedPath(previous.Path, from, to) is { } path)
         {
             _lastPeek = previous with { Path = path };
+            if (_peekRecalled is { } recalled && FileOperations.SamePath(recalled.Path, previous.Path)) _peekRecalled = recalled with { Path = path };
             if (_marked is { } search && FileOperations.SamePath(search.Path, previous.Path)) _marked = search with { Path = path };
         }
     }

@@ -153,6 +153,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `peek -x [file\|n] /pattern` | The same with a regular expression: `peek -x /^#+\s` goes to the first heading, and `/` and `?` go on with it. With `-x` a word starting with `/` is always the pattern, also when a folder of that name is there (`/tmp`). See [Regular expressions](#regular-expressions) |
 | `peek` (or `.`) | Show the last peek again: the same lines of the same file, as it is now (after `insert`, `change`, `lines` or another program). See [Peeking into a file](#peeking-into-a-file) |
 | `peek save [name]`, `peek back [name\|n]`, `peek saved` | Keep the window of the last peek, show it again later, and list the windows kept (`peek save -d name` deletes one). `peek saved filter storm` lists those with the text in the name or the path, and `peek saved -t harbour` those with the text in the lines of the window. See [Come back to a peek](#come-back-to-a-peek) |
+| `peek recall` (`pr`) | Go back to the window you opened the file with (`open`, `peek` with a file), after moving around in it; `pr` again goes back to where you were. See [Come back to a peek](#come-back-to-a-peek) |
 | `peek [file\|n] +\|++\|-\|--` | Move the window of the last peek: `+` 1 line further down, `++` 5, `-` and `--` up again (the settings `peekstep` and `peekbigstep`: `set peekstep 2`; 1 to 1000, and `reset` puts back 1 and 5), with the same number of lines (`peek plot.md +`, then `peek +`: the file peeked last; `+`, `++`, `-` or `--` alone on the line do the same, also after other commands; a number after them is a count of steps: `+ 20`). The lines shown are `$peek`. A file other than the one peeked last starts from the top (`peek other.md +`: from line 2); at the end the last lines are shown |
 | `j`, `jj`, `k`, `kk`, `gg`, `G` | The keys of Vim: `j` and `jj` are `+` and `++`, `k` and `kk` are `-` and `--` (`j 20` too), `gg` is `peek top` and `G` is `peek bottom` (`G notes.md`: the end of that file). Typed as they are: `J` and `GG` are not commands |
 | `Shift+Enter` | While you type lines with `input` (`a`, `i`, `c`) or edit lines with `get`: break the line in two at the cursor. See [Breaking a line](#breaking-a-line) |
@@ -674,9 +675,26 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 - `peek saved filter text` lists the windows kept with the text in the name or the path, letter case alike (`peek saved filter chapter-3`: those of that file); a pattern (`li*`, `ch?.md`) fits the name or the name of the file. `peek saved -t text` lists those with the text in the lines of the window, read from the file as it is now (not the rest of the file), with the first line found: `2  lights  chapter-3.md:43  the harbour lights`. `*` and `?` work as for `find -t`. Both can be given (`peek saved filter ch -t sea`), the rows keep the numbers of the whole list (`peek back 2`), and `Tab` after `peek saved` offers `filter` and `-t`
 - A name starts with a letter, followed by letters, digits, `-` and `_` (a number is a row of `peek saved`). Saving under a name that is kept already replaces it, and `peek save` without a name replaces the window without a name
 - The windows are kept in `peeks.txt` in the data directory, also when Beeline is closed, and they follow a file that is renamed or moved. A file deleted since is marked `(missing)` in `peek saved`, and `peek back` says it is not found
-- `save`, `back` and `saved` are taken as these words right after `peek`: a file with one of these names is peeked as `peek ./save`. `Tab` completes them, and the names after `peek back`
+- `save`, `back`, `saved` and `recall` are taken as these words right after `peek`: a file with one of these names is peeked as `peek ./save`. `Tab` completes them, and the names after `peek back`
 
 The window of the last peek is also kept when you leave Beeline (`exit`, or closing the window): the next start has it, so `.` shows it and `+` goes on from it, as `$file` goes on. `forget` clears it, also for the next start.
+
+### Back to where you opened the file
+`open` and `peek` with a file keep the window they show, and `pr` (`peek recall`) brings you back to it after moving around the file, without `peek save`:
+
+```
+open chapter-3.md +40                       the window at line 40
+G                                           the end of the file
+/harbour                                    a search, and more moving
+pr                                          the window at line 40 again
+pr                                          back to the line found
+```
+
+- The window kept is the one a look at the file starts with: `open`, `peek` with a file or a row (`peek 3`, `G notes.md`, `peek notes.md /storm`), `peek back`, and a row of `recent` or `find -t`. `open` in the same file with a line (`open +80`) starts again from there
+- Moving the window keeps it: `+`, `-`, `G`, `gg`, `/text`, `Enter`, `peek = 20`, `peek bottom`, and a peek shown again by `autopeek`
+- `pr` again goes back to the window you left, so you can go between the two
+- One window is kept, of the file you are peeking: a peek of another file keeps that one instead, and the file before is in `recent`. It is kept as lines, not as the text: in a file that got shorter the window is at the end. It follows a file renamed, and is not kept when Beeline ends
+- `pr` is a look: `$line` stays where it was, as with `peek`
 
 ### Recent peeks
 Beeline remembers where you were in the files you peeked or opened, without `peek save`. `recent` lists the nine latest peeks after the latest files, the newest first, and `open` with the number of a row brings you back:

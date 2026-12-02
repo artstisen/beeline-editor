@@ -41,6 +41,7 @@ internal sealed partial class ShellSession
         ("peek [file|n] all", Lang.T("Show the whole file; the window stays as it was")),
         ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
         ("peek back [name|n]", Lang.T("Show a window kept again (pb; peek saved lists them)")),
+        ("peek recall", Lang.T("Back to the window the file was opened with (pr; again: back)")),
         ("peek save -d [name]", Lang.T("Delete a window kept")),
         ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
         ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
@@ -1437,6 +1438,7 @@ internal sealed partial class ShellSession
 
     private bool RunCommand(string name, string argument)
     {
+        _lookStarts = false;
         switch (name)
         {
             case "exit":
@@ -1512,6 +1514,9 @@ internal sealed partial class ShellSession
                 break;
             case "ps":
                 Peek(("save " + argument).Trim());
+                break;
+            case "pr":
+                Peek(("recall " + argument).Trim());
                 break;
             // "+", "++", "-", "--" alone: "peek +" ... (the window of the last peek moved; nothing else they could be).
             // With a number, as many steps: "+ 20" 20 lines (as set), "++ 3" 3 big steps. "j", "jj", "k" and "kk" are
@@ -2522,7 +2527,7 @@ internal sealed partial class ShellSession
     [
         ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
         ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "change"),
-        ("pb", "peek back"), ("ps", "peek save"), ("e", "buffer"), ("w", "write"), ("g", "get")
+        ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"), ("w", "write"), ("g", "get")
     ];
 
     // The short forms as help shows them, after the commands, in rows as wide as the window: "hist (history)"
@@ -2649,6 +2654,7 @@ internal sealed partial class ShellSession
             return;
         }
 
+        _lookStarts = true;
         // (a peek of recent: its window, and $line its first line)
         if (line is null && item.Window is { } window)
         {
