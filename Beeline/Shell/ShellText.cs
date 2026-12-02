@@ -1686,8 +1686,7 @@ internal sealed partial class ShellSession
         var trimmed = argument.Trim();
         if (trimmed.Length == 0)
         {
-            var width = settings.Keys.Max(key => key.Length) + 1;
-            foreach (var (key, value) in settings) Line("  " + key.PadRight(width) + "= " + value);
+            ListSettings(settings);
             return;
         }
 
@@ -1766,6 +1765,59 @@ internal sealed partial class ShellSession
             ? Lang.F("{0} cannot be {1}: it stays {2}", name, wanted, ValueShown(before))
             : Lang.F("{0} cannot be {1}, and the settings file could not be written back: {2}", name, wanted, restored));
     }
+
+    // "set": the settings of the file, under the categories of Beeline's order of them, in colors as a peek of the
+    // settings file shows them (the window shows them so; elsewhere the text alone). A setting of the file that is not in
+    // a category last
+    private void ListSettings(IReadOnlyDictionary<string, string> settings)
+    {
+        var width = settings.Keys.Max(key => key.Length) + 1;
+        List<(string? Category, List<string> Keys)> groups = [(null, [])];
+        foreach (var line in FileIo.SettingsText().Split('\n'))
+        {
+            if (line.StartsWith("; ", StringComparison.Ordinal) && FileIo.SettingCategories.Contains(line[2..]))
+            {
+                groups.Add((line[2..], []));
+            }
+            else if (line.IndexOf('=') is > 0 and var equals && settings.ContainsKey(line[..equals]))
+            {
+                groups[^1].Keys.Add(line[..equals]);
+            }
+        }
+
+        groups.Add((null, [.. settings.Keys.Where(key => !groups.Exists(group => group.Keys.Contains(key)))]));
+        var first = true;
+        foreach (var (category, keys) in groups.Where(group => group.Keys.Count > 0))
+        {
+            if (category is not null)
+            {
+                if (!first) Line(string.Empty);
+                HeadingLine(CategoryTitle(category));
+            }
+
+            first = false;
+            foreach (var key in keys)
+            {
+                var row = key.PadRight(width) + "= " + settings[key];
+                // (as a peek: without colors when the setting syntaxcolors is off)
+                var styles = Shell.SyntaxColors ? SyntaxHighlighter.Highlight(SyntaxType.Ini, row, 0, out _) : null;
+                StyledTextLine(new StyledLine("  " + row, 2, styles));
+            }
+        }
+    }
+
+    // The title of a category of the settings, as "set" shows it
+    private static string CategoryTitle(string category) => category switch
+    {
+        "GENERAL" => Lang.T("General"),
+        "CLIPBOARD AND PASTE BIN" => Lang.T("Clipboard and paste bin"),
+        "PROMPT AND LISTS" => Lang.T("Prompt and lists"),
+        "TYPING" => Lang.T("Typing"),
+        "PEEK" => Lang.T("Peek"),
+        "WINDOW" => Lang.T("Window"),
+        "TEXTURE" => Lang.T("Texture"),
+        _ => Lang.T("Kept by Beeline")
+    };
 
     // A value of a setting as a message names it: an empty one as "(empty)", not as nothing
     private static string ValueShown(string value) => value.Trim().Length > 0 ? value : Lang.T("(empty)");

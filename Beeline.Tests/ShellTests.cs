@@ -12018,7 +12018,7 @@ public class ShellTests : IDisposable
         // Not typed: not asked, and nothing done
         var before = SettingsNow();
         var (_, errors, code, _) = Run("preset risky\n");
-        Assert.Contains("deletetotrash = false, pastebin = true, undosteps = 10, commandhistory = 0", errors);
+        Assert.Contains("deletetotrash = false, undosteps = 10, commandhistory = 0, pastebin = true", errors);
         Assert.Equal(1, code);
         Assert.Equal(before, SettingsNow());
         Assert.False(File.Exists(PresetFile("$back")));
@@ -12044,7 +12044,7 @@ public class ShellTests : IDisposable
             In("work", "gone") + "\npastebinfile=" + In("work", "gone", "bin.txt") + "\ntexturecolor=red\n");
         var (output, errors, _, _) = Run("preset other\n");
         Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "other", 2), output);
-        Assert.Contains(Lang.F("Not taken, as they cannot be used here: {0}", "pastebinfile, startdir, peekstep"), errors);
+        Assert.Contains(Lang.F("Not taken, as they cannot be used here: {0}", "startdir, pastebinfile, peekstep"), errors);
         var now = SettingsNow();
         Assert.Equal(("4", "3", "red", "", "paste-bin.txt"), (now["gutter"], now["peekstep"], now["texturecolor"], now["startdir"], now["pastebinfile"]));
         Run("preset back\n");
@@ -15872,6 +15872,68 @@ public class ShellTests : IDisposable
         finally
         {
             Shell.PromptForm = Shell.FullPromptForm;
+        }
+    }
+
+    [Fact]
+    public void Set_ListsTheSettingsUnderTheirCategories_InColors()
+    {
+        FileIo.SaveSettings();
+        var output = Run("set\n").Output;
+        // Each category, in its order, with its settings below it
+        string[] titles = ["General", "Clipboard and paste bin", "Prompt and lists", "Typing", "Peek", "Window", "Texture", "Kept by Beeline"];
+        var at = titles.Select(title => output.IndexOf("\n" + Lang.T(title) + "\n", StringComparison.Ordinal)).ToList();
+        Assert.True(output.StartsWith(Lang.T("General") + "\n", StringComparison.Ordinal), output[..80]);
+        Assert.Equal(at.Skip(1).Order(), at.Skip(1));
+        Assert.True(output.IndexOf("  peekstep ", StringComparison.Ordinal) > output.IndexOf("\n" + Lang.T("Peek") + "\n", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("  lastfile ", StringComparison.Ordinal) > output.IndexOf("\n" + Lang.T("Kept by Beeline") + "\n", StringComparison.Ordinal));
+        Assert.Contains(Lang.T("Window") + "\n  font ", output);
+        // Every setting once
+        foreach (var key in FileIo.ParseSettings(FileIo.SettingsText()).Keys)
+        {
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, "\n  " + key + " +="));
+        }
+
+        // In the window: the names, the words for on and off, the numbers and the texts in colors
+        var (shown, _, _) = InWindow("set\n", (100, 60));
+        var row = shown.Single(line => line.Text.StartsWith("  peekstep ", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Name, row.Styles![2]);
+        Assert.Equal(SyntaxStyle.Number, row.Styles[^1]);
+        Assert.Equal(SyntaxStyle.Keyword, shown.Single(line => line.Text.StartsWith("  paging ", StringComparison.Ordinal)).Styles![^1]);
+        Assert.Equal(SyntaxStyle.String, shown.Single(line => line.Text.StartsWith("  language ", StringComparison.Ordinal)).Styles![^1]);
+        Assert.Equal(SyntaxStyle.Heading4, shown.Single(line => line.Text == Lang.T("Peek")).Styles![0]);
+        // (without syntaxcolors, as a peek: no colors)
+        Shell.SyntaxColors = false;
+        try
+        {
+            (shown, _, _) = InWindow("set\n", (100, 60));
+            Assert.Null(shown.Single(line => line.Text.StartsWith("  peekstep ", StringComparison.Ordinal)).Styles);
+        }
+        finally
+        {
+            Shell.SyntaxColors = true;
+        }
+    }
+
+    [Fact]
+    public void SettingsFile_HasTheSettingsUnderTheCategories_InTheOrderOfThem()
+    {
+        var comments = FileIo.SettingsText().Split('\n').Where(line => line.StartsWith("; ", StringComparison.Ordinal)).Skip(1).Select(line => line[2..]);
+        Assert.Equal(FileIo.SettingCategories, comments);
+    }
+
+    [Fact]
+    public void Splash_TellsAboutHelpAndSet()
+    {
+        Shell.Logo = true;
+        try
+        {
+            var output = Run("exit\n", terminal: true).Output;
+            Assert.Contains(Lang.T("help lists the commands, exit leaves") + "\n" + Lang.T("set lists the settings, set prompt mode changes one") + "\n", output);
+        }
+        finally
+        {
+            Shell.Logo = false;
         }
     }
 

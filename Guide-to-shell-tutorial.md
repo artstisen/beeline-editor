@@ -28,6 +28,7 @@ Start Beeline (`Beeline.exe` on Windows, `./Beeline` on Linux and macOS): the wi
    \_/    |___/___|___|____|___|_|\_|___|
 Line Editor v0.4.4
 help lists the commands, exit leaves
+set lists the settings, set prompt mode changes one
 ~/../Beeline> cd ~/novel
 ~/novel>
 ```

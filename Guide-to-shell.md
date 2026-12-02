@@ -31,6 +31,7 @@ When Beeline starts, it shows the splash screen, a bee seen from above (as on th
    \_/    |___/___|___|____|___|_|\_|___|
 Line Editor v0.4.4
 help lists the commands, exit leaves
+set lists the settings, set prompt mode changes one
 ```
 
 - `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.4: help lists the commands, exit leaves`

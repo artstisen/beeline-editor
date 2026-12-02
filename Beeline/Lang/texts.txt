@@ -778,6 +778,7 @@ en: "The script takes at least {0} words ($1 to ${0}): {1} given"
 
 # Shell/ShellSession.cs
 en: "Line Editor {0}"
+en: "set lists the settings, set prompt mode changes one"
 en: "{0} {1}: help lists the commands, exit leaves"
 en: "The lines of text after it are skipped, up to the line with only ."
 en: "The command failed: {0}"
@@ -951,6 +952,14 @@ en: "{0} cannot be {1}: no file there (it stays {2})"
 en: "{0} cannot be {1}: no directory there (it stays {2})"
 en: "{0} cannot be {1}: it stays {2}"
 en: "{0} cannot be {1}, and the settings file could not be written back: {2}"
+en: "General"
+en: "Clipboard and paste bin"
+en: "Prompt and lists"
+en: "Typing"
+en: "Peek"
+en: "Window"
+en: "Texture"
+en: "Kept by Beeline"
 
 # Shell/ShellUndo.cs
 en: "(this cannot be undone: {0} is larger than 2 MB)"

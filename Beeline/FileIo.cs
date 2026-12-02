@@ -421,8 +421,17 @@ internal static class FileIo
     /// The settings as Beeline writes them in the settings file, with their values now (all the settings of this
     /// version: a file written by an earlier one can lack some)
     /// </summary>
+    /// <summary>
+    /// The categories of the settings, by the comment before each in the settings file ("; PEEK"), in their order:
+    /// "set" lists the settings under them
+    /// </summary>
+    internal static readonly string[] SettingCategories =
+        ["GENERAL", "CLIPBOARD AND PASTE BIN", "PROMPT AND LISTS", "TYPING", "PEEK", "WINDOW", "TEXTURE", "KEPT BY BEELINE"];
+
     internal static string SettingsText()
     {
+        // (the settings in categories, each after a comment with its name: "set" lists them under these, see
+        // SettingCategories)
         // Collect settings data
         // Section start
         var settings = "; Last modified " + IsoDateTime.GetDateTimeNow() + '\n';
@@ -438,6 +447,16 @@ internal static class FileIo
         settings += "newlineendings=" + TextFile.NewFileLineEndings + '\n';
         // "delete" moves to the trash ("trash" in the data directory); false: deleted for good
         settings += "deletetotrash=" + (FileOperations.DeleteToTrash ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // The directory Beeline starts in (a path, "last", or empty: the one it is started in)
+        settings += "startdir=" + Shell.StartSetting + '\n';
+        // An empty buffer made at the start at a terminal, when there is none (off: none until "buffer new")
+        settings += "startbuffer=" + (Shell.StartBuffer ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // How many changes of files "undo" can go back through
+        settings += "undosteps=" + Shell.UndoSteps + '\n';
+        // How many commands typed are kept in commandhistory.txt for the next start (0: none)
+        settings += "commandhistory=" + Shell.HistoryCount + '\n';
+        settings += '\n';
+        settings += "; CLIPBOARD AND PASTE BIN" + '\n';
         // "clip": to the system clipboard and/or the paste bin (added to, or written over), and the paste
         // bin file
         settings += "clipboard=" + (SystemClipboard.UseClipboard ? DialogText.BTrue : DialogText.BFalse) + '\n';
@@ -445,33 +464,33 @@ internal static class FileIo
         settings += "pastebinappend=" + (SystemClipboard.PasteBinAppend ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += "pastebinfile=" + SystemClipboard.PasteBinFile + '\n';
         settings += '\n';
-        settings += "; LINE EDITOR" + '\n';
-        // A long output in pages
-        settings += "paging=" + (Shell.Paging ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // The line read key by key, with Tab and Up (off: read as a whole line)
-        settings += "completion=" + (Shell.Completion ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // Tab with nothing typed offers the files changed last first (off: all names in order)
-        settings += "recentfirst=" + (Shell.RecentFirst ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // The window of the last peek shown again after a change of its file
-        settings += "autopeek=" + (Shell.AutoPeek ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        settings += "; PROMPT AND LISTS" + '\n';
+        // What the prompt shows: none, arrow (">"), mode ("[N]>"), short ("~/../Folder>") or full (the whole path)
+        settings += "prompt=" + Shell.PromptForm + '\n';
         // The parts of the line above the prompt: @, &, pb, tag ("false": no line)
         settings += "infoline=" + Shell.InfoLineText(Shell.InfoLine) + '\n';
         // A line of "_" above the lines above the prompt (off: none)
         settings += "separator=" + (Shell.Separator ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The last list told at the right of that line
         settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // What the prompt shows: none, arrow (">"), mode ("[N]>"), short ("~/../Folder>") or full (the whole path)
-        settings += "prompt=" + Shell.PromptForm + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
         settings += "pathline=" + (Shell.PathLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // An empty buffer made at the start at a terminal, when there is none (off: none until "buffer new")
-        settings += "startbuffer=" + (Shell.StartBuffer ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // peek and words show the lines between "->" and "<-" (off: the lines alone)
-        settings += "markers=" + (Shell.Markers ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // peek shows the number of each line (off: the text alone; peek -n shows them for one peek)
-        settings += "peeknumbers=" + (Shell.PeekNumbers ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The splash screen when Beeline starts at a terminal (off: the first line alone, as for a screen reader)
         settings += "splash=" + (Shell.Logo ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // A long output in pages
+        settings += "paging=" + (Shell.Paging ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        settings += '\n';
+        settings += "; TYPING" + '\n';
+        // How the line typed is edited: vim (Normal, Insert and Visual mode) or plain (the keys of a terminal)
+        settings += "editmode=" + Shell.EditMode + '\n';
+        // The line read key by key, with Tab and Up (off: read as a whole line)
+        settings += "completion=" + (Shell.Completion ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // Tab with nothing typed offers the files changed last first (off: all names in order)
+        settings += "recentfirst=" + (Shell.RecentFirst ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // How far apart the tab stops are: Tab typed in input puts in blanks, and a tab of a file is shown so wide
+        settings += "tabspaces=" + Shell.TabSpaces + '\n';
+        settings += '\n';
+        settings += "; PEEK" + '\n';
         // How many lines peek shows when none are given
         settings += "peeklines=" + (Shell.PeekLinesAuto ? Shell.AutoPeekLines : Shell.PeekLines) + '\n';
         // How many lines "peek +" and "peek ++" move the window (and "-", "--" back)
@@ -480,19 +499,18 @@ internal static class FileIo
         // Enter on an empty line right after a peek moves the window on, and Shift+Enter up, by enterstep lines (off: nothing)
         settings += "peekenter=" + (Shell.PeekEnter ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += "enterstep=" + Shell.EnterStep + '\n';
-        // How far apart the tab stops are: Tab typed in input puts in blanks, and a tab of a file is shown so wide
-        settings += "tabspaces=" + Shell.TabSpaces + '\n';
-        // How many changes of files "undo" can go back through
-        settings += "undosteps=" + Shell.UndoSteps + '\n';
-        // How many commands typed are kept in commandhistory.txt for the next start (0: none)
-        settings += "commandhistory=" + Shell.HistoryCount + '\n';
-        // The directory Beeline starts in (a path, "last", or empty: the one it is started in), and the one it was
-        // left in (for "last")
-        settings += "startdir=" + Shell.StartSetting + '\n';
-        settings += "lastdir=" + Shell.LastDirectory + '\n';
-        // $file when Beeline was left, and $line, the line of that file (empty: none)
-        settings += "lastfile=" + Shell.LastFile + '\n';
-        settings += "lastline=" + (Shell.LastLine?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty) + '\n';
+        // peek shows the number of each line (off: the text alone; peek -n shows them for one peek)
+        settings += "peeknumbers=" + (Shell.PeekNumbers ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // peek and words show the lines between "->" and "<-" (off: the lines alone)
+        settings += "markers=" + (Shell.Markers ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // The window of the last peek shown again after a change of its file
+        settings += "autopeek=" + (Shell.AutoPeek ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // The lines a peek shows colored by the kind of file (off: plain), and a long line broken at a blank, the rows
+        // after the first under the text (off: where the row is full)
+        settings += "syntaxcolors=" + (Shell.SyntaxColors ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        settings += "peekwrap=" + (Shell.PeekWrap ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // A bar beside a peek that tells where in the file it is
+        settings += "peekbar=" + (Shell.PeekBarShown ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += '\n';
         settings += "; WINDOW" + '\n';
         // The font: 1 JetBrains Mono, 2 Cascadia Mono (the two built in)
@@ -507,24 +525,18 @@ internal static class FileIo
         settings += "gutter=" + Shell.Gutter + '\n';
         // The rows that can be scrolled back to, the oldest dropped when there are more (0: none)
         settings += "scrollback=" + Shell.Scrollback + '\n';
-        // The lines a peek shows colored by the kind of file (off: plain), and a long line broken at a blank, the rows
-        // after the first under the text (off: where the row is full)
-        settings += "syntaxcolors=" + (Shell.SyntaxColors ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        settings += "peekwrap=" + (Shell.PeekWrap ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // A bar beside a peek that tells where in the file it is
-        settings += "peekbar=" + (Shell.PeekBarShown ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // How the line typed is edited: vim (Normal, Insert and Visual mode) or plain (the keys of a terminal)
-        settings += "editmode=" + Shell.EditMode + '\n';
         // The frame of the window: system (that of the operating system) or canvas (drawn in the cells), and how the one
         // drawn looks: box, bar or line
         settings += "frame=" + Shell.Frame + '\n';
         settings += "framestyle=" + Shell.FrameStyle + '\n';
+        // The colors of the window: classic, dracula, tokyonight, nord, monokai or ayu
+        settings += "colorscheme=" + ColorSchemes.Current.Name + '\n';
         // The color of the cursor in Normal mode (a block) and in Insert mode (a bar): blue, green, cyan, yellow,
         // magenta, red, white or gray
         settings += "cursornormal=" + CursorColors.Normal + '\n';
         settings += "cursorinsert=" + CursorColors.Insert + '\n';
-        // The colors of the window: classic, dracula, tokyonight, nord, monokai or ayu
-        settings += "colorscheme=" + ColorSchemes.Current.Name + '\n';
+        settings += '\n';
+        settings += "; TEXTURE" + '\n';
         // A texture of dark shades behind the text, strongest at the right edge and fading out to the left (off: none)
         settings += "texture=" + (WindowTexture.On ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // Its color: gray, green, amber, blue, darkblue, purple, magenta, pink, red, teal or cyan, or a mix of two:
@@ -537,7 +549,13 @@ internal static class FileIo
         settings += "texturedither=" + (WindowTexture.Dither ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // Behind all the rows, or the upper part only
         settings += "texturerows=" + WindowTexture.Rows + '\n';
-
+        settings += '\n';
+        settings += "; KEPT BY BEELINE" + '\n';
+        // The directory Beeline was left in (for startdir=last)
+        settings += "lastdir=" + Shell.LastDirectory + '\n';
+        // $file when Beeline was left, and $line, the line of that file (empty: none)
+        settings += "lastfile=" + Shell.LastFile + '\n';
+        settings += "lastline=" + (Shell.LastLine?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty) + '\n';
         return settings;
     }
 

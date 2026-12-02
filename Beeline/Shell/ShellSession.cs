@@ -285,6 +285,7 @@ internal sealed partial class ShellSession
                 ShowLogo();
                 Line(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
                 Line(Lang.T("help lists the commands, exit leaves"));
+                Line(Lang.T("set lists the settings, set prompt mode changes one"));
             }
             else
             {
