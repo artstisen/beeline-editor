@@ -15011,12 +15011,13 @@ public class ShellTests : IDisposable
         Assert.Equal(1, session.WorkedLine);
     }
 
-    [UnixFact]
+    [LinksFact]
     public void Write_ToALinkToAFileNotThere_LeavesTheLink()
     {
         File.CreateSymbolicLink(In("work", "link.md"), In("work", "nowhere.md"));
         var (_, errors, _, _) = Run("buffer new\ninsert $buffer bottom A\nwrite link.md\nundo\n", yes: true);
-        Assert.NotEqual(string.Empty, errors);
+        Assert.Contains(Lang.F("{0} is a link to a file that is not there: write to another name", In("work", "link.md")), errors);
+        Assert.False(File.Exists(In("work", "nowhere.md")));
         Assert.Equal(In("work", "nowhere.md"), new FileInfo(In("work", "link.md")).LinkTarget);
     }
 
@@ -16258,6 +16259,60 @@ public class ShellTests : IDisposable
         Assert.Contains("\nid=", info);
         Assert.Equal(DialogText.Success, Buffers.Put(TheBuffer with { Id = string.Empty }, In("work", "m.md"), "X"));
         Assert.Equal(info, File.ReadAllText(Buffers.InfoPath(Buffers.Main)));
+    }
+
+    [Theory]
+    [InlineData("rename n.md old.md", "rename old.md n.md")]
+    [InlineData("delete n.md", "new n.md")]
+    [InlineData("delete n.md", "write n.md")]
+    public void Write_Undone_WithTheOnlyCopyOfItsText_StaysInRedo_WhenItsFileIsMadeAgain(string away, string again)
+    {
+        // The buffer replaced after the write: the text is in redo alone, and a file made again with that name does not
+        // take it away. Redo writes it over the file made again, and undo puts that file back
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        string? made = null;
+        var output = Between(true, "buffer n.md", "insert $buffer bottom XTEXT", "write", "buffer plot.md", "undo", away, again, "drop",
+            () => { made = Text("n.md"); }, "redo", () => Assert.Contains("XTEXT", Text("n.md")), "undo");
+        Assert.DoesNotContain("XTEXT", made);
+        Assert.Contains(Lang.F("Redone: {0}", "write n.md"), output);
+        Assert.Equal(made, Text("n.md"));
+    }
+
+    [Fact]
+    public void PeekRecall_AfterTheBufferWasDropped_HasNothingToGoBackTo()
+    {
+        var (_, errors, _, _) = Run("buffer new\ninsert $buffer bottom a\npeek $buffer\ndrop\npr\n", yes: true);
+        Assert.Contains(Lang.T("Nothing to go back to: open or peek a file first, then pr brings back that window"), errors);
+        Assert.DoesNotContain("$buffer.md", errors);
+    }
+
+    [Fact]
+    public void Rows_FarPastTheLastList_AreToldAtOnce()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var (output, errors, _, _) = Run("ls\ncopy 1-2147483647 Draft\n");
+        Assert.True(watch.ElapsedMilliseconds < 5000, watch.ElapsedMilliseconds + " ms");
+        Assert.Contains("1-2147483647", errors);
+        Assert.DoesNotContain(Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", "1-2147483647"), errors);
+        Assert.DoesNotContain("Copied", output);
+    }
+
+    [Fact]
+    public void Set_ListsASettingWrittenInOtherLetterCase_Once()
+    {
+        FileIo.SaveSettings();
+        var path = Path.Combine(_data, FileIo.SettingsFileName);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\nprompt=", "\nPrompt="));
+        var (output, _, _, _) = Run("set\n");
+        Assert.DoesNotContain(Lang.T("Not used by Beeline"), output);
+    }
+
+    [Fact]
+    public void Move_OneRow_IsAskedAsOneRow()
+    {
+        Directory.CreateDirectory(In("work", "away"));
+        var (_, errors, _, _) = Run("ls\nmove 1,1 away\n", yes: true);
+        Assert.Contains(Lang.F("Move the row above to {0}?", In("work", "away")), errors);
     }
 
     [Fact]

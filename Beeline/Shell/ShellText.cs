@@ -1786,7 +1786,7 @@ internal sealed partial class ShellSession
             }
         }
 
-        groups.Add((null, [.. settings.Keys.Where(key => !groups.Exists(group => group.Keys.Contains(key)))]));
+        groups.Add((null, [.. settings.Keys.Where(key => !groups.Exists(group => group.Keys.Contains(key, StringComparer.OrdinalIgnoreCase)))]));
         var first = true;
         foreach (var ((category, keys), at) in groups.Select((group, at) => (group, at)).Where(group => group.group.Keys.Count > 0))
         {

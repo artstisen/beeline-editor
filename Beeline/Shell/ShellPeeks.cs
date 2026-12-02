@@ -196,8 +196,8 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (always of the file peeked now: a peek of another file keeps that one)
-        if (_peekRecalled is not { } recalled || _lastPeek is not { } now)
+        // (always of the file peeked now: a peek of another file keeps that one. A buffer dropped is no file to go back to)
+        if (_peekRecalled is not { } recalled || _lastPeek is not { } now || (Buffers.IsBufferPath(recalled.Path) && !File.Exists(recalled.Path)))
         {
             Error(Lang.T("Nothing to go back to: open or peek a file first, then pr brings back that window"));
             return;

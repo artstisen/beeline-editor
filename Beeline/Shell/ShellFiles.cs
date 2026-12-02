@@ -292,7 +292,10 @@ internal sealed partial class ShellSession
         if (move)
         {
             foreach (var item in items) TextLine("  " + item.Path);
-            if (!ChoiceBox.Confirm(Lang.T("Move"), Lang.F("Move the {0} rows above to {1}?", items.Count, target), string.Empty, true))
+            var question = items.Count == 1
+                ? Lang.F("Move the row above to {0}?", target)
+                : Lang.F("Move the {0} rows above to {1}?", items.Count, target);
+            if (!ChoiceBox.Confirm(Lang.T("Move"), question, string.Empty, true))
             {
                 Line(Lang.T("Nothing moved"));
                 return;

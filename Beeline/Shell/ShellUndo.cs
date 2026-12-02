@@ -207,15 +207,24 @@ internal sealed partial class ShellSession
     }
 
     // A file that is not there was made again with that name ("write", "new"): its older changes are taken out of undo and
-    // redo, and told. Undo would stop at them, as the file is another now, and the steps before them could not be undone
+    // redo, and told. Undo would stop at them, as the file is another now, and the steps before them could not be undone.
+    // A write undone stays in redo: the text it wrote may be nowhere else (see ClearRedo). It is redone over the file as
+    // it is now, and undo puts that back
     private void ForgetMadeAgain(string path, bool directory = false)
     {
         var key = FileOperations.LinksFollowed(path);
-        var before = _undo.Count;
         // (a directory: the changes of the files in it)
-        var (any, _) = ForgetSteps(file => FileOperations.NameComparer.Equals(FileOperations.LinksFollowed(file), key) ||
-                                           (directory && FileOperations.IsInside(FileOperations.LinksFollowed(file), key)), false);
+        bool Made(string file) => FileOperations.NameComparer.Equals(FileOperations.LinksFollowed(file), key) ||
+                                  (directory && FileOperations.IsInside(FileOperations.LinksFollowed(file), key));
+        var writes = _redo.Where(step => step is { Written: not null, Files: [var file] } && Made(file.Path)).ToList();
+        _redo.RemoveAll(writes.Contains);
+        var before = _undo.Count;
+        var (any, _) = ForgetSteps(Made, false);
         _changeLost |= any;
+        _redo.InsertRange(0, writes.Select(step => step.Files[0] is var (file, _, after) &&
+                                                   (File.Exists(file) ? KeptForUndo(file).Content : []) is { } now
+            ? step with { Files = [(file, now, after)], Made = ++_stepsMade }
+            : step));
         var gone = before - _undo.Count;
         if (gone == 0) return;
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));

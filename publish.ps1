@@ -68,8 +68,8 @@ if (-not $SkipTests) {
 
 # Each folder is emptied first, so files left from earlier versions are not released. A data folder (made when a
 # version was tried there) holds settings and lists: it is never deleted, nothing is published. All folders
-# are checked before any is emptied
-foreach ($platform in $Platforms) {
+# are checked before any is emptied, also the folder of the portable version, which is taken away below
+foreach ($platform in @($Platforms) + @("portable")) {
     if (Test-Path (Join-Path $output $platform "data")) {
         throw "$(Join-Path $output $platform) contains a data folder: move it away first (nothing was deleted)"
     }

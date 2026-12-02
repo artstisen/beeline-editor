@@ -11,16 +11,23 @@
 # Beeline is chosen there
 set -eu
 
-folder=$(cd "$(dirname "$0")" && pwd)
+# (CDPATH empty: with it, cd writes the folder, and it would be in the path twice)
+folder=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 bin="$HOME/.local/bin"
 desktop="$apps/beeline.desktop"
 
+# ~/.local/bin/beeline is a link to a program Beeline (of this folder or another), as this script makes it. Another
+# program of that name (the beeline of Apache Hive) is left as it is
+ours() {
+    [ -L "$bin/beeline" ] && [ "$(basename -- "$(readlink -- "$bin/beeline")")" = Beeline ]
+}
+
 case "${1:-}" in
     --remove)
         rm -f "$desktop"
-        # (only a link: a file of that name made otherwise is left)
-        if [ -L "$bin/beeline" ]; then rm -f "$bin/beeline"; fi
+        # (only a link to Beeline: a file or link of that name made otherwise is left)
+        if ours; then rm -f "$bin/beeline"; fi
         update-desktop-database "$apps" 2>/dev/null || true
         echo "Beeline is taken out of the menu, Open with and ~/.local/bin"
         exit 0
@@ -58,8 +65,8 @@ MimeType=text/plain;text/markdown;text/x-markdown;
 Categories=Utility;TextEditor;
 StartupWMClass=Beeline
 EOF
-# (a file or folder of that name made otherwise is left, as --remove leaves it)
-if [ -e "$bin/beeline" ] && [ ! -L "$bin/beeline" ]; then
+# (a file, folder or link of that name made otherwise is left, as --remove leaves it)
+if { [ -e "$bin/beeline" ] || [ -L "$bin/beeline" ]; } && ! ours; then
     echo "$bin/beeline is there already, and is not a link to Beeline: left as it is" >&2
 else
     ln -sfn "$folder/Beeline" "$bin/beeline"

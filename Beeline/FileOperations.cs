@@ -211,6 +211,21 @@ internal static class FileOperations
     /// A file, or a link to a file that is there. (File.Exists is true for a link to a file that is not there on
     /// Linux and macOS, where it looks at the link itself, and false on Windows: the target is looked at)
     /// </summary>
+    /// <summary>
+    /// A link whose file is not there (on Linux and macOS File.Exists is true for it, on Windows false)
+    /// </summary>
+    internal static bool IsLinkToNothing(string path)
+    {
+        try
+        {
+            return new FileInfo(path).LinkTarget is not null && !IsFileThere(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     internal static bool IsFileThere(string path)
     {
         if (!File.Exists(path)) return false;

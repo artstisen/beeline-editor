@@ -196,6 +196,13 @@ internal sealed partial class ShellSession
             return false;
         }
 
+        // (written, it would be a file in place of the link)
+        if (FileOperations.IsLinkToNothing(target))
+        {
+            Error(Lang.F("{0} is a link to a file that is not there: write to another name", target));
+            return false;
+        }
+
         var exists = File.Exists(target);
         var own = buffer.Source is { } source && FileOperations.SameFile(source, target);
         // (its own file, changed meanwhile by another program: not written over)

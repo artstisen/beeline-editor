@@ -458,7 +458,7 @@ internal sealed partial class ShellSession
         if (RowsOf(word) is { } rows) return (true, rows);
         Error(LastList.Count == 0
             ? Lang.F("No list yet, to take rows {0} from: ls, recent or find shows one", word)
-            : RowsOf(word, int.MaxValue) is null
+            : RangesOf(word) is null
                 ? Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", word)
                 : LastList.Count == 1
                     ? Lang.F("The last list has 1 row: {0} is past it", word)
@@ -470,23 +470,24 @@ internal sealed partial class ShellSession
     private List<int>? RowsOf(string word) => RowsOf(word, LastList.Count);
 
     // (the most a row can be: "count")
-    private static List<int>? RowsOf(string word, int count)
+    private static List<int>? RowsOf(string word, int count) =>
+        RangesOf(word) is { } ranges && ranges.TrueForAll(range => range.Last <= count)
+            ? [.. ranges.SelectMany(range => Enumerable.Range(range.First, range.Last - range.First + 1))]
+            : null;
+
+    // "2,4,7", "2-5", "2,5-7": the rows from and to, as written (null: not rows)
+    private static List<(int First, int Last)>? RangesOf(string word)
     {
-        var rows = new List<int>();
+        List<(int First, int Last)> ranges = [];
         foreach (var part in word.Split(','))
         {
             var dash = part.IndexOf('-');
             var (from, to) = dash < 0 ? (part, part) : (part[..dash], part[(dash + 1)..]);
-            if (!IsNumber(from, out var first) || !IsNumber(to, out var last) || first < 1 || last < first ||
-                last > count)
-            {
-                return null;
-            }
-
-            for (var row = first; row <= last; row++) rows.Add(row);
+            if (!IsNumber(from, out var first) || !IsNumber(to, out var last) || first < 1 || last < first) return null;
+            ranges.Add((first, last));
         }
 
-        return rows;
+        return ranges;
     }
 
     // $tag follows the file worked on: when the command made another file $file, and that file has tags but not $tag,

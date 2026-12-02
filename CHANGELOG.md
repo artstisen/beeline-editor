@@ -16,9 +16,10 @@
 - **Move or copy several files**: `move 1-5 drafts` and `copy 2,4,7 backup` take rows of the last list, as `tag add` does. `move` shows the rows and asks first; each row is told, and one that cannot be moved does not stop the rest. See [Moving several files](Guide-to-shell.md#moving-several-files)
 - **Copy lines of a register**: `clip $notes[2-4]` copies lines 2 to 4 of a register, and `clip lines $notes 2-4` and `clip text $notes` take a register as they take a file. They were refused, or taken as a path. See [Clipboard](Guide-to-shell.md#clipboard)
 - **`undo` takes back `write`**: a write over a file is a step, below what you typed in the buffer, so `undo` still takes back the typing first. Older changes of the file can be undone after it, where they were stopped with "has changed since". A file replaced with `write other.md` can be brought back. A write undone whose text is in no file stays in `redo` after other changes
-- **`undo` past a file made again**: when a file or folder was deleted or renamed, and one is made with that name again (`write`, `new`, `rename`, `move`, `copy`), the older changes of that file (or of the files in that folder) are let go and told, so `undo` goes on with the changes before them. It stopped there
+- **`undo` past a file made again**: when a file or folder was deleted or renamed, and one is made with that name again (`write`, `new`, `rename`, `move`, `copy`), the older changes of that file (or of the files in that folder) are let go and told (a write undone that has the only copy of its text stays in `redo`), so `undo` goes on with the changes before them. It stopped there
 - **`redo` keeps what you typed** when a buffer is dropped: the changes undone are redone from the files as they are
 - **`words` on a long line** is fast: a line of 10,000 words took several seconds
+- **`write` to a link to a file that is not there** is refused: on Linux and macOS it put a file in place of the link
 - **`open` after the file was made shorter** by another program shows the last line, and `$line` is that line. `$line` could be past the end
 
 ## v0.4.3 (2026-12-01)
