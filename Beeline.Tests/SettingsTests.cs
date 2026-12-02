@@ -240,7 +240,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(55, settings.Count);
+        Assert.Equal(56, settings.Count);
         Assert.Equal("en", settings["language"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);

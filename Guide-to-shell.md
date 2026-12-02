@@ -817,7 +817,7 @@ Preset mine saved: 51 settings
 | `lush` | ayu | JetBrains Mono, 20 | an orange box around the window | ocean (blue and teal), fading out over the whole width | green |
 | `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
-- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `frametitle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
+- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `frametitle`, `colorscheme`, `cursornormal`, `cursorinsert`, `cursorbar`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
 - `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
 - `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` takes a row of the last list. `preset delete mine` deletes a preset you saved, after asking

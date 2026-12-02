@@ -285,7 +285,8 @@ internal sealed class SplitWindow : IDisposable
     internal void ShowLineMode(VimMode mode, (int From, int To)? selected)
     {
         var vim = Shell.EditMode == Shell.VimEditMode;
-        var shape = vim && mode == VimMode.Insert ? CursorShape.Bar : CursorShape.Block;
+        // (Insert mode in the shape of the setting cursorbar: a thin bar, a thick one, or a line along the bottom)
+        var shape = vim && mode == VimMode.Insert ? CursorColors.Bars[CursorColors.Bar] : CursorShape.Block;
         // (the colors of the settings cursornormal and cursorinsert: without the keys of Vim, that of Insert mode)
         var color = CursorColors.Colors[!vim || mode == VimMode.Insert ? CursorColors.Insert : CursorColors.Normal];
         // (a shape or a color changed shows at the next Present, as a cell changed: presented here, not at the next key)

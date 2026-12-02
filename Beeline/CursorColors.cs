@@ -37,8 +37,33 @@ internal static class CursorColors
     /// </summary>
     internal static string Insert { get; set; } = DefaultInsert;
 
+    internal const string DefaultBar = "thin";
+
+    /// <summary>
+    /// The shapes the cursor of Insert mode can have (setting "cursorbar"): a thin bar, a thick bar, or a line along the bottom
+    /// of the cell
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, CursorShape> Bars = new Dictionary<string, CursorShape>
+    {
+        ["thin"] = CursorShape.Bar,
+        ["thick"] = CursorShape.ThickBar,
+        ["underline"] = CursorShape.Underline
+    };
+
+    /// <summary>
+    /// The shape of the cursor in Insert mode, with the keys of Vim (setting "cursorbar": thin, thick or underline)
+    /// </summary>
+    internal static string Bar { get; set; } = DefaultBar;
+
+    /// <summary>
+    /// The shape of a setting: thin, thick or underline, or else the default
+    /// </summary>
+    internal static string ParseBar(string? value) =>
+        Tools.TrimToLower(value ?? string.Empty) is var bar && Bars.ContainsKey(bar) ? bar : DefaultBar;
+
     internal static void SetDefaults()
     {
+        Bar = DefaultBar;
         Normal = DefaultNormal;
         Insert = DefaultInsert;
     }

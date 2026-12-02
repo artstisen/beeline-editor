@@ -692,6 +692,7 @@ internal sealed class ShellCompletion
             "colorscheme" => [.. ColorSchemes.All.Select(scheme => scheme.Name)],
             "texturecolor" => [.. WindowTexture.Names],
             "cursornormal" or "cursorinsert" => [.. CursorColors.Colors.Keys],
+            "cursorbar" => [.. CursorColors.Bars.Keys],
             "gutter" => ["0", "1", "2", "3", "4"],
             "font" => ["1", "2"],
             "peeklines" => [Shell.AutoPeekLines],

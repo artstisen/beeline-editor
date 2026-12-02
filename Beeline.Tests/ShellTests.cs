@@ -11948,7 +11948,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "lush", 8), output);
         var after = SettingsNow();
         Assert.Equal(("canvas", "box", "20", "green"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
-        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box frametitle=true colorscheme=ayu cursornormal=blue cursorinsert=green texture=true " +
+        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box frametitle=true colorscheme=ayu cursornormal=blue cursorinsert=green cursorbar=thin texture=true " +
                      "texturecolor=ocean texturestrength=8 texturefade=100 texturedither=false texturerows=all",
             string.Join(' ', Presets.Look.Select(name => name + "=" + after[name])));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
@@ -16025,6 +16025,41 @@ public class ShellTests : IDisposable
         var line = shown.Last(row => row.Text.EndsWith("# Title", StringComparison.Ordinal));
         Assert.NotNull(line.Styles);
         Assert.Contains(line.Styles!, style => style != SyntaxStyle.None);
+    }
+
+    [Fact]
+    public async Task CursorBar_IsTheShapeOfInsertMode_AndNormalModeHasABlock()
+    {
+        FileIo.SaveSettings();
+        var editMode = Shell.EditMode;
+        try
+        {
+            Shell.EditMode = Shell.VimEditMode;
+            await InTheWindow(80, 16, async (canvas, _, _) =>
+            {
+                foreach (var (bar, shape) in new[] { ("thick", AsciiCanvas.CursorShape.ThickBar), ("underline", AsciiCanvas.CursorShape.Underline), ("thin", AsciiCanvas.CursorShape.Bar) })
+                {
+                    TypeLine(canvas, "set cursorbar " + bar);
+                    Assert.True(await Until(() => canvas.CursorShape == shape), bar + ": " + canvas.CursorShape);
+                    canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Escape));
+                    Assert.True(await Until(() => canvas.CursorShape == AsciiCanvas.CursorShape.Block), bar + " Normal: " + canvas.CursorShape);
+                    canvas.Input.Post(new AsciiCanvas.TextEvent("i"));
+                    Assert.True(await Until(() => canvas.CursorShape == shape), bar + " back: " + canvas.CursorShape);
+                }
+            });
+        }
+        finally
+        {
+            Shell.EditMode = editMode;
+            Run("set cursorbar thin\n");
+        }
+
+        // A value it cannot have is refused, and the values are offered after set cursorbar
+        var (_, errors, _, _) = Run("set cursorbar wide\n");
+        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "cursorbar", "wide", "thin"), errors);
+        Assert.Equal(["thin", "thick", "underline"], ShellCompletion.SettingValues("cursorbar"));
+        Assert.Equal("thin", CursorColors.ParseBar("nonsense"));
+        Assert.Equal("thick", CursorColors.ParseBar(" Thick "));
     }
 
     [Fact]

@@ -101,6 +101,7 @@ These settings change the window (see [Window](Guide-to-shell.md#window) in the 
 | `colorscheme` | **classic**, dracula, tokyonight, nord, monokai, ayu | The colors of the window: the background, all the text, and the frame drawn in the cells (see [Color schemes](#color-schemes)). Changed with `set colorscheme nord`, shown at once, also in the text shown before |
 | `cursornormal` | **blue**, green, cyan, yellow, magenta, red, white, gray | The color of the cursor in Normal and Visual mode (a block), and of `NORMAL` at the start of the info line. Changed with `set cursornormal cyan` |
 | `cursorinsert` | **green**, blue, cyan, yellow, magenta, red, white, gray | The color of the cursor in Insert mode (a bar), and of `INSERT` at the start of the info line; with `editmode` plain, the color of the cursor (a block). Changed with `set cursorinsert yellow` |
+| `cursorbar` | **thin**, thick, underline | The shape of the cursor in Insert mode (with `editmode` vim): thin, a bar at the left of the character; thick, a bar twice as wide; underline, a line along the bottom of the character. Normal and Visual mode have a block, and so has `editmode` plain. Changed with `set cursorbar thick`, shown at once |
 
 ### Color schemes
 `set colorscheme dracula` changes all the colors of the window at once. The frame follows when it is drawn in the cells (`set frame canvas`).
