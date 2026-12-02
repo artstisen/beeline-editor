@@ -221,17 +221,27 @@ internal sealed partial class ShellSession
     }
 
     // "copy 3 drafts", "move 3 ../old": into a directory (a copy in the same directory gets a new name). A file of
-    // that name in the directory is never overwritten. What is moved is followed by the lists
+    // that name in the directory is never overwritten. What is moved is followed by the lists. "move 1-5 drafts",
+    // "copy 2,4,7 drafts": rows of the last list, each on its own (see CopyOrMoveRows)
     private void CopyOrMove(string argument, bool move)
     {
         var words = Words(argument);
         if (words.Count != 2)
         {
-            Error(move ? Lang.T("Give what and where to: move 3 drafts") : Lang.T("Give what and where to: copy 3 drafts"));
+            Error(move ? Lang.T("Give what and where to: move 3 drafts, move 1-5 drafts") : Lang.T("Give what and where to: copy 3 drafts, copy 1-5 drafts"));
             return;
         }
 
-        if (Existing(words[0]) is not { } item || (move ? Protected(item, itself: true) : RefusedBuffer(item.Path))) return;
+        var rows = IsRowsWord(words[0]) ? RowsOf(words[0]) : null;
+        if (IsRowsWord(words[0]) && rows is null)
+        {
+            Error(Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", words[0]));
+            return;
+        }
+
+        Item? item = null;
+        if (rows is null && (Existing(words[0]) is not { } one || (move ? Protected(one, itself: true) : RefusedBuffer(one.Path)))) return;
+        if (rows is null) item = Existing(words[0]);
         if (Resolve(words[1], true) is not { } target) return;
         if (!System.IO.Directory.Exists(target.Path))
         {
@@ -239,17 +249,74 @@ internal sealed partial class ShellSession
             return;
         }
 
-        var result = move
-            ? FileOperations.Move(item.Path, target.Path, out var path)
-            : FileOperations.Copy(item.Path, target.Path, out path);
-        FileRules.LogFileOperation(move ? "Move" : "Copy", item.Path + " -> " + target.Path, result);
-        if (move && result == DialogText.Success) Moved(item, path);
-        // (a copy has the tags of what was copied)
-        if (!move && result == DialogText.Success) FileTags.FollowCopy(item.Path, path);
-        if (result == DialogText.Success) LatestFile(item, path);
+        if (rows is not null)
+        {
+            CopyOrMoveRows(rows, target.Path, move);
+            return;
+        }
+
+        var result = CopyOrMoveOne(item!, target.Path, move, out var path);
         Done(result, move ? Lang.F("Moved to {0}", path) : Lang.F("Copied to {0}", path),
             result == DialogText.Success ? path : null);
-        if (result == DialogText.Success) MadeAgain(item, path);
+        if (result == DialogText.Success) MadeAgain(item!, path);
+    }
+
+    // Rows of the last list given as a word ("2-5", "2,4,7", "1-3,7"), and not a file or directory of that name here
+    private bool IsRowsWord(string word) =>
+        word.Length > 1 && word.All(c => char.IsAsciiDigit(c) || c is ',' or '-') && word.Any(char.IsAsciiDigit) &&
+        (word.Contains(',') || word.Contains('-')) && !File.Exists(PathOf(word)) && !System.IO.Directory.Exists(PathOf(word));
+
+    // One file or directory copied or moved into a directory, and the lists follow it: DialogText.Success or what went wrong
+    private string CopyOrMoveOne(Item item, string target, bool move, out string path)
+    {
+        var result = move
+            ? FileOperations.Move(item.Path, target, out path)
+            : FileOperations.Copy(item.Path, target, out path);
+        FileRules.LogFileOperation(move ? "Move" : "Copy", item.Path + " -> " + target, result);
+        if (result != DialogText.Success) return result;
+        if (move) Moved(item, path);
+        // (a copy has the tags of what was copied)
+        else FileTags.FollowCopy(item.Path, path);
+        LatestFile(item, path);
+        return result;
+    }
+
+    // "move 1-5 drafts", "copy 2,4,7 drafts": the rows of the last list into the directory, each on its own and told. One
+    // that cannot be (a name there already, a file of Beeline, one gone, the directory itself) is told, and the rest go on.
+    // Moving asks first, with the rows shown (in a script, it is refused unless yes is given). The files in their new
+    // place are then the last list
+    private void CopyOrMoveRows(List<int> rows, string target, bool move)
+    {
+        List<Item> items = [.. rows.Select(row => LastList[row - 1]).Where(item => item.Path.Length > 0)
+            .DistinctBy(item => item.Path, FileOperations.NameComparer)];
+        if (move)
+        {
+            foreach (var item in items) TextLine("  " + item.Path);
+            if (!ChoiceBox.Confirm(Lang.T("Move"), Lang.F("Move the {0} rows above to {1}?", items.Count, target), string.Empty, true))
+            {
+                Line(Lang.T("Nothing moved"));
+                return;
+            }
+        }
+
+        List<Item> done = [];
+        foreach (var item in items)
+        {
+            if (move ? Protected(item, itself: true) : RefusedBuffer(item.Path)) continue;
+            var result = CopyOrMoveOne(item, target, move, out var path);
+            if (result != DialogText.Success)
+            {
+                Error(Lang.F("{0}: {1}", result, item.Path));
+                continue;
+            }
+
+            Line(move ? Lang.F("Moved to {0}", path) : Lang.F("Copied to {0}", path));
+            done.Add(new Item(path, System.IO.Directory.Exists(path)));
+            MadeAgain(item, path);
+        }
+
+        Line(move ? Lang.F("Moved {0} of {1} to {2}", done.Count, items.Count, target) : Lang.F("Copied {0} of {1} to {2}", done.Count, items.Count, target));
+        if (done.Count > 0) LastList = done;
     }
 
     // A file put where one was before (renamed, moved or copied there): the older changes of that file are let go. Not the

@@ -69,6 +69,7 @@ internal sealed partial class ShellSession
         ("rename file|n name", Lang.T("Give a file or directory a new name")),
         ("copy file|n dir|n", Lang.T("Copy a file or directory into a directory")),
         ("move file|n dir|n", Lang.T("Move a file or directory into a directory")),
+        ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
         ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),

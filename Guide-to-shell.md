@@ -170,6 +170,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `rename file\|n name` | Give a file or directory a new name. A renamed file is added to the latest files, as with `new`. `Tab` after the file gives the name it has now, to change: `rename chapter-1.md ` and `Tab` gives `rename chapter-1.md chapter-1.md` |
 | `copy file\|n dir\|n` | Copy a file or directory into a directory (`copy notes.md .`: a copy here, `notes-copy.md`). A copied file is added to the latest files, as with `new` |
 | `move file\|n dir\|n` | Move a file or directory into a directory. A moved file is added to the latest files, as with `new` |
+| `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup`. `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
 | `convert file\|n [utf8\|bom on\|bom off\|lf\|crlf]` | Show how a file is stored (`convert notes.md`: the encoding, any byte order mark and the line endings), or change it on purpose: `utf8` converts a file in UTF-16, UTF-32 or Windows-1252 to UTF-8, `bom on` and `bom off` add or remove a byte order mark, and `lf` and `crlf` make all the line endings one kind. Asks first. See [Encodings and line endings](#encodings-and-line-endings) |
@@ -458,7 +459,7 @@ Beeline works on files by these rules:
 
 - `find` alone shows the last search again: the same rows with the same numbers, the path from the directory that was searched, and a line above that tells what was searched for, where, and when (`Last search: -t storm in /home/anna/novel (14:02)`). No new search is made, so it is quick, and it works from any directory: `open 2` and `info 2` take the rows again. A file deleted or moved since is marked `(missing)`. `find -b` and `find -f` show it with the names only, or the folder and the name, and `find -d` with the dates of the files as they are now, so you see what was changed since. The last search is kept while Beeline runs
 - `find -r` searches again for the same name and text, in the directory where the last search was made, and shows what is there now (`Search again: storm in /home/anna/novel`). It is the last search then
-- After `new`, `mkdir`, `rename`, `copy` and `move`, the new place is the last list: `open 1` opens it
+- After `new`, `mkdir`, `rename`, `copy` and `move`, the new place is the last list: `open 1` opens it. `move` and `copy` take several rows too (`move 1-5 drafts`): see [Moving several files](#moving-several-files)
 
 To duplicate a file, copy it to the directory it is in, `.`: the copy gets `-copy` in the name, and a second copy `-copy2`. A copy in another directory keeps the name:
 
@@ -473,6 +474,32 @@ Copied to /home/anna/notes/drafts/todo.md
 ```
 
 `open 1` opens the copy made last (it is the last list), and the copy is the newest of the latest files (`recent`), also after `rename`. `copy` takes a directory, not a new name: rename the copy afterwards (`rename todo-copy.md plan.md`).
+
+### Moving several files
+`move` and `copy` take several rows of the last list, given as for `tag add`: `1-5` (rows 1 to 5), `2,4,7`, or both (`1-3,7`):
+
+```
+~/novel> ls
+  1  drafts/
+  2  01-harbour.md
+  3  02-storm.md
+  4  03-night.md
+~/novel> move 2-4 drafts
+  /home/anna/novel/01-harbour.md
+  /home/anna/novel/02-storm.md
+  /home/anna/novel/03-night.md
+Move: Move the 3 rows above to /home/anna/novel/drafts?
+  Y Yes  N No*: y
+Moved to /home/anna/novel/drafts/01-harbour.md
+Moved to /home/anna/novel/drafts/02-storm.md
+Moved to /home/anna/novel/drafts/03-night.md
+Moved 3 of 3 to /home/anna/novel/drafts
+```
+
+- `move` shows the rows and asks first; `copy` does not ask, as it changes nothing that is there. In a script for `run` the question is answered no
+- Each row is moved on its own, and told. One that cannot be (a name there already, a file of Beeline, one that is gone, the directory itself) is told, and the rest go on. Nothing is written over
+- The files in their new place are then the last list: `open 1` opens the first of them
+- A file or directory with that name here (`1-5`) is that file, not rows
 
 ## Peeking into a file
 ![A chapter peeked at line 3, then read on with Enter, two lines at a time](docs/screenshots/shell-peek-enter.png)

@@ -15641,6 +15641,72 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Move_SeveralRows_AsksFirst_TellsEach_AndTheRestGoOn()
+    {
+        // (in a folder alone: ls lists the rows given)
+        Directory.CreateDirectory(In("work", "m", "drafts"));
+        foreach (var name in new[] { "a.md", "b.md", "c.md" }) File.WriteAllText(In("work", "m", name), name);
+        File.WriteAllText(In("work", "m", "drafts", "b.md"), "there");
+        // Asked first: no moves nothing
+        var (output, _, _, _) = Run("cd m\nls\nmove 2-4 drafts\n");
+        Assert.Contains(Lang.T("Nothing moved"), output);
+        Assert.True(File.Exists(In("work", "m", "a.md")));
+        // Yes: each told, one that cannot be is told, and the rest go on
+        var (moved, errors, _, session) = Run("cd m\nls\nmove 2-4 drafts\n", yes: true);
+        Assert.Contains(Lang.F("Moved to {0}", In("work", "m", "drafts", "a.md")), moved);
+        Assert.Contains(Lang.F("Moved to {0}", In("work", "m", "drafts", "c.md")), moved);
+        Assert.Contains(In("work", "m", "b.md"), errors);
+        Assert.Contains(Lang.F("Moved {0} of {1} to {2}", 2, 3, In("work", "m", "drafts")), moved);
+        // (the question of a script, answered by yes given, goes with the messages)
+        Assert.Contains(Lang.F("Move the {0} rows above to {1}?", 3, In("work", "m", "drafts")), moved + errors);
+        Assert.Equal(("there", "b.md"), (File.ReadAllText(In("work", "m", "drafts", "b.md")), File.ReadAllText(In("work", "m", "b.md"))));
+        Assert.Equal([In("work", "m", "drafts", "a.md"), In("work", "m", "drafts", "c.md")], session.LastList.Select(item => item.Path));
+        // The rows given as 1,3: those
+        File.Move(In("work", "m", "drafts", "a.md"), In("work", "m", "a.md"));
+        File.Move(In("work", "m", "drafts", "c.md"), In("work", "m", "c.md"));
+        (moved, _, _, _) = Run("cd m\nls\nmove 2,4 drafts\n", yes: true);
+        Assert.Contains(Lang.F("Moved {0} of {1} to {2}", 2, 2, In("work", "m", "drafts")), moved);
+        Assert.True(File.Exists(In("work", "m", "b.md")));
+    }
+
+    [Fact]
+    public void Copy_SeveralRows_DoesNotAsk_AndAFileNamedAsRowsIsThatFile()
+    {
+        Directory.CreateDirectory(In("work", "m", "backup"));
+        foreach (var name in new[] { "a.md", "b.md" }) File.WriteAllText(In("work", "m", name), name);
+        var (output, errors, _, session) = Run("cd m\nls\ncopy 2-3 backup\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("Copied {0} of {1} to {2}", 2, 2, In("work", "m", "backup")), output);
+        Assert.True(File.Exists(In("work", "m", "backup", "a.md")) && File.Exists(In("work", "m", "a.md")));
+        Assert.Equal(2, session.LastList.Count);
+        // Rows not in the list, and a file of that name
+        (_, errors, _, _) = Run("cd m\nls\ncopy 2-9 backup\n");
+        Assert.Contains(Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", "2-9"), errors);
+        File.WriteAllText(In("work", "m", "1-2"), "x");
+        (output, _, _, _) = Run("cd m\ncopy 1-2 backup\n");
+        Assert.Contains(Lang.F("Copied to {0}", In("work", "m", "backup", "1-2")), output);
+        // A row twice is copied once, and a row number alone is one row, as before (not asked)
+        Directory.CreateDirectory(In("work", "m", "twice"));
+        (output, _, _, _) = Run("cd m\nls\ncopy 3,3 twice\n");
+        Assert.Contains(Lang.F("Copied {0} of {1} to {2}", 1, 1, In("work", "m", "twice")), output);
+        foreach (var i in Enumerable.Range(1, 12)) File.WriteAllText(In("work", "m", "z" + i.ToString("00") + ".md"), "z");
+        (output, var asked, _, _) = Run("cd m\nls\nmove 14 twice\n", yes: true);
+        Assert.DoesNotContain(Lang.F("Move the {0} rows above to {1}?", 1, In("work", "m", "twice")), output + asked);
+        Assert.Contains(Lang.F("Moved to {0}", In("work", "m", "twice", "z09.md")), output);
+        // The buffer is refused, and stays
+        (_, errors, _, _) = Run("buffer new\nmove 1-1 m/twice\n", yes: true);
+        Assert.Contains(Lang.T("$buffer is a buffer, not a file: write notes.md gives it a file"), errors);
+        Assert.True(File.Exists(Buffers.Of(Buffers.Main)!.Path));
+        Run("drop\n", yes: true);
+        // Moved: asked first (here yes), and the new places are the last list
+        Directory.CreateDirectory(In("work", "m", "moved"));
+        var row = System.Text.RegularExpressions.Regex.Match(Run("cd m\nls\n").Output, @"(\d+)  a\.md").Groups[1].Value;
+        (output, _, _, session) = Run("cd m\nls\nmove " + row + "-" + (int.Parse(row) + 1) + " moved\n", yes: true);
+        Assert.Contains(Lang.F("Moved {0} of {1} to {2}", 2, 2, In("work", "m", "moved")), output);
+        Assert.Equal([In("work", "m", "moved", "a.md"), In("work", "m", "moved", "b.md")], session.LastList.Select(item => item.Path));
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");
