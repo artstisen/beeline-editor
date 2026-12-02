@@ -115,7 +115,7 @@ The guides are also put together as a **user manual**, in two forms:
 | | |
 |---|---|
 | Supported platforms | Windows, Linux and macOS |
-| Requirements | None for the builds of each platform (the .NET runtime is included); the portable build needs the .NET 10 runtime |
+| Requirements | None: the .NET runtime is included in the program |
 | Application type | A window of lines of text (an embedded console, no full screen) |
 | Core code base | Agnostic: no OS-specific logic, .NET handles the differences between the platforms |
 | Text encoding | UTF-8 |
@@ -134,7 +134,7 @@ dotnet test Beeline.sln
 dotnet run --project Beeline
 ```
 
-`publish.ps1` builds self-contained executables (with the .NET runtime included) for Windows, Linux and macOS, and the portable version, which runs on all platforms and needs the .NET runtime.
+`publish.ps1` builds self-contained executables (with the .NET runtime included) for Windows, Linux and macOS.
 
 `AGENTS.md` has the rules for working on the code (for people and for coding agents).
 

@@ -2,6 +2,7 @@
 
 ## v0.4.4 (not released)
 
+- **No portable version**: `Beeline-x-portable.zip`, which needed .NET installed and was started with `dotnet Beeline.dll`, is no longer made. The builds for Windows, Linux and macOS need nothing installed, and run from any folder. On other platforms, build Beeline from source (see [Building from source](Guide-to-installation.md#building-from-source))
 - **`recent` lists the latest peeks** after the files: one row for each file, the newest first, and `open 10` (or `peek 10`) shows the window of row 10 again. `recent -p` lists the peeks alone, from row 1. They are kept for the next start, and written only when you peek another file or leave Beeline. See [Recent peeks](Guide-to-shell.md#recent-peeks)
 - **`open` near the end of a file** fills the window: lines above the line are shown too, where only the last few lines were shown. `$line` stays the line
 - **`pr` (`peek recall`) goes back to where you opened the file**: `open` and `peek` with a file keep the window they show, and after moving around in the file `pr` brings it back; `pr` again goes back to where you were. See [Back to where you opened the file](Guide-to-shell.md#back-to-where-you-opened-the-file)

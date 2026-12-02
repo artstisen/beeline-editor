@@ -35,7 +35,6 @@ CHAPTERS = [
     ('Getting started', [
         (INSTALL, 'Installing and running Beeline', 'intro', None),
         (INSTALL, 'Download and run Beeline', 'all', None),
-        (INSTALL, 'Install .NET', 'all', None),
         (INSTALL, 'Good to know', 'all', None),
         (INSTALL, 'Starting Beeline', 'all', None),
     ]),

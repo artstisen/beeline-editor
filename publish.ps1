@@ -2,14 +2,12 @@
 # (System.Formats.Tar, which packs the versions for Linux and macOS, needs PowerShell 7.3 or later)
 
 # Builds the release versions of Beeline in the directory "publish":
-#   portable    The lightweight version for all platforms. It needs the .NET 10 runtime to be installed,
-#               and is started with:  dotnet Beeline.dll
 #   win-x64 ... A self-contained single file for each platform. The .NET runtime is included in the file,
 #               so nothing has to be installed to run it.
 #   languages   The language file pack: a zip with the language files (lang) and a read-me, to be downloaded
 #               on its own
 # Each version is also packed for a release in "publish/release", named by the version of Beeline: a zip for
-# Windows and the portable version (Beeline-0.4.4-win-x64.zip), and a tar.gz for Linux and macOS
+# Windows (Beeline-0.4.4-win-x64.zip), and a tar.gz for Linux and macOS
 # (Beeline-0.4.4-linux-x64.tar.gz), where the program (Beeline, the AssemblyName of Beeline.csproj) is marked as
 # one that can be run. Each has a folder
 # "Beeline" with the files in it. The language pack is Beeline-languages-0.4.4.zip
@@ -22,10 +20,10 @@
 # places it is set: Version, AssemblyVersion and FileVersion in Beeline.csproj, and DialogText.ApplicationVersion.
 # The archives of a version that is published again are replaced, also those of an earlier version of Beeline
 # Usage:  ./publish.ps1                     (all versions)
-#         ./publish.ps1 portable,win-x64    (one or more versions)
+#         ./publish.ps1 win-x64,languages   (one or more versions)
 #         ./publish.ps1 -SkipTests          (without running the tests first)
 param(
-    [string[]]$Platforms = @("portable", "win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64", "languages"),
+    [string[]]$Platforms = @("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64", "languages"),
     [switch]$SkipTests
 )
 
@@ -33,9 +31,9 @@ $ErrorActionPreference = "Stop"
 $project = Join-Path $PSScriptRoot "Beeline/Beeline.csproj"
 $output = Join-Path $PSScriptRoot "publish"
 $release = Join-Path $output "release"
-$known = @("portable", "win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64", "languages")
+$known = @("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64", "languages")
 
-# "portable,win-x64" as one argument (as when started with pwsh -File) is a list too
+# "win-x64,languages" as one argument (as when started with pwsh -File) is a list too
 $Platforms = @($Platforms | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 foreach ($platform in $Platforms) {
     if ($known -notcontains $platform) { throw "Unknown version: '$platform' (known: $($known -join ', '))" }
@@ -185,19 +183,11 @@ foreach ($platform in $Platforms) {
         Copy-Item $pack $release -Force
         continue
     }
-    if ($platform -eq "portable") {
-        dotnet publish $project -c Release `
-            -p:UseAppHost=false `
-            -p:DebugType=none `
-            -o (Join-Path $output $platform) --nologo -v quiet
-    }
-    else {
-        dotnet publish $project -c Release -r $platform --self-contained true `
-            -p:PublishSingleFile=true `
-            -p:EnableCompressionInSingleFile=true `
-            -p:DebugType=none `
-            -o (Join-Path $output $platform) --nologo -v quiet
-    }
+    dotnet publish $project -c Release -r $platform --self-contained true `
+        -p:PublishSingleFile=true `
+        -p:EnableCompressionInSingleFile=true `
+        -p:DebugType=none `
+        -o (Join-Path $output $platform) --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "Publishing $platform failed" }
     # The user manual next to the program, with the license and the notices of the software in the build
     Copy-Item (Join-Path $manual "Beeline-User-Manual.md") $folder

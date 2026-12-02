@@ -1,8 +1,5 @@
 # Installing and running Beeline
-Beeline is a line editor in a window. It comes in two kinds of builds, so pick the one that suits you:
-
-- **A build for your platform** (recommended): the .NET runtime is built into the program, so nothing else has to be installed. On Windows it also comes with an installer
-- **The portable version**: a small version that runs on every platform, but needs the .NET 10 runtime to be installed (see [Install .NET](#install-net) below)
+Beeline is a line editor in a window. There is a build for each platform, with the .NET runtime built into the program, so nothing else has to be installed. On Windows there is also an installer. Each build is a folder that can be put anywhere and run from there.
 
 The home of Beeline is [beeline-editor.com](https://beeline-editor.com), and the source is on [GitHub](https://github.com/artstisen/beeline-editor).
 
@@ -24,7 +21,6 @@ _LICENSE.txt_ there is the license of Beeline (MIT), and _THIRD-PARTY-NOTICES.tx
 | Linux on 32-bit ARM (Raspberry Pi with a 32-bit system) | `Beeline-0.4.4-linux-arm.tar.gz` |
 | macOS on Apple silicon (M1 and later) | `Beeline-0.4.4-osx-arm64.tar.gz` |
 | macOS on Intel | `Beeline-0.4.4-osx-x64.tar.gz` |
-| Any platform, with .NET 10 installed | `Beeline-0.4.4-portable.zip` |
 
 On Linux and macOS, unpack the archive with ```tar -xzf Beeline-0.4.4-linux-x64.tar.gz``` (use the name of the file you downloaded): the program is then ready to run.
 
@@ -43,23 +39,12 @@ Start the program in the folder _Beeline_:
 
 The window of Beeline opens, and everything is typed at the prompt there. To start it from anywhere, make a shortcut to the program, or put the folder on your `PATH`.
 
-### Portable version
-Unzip `Beeline-0.4.4-portable.zip`: the folder _Beeline_ in it has _Beeline.dll_ and the files it needs, the folder _lang_ and the user manual. Open a terminal in the folder and type ```dotnet Beeline.dll```.
-
 ### Check the download
 The releases page also has `Beeline-0.4.4-checksums.txt`: the SHA256 checksum of each file in the release. With it you can check that a file arrived whole and unchanged. Put it in the folder with your download, and:
 
 - **Linux**: `sha256sum -c Beeline-0.4.4-checksums.txt --ignore-missing` checks the files you downloaded, and says `OK` for each
 - **macOS**: `shasum -a 256 -c Beeline-0.4.4-checksums.txt --ignore-missing` does the same
 - **Windows**: `Get-FileHash Beeline-0.4.4-win-x64.zip` in PowerShell shows the checksum: compare it with the line for that file in `Beeline-0.4.4-checksums.txt` (upper or lower case does not matter)
-
-## Install .NET
-Only the portable version needs this. Make sure the .NET 10 runtime is installed on your system. If it is not, you can get it here:
-
-- [Install .NET on Windows](https://learn.microsoft.com/en-us/dotnet/core/install/windows)
-- [Install .NET on Linux](https://learn.microsoft.com/en-us/dotnet/core/install/linux)
-- [Install .NET on macOS](https://learn.microsoft.com/en-us/dotnet/core/install/macos)
-- [Download the .NET Runtime 10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
 ## Good to know
 Beeline keeps its settings and lists (the history, the hotlist, the tags, the registers, the commands typed ...) in a directory named "data", next to the program, so the folder of Beeline can be moved, or put on a USB stick, and the settings go with it. If the directory Beeline is started in has a directory "data" with Beeline's settings in it (`settings.ini`), that one is used instead (a folder "data" that belongs to something else, such as a web site, is left alone). Type `data` at the prompt to go to the data directory.
@@ -123,7 +108,7 @@ pl: "Usuń plik"
 A translation left empty, or missing, is shown in English. Keep the placeholders (`{0}`) and the commands as they are. In the source, `python tools/langfile.py pl path/to/pl.txt` makes a file with all the texts of Beeline (or brings one up to date, keeping the translations), and `python tools/checklang.py pl path/to/pl.txt` checks it.
 
 ## Building from source
-With the .NET 10 SDK, Git and PowerShell installed, get AsciiCanvas (the grid of characters the window is drawn on) and build:
+With the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), Git and PowerShell installed, get AsciiCanvas (the grid of characters the window is drawn on) and build:
 
 ```
 ./tools/get-asciicanvas.ps1
@@ -132,9 +117,9 @@ dotnet build Beeline.sln -c Release
 
 The program files are then in _Beeline/bin/Release/net10.0_.
 
-To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_, and the portable version for all platforms (which needs the .NET runtime, and is started with ```dotnet Beeline.dll```) in _publish/portable_.
+To build programs that include the .NET runtime (so nothing has to be installed to run them), run ```./publish.ps1``` with PowerShell. It creates a build for each platform in the directory _publish_.
 
-It also packs each build for a release in _publish/release_: a zip for Windows and the portable version, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.4.4.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
+It also packs each build for a release in _publish/release_: a zip for Windows, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.4.4.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
 
 `publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 
