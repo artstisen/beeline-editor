@@ -283,9 +283,10 @@ internal sealed partial class ShellSession
             if (Shell.Logo)
             {
                 ShowLogo();
-                Line(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
-                Line(Lang.T("help lists the commands, exit leaves"));
-                Line(Lang.T("set lists the settings, set prompt mode changes one"));
+                // (broken between words in a narrow window)
+                WrappedLine(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
+                WrappedLine(Lang.T("help lists the commands, exit leaves"));
+                WrappedLine(Lang.T("set lists the settings, set prompt mode changes one"));
             }
             else
             {
@@ -626,14 +627,15 @@ internal sealed partial class ShellSession
         var marks = BufferMark + (FileRules.Unprotected ? " [unprotected]" : string.Empty);
         return Shell.PromptForm switch
         {
-            Shell.FullPromptForm => FromHome(Directory) + marks + "> ",
+            // (a control char in the name of a folder, as Linux and macOS allow, as "?": never the mark of the mode)
+            Shell.FullPromptForm => OnOneLine(FromHome(Directory)) + marks + "> ",
             // (the mode, as the line read shows it: with the keys of Vim, else Insert always, and told by nothing)
             // (the keys of Vim, read key by key: with the setting completion off the line is read whole, in Insert mode)
             Shell.ModePromptForm when Shell.EditMode == Shell.VimEditMode && Shell.Completion => "[" + ShellLineReader.ModeMark + "]" + marks.TrimStart() + "> ",
             Shell.ModePromptForm or Shell.ArrowPromptForm => marks.TrimStart() + "> ",
             // (nothing but the cursor, or the marks when there are any)
             Shell.NoPromptForm => marks.Length > 0 ? marks.TrimStart() + " " : string.Empty,
-            _ => PromptPath(Directory) + marks + "> "
+            _ => OnOneLine(PromptPath(Directory)) + marks + "> "
         };
     }
 

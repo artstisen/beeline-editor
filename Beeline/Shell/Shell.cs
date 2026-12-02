@@ -541,10 +541,11 @@ internal static class Shell
             changed.Add(("lastdir", directory));
         }
 
-        // ($line goes with $file: the line of another file is not kept for this one)
+        // ($line goes with $file: the line of another file is not kept for this one. Both are written, as another Beeline
+        // may have written its own file meanwhile)
         if (file is not null && FileOperations.FitsOnALine(file, false) && (LastFile != file || LastLine != line))
         {
-            if (LastFile != file) changed.Add(("lastfile", file));
+            changed.Add(("lastfile", file));
             LastFile = file;
             LastLine = line;
             changed.Add(("lastline", line?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty));

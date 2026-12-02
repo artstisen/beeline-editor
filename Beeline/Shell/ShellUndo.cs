@@ -540,7 +540,8 @@ internal sealed partial class ShellSession
 
             // (half of a step that a buffer had a part in: not redone)
             if (step.NoRedo) ForgetRedoAfter(step);
-            else (redo ? _undo : _redo).Add(step);
+            // (done again or put back now: the newest step, so a step done long before is let go first, not this one)
+            else (redo ? _undo : _redo).Add(step with { Made = ++_stepsMade });
             // English: the log (the command by name only)
             EventLog.Add(DialogText.LogShell + (redo ? ": redo: " : ": undo: ") + EventLog.CommandName(step.Command));
             Line(redo ? Lang.F("Redone: {0}", step.Command) : Lang.F("Undone: {0}", step.Command));

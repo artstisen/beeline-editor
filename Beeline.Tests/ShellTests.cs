@@ -16316,6 +16316,114 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Write_Redone_IsTheNewestStep_SoAnOlderWriteIsLetGoFirst()
+    {
+        // A write undone and kept in redo, another write, and then the first one redone: with two steps kept, the change
+        // after it lets go of the older write, not of the write redone, so undo takes back the write redone
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        var steps = Shell.UndoSteps;
+        Shell.UndoSteps = 2;
+        try
+        {
+            var output = Between(true, "buffer n.md", "insert $buffer bottom X", "write", "buffer plot.md", "undo", "buffer n.md",
+                "insert $buffer bottom Y", "write", "redo", "insert $buffer bottom Z", "undo 2");
+            Assert.DoesNotContain("is not undone", output);
+            Assert.EndsWith(Lang.F("Undone: {0}", "write n.md"), output.TrimEnd());
+        }
+        finally
+        {
+            Shell.UndoSteps = steps;
+        }
+    }
+
+    [Fact]
+    public void RememberLast_WritesTheFileWithTheLine_AlsoWhenAnotherBeelineWroteItsOwnFile()
+    {
+        File.WriteAllText(In("work", "x.md"), string.Concat(Enumerable.Range(1, 20).Select(i => "x" + i + "\n")));
+        File.WriteAllText(In("work", "y.md"), string.Concat(Enumerable.Range(1, 20).Select(i => "y" + i + "\n")));
+        var (file, line) = (Shell.LastFile, Shell.LastLine);
+        try
+        {
+            FileIo.SaveSettings();
+            Shell.RememberLast(In("work"), In("work", "x.md"), 5);
+            // (the other Beeline leaves with y.md at line 9)
+            FileIo.WriteSettingValues([("lastfile", In("work", "y.md")), ("lastline", "9")]);
+            Shell.RememberLast(In("work"), In("work", "x.md"), 7);
+            var settings = FileIo.ParseSettings(SettingsFileText());
+            Assert.Equal("x.md 7", Path.GetFileName(settings["lastfile"].Trim()) + " " + settings["lastline"].Trim());
+        }
+        finally
+        {
+            (Shell.LastFile, Shell.LastLine) = (file, line);
+        }
+    }
+
+    [Fact]
+    public void Buffers_AnInfoWithTheLineBreaksOfWindows_IsTheInfoOfThisBuffer()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Run("buffer n.md\n");
+        var info = Buffers.InfoPath(Buffers.Main);
+        File.WriteAllText(info, File.ReadAllText(info).Replace("\n", "\r\n"));
+        var (_, errors, _, _) = Run("insert $buffer bottom X\nwrite\ninsert $buffer bottom Y\nwrite\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("n1\nX\nY\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void Set_OnTheSettingsFileOfAnEarlierVersion_KeepsAValueChangedByHand()
+    {
+        var path = Path.Combine(_data, FileIo.SettingsFileName);
+        File.WriteAllText(path, "; Last modified x\nlanguage=en\nshortprompt=false\npaging=true\npeeklines=20\n");
+        FileIo.LoadSettings();
+        Between(true, () => File.WriteAllText(path, File.ReadAllText(path).Replace("paging=true", "paging=false")), "set peeklines 30");
+        var settings = FileIo.ParseSettings(SettingsFileText());
+        Assert.Equal(("30", "false", "full"), (settings["peeklines"], settings["paging"], settings["prompt"]));
+    }
+
+    [Fact]
+    public void Set_ShortPrompt_TakesTrueOrFalse_AndRefusesAnotherValue()
+    {
+        FileIo.SaveSettings();
+        var (_, errors, _, _) = Run("set prompt full\nset shortprompt banana\n");
+        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "prompt", "banana", "full"), errors);
+        Assert.Equal(Shell.FullPromptForm, Shell.PromptForm);
+        Run("set shortprompt true\n");
+        Assert.Equal(Shell.ShortPromptForm, Shell.PromptForm);
+        Run("set shortprompt false\n");
+        Assert.Equal(Shell.FullPromptForm, Shell.PromptForm);
+    }
+
+    [Fact]
+    public void Shell_TheSplashScreen_IsBrokenBetweenWords_InANarrowWindow()
+    {
+        Shell.Logo = true;
+        var lines = StartedAt((50, 24)).Split('\n');
+        Assert.Contains("|___/___|", lines[3]);
+        Assert.Contains(Lang.T("set lists the settings, set prompt mode changes one"), string.Join(" ", lines.Skip(4).Take(4)));
+        Assert.All(lines.Skip(4).Take(4), line => Assert.True(line.Length < 50, line));
+    }
+
+    [Fact]
+    public void Prompt_AControlCharInTheNameOfAFolder_IsShownAsAMark_NeverAsTheMode()
+    {
+        foreach (var form in new[] { Shell.ShortPromptForm, Shell.FullPromptForm })
+        {
+            var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work", "a\u0001b"), true);
+            Shell.PromptForm = form;
+            try
+            {
+                var shown = ShellLineReader.WithMode(session.Prompt(), VimMode.Normal);
+                Assert.Contains("a?b", shown);
+            }
+            finally
+            {
+                Shell.PromptForm = Shell.DefaultPromptForm;
+            }
+        }
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

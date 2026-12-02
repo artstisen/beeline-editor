@@ -19,6 +19,8 @@
 - **`undo` past a file made again**: when a file or folder was deleted or renamed, and one is made with that name again (`write`, `new`, `rename`, `move`, `copy`), the older changes of that file (or of the files in that folder) are let go and told (a write undone that has the only copy of its text stays in `redo`), so `undo` goes on with the changes before them. It stopped there
 - **`redo` keeps what you typed** when a buffer is dropped: the changes undone are redone from the files as they are
 - **`words` on a long line** is fast: a line of 10,000 words took several seconds
+- **Two Beelines at once**: the file and the line kept for the next start are always of the same Beeline. The line of one file could be kept with the file of the other
+- **`set` on a settings file of an earlier version** keeps a value you changed by hand meanwhile (without `reload`)
 - **`write` to a link to a file that is not there** is refused: on Linux and macOS it put a file in place of the link
 - **`open` after the file was made shorter** by another program shows the last line, and `$line` is that line. `$line` could be past the end
 

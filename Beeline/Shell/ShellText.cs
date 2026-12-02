@@ -1676,6 +1676,8 @@ internal sealed partial class ShellSession
         // setting can be shown and changed
         if (FileIo.ParseSettings(FileIo.SettingsText()).Keys.Any(key => !FileIo.ParseSettings(content).ContainsKey(key)))
         {
+            // (the values of the file first: one changed by hand meanwhile, without reload, is kept)
+            FileIo.LoadSettings();
             var written = FileIo.WriteSettingsFile(FileIo.SettingsText());
             if (Failed(written)) return;
 
@@ -1704,7 +1706,13 @@ internal sealed partial class ShellSession
         if (name == "shortprompt")
         {
             name = "prompt";
-            if (parts.Length == 2) parts[1] = Shell.PromptFormOfShort(parts[1]);
+            // (true or false: another value is refused, as for prompt)
+            if (parts.Length == 2)
+            {
+                parts[1] = Tools.TrimToLower(parts[1]) == DialogText.BTrue ? Shell.ShortPromptForm
+                    : Tools.IsOff(parts[1]) ? Shell.FullPromptForm
+                    : parts[1];
+            }
         }
 
         if (!settings.TryGetValue(name, out var before))

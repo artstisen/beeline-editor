@@ -134,13 +134,7 @@ internal static class Buffers
                 .Where(file => Path.GetFileNameWithoutExtension(file) == "$" + name)
                 .OrderBy(file => file.EndsWith(".info", StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
             if (path is null) return null;
-            var info = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var line in infoText.Split('\n'))
-            {
-                var equals = line.IndexOf('=');
-                if (equals > 0) info[line[..equals]] = line[(equals + 1)..].TrimEnd('\r');
-            }
-
+            var info = InfoValues(infoText);
             return info.ContainsKey("making")
                 ? new Buffer(name, path, null, string.Empty, string.Empty)
                 : new Buffer(name, path, info.TryGetValue("file", out var source) && FileOperations.IsListedPath(source) ? source : null,
@@ -252,7 +246,7 @@ internal static class Buffers
         // (another Beeline has made another buffer meanwhile: that one keeps the file it is written to)
         var kept = InfoText(buffer.Name);
         // (a buffer kept by an earlier version has no id: any id on the disk is of another buffer, as Put writes none empty)
-        if (kept.Contains("\nid=") && !kept.Contains("\nid=" + buffer.Id + "\n"))
+        if (InfoValues(kept).TryGetValue("id", out var id) && id != buffer.Id)
         {
             Read.Remove(buffer.Name);
             return DialogText.Success;
@@ -271,6 +265,19 @@ internal static class Buffers
 
         Read[buffer.Name] = (buffer, InfoText(buffer.Name));
         return result;
+    }
+
+    // The values of an info ("file", "content", "id", "making"), with the line breaks of Windows too
+    private static Dictionary<string, string> InfoValues(string infoText)
+    {
+        var info = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in infoText.Split('\n'))
+        {
+            var equals = line.IndexOf('=');
+            if (equals > 0) info[line[..equals]] = line[(equals + 1)..].TrimEnd('\r');
+        }
+
+        return info;
     }
 
     private static string NewId() => Guid.NewGuid().ToString("N");
