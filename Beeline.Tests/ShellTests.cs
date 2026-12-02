@@ -48,7 +48,7 @@ public class ShellTests : IDisposable
         // (the lines above the prompt and the short prompt too: the tests written before them see the prompt as it
         // was then, and the tests of them turn them on)
         Shell.InfoLine = [];
-        Shell.ShortPrompt = false;
+        Shell.PromptForm = Shell.FullPromptForm;
         Shell.PathLine = false;
         Shell.Separator = false;
         Shell.ListLine = false;
@@ -831,7 +831,7 @@ public class ShellTests : IDisposable
         Assert.Equal(root.Replace(separator, '/'), ShellSession.PromptPath(root));
         try
         {
-            Shell.ShortPrompt = true;
+            Shell.PromptForm = Shell.ShortPromptForm;
             Shell.PathLine = true;
             var (output, _, _, session) = Run("exit\n", terminal: true);
             Assert.Equal(ShellSession.PromptPath(In("work")) + "> ", session.Prompt());
@@ -840,7 +840,7 @@ public class ShellTests : IDisposable
         }
         finally
         {
-            Shell.ShortPrompt = false;
+            Shell.PromptForm = Shell.FullPromptForm;
             Shell.PathLine = false;
         }
     }
@@ -15778,6 +15778,101 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "--help"), "help text\n");
         var (output, _, _) = Started(["--help"], "pwd\n");
         Assert.Contains("  1  help text\n", output);
+    }
+
+    [Fact]
+    public void Prompt_TheFormsOfTheSetting_KeepTheMarks()
+    {
+        Directory.CreateDirectory(In("work", "a", "b", "c"));
+        var editMode = Shell.EditMode;
+        try
+        {
+            string PromptIn(string form, string script = "cd a/b/c\n")
+            {
+                Shell.PromptForm = form;
+                var session = Run(script + "exit\n").Session;
+                return ShellLineReader.WithMode(session.Prompt(), VimMode.Normal);
+            }
+
+            Shell.EditMode = Shell.VimEditMode;
+            Assert.Equal(ShellSession.PromptPath(In("work", "a", "b", "c")) + "> ", PromptIn(Shell.ShortPromptForm));
+            Assert.EndsWith("c> ", PromptIn(Shell.FullPromptForm));
+            Assert.DoesNotContain("..", PromptIn(Shell.FullPromptForm));
+            Assert.Equal("[N]> ", PromptIn(Shell.ModePromptForm));
+            Assert.Equal("> ", PromptIn(Shell.ArrowPromptForm));
+            Assert.Equal(string.Empty, PromptIn(Shell.NoPromptForm));
+            // The marks stay in each form: the buffer with changes not written
+            const string changed = "buffer new\ninsert $buffer bottom x\n";
+            Assert.Equal("[N][$buffer*]> ", PromptIn(Shell.ModePromptForm, changed));
+            Assert.Equal("[$buffer*]> ", PromptIn(Shell.ArrowPromptForm, changed));
+            Assert.Equal("[$buffer*] ", PromptIn(Shell.NoPromptForm, changed));
+            Assert.EndsWith(" [$buffer*]> ", PromptIn(Shell.ShortPromptForm, changed));
+            Run("drop\n", yes: true);
+            // Without the keys of Vim the mode is always Insert: not told
+            Shell.EditMode = Shell.PlainEditMode;
+            Assert.Equal("> ", PromptIn(Shell.ModePromptForm));
+        }
+        finally
+        {
+            Shell.EditMode = editMode;
+            Shell.PromptForm = Shell.FullPromptForm;
+        }
+
+        // The letter of each mode
+        var prompt = "[" + ShellLineReader.ModeMark + "]> ";
+        Assert.Equal(["[N]> ", "[I]> ", "[V]> ", "[L]> "],
+            new[] { VimMode.Normal, VimMode.Insert, VimMode.Visual, VimMode.VisualLine }.Select(mode => ShellLineReader.WithMode(prompt, mode)));
+    }
+
+    [Fact]
+    public void Prompt_TheSetting_TakesTheFormsByName_AndTheOldShortPrompt()
+    {
+        Assert.Equal(Shell.ModePromptForm, Shell.ParsePromptForm(" Mode "));
+        Assert.Equal(Shell.ShortPromptForm, Shell.ParsePromptForm("sideways"));
+        // (shortprompt of Beeline 0.4.3 and before, when there is no prompt)
+        Assert.Equal(Shell.FullPromptForm, Shell.ParsePromptForm(null, "false"));
+        Assert.Equal(Shell.ShortPromptForm, Shell.ParsePromptForm(null, "true"));
+        Assert.Equal(Shell.ArrowPromptForm, Shell.ParsePromptForm("arrow", "false"));
+        FileIo.SaveSettings();
+        try
+        {
+            var (output, errors, _, _) = Run("set prompt arrow\nset prompt sideways\n");
+            Assert.Contains("  prompt = arrow\n", output);
+            Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "prompt", "sideways", "arrow"), errors);
+            Assert.Equal(Shell.ArrowPromptForm, Shell.PromptForm);
+            // The old name with its values
+            (output, _, _, _) = Run("set shortprompt false\n");
+            Assert.Contains("  prompt = full\n", output);
+            (output, _, _, _) = Run("set shortprompt true\n");
+            Assert.Contains("  prompt = short\n", output);
+            Assert.Equal(["none", "arrow", "mode", "short", "full"], ShellCompletion.SettingValues("prompt"));
+        }
+        finally
+        {
+            Run("set prompt full\n");
+        }
+    }
+
+    [Fact]
+    public void Prompt_AFileOfAnOlderVersion_WithShortPrompt_IsReadAsPrompt()
+    {
+        FileIo.SaveSettings();
+        try
+        {
+            var text = File.ReadAllText(Path.Combine(FileIo.GetDataDirectoryName(), FileIo.SettingsFileName)).Replace("prompt=full", "shortprompt=false");
+            Assert.Contains("shortprompt=false", text);
+            File.WriteAllText(Path.Combine(FileIo.GetDataDirectoryName(), FileIo.SettingsFileName), text);
+            FileIo.LoadSettings();
+            Assert.Equal(Shell.FullPromptForm, Shell.PromptForm);
+            FileIo.SaveSettings();
+            var saved = File.ReadAllText(Path.Combine(FileIo.GetDataDirectoryName(), FileIo.SettingsFileName));
+            Assert.Contains("prompt=full\n", saved.Replace("\r\n", "\n"));
+            Assert.DoesNotContain("shortprompt", saved);
+        }
+        finally
+        {
+            Shell.PromptForm = Shell.FullPromptForm;
+        }
     }
 
     [Fact]

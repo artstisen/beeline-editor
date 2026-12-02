@@ -299,7 +299,7 @@ en: "Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (a
 en: "Tab stops: a tab typed in input becomes blanks to them (1 to 8)"
 en: "Commands kept for the next start (0: none; at most 200)"
 en: "The parts of the line above the prompt, in their order (false: no line)"
-en: "The whole path in the prompt, not only the last folder"
+en: "The prompt: whole path, [N]> mode, > alone, or nothing"
 en: "The whole path of the directory above the prompt"
 en: "No line across the window above the info line"
 en: "Font (1 or 2), and size of the text (8 to 40)"

@@ -74,7 +74,7 @@ If the start directory is not there (moved, or on a drive that was taken out), B
 ## Prompt and lists
 ![A chapter peeked, the window saved as opening, a task put in and cd research: the info line above each prompt shows @, pb and & as they change, with the path line below it](docs/screenshots/shell-infoline.png)
 
-The prompt shows the directory you are in, from `~` in your home directory, with only the last folder of a deeper directory (`~/../novel` for `~/projects/novel`). The short prompt uses `/` on every system (`set shortprompt false` shows the whole path, with the separator of the system):
+The prompt shows the directory you are in, from `~` in your home directory, with only the last folder of a deeper directory (`~/../novel` for `~/projects/novel`). The short prompt uses `/` on every system (`set prompt full` shows the whole path, with the separator of the system):
 
 ```
 ~/../novel> ls
@@ -97,7 +97,9 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
 - The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` the parts it starts with (`@ pb &`), and `set infoline false` leaves the line out
-- `set shortprompt false` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out
+- `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. The title of the window shows the directory too
+- A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
+- `set prompt short` puts back the prompt with the directory A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out
 - A line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.

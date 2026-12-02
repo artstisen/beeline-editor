@@ -99,12 +99,34 @@ internal static class Shell
     internal static string InfoLineText(IReadOnlyList<string> parts) => parts.Count == 0 ? DialogText.BFalse : string.Join(' ', parts);
 
     /// <summary>
-    /// The prompt shows the directory shortened to the first part and the last: "~/../Folder&gt;" (setting
-    /// "shortprompt", on unless turned off: off, the whole path). Only in the settings file, or with "set"
+    /// What the prompt shows (setting "prompt"): the directory shortened to the first part and the last, "~/../Folder&gt;"
+    /// (short), the whole path (full), the mode of the line typed, "[N]&gt;" (mode), "&gt;" alone (arrow), or nothing but
+    /// the cursor (none). The marks of the buffer with changes not written and of Beeline unprotected stay in each
     /// </summary>
-    internal static bool ShortPrompt { get; set; } = DefaultShortPrompt;
+    internal static string PromptForm { get; set; } = DefaultPromptForm;
 
-    internal const bool DefaultShortPrompt = true;
+    internal const string ShortPromptForm = "short";
+    internal const string FullPromptForm = "full";
+    internal const string ModePromptForm = "mode";
+    internal const string ArrowPromptForm = "arrow";
+    internal const string NoPromptForm = "none";
+    internal const string DefaultPromptForm = ShortPromptForm;
+
+    /// <summary>
+    /// The forms of the prompt, as the setting takes them
+    /// </summary>
+    internal static readonly string[] PromptForms = [NoPromptForm, ArrowPromptForm, ModePromptForm, ShortPromptForm, FullPromptForm];
+
+    /// <summary>
+    /// The form of the prompt a value of the setting "prompt" is (null: none). "oldShort", the setting "shortprompt" of a
+    /// file written by Beeline 0.4.3 and before, when there is no "prompt": true is short, false is full
+    /// </summary>
+    internal static string ParsePromptForm(string? value, string? oldShort = null)
+    {
+        var form = Tools.TrimToLower(value ?? string.Empty);
+        if (PromptForms.Contains(form)) return form;
+        return value is null && Tools.TrimToLower(oldShort ?? string.Empty) == DialogText.BFalse ? FullPromptForm : DefaultPromptForm;
+    }
 
     /// <summary>
     /// A line above the prompt with the whole path of the directory you are in (setting "pathline", off unless turned

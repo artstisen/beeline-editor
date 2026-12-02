@@ -87,6 +87,28 @@ internal sealed class ShellLineReader
     internal Action<VimMode, (int From, int To)?>? ShowMode { get; init; }
 
     /// <summary>
+    /// In a prompt: the letter of the mode of the line goes there, as it changes ("[N]>", setting prompt mode)
+    /// </summary>
+    internal const char ModeMark = '\u0001';
+
+    /// <summary>
+    /// A prompt with the letter of a mode in the place of ModeMark: N, I, V and L (Visual line)
+    /// </summary>
+    internal static string WithMode(string prompt, VimMode mode) =>
+        prompt.Contains(ModeMark) ? prompt.Replace(ModeMark, mode switch
+        {
+            VimMode.Normal => 'N',
+            VimMode.Visual => 'V',
+            VimMode.VisualLine => 'L',
+            _ => 'I'
+        }) : prompt;
+
+    /// <summary>
+    /// The mode of the line read now, or when it was read last
+    /// </summary>
+    internal VimMode Mode => _vimOn ? _vim.Mode : VimMode.Insert;
+
+    /// <summary>
     /// True when the key read last came from a paste (Ctrl+V ...), not typed (the window of Beeline knows it). A paste
     /// in Normal mode goes in as text: Insert mode after the cursor, as with a. Null: a paste is taken as keys
     /// </summary>
@@ -343,6 +365,7 @@ internal sealed class ShellLineReader
     // written before, and the cursor put in its place by writing the row again up to it
     private void Draw(string prompt, bool centered = false)
     {
+        prompt = WithMode(prompt, Mode);
         // (the last column of the window is not written: the row would wrap)
         var width = Math.Max(3, _width() - 1);
         // (a prompt that leaves less than 20 columns for the line, or half a narrow window: its end)

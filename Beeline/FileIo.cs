@@ -460,8 +460,8 @@ internal static class FileIo
         settings += "separator=" + (Shell.Separator ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The last list told at the right of that line
         settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
-        // The prompt with the directory shortened, "~/../Folder>" (off: the whole path)
-        settings += "shortprompt=" + (Shell.ShortPrompt ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // What the prompt shows: none, arrow (">"), mode ("[N]>"), short ("~/../Folder>") or full (the whole path)
+        settings += "prompt=" + Shell.PromptForm + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
         settings += "pathline=" + (Shell.PathLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // An empty buffer made at the start at a terminal, when there is none (off: none until "buffer new")
@@ -555,7 +555,7 @@ internal static class FileIo
         Shell.RecentFirst = true;
         Shell.AutoPeek = false;
         Shell.InfoLine = Shell.DefaultInfoLine;
-        Shell.ShortPrompt = Shell.DefaultShortPrompt;
+        Shell.PromptForm = Shell.DefaultPromptForm;
         Shell.PathLine = Shell.DefaultPathLine;
         Shell.Separator = Shell.DefaultSeparator;
         Shell.ListLine = Shell.DefaultListLine;
@@ -775,7 +775,10 @@ internal static class FileIo
         Shell.AutoPeek = OffUnlessOn("autopeek");
         // (the parts of the info line; a value that is not parts: the default ones)
         Shell.InfoLine = Shell.ParseInfoLine(Get("infoline")) ?? Shell.DefaultInfoLine;
-        Shell.ShortPrompt = OnUnlessOff("shortprompt");
+        // ("shortprompt", true or false, written by Beeline 0.4.3 and before, read when there is no "prompt": the next save
+        // writes it as "prompt")
+        Shell.PromptForm = Shell.ParsePromptForm(settings.TryGetValue("prompt", out var prompt) ? prompt : null,
+            settings.TryGetValue("shortprompt", out var shortPrompt) ? shortPrompt : null);
         Shell.PathLine = OffUnlessOn("pathline");
         Shell.Separator = OnUnlessOff("separator");
         Shell.ListLine = OnUnlessOff("listline");

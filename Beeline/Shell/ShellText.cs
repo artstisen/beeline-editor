@@ -1700,6 +1700,13 @@ internal sealed partial class ShellSession
 
         var parts = trimmed.Split(' ', 2);
         var name = parts[0].ToLowerInvariant();
+        // ("set shortprompt false", as Beeline 0.4.3 and before took it: the setting prompt, full or short)
+        if (name == "shortprompt" && !settings.ContainsKey(name))
+        {
+            name = "prompt";
+            if (parts.Length == 2) parts[1] = Tools.TrimToLower(parts[1]) == DialogText.BFalse ? Shell.FullPromptForm : Shell.ShortPromptForm;
+        }
+
         if (!settings.TryGetValue(name, out var before))
         {
             Error(Lang.F("No setting named {0} (set lists them)", parts[0]));

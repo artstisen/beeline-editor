@@ -549,7 +549,7 @@ internal sealed partial class ShellSession
                 {
                     if (start is not null) _output.WriteLine(start);
                     var promptOutput = PromptOutput ?? _output;
-                    promptOutput.Write(prompt);
+                    promptOutput.Write(PromptShown(prompt));
                     promptOutput.Flush();
                 }
 
@@ -575,7 +575,7 @@ internal sealed partial class ShellSession
             }
 
             // (broken: the line above the break, as the rest is brought to the prompt)
-            if (line is not null && Terminal) ShowTyped?.Invoke(prompt + (_lineBreak?.First ?? line));
+            if (line is not null && Terminal) ShowTyped?.Invoke(PromptShown(prompt) + (_lineBreak?.First ?? line));
             if (line is not null) return line;
             if (Terminal) _output.WriteLine();
             return null;
@@ -616,11 +616,25 @@ internal sealed partial class ShellSession
     /// last: "~/../Folder"), and "[$buffer*]" while the buffer has changes not written. Nothing before it: the window
     /// tells that it is Beeline, and the line typed has the room
     /// </summary>
-    internal string Prompt() =>
-        (Shell.ShortPrompt ? PromptPath(Directory) : ShortPath(Directory)) + BufferMark +
-        // (Beeline's own files not protected, protect off: not forgotten. English in all languages,
-        // as the rest of the prompt)
-        (FileRules.Unprotected ? " [unprotected]" : string.Empty) + "> ";
+    internal string Prompt()
+    {
+        // (Beeline's own files not protected, protect off: not forgotten. English in all languages, as the rest of the
+        // prompt)
+        var marks = BufferMark + (FileRules.Unprotected ? " [unprotected]" : string.Empty);
+        return Shell.PromptForm switch
+        {
+            Shell.FullPromptForm => ShortPath(Directory) + marks + "> ",
+            // (the mode, as the line read shows it: with the keys of Vim, else Insert always, and told by nothing)
+            Shell.ModePromptForm when Shell.EditMode == Shell.VimEditMode => "[" + ShellLineReader.ModeMark + "]" + marks.TrimStart() + "> ",
+            Shell.ModePromptForm or Shell.ArrowPromptForm => marks.TrimStart() + "> ",
+            // (nothing but the cursor, or the marks when there are any)
+            Shell.NoPromptForm => marks.Length > 0 ? marks.TrimStart() + " " : string.Empty,
+            _ => PromptPath(Directory) + marks + "> "
+        };
+    }
+
+    // The prompt as it was when the line was typed: the mode of the line read in it (setting prompt mode)
+    private string PromptShown(string prompt) => ShellLineReader.WithMode(prompt, _lineReader?.Mode ?? VimMode.Insert);
 
     /// <summary>
     /// A directory as the short prompt shows it: from "~" or the root, and only the last folder after "..", when there
@@ -655,7 +669,8 @@ internal sealed partial class ShellSession
         }
 
         ShowList?.Invoke(ListShown());
-        ShowDirectory?.Invoke(Shell.ShortPrompt ? PromptPath(Directory) : ShortPath(Directory));
+        // (the title of the window: the directory, also when the prompt does not show it)
+        ShowDirectory?.Invoke(Shell.PromptForm == Shell.FullPromptForm ? ShortPath(Directory) : PromptPath(Directory));
         // (in the window of Beeline: under the line across it, apart from the output)
         if (ShowPromptLines is not null)
         {

@@ -692,6 +692,7 @@ internal sealed class ShellCompletion
             "gutter" => ["0", "1", "2", "3", "4"],
             "font" => ["1", "2"],
             "peeklines" => [Shell.AutoPeekLines],
+            "prompt" => Shell.PromptForms,
             "scrollback" => ["1000", "5000", "10000", "0"],
             "columns" => ["80", "100", "120", "160"],
             "rows" => ["24", "32", "40", "50"],

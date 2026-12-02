@@ -157,7 +157,7 @@ internal sealed partial class ShellSession
         ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to them (1 to 8)")),
         ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
         ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
-        ("set shortprompt false", Lang.T("The whole path in the prompt, not only the last folder")),
+        ("set prompt full|mode|arrow|none", Lang.T("The prompt: whole path, [N]> mode, > alone, or nothing")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
         ("set separator false", Lang.T("No line across the window above the info line")),
         ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),

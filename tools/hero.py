@@ -31,7 +31,7 @@ SETTINGS = {
     'texture': 'true', 'texturecolor': 'ocean', 'texturestrength': '8', 'texturefade': '80', 'texturedither': 'true',
     'texturerows': 'all',
     # The lines above the prompt, and the prompt
-    'separator': 'true', 'infoline': '@ pb &', 'pathline': 'false', 'shortprompt': 'true',
+    'separator': 'true', 'infoline': '@ pb &', 'pathline': 'false', 'prompt': 'short',
     # What the commands show
     'splash': 'true', 'peekbar': 'true', 'peeklines': '15',
     # The size: the rows must hold the whole logo and all that the commands write

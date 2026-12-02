@@ -262,7 +262,7 @@ backup=
         Assert.Equal("true", settings["peeknumbers"]);
         // The info line and the short prompt unless they are turned off; the path line when it is turned on
         Assert.Equal("@ pb &", settings["infoline"]);
-        Assert.Equal("true", settings["shortprompt"]);
+        Assert.Equal("short", settings["prompt"]);
         Assert.Equal("false", settings["pathline"]);
         // The line of "_" above them unless it is turned off
         Assert.Equal("true", settings["separator"]);
@@ -370,7 +370,7 @@ backup=
         [
             "language", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
             "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "separator", "listline",
-            "shortprompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
+            "prompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
             "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode"
         ];
