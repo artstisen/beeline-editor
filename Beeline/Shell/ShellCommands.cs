@@ -172,6 +172,8 @@ internal sealed partial class ShellSession
         ("clip words [-p] [file|n] line n|n-m", Lang.T("Copy words of a line, numbered as words shows them")),
         ("clip words ... cut", Lang.T("Copy the words, then take them out of the line")),
         ("clip $name", Lang.T("Copy the value of a register to the clipboard")),
+        ("clip $name[n-m]", Lang.T("Copy lines of a register (clip $notes[2-4])")),
+        ("clip lines|text $name ...", Lang.T("Lines or all of a register, as of a file (clip lines $notes 2-4)")),
         ("clip ... $clip", Lang.T("The text copied last, in a command")),
         ("path [file|n], name [file|n]", Lang.T("Copy the path, or name, of $file (or of a file)")),
         ("reg [name [text|.|#n]]", Lang.T("Keep a text or a path in a register: $name puts it in a command")),

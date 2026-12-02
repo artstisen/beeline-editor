@@ -24,11 +24,10 @@ internal sealed partial class ShellSession
         var kind = words[0].ToLowerInvariant();
         string text;
         string shown;
-        if (words.Count == 1 && IsClipOfRegister("clip " + argument))
+        if (IsClipOfRegister("clip " + argument))
         {
+            if (!ClipOfRegister(words, out text, out shown)) return;
             kind = "register";
-            text = ShellRegisters.Get(words[0][1..]) ?? string.Empty;
-            shown = "$" + words[0][1..].ToLowerInvariant();
         }
         else
         {
@@ -258,11 +257,62 @@ internal sealed partial class ShellSession
         if (LineWords.Find(rest, blanks).Count > 0) ShowWords(at.Item.Path, at.Line, rest, blanks);
     }
 
-    // "clip $note": the line is "clip" and one $name of a register (its value is copied as it is)
+    // "clip $note", "clip $note[2-4]", "clip lines $note 2-4", "clip text $note": a register copied, as clip copies a file
+    // (its value as it is: not put in the line first, where it would be taken as a path)
     private static bool IsClipOfRegister(string line)
     {
         var words = Words(line);
-        return words.Count == 2 && words[0].Equals("clip", StringComparison.OrdinalIgnoreCase) &&
-               words[1] is ['$', .. var name] && ShellRegisters.IsName(name) && ShellRegisters.Get(name) is not null;
+        if (words.Count < 2 || !words[0].Equals("clip", StringComparison.OrdinalIgnoreCase)) return false;
+        var kind = words[1].ToLowerInvariant();
+        return words.Count == 2 ? RegisterIn(words[1], true) is not null
+            : kind == "text" ? words.Count == 3 && RegisterIn(words[2], false) is not null
+            : kind == "lines" && words.Count is 4 or 5 && RegisterIn(words[2], false) is not null;
+    }
+
+    // The register a word names ("$note", and alone also "$note[2-4]"), or null: none of that name, or not a name alone.
+    // After "lines" and "text" not a name of a path ("clip lines $file 4-6": the lines of that file)
+    private static string? RegisterIn(string word, bool alone)
+    {
+        if (word is not ['$', .. var rest]) return null;
+        var name = alone && rest.IndexOf('[') is var at and > 0 && rest.EndsWith(']') ? rest[..at] : rest;
+        if (!alone && PathNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
+        return ShellRegisters.IsName(name) && ShellRegisters.Get(name) is not null ? name.ToLowerInvariant() : null;
+    }
+
+    // The names set by Beeline that are paths
+    private static readonly string[] PathNames = ["file", "pwd", "prev", "cmd", Buffers.Main];
+
+    // The text of a register to copy: its value, some lines of it ("$note[2-4]", as a command takes them: an index that is
+    // not lines of it is refused before), or the lines picked as from a file ("clip lines $note 2-4", "+3 5", a text in the
+    // line). False when they cannot be had (told)
+    private bool ClipOfRegister(List<string> words, out string text, out string shown)
+    {
+        text = shown = string.Empty;
+        var kind = words.Count == 1 ? null : words[0].ToLowerInvariant();
+        var name = RegisterIn(words[kind is null ? 0 : 1], kind is null)!;
+        var value = ShellRegisters.Get(name) ?? string.Empty;
+        if (kind is null)
+        {
+            text = ShellRegisters.Expand(words[0], 0);
+            shown = "$" + name + (words[0].EndsWith(']') ? words[0][words[0].IndexOf('[')..] : string.Empty);
+            return true;
+        }
+
+        if (kind == "text")
+        {
+            text = value;
+            shown = Lang.F("{0} ({1} characters)", "$" + name, value.Length);
+            return true;
+        }
+
+        var rows = value.Split('\n').ToList();
+        if (PickedLines(words[2], words.Count == 4 ? words[3] : null, rows, "$" + name) is not { } picked) return false;
+        text = string.Join("\n", picked.Select(number => rows[number - 1]));
+        shown = picked.Count == 1
+            ? Lang.F("Line {0} of {1}", picked[0], "$" + name)
+            : picked[^1] - picked[0] == picked.Count - 1
+                ? Lang.F("Lines {0}-{1} of {2}", picked[0], picked[^1], "$" + name)
+                : Lang.F("Lines {0} of {1}", Numbers(picked), "$" + name);
+        return true;
     }
 }

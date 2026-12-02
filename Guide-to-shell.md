@@ -245,6 +245,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
 | `clip words [-p] file\|n line n\|n-m` | Copy words of a line, by the numbers `words` shows (`clip words notes.md 12 6-9`, `clip words @ #9:32`), as they are in the line. With `cut` last, also take them out of the line: `clip words @ 6-9 cut`. See [Clipboard](#clipboard) |
 | `clip $name` | Copy the value of a register to the clipboard |
+| `clip $name[n-m]`, `clip lines $name lines`, `clip text $name` | Copy lines of a register: `clip $notes[2-4]`, or as from a file, `clip lines $notes 2-4` (also `4,7`, `+3 5`, a text in the line); `clip text $notes` is the whole value. See [Clipboard](#clipboard) |
 | `path [file\|n]`, `name [file\|n]` | Copy the full path, or the name, of the file you worked on last (`$file`), or of a given file or row: `path 3`, `name plot.md`. See [Clipboard](#clipboard) |
 | `$clip` | The text `clip` copied last, used in a command like a register (`insert plan.md bottom $clip`: the lines copied) |
 | `$out` | The lines the last command wrote, as text (`$out[3]` is line 3). See [Editing lines in place](#editing-lines-in-place) |
@@ -2024,7 +2025,7 @@ insert todo.md bottom $notes[2-4]   lines 2 to 4, put in as three lines
 
 - It works wherever a `$name` is put in, and for the names set by Beeline too: `$clip[2]` is the second line copied, and `$peek[3]` the third line of the last peek as it was shown (not line 3 of the file)
 - An index past the end is refused, and the command is not run: `$notes[5] is past the end: $notes has 3 lines`. So are `$notes[0]` and `$notes[4-2]`, and an index without the `]` (`$notes[2`): the whole register is not put in for it
-- Where one line is taken (a path, a line number), `$notes[2]` is one line even when `$notes` has several; `$notes[2-4]` is more than one line, and is taken only by `insert`, `change`, `reg` and `echo`. To run or copy some of the lines, put them in a register first: `reg some $notes[2-4]`, then `run $some` or `clip $some`
+- Where one line is taken (a path, a line number), `$notes[2]` is one line even when `$notes` has several; `$notes[2-4]` is more than one line, and is taken only by `insert`, `change`, `reg`, `echo` and `clip` (`clip $notes[2-4]` copies them). To run some of the lines, put them in a register first: `reg some $notes[2-4]`, then `run $some`
 - `$$notes[2]` is the text `$notes[2]`, as `$$` is a `$`. A `$name` that is no register stays as typed, the index too
 
 ### Values at a glance
@@ -2099,6 +2100,9 @@ clip lines notes.md +40 10  10 lines from line 40 (also 40, 4-6, 4,7)
 clip words notes.md 12 6-9  words 6 to 9 of line 12, as words numbers them
 clip words notes.md 12 6-9 cut  the same, and then taken out of the line
 clip $note                  the value of a register, as it is
+clip $note[2-4]             lines 2 to 4 of it
+clip lines $note 2-4        the same, as lines of a file (also 4,7, +3 5, a text)
+clip text $note             all of it, as clip $note
 path                        the full path of $file
 name                        the name of $file
 ```
@@ -2121,6 +2125,7 @@ insert todo.md top Read $clip
 - With both turned off, the text is only kept for `$clip`, and Beeline tells how to turn them on
 - `clip words` takes the words by the numbers `words` shows (`9`, `#9`, `#9:32`, `6-9`), and copies them as they are in the line: from the start of the first word to the end of the last, with what is between them (`text, that I want`), and without any punctuation before the first or after the last. With `-p` a word is all between blanks, punctuation too (`text,`), as for `words -p`. The file is a name, a row of the last list, `$file` or `@` (the file and the line worked on: `clip words @ 6-9`). It only reads the file: `$file`, `$line` and the last list stay as they were. It reads any text file, also one that is not UTF-8, which `words` and `word` do not take: count the words of such a line yourself
 - `clip words ... cut` copies the words and then takes them out of the line, as `word ... delete` does: what is copied is what is taken out, with the marks around the words that open and close each other (`**very** dark`). The line is shown without them, with the words numbered again, and it is then the line `@` points at. As with `word`, the file must be in UTF-8, and Beeline's own files are refused, and `undo` puts the words back; `$clip` keeps them. To put them in elsewhere, see [Moving words to another place](#moving-words-to-another-place)
+- A register is copied as a file is: `clip $notes[2]` and `clip $notes[2-4]` copy those lines (an index past the end is refused, as everywhere), and `clip lines $notes ...` takes the lines as `clip lines` takes them from a file, a text in the line too (`clip lines $notes storm`). `clip text $notes` copies all of it. The names set by Beeline that are paths (`$file`, `$pwd`, `$buffer` ...) are files there: `clip lines $file 4-6` copies lines of `$file`
 - `text`, `lines` and `words` take text files only. Lines copied are joined by line breaks, without one after the last
 - `$clip` is kept in Beeline, not taken from the clipboard of the system: text copied in another program is pasted on the line with `Ctrl+V`. `$clip` is there until Beeline ends, and the next `clip` replaces it. Before the first `clip`, a command with `$clip` says that nothing is copied yet
 - Lines copied, and the text of a file (`clip text`), are put in as lines by `insert` and `change` (`change plan.md 3-5 $clip`), blank lines and trailing blanks too. Other commands take one line, and refuse `$clip` when it has more. `change` does not take an empty `$clip` (a file of one blank line), as no text deletes the lines

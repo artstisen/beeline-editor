@@ -15580,6 +15580,67 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Clip_OfARegister_CopiesLinesOfIt_AsOfAFile()
+    {
+        const string three = "reg notes = first line\nreg notes += second storm\nreg notes += third line\n";
+        foreach (var (command, copied) in new[]
+                 {
+                     ("clip $notes", "first line\nsecond storm\nthird line"),
+                     ("clip $notes[2-3]", "second storm\nthird line"),
+                     ("clip $notes[2]", "second storm"),
+                     ("clip lines $notes 2-3", "second storm\nthird line"),
+                     ("clip lines $notes 1,3", "first line\nthird line"),
+                     ("clip lines $notes +2 5", "second storm\nthird line"),
+                     ("clip lines $notes storm", "second storm"),
+                     ("clip text $notes", "first line\nsecond storm\nthird line"),
+                     ("clip lines $NOTES 3", "third line")
+                 })
+        {
+            ShellRegisters.Clip = null;
+            var (output, errors, _, _) = Run(three + command + "\n");
+            Assert.True(errors.Length == 0, command + ": " + errors);
+            Assert.Equal(copied, ShellRegisters.Clip);
+            Assert.Contains(Lang.T("Kept for $clip (no clipboard here)"), output);
+        }
+
+        Assert.Contains(Lang.F("Lines {0}-{1} of {2}", 2, 3, "$notes"), Run(three + "clip lines $notes 2-3\n").Output);
+        Assert.Contains("  $notes[2-3]\n", Run(three + "clip $notes[2-3]\n").Output);
+        Assert.Contains(Lang.F("{0} ({1} characters)", "$notes", 34), Run(three + "clip text $notes\n").Output);
+        // Lines that are not there are refused, and nothing is copied
+        ShellRegisters.Clip = "before";
+        foreach (var command in new[] { "clip $notes[5]", "clip lines $notes 5", "clip lines $notes nothing", "clip $notes[2" })
+        {
+            var (_, errors, _, _) = Run(three + command + "\n");
+            Assert.True(errors.Length > 0, command);
+            Assert.Equal("before", ShellRegisters.Clip);
+        }
+
+        Assert.Contains(Lang.F("{0} has {1} lines", "$notes", 3), Run(three + "clip lines $notes 5\n").Errors);
+    }
+
+    [Fact]
+    public void Clip_OfANameThatIsAPath_CopiesTheLinesOfTheFile()
+    {
+        File.WriteAllText(In("work", "f.md"), "one\ntwo\nthree\n");
+        ShellRegisters.Clip = null;
+        Run("peek f.md\nclip lines $file 2-3\n");
+        Assert.Equal("two\nthree", ShellRegisters.Clip);
+        Run("peek f.md\nclip text $file\n");
+        Assert.Equal("one\ntwo\nthree", ShellRegisters.Clip);
+        // (a register that holds a path: the text of the register, as typed after clip)
+        Run("reg where = " + In("work", "f.md") + "\nclip text $where\n");
+        Assert.Equal(In("work", "f.md"), ShellRegisters.Clip);
+        // (and alone, as before: the path)
+        Run("peek f.md\nclip $file\n");
+        Assert.Equal(In("work", "f.md"), ShellRegisters.Clip);
+        // The buffer: its lines, as $buffer[2-3] puts them in
+        Run("buffer f.md\nclip $buffer[2-3]\n", yes: true);
+        Assert.Equal("two\nthree", ShellRegisters.Clip);
+        Run("clip lines $buffer 1\ndrop\n", yes: true);
+        Assert.Equal("one", ShellRegisters.Clip);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");
