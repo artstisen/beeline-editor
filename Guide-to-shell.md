@@ -59,7 +59,7 @@ The window has two parts. What the commands show scrolls in the upper part, and 
 - `set fontsize 22` and `set font 2` change the text at once, and `set columns 120` and `set rows 40` the size of the window
 - `set colorscheme nord` changes all the colors at once (`classic`, `dracula`, `tokyonight`, `nord`, `monokai`, `ayu`). The colors named in this guide are those of `classic`
 - `preset lush` changes the whole look: the font, the frame, the colors and the texture. `preset classic` is the look Beeline starts with (see [Presets](#presets))
-- `set texture false` turns off the texture behind the text, and `set frame canvas` draws the frame of the window in the cells
+- `set texture false` turns off the texture behind the text, and `set frame canvas` draws the frame of the window in the cells, with the title and the directory at its top (`set frametitle false` leaves them out)
 - After a change of the font, the font size or the frame, the window is made to fit whole rows and columns, so no strip is left at the right and the bottom. A maximized window, full screen, or a window the system has placed in a part of the screen keeps the size
 - All the settings of the window are in [Window](Guide-to-settings-file.md#window) in the guide to the settings file
 
@@ -816,7 +816,7 @@ Preset mine saved: 51 settings
 | `lush` | ayu | JetBrains Mono, 20 | an orange box around the window | ocean (blue and teal), fading out over the whole width | green |
 | `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
-- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
+- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `frametitle`, `colorscheme`, `cursornormal`, `cursorinsert`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
 - `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
 - `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` takes a row of the last list. `preset delete mine` deletes a preset you saved, after asking

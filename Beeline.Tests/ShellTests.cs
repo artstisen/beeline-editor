@@ -11948,7 +11948,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "lush", 8), output);
         var after = SettingsNow();
         Assert.Equal(("canvas", "box", "20", "green"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
-        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box colorscheme=ayu cursornormal=blue cursorinsert=green texture=true " +
+        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box frametitle=true colorscheme=ayu cursornormal=blue cursorinsert=green texture=true " +
                      "texturecolor=ocean texturestrength=8 texturefade=100 texturedither=false texturerows=all",
             string.Join(' ', Presets.Look.Select(name => name + "=" + after[name])));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
@@ -15935,6 +15935,50 @@ public class ShellTests : IDisposable
         {
             Shell.Logo = false;
         }
+    }
+
+    [Fact]
+    public void WindowTitle_InTheFrameDrawn_HasTheDirectory_UnlessFrameTitleIsOff_AndTheSystemFrameBeelineAlone()
+    {
+        var (frame, title) = (Shell.Frame, Shell.FrameTitle);
+        try
+        {
+            Shell.Frame = Shell.DrawnFrame;
+            Shell.FrameTitle = true;
+            Assert.Equal(SplitWindow.TitleOf("~/../novel"), SplitWindow.WindowTitle("~/../novel"));
+            Assert.True(SplitWindow.FrameOf(Shell.Frame, "box", ColorSchemes.Current, Shell.FrameTitle)!.ShowsTitle);
+            Shell.FrameTitle = false;
+            Assert.Equal(DialogText.ApplicationName, SplitWindow.WindowTitle("~/../novel"));
+            Assert.False(SplitWindow.FrameOf(Shell.Frame, "box", ColorSchemes.Current, Shell.FrameTitle)!.ShowsTitle);
+            Shell.Frame = Shell.SystemFrame;
+            Shell.FrameTitle = true;
+            Assert.Equal(DialogText.ApplicationName, SplitWindow.WindowTitle("~/../novel"));
+            Assert.Null(SplitWindow.FrameOf(Shell.Frame, "box", ColorSchemes.Current, Shell.FrameTitle));
+        }
+        finally
+        {
+            (Shell.Frame, Shell.FrameTitle) = (frame, title);
+        }
+    }
+
+    [Fact]
+    public async Task FrameTitle_ChangedWithSet_ShowsAtOnce_InTheFrameDrawn()
+    {
+        FileIo.SaveSettings();
+        await InTheWindow(90, 20, async (canvas, _, _) =>
+        {
+            TypeLine(canvas, "set frame canvas");
+            Assert.True(await Until(() => canvas.Title.StartsWith(DialogText.ApplicationName + " – ", StringComparison.Ordinal)), canvas.Title);
+            Assert.True(canvas.Frame!.ShowsTitle);
+            TypeLine(canvas, "set frametitle false");
+            Assert.True(await Until(() => canvas.Title == DialogText.ApplicationName && canvas.Frame is { ShowsTitle: false }), canvas.Title);
+            TypeLine(canvas, "set frame system");
+            Assert.True(await Until(() => canvas.Frame is null), "frame");
+            TypeLine(canvas, "set frametitle true");
+            await Task.Delay(300);
+            Assert.Equal(DialogText.ApplicationName, canvas.Title);
+        });
+        Run("set frametitle true\nset frame system\n");
     }
 
     [Fact]

@@ -29,7 +29,7 @@ internal static class Presets
     /// </summary>
     internal static readonly string[] Look =
     [
-        "font", "fontsize", "frame", "framestyle", "colorscheme", "cursornormal", "cursorinsert", "texture", "texturecolor",
+        "font", "fontsize", "frame", "framestyle", "frametitle", "colorscheme", "cursornormal", "cursorinsert", "texture", "texturecolor",
         "texturestrength", "texturefade", "texturedither", "texturerows"
     ];
 
@@ -56,7 +56,7 @@ internal static class Presets
     private static (string Name, string Value)[] LookOf(int font, int fontSize, string frame, string frameStyle,
         string scheme, string cursorInsert, string color, int strength, int fade, bool dither) =>
     [
-        ("font", Text(font)), ("fontsize", Text(fontSize)), ("frame", frame), ("framestyle", frameStyle), ("colorscheme", scheme),
+        ("font", Text(font)), ("fontsize", Text(fontSize)), ("frame", frame), ("framestyle", frameStyle), ("frametitle", DialogText.BTrue), ("colorscheme", scheme),
         ("cursornormal", CursorColors.DefaultNormal), ("cursorinsert", cursorInsert), ("texture", DialogText.BTrue),
         ("texturecolor", color), ("texturestrength", Text(strength)), ("texturefade", Text(fade)),
         ("texturedither", dither ? DialogText.BTrue : DialogText.BFalse), ("texturerows", WindowTexture.DefaultRows)

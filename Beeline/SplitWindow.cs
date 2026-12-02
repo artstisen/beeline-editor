@@ -223,7 +223,7 @@ internal sealed class SplitWindow : IDisposable
         _canvas.Palette = ColorSchemes.Current.Palette;
         _canvas.Texture = WindowTexture.Current();
         // (the frame: that of the operating system, or one drawn in cells around the grid; the window keeps its size)
-        _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle, ColorSchemes.Current);
+        _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle, ColorSchemes.Current, Shell.FrameTitle);
         _canvas.FontSize = Shell.FontSize;
         _canvas.FontName = Shell.FontName(Shell.Font);
         // (the lines written after it start after the gutter; those written before stay where they are)
@@ -238,11 +238,11 @@ internal sealed class SplitWindow : IDisposable
     }
 
     /// <summary>
-    /// The frame of the settings "frame" and "framestyle": null for the frame of the operating system, or a frame drawn in
-    /// the cells around the grid (AsciiCanvas draws it), its lines in the color the scheme has for it (gray in classic)
-    /// and the title green, as the line typed is
+    /// The frame of the settings "frame", "framestyle" and "frametitle": null for the frame of the operating system, or a
+    /// frame drawn in the cells around the grid (AsciiCanvas draws it), its lines in the color the scheme has for it (gray in
+    /// classic) and the title green, as the line typed is, or no title
     /// </summary>
-    internal static CellFrame? FrameOf(string frame, string style, ColorSchemes.Scheme scheme) => frame == Shell.DrawnFrame
+    internal static CellFrame? FrameOf(string frame, string style, ColorSchemes.Scheme scheme, bool title = true) => frame == Shell.DrawnFrame
         ? new CellFrame
         {
             Style = style switch
@@ -252,17 +252,24 @@ internal sealed class SplitWindow : IDisposable
                 _ => CellFrameStyle.Box
             },
             LineStyle = new CellStyle(scheme.Frame),
-            TitleStyle = InputStyle
+            TitleStyle = InputStyle,
+            ShowsTitle = title
         }
         : null;
 
     /// <summary>
-    /// The directory of the prompt, in the title of the window: "Beeline – C:/../Harbour Lights" (in the frame drawn in the
-    /// cells too)
+    /// The directory of the prompt, in the title of the frame drawn in the cells: "Beeline – C:/../Harbour Lights" (setting
+    /// frametitle; the window keeps "Beeline" for the taskbar when it is off). The frame of the system shows "Beeline" alone
     /// </summary>
     internal void ShowDirectory(string directory) =>
         // English: the name of the program is the same in all languages
-        _canvas.Title = TitleOf(directory);
+        _canvas.Title = WindowTitle(directory);
+
+    /// <summary>
+    /// The title of the window as the settings frame and frametitle have it
+    /// </summary>
+    internal static string WindowTitle(string directory) =>
+        Shell.Frame == Shell.DrawnFrame && Shell.FrameTitle ? TitleOf(directory) : DialogText.ApplicationName;
 
     /// <summary>
     /// The title of the window: the program and the directory, in which a control character (a name can have one on

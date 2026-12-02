@@ -17,7 +17,7 @@ internal static class Program
         // opens)
         var settings = FileIo.SettingsOnDisk();
         var (columns, rows, fontSize, font) = FileIo.WindowSize(settings);
-        var (frame, frameStyle) = FileIo.WindowFrame(settings);
+        var (frame, frameStyle, frameTitle) = FileIo.WindowFrame(settings);
         var scheme = FileIo.WindowScheme(settings);
         return CanvasApp.Run(canvas => RunAsync(canvas, start), new CanvasAppOptions
         {
@@ -29,7 +29,7 @@ internal static class Program
             FontFamily = CanvasFonts.FromName(Shell.FontName(font)),
             // (a frame drawn in the cells, setting "frame" canvas: the window opens with it, not with the frame of the
             // system first)
-            CellFrame = SplitWindow.FrameOf(frame, frameStyle, scheme),
+            CellFrame = SplitWindow.FrameOf(frame, frameStyle, scheme, frameTitle),
             // (the colors of the setting colorscheme, from the first picture of the window)
             Palette = scheme.Palette,
             Sizing = CanvasSizing.FillWithCells,

@@ -316,6 +316,14 @@ internal static class Shell
     internal const string DefaultFrameStyle = "box";
 
     /// <summary>
+    /// The frame drawn in the cells shows the title, "Beeline – ~/../novel" (setting "frametitle", on unless turned off:
+    /// off, the lines and the buttons alone). The frame of the system shows "Beeline" alone. Shown at once
+    /// </summary>
+    internal static bool FrameTitle { get; set; } = DefaultFrameTitle;
+
+    internal const bool DefaultFrameTitle = true;
+
+    /// <summary>
     /// The frame style of a setting: "box", "bar" or "line", or else the default
     /// </summary>
     internal static string ParseFrameStyle(string? value) =>

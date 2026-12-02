@@ -529,6 +529,8 @@ internal static class FileIo
         // drawn looks: box, bar or line
         settings += "frame=" + Shell.Frame + '\n';
         settings += "framestyle=" + Shell.FrameStyle + '\n';
+        // The title and the directory in the top of the frame drawn (off: the lines and the buttons alone)
+        settings += "frametitle=" + (Shell.FrameTitle ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The colors of the window: classic, dracula, tokyonight, nord, monokai or ayu
         settings += "colorscheme=" + ColorSchemes.Current.Name + '\n';
         // The color of the cursor in Normal mode (a block) and in Insert mode (a bar): blue, green, cyan, yellow,
@@ -600,6 +602,7 @@ internal static class FileIo
         Shell.EditMode = Shell.DefaultEditMode;
         Shell.Frame = Shell.DefaultFrame;
         Shell.FrameStyle = Shell.DefaultFrameStyle;
+        Shell.FrameTitle = Shell.DefaultFrameTitle;
         Shell.FontSize = Shell.DefaultFontSize;
         Shell.Font = Shell.DefaultFont;
         Shell.Columns = Shell.DefaultColumns;
@@ -824,6 +827,7 @@ internal static class FileIo
         Shell.EditMode = Shell.ParseEditMode(Get("editmode"));
         Shell.Frame = Shell.ParseFrame(Get("frame"));
         Shell.FrameStyle = Shell.ParseFrameStyle(Get("framestyle"));
+        Shell.FrameTitle = OnUnlessOff("frametitle");
         Shell.FontSize = Shell.ParseFontSize(Get("fontsize"));
         Shell.Font = Shell.ParseFont(Get("font"));
         Shell.Columns = Shell.ParseColumns(Get("columns"));
@@ -886,13 +890,14 @@ internal static class FileIo
     internal static Dictionary<string, string> SettingsOnDisk() => ParseSettings(ReadSettingsFile(out _) ?? string.Empty);
 
     /// <summary>
-    /// The frame of the window in the settings file ("frame" and "framestyle"), read before the window opens, so it
-    /// opens with it
+    /// The frame of the window in the settings file ("frame", "framestyle" and "frametitle"), read before the window opens,
+    /// so it opens with it
     /// </summary>
-    internal static (string Frame, string Style) WindowFrame(IReadOnlyDictionary<string, string>? settings = null)
+    internal static (string Frame, string Style, bool Title) WindowFrame(IReadOnlyDictionary<string, string>? settings = null)
     {
         settings ??= SettingsOnDisk();
-        return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")));
+        return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")),
+            Tools.TrimToLower(settings.GetValueOrDefault("frametitle") ?? string.Empty) != DialogText.BFalse);
     }
 
     /// <summary>

@@ -97,14 +97,15 @@ backup=
     }
 
     [Theory]
-    [InlineData("frame=canvas\nframestyle=line\n", "canvas", "line")]
-    [InlineData("frame=nonsense\nframestyle=nonsense\n", Shell.DefaultFrame, Shell.DefaultFrameStyle)]
-    [InlineData("", Shell.DefaultFrame, Shell.DefaultFrameStyle)]
-    public void TheFrame_IsReadBeforeTheWindowOpens(string settings, string frame, string style)
+    [InlineData("frame=canvas\nframestyle=line\n", "canvas", "line", true)]
+    [InlineData("frame=canvas\nframetitle=false\n", "canvas", Shell.DefaultFrameStyle, false)]
+    [InlineData("frame=nonsense\nframestyle=nonsense\nframetitle=nonsense\n", Shell.DefaultFrame, Shell.DefaultFrameStyle, true)]
+    [InlineData("", Shell.DefaultFrame, Shell.DefaultFrameStyle, true)]
+    public void TheFrame_IsReadBeforeTheWindowOpens(string settings, string frame, string style, bool title)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
         File.WriteAllText(SettingsFile, settings);
-        Assert.Equal((frame, style), FileIo.WindowFrame());
+        Assert.Equal((frame, style, title), FileIo.WindowFrame());
     }
 
     [Fact]
@@ -239,7 +240,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(54, settings.Count);
+        Assert.Equal(55, settings.Count);
         Assert.Equal("en", settings["language"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);
