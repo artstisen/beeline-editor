@@ -77,7 +77,7 @@ To test Beeline, or to change Beeline's files with the commands, type `protect o
 
 The languages other than English are files in the folder "lang" next to the program (see [Language files](#language-files)).
 
-## Starting Beeline
+## First start
 Start Beeline, and the window opens with the prompt at the bottom. Everything is typed there, and `exit` (or the close button of the window) leaves it.
 
 - Beeline starts in the directory it was started in (started with a double-click, usually the folder of the program; a shortcut can set another), unless the setting `startdir` names another: `set startdir ~/projects`, or `set startdir last` to go on where you left it (see [Start directory](Guide-to-shell.md#start-directory))
@@ -96,20 +96,20 @@ Beeline notes.md +12        at line 12 (also Beeline +12 notes.md)
 Beeline a.md b.md c.md      open a.md: the three are the last list, so "open 2" opens b.md
 ```
 
-- The file is `$file`, shown as `open` shows it, and Beeline is in the folder of the file, so `ls` and `peek other.md` work at once. `pr` goes back to the place it opened at
+- The file is `$file`, shown as `open` shows it, and Beeline is in the folder of the file, so `ls` and `peek other.md` work at once. `pr` goes back to the line the file was opened at
 - A relative path is taken from the directory Beeline is started in. A file that is not there is told (`new` makes it), and a directory is gone to
-- Beeline takes files alone from the command line: a word that starts with `-` is a file too. `+12` is a line, unless a file of that name is there
-- Each file opened from the file manager starts a new window of Beeline. Two Beelines at once share the buffer and the lists safely
+- Beeline takes only files from the command line, no options: a word that starts with `-` is taken as the name of a file. `+12` is a line, unless a file of that name is there
+- Each file opened from the file manager starts a new window of Beeline. Two windows of Beeline can be open at once: they share the buffer and the lists, and neither loses changes
 
 **Windows.** The installer adds Beeline to the `PATH` and to "Open with" (see [Installer for Windows](#installer-for-windows)). Right-click a `.md` or `.txt` file, choose _Open with_, then Beeline; _Choose another app_ there, with _Always_, makes Beeline the program for those files. With the zip, choose _Open with_ → _Choose another app_ → _Choose an app on your PC_, and pick `Beeline.exe` in the folder of Beeline. To type `Beeline` in any terminal, add that folder to your `PATH`: search for _environment variables_ in the start menu, open _Edit environment variables for your account_, and add the folder to `Path`.
 
 **Linux.** Run `install-desktop.sh` once in the folder of Beeline (`./install-desktop.sh`). It needs no root, and makes Beeline a program of your desktop:
 
-- Beeline is in the menu of programs, with its icon, and starts there with a click, without a terminal, in the folder of Beeline
+- Beeline is in the menu of programs, with the icon of Beeline, and starts there with a click, without a terminal, in the folder of Beeline
 - The file manager offers it for text and Markdown files: right-click a file, then _Open With_. There you can also make Beeline the program for such files, so a double-click opens them in Beeline
 - `beeline notes.md` works in a terminal: the script makes a link in `~/.local/bin` (most systems have it on the `PATH`; the script tells when yours does not)
 
-It writes `~/.local/share/applications/beeline.desktop` with the path of the folder of Beeline. After moving the folder, run it again there. `./install-desktop.sh --remove` takes both away, and the folder of Beeline stays as it is.
+It writes `~/.local/share/applications/beeline.desktop` with the path of the folder of Beeline. After moving the folder, run it again there. `./install-desktop.sh --remove` takes Beeline out of the menu, "Open With" and `~/.local/bin` again, and leaves the folder of Beeline as it is.
 
 **macOS.** Start Beeline with a file in a terminal, in the folder of Beeline: `./Beeline notes.md`. A file opened from the Finder does not reach Beeline: open it at the prompt.
 

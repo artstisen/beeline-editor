@@ -13,11 +13,11 @@ The project began in 2022, with the application architecture and codebase writte
 
 ## Why a line editor
 
-Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
+Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and `j`, `k` and `G` move a peek, but none is needed.
-- **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by its number, a line by a text in it, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
+- **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
 ## Key features
 
@@ -25,14 +25,14 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `@` is the file and the line you are at (`$file` and `$line`): `input` adds the lines you type below it (text pasted at the prompt goes in line by line), `insert @ text` puts in one line, and a line with only `.` ends the typing. While you type, the dot commands fix a line: `.u` takes the last word off, `.e 13` brings line 13 back to change, and `.k` goes back up a line at a time
 - `get 20-37` brings lines to the prompt one by one, to change in place, and `g+12/text` brings line 12 with the cursor on the text. `Shift+Enter` breaks the line at the cursor, also while you type; `get $out` brings the lines a command wrote, to take a part of one
 - Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
-- `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked
+- `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at, as in `ed`
 - `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
 - `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
-- The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`)
+- The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
 
 **For writing and code**
 - Beeline edits any text file: prose and notes in Markdown or Typst, web pages, source code, scripts and configuration files
@@ -42,7 +42,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 **A file manager**
 - `ls`, `cd`, `find` (by name or by text), `new`, `mkdir`, `rename`, `copy`, `move`, `delete` (to the trash) and `info`
 - `convert` shows how a file is stored, and when you ask, converts it to UTF-8, adds or removes a byte order mark, or makes the line endings LF or CRLF
-- Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown
+- Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown, and `move 1-5 drafts` moves rows 1 to 5 (after asking)
 - The files made or changed last and the places you were reading (`recent`), all files changed (`history`), a directory hotlist (`hotlist`) and tags on files (`tag`)
 
 **Scripts and registers**
@@ -52,8 +52,8 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
 **Window**
-- The size of the window, the font (two built in), the font size, the colors of the cursor and the texture (eleven colors and five mixes of two) are settings; `Alt+Enter` or `F11` gives full screen
-- A frame drawn in the cells of the window, in place of that of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
+- The size of the window, the font (two built in), the font size, the colors and the shape of the cursor and the texture (eleven colors and five mixes of two) are settings; `Alt+Enter` or `F11` gives full screen
+- A frame drawn in the cells of the window, in place of the frame of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
 - Six color schemes: the classic colors, and schemes after Dracula, Tokyo Night, Nord, Monokai and ayu (`set colorscheme nord`)
 - Presets: three built-in looks to pick from (`preset lush`), and your own settings saved under a name (`preset save mine`)
 - The line across the window tells what the last list is, so you know what a row number takes (`open 3`)
@@ -81,7 +81,7 @@ The screenshots are from a made-up writing project.
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
 
 ## Getting started
-1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.4-win-x64-setup.exe`.
+1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.4-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there. Started with a file (`Beeline notes.md`, or "Open with"), Beeline opens it.
 3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
 4. Create a file, write in it, and change it:

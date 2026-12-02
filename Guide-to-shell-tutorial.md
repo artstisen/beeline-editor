@@ -18,8 +18,8 @@ novel/
   todo.md
 ```
 
-## Starting Beeline
-Start Beeline (`Beeline.exe` on Windows, `./Beeline` on Linux and macOS): the window of Beeline opens, with the prompt at the bottom. Everything is typed there. The novel is in `~/novel`, so the first command goes there:
+## Start Beeline
+Start Beeline (`Beeline.exe` on Windows, `./Beeline` on Linux and macOS): the window of Beeline opens, with the prompt at the bottom. Everything is typed there. Started with a file (`Beeline plot.md +12`, or "Open with" in the file manager), Beeline opens the file at that line (see [Open files with Beeline](Guide-to-installation.md#open-files-with-beeline)). The novel is in `~/novel`, so the first command goes there:
 
 ```
  ._\ /_.   ___ ___ ___ _    ___ _  _ ___
@@ -35,7 +35,7 @@ set lists the settings, set prompt mode changes one
 
 `set splash false` leaves the splash screen out.
 
-The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the ones used the most, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
+The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows only the mode of the line typed (`[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the ones used the most, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
@@ -292,6 +292,8 @@ Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alon
 
 Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
 
+After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, as in `ed`, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was.
+
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.
 
@@ -311,6 +313,7 @@ Moved to /home/anna/novel/notes/scene-list.md
 - `new` makes an empty file (`.md` when no extension is given), and `mkdir` a directory. A new file shows up in `recent` at once
 - `copy` and `move` take what to copy or move, and the directory to put it in; `rename` takes what to rename, and the new name. Rows work too: `copy 3 1` copies row 3 into row 1
 - Afterwards the new place is the last list, so `open 1` opens it
+- Several rows at once: `move 1-3 old` moves rows 1 to 3 of the last list (it shows them and asks first), and `copy 2,4 old` copies rows 2 and 4
 - Put a name with blanks in quotes: `rename "old notes.md" notes.md`
 
 `delete` asks first, and for a directory tells what is in it. Type the answer in full to go ahead:
@@ -487,6 +490,7 @@ $buffer written to /home/anna/novel/plot.md (7 lines)
 
 - While you work on the buffer it is `$file`, so `%`, `@`, `a`, `c` and `&` work on it, and `plot.md` is not touched before `write`
 - The prompt shows `[$buffer*]` while the buffer has changes not written, and `exit` asks before leaving (the close button of the window does not ask). Nothing is lost: the buffer is kept for the next start
+- `undo` after `write` takes back the typing in the buffer first, and then the write: the file is as it was
 - `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file
 - When Beeline starts and there is no buffer, it makes an empty one, as a scratchpad for a quick note: `a $buffer` types lines into it, and `write notes.md` writes them to a file
 - `e` and `w` are short for `buffer` and `write`, as in `ed`
@@ -1010,7 +1014,7 @@ The last four steps use a peek as a window into the file while you change it, an
 <- match 1 of 1, lines 1-3 of 3
 ```
 
-**12. Change it, and see the change.** The window is shown again, as the file is now (`.` shows it again at any time):
+**12. Change it, and see the change.** The window is shown again, as the file is now: the setting `autopeek`, turned on in step 4, shows it after each change (`.` shows it at any time):
 
 ```
 ~/practice> change file1.md +3 File 2, changed
@@ -1022,7 +1026,7 @@ The last four steps use a peek as a window into the file while you change it, an
 <- lines 1-3 of 3
 ```
 
-**13. Let the window follow.** The window is shown again after each change to the file peeked last, without `.` (the setting `autopeek`, turned on in step 4; `set autopeek false` turns it off):
+**13. Add a line.** The window follows each change to the file peeked last, also a line put in (`set autopeek false` turns that off):
 
 ```
 ~/practice> insert file1.md bottom File 3
