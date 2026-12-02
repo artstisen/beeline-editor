@@ -13,7 +13,7 @@ The project began in 2022, with the application architecture and codebase writte
 
 ## Why a line editor
 
-Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim and Emacs are screen-oriented.
+Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and `j`, `k` and `G` move a peek, but none is needed.

@@ -74,7 +74,7 @@ If the start directory is not there (moved, or on a drive that was taken out), B
 Started with a file (`Beeline notes.md`, or "Open with"), Beeline starts in the folder of that file, whatever `startdir` says.
 
 ## Prompt and lists
-![A chapter peeked, the window saved as opening, a task put in and cd research: the info line above each prompt shows @, pb and & as they change, with the path line below it](docs/screenshots/shell-infoline.png)
+![A chapter peeked, the window saved as opening, a task put in and cd research: the info line above each prompt shows @, pb and & as they change, with the path line below it, the prompt shows only the mode of the line typed (set prompt mode), and the frame drawn in the cells has no title (set frametitle false)](docs/screenshots/shell-infoline.png)
 
 The prompt shows the directory you are in, from `~` in your home directory, with only the last folder of a deeper directory (`~/../novel` for `~/projects/novel`). The short prompt uses `/` on every system (`set prompt full` shows the whole path, with the separator of the system):
 

@@ -544,9 +544,10 @@ SCENES = [
      {},
      [PROJECT], ['<wait>', 'insert todo.md +6 - [ ] Ask the harbour master<Enter>', '& - [ ] Find the old charts<Enter>',
                             '& - [ ] Write the storm scene<Enter>', 'peek todo.md<Enter>'], True),
-    # The lines above the prompt: the separator, the info line (@, pb and & as the commands set them) and the path line
+    # The lines above the prompt: the separator, the info line (@, pb and & as the commands set them) and the path line,
+    # with the short prompt of the mode alone ([I]>), and a frame drawn in the cells without the title
     ('shell-infoline', 'Beeline: the info line above the prompt tells what @, pb and & stand for',
-     {'infoline': '@ pb &', 'separator': 'true', 'pathline': 'true'},
+     {'infoline': '@ pb &', 'separator': 'true', 'pathline': 'true', 'prompt': 'mode', 'frametitle': 'false'},
      [PROJECT], ['<wait>', 'peek chapter-01.md +3 2<Enter>', 'peek save opening<Enter>',
                             'insert todo.md +6 - [ ] Ask the harbour master<Enter>', 'cd research<Enter>'], True),
     # Enter after a peek: the window moved on, two lines at a time, to read on in the chapter

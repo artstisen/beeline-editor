@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.4 (not released)
+## v0.4.4 (2026-12-02)
 
 - **`cursorbar`**: the cursor of Insert mode as a thin bar (as before), a thick bar, or a line along the bottom of the character: `set cursorbar thick`. See [Window](Guide-to-settings-file.md#window)
 - **`p` shows the line you are at**, with its number, as in ed: `p`, and `p 12`, `p 4-6` or `p @` for lines of `$file`. It is not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](Guide-to-shell.md#working-on-one-line)
