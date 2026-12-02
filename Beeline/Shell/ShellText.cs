@@ -330,7 +330,7 @@ internal sealed partial class ShellSession
         var next = edit ? editLine + 1 : (int)Math.Min(place.Value, lineCount + 1L);
         // (the file the lines go in is $file, at the line before them, from the start: the prompt names $file)
         // ($cmd: not a file worked on, also when nothing is put in: $file and $line are put back when the command ends)
-        var lineBefore = _file is not null && FileOperations.SamePath(_file, item.Path) ? FileLine : null;
+        var lineBefore = IsFile(item.Path) ? FileLine : null;
         if (IsCommandsFile(Path.GetFullPath(item.Path))) _commandsTouched = true;
         _file = Path.GetFullPath(item.Path);
         _line = next - 1;
@@ -1700,10 +1700,11 @@ internal sealed partial class ShellSession
         var parts = trimmed.Split(' ', 2);
         var name = parts[0].ToLowerInvariant();
         // ("set shortprompt false", as Beeline 0.4.3 and before took it: the setting prompt, full or short)
-        if (name == "shortprompt" && !settings.ContainsKey(name))
+        // (also when its line is still in the file, edited by hand: the next save leaves it out)
+        if (name == "shortprompt")
         {
             name = "prompt";
-            if (parts.Length == 2) parts[1] = Tools.TrimToLower(parts[1]) == DialogText.BFalse ? Shell.FullPromptForm : Shell.ShortPromptForm;
+            if (parts.Length == 2) parts[1] = Shell.PromptFormOfShort(parts[1]);
         }
 
         if (!settings.TryGetValue(name, out var before))
@@ -1787,12 +1788,13 @@ internal sealed partial class ShellSession
 
         groups.Add((null, [.. settings.Keys.Where(key => !groups.Exists(group => group.Keys.Contains(key)))]));
         var first = true;
-        foreach (var (category, keys) in groups.Where(group => group.Keys.Count > 0))
+        foreach (var ((category, keys), at) in groups.Select((group, at) => (group, at)).Where(group => group.group.Keys.Count > 0))
         {
-            if (category is not null)
+            // (a line of the file that is no setting of this version, edited by hand or kept from another program: last)
+            if (category is not null || at == groups.Count - 1)
             {
                 if (!first) Line(string.Empty);
-                HeadingLine(CategoryTitle(category));
+                HeadingLine(category is null ? Lang.T("Not used by Beeline") : CategoryTitle(category));
             }
 
             first = false;

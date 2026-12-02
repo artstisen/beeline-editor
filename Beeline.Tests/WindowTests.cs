@@ -55,7 +55,7 @@ public class WindowTests
         // (the words go to StartFiles alone: no options)
         var program = File.ReadAllText(Path.Combine(SourceDirectory(), "Program.cs"));
         Assert.Matches(@"static int Main\(string\[\] args\)", program);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(program, @"\bargs\b").Skip(1));
+        Assert.Single(Regex.Matches(program, @"\bargs\b").Skip(1));
         Assert.Contains("StartFiles.Parse(args, ", program);
         Assert.DoesNotContain("GetCommandLineArgs", program);
     }

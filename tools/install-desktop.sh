@@ -39,8 +39,11 @@ if [ ! -x "$folder/Beeline" ]; then
 fi
 
 mkdir -p "$apps" "$bin"
-# The path in Exec, in quotes: a blank in it stays, and ", \`, $, \ and % are written as the desktop file wants them
-program=$(printf '%s' "$folder/Beeline" | sed -e 's/[\\"`$]/\\\\&/g' -e 's/%/%%/g')
+# The path in Exec, in quotes: a blank in it stays, and \, ", \`, $ and % are written as the desktop file wants them (a
+# backslash first: four of them, as the file reads two as one, and a quoted argument two as one again)
+program=$(printf '%s' "$folder/Beeline" | sed -e 's/\\/\\\\\\\\/g' -e 's/["`$]/\\\\&/g' -e 's/%/%%/g')
+# (the path in Icon and Path is a string: a backslash written as two)
+plain=$(printf '%s' "$folder" | sed -e 's/\\/\\\\/g')
 cat > "$desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -48,13 +51,19 @@ Name=Beeline
 GenericName=Text Editor
 Comment=A line editor in a window
 Exec="$program" %F
-Icon=$folder/beeline.png
+Path=$plain
+Icon=$plain/beeline.png
 Terminal=false
 MimeType=text/plain;text/markdown;text/x-markdown;
 Categories=Utility;TextEditor;
 StartupWMClass=Beeline
 EOF
-ln -sf "$folder/Beeline" "$bin/beeline"
+# (a file or folder of that name made otherwise is left, as --remove leaves it)
+if [ -e "$bin/beeline" ] && [ ! -L "$bin/beeline" ]; then
+    echo "$bin/beeline is there already, and is not a link to Beeline: left as it is" >&2
+else
+    ln -sfn "$folder/Beeline" "$bin/beeline"
+fi
 update-desktop-database "$apps" 2>/dev/null || true
 
 echo "Beeline is in the menu of programs, and in Open with for text and Markdown files"

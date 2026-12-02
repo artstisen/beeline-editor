@@ -31,13 +31,13 @@ internal static class PeekMarks
     /// <summary>
     /// The most recent windows kept: one more than "recent" lists, as the file peeked now is one it leaves out
     /// </summary>
-    internal const int MostRecent = 10;
+    private const int MostRecent = ShellSession.RecentFiles + 1;
 
     /// <summary>
     /// A window of peek: the file, the first line and how many lines ("Rows": the rows it has at most, of the last peek
-    /// and the recent ones; "Last": the last line it showed, of the recent ones)
+    /// and the recent ones; "LastShown": the last line it showed, of the recent ones)
     /// </summary>
-    internal sealed record Window(string Path, int First, int Count, bool Rows = false, int? Last = null);
+    internal sealed record Window(string Path, int First, int Count, bool Rows = false, int? LastShown = null);
 
     // The windows saved, in the order they were first saved
     private static readonly List<(string Name, Window Window)> Entries = [];
@@ -149,7 +149,7 @@ internal static class PeekMarks
                 if (int.TryParse(parts[0].AsSpan((rows ? RecentRowsMark : RecentMark).Length), NumberStyles.None, CultureInfo.InvariantCulture, out var last) &&
                     last >= first)
                 {
-                    RecentWindows.Add(window with { Rows = rows, Last = last });
+                    RecentWindows.Add(window with { Rows = rows, LastShown = last });
                 }
             }
         }
@@ -169,7 +169,7 @@ internal static class PeekMarks
         var all = Entries.Select(entry => (entry.Name, entry.Window)).ToList();
         if (_last is not null) all.Add((_last.Rows ? LastRowsName : LastName, _last));
         all.AddRange(RecentWindows.Select(window => ((window.Rows ? RecentRowsMark : RecentMark) +
-            (window.Last ?? window.First).ToString(CultureInfo.InvariantCulture), window)));
+            (window.LastShown ?? window.First).ToString(CultureInfo.InvariantCulture), window)));
         return string.Concat(all.Where(entry => FileOperations.FitsOnALine(entry.Window.Path, true)).Select(entry =>
             entry.Name + "\t" + entry.Window.First.ToString(CultureInfo.InvariantCulture) + "\t" +
             entry.Window.Count.ToString(CultureInfo.InvariantCulture) + "\t" + entry.Window.Path + "\n"));
@@ -321,6 +321,13 @@ internal static class PeekMarks
         if (_last is not null && FileOperations.FollowedPath(_last.Path, oldPath, newPath) is { } lastPath)
         {
             _last = _last with { Path = lastPath };
+            changed = true;
+        }
+        // (the last peek of a file gone, whose name another file now has, as for the recent ones: it says nothing about that
+        // file. A peek saved by a name stays: you named it, and peek saved shows the file it is of)
+        else if (_last is not null && Followed([_last], oldPath, newPath).Count == 0)
+        {
+            _last = null;
             changed = true;
         }
 

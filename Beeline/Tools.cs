@@ -25,6 +25,17 @@ internal static class Tools
         return input;
     }
 
+    /// <summary>
+    /// A setting of true or false that is turned off: "false" (in any letter case, with blanks around it)
+    /// </summary>
+    internal static bool IsOff(string? value) => TrimToLower(value ?? string.Empty) == DialogText.BFalse;
+
+    /// <summary>
+    /// A setting that takes one of some names: the name given (trimmed, in lower case), or else the default
+    /// </summary>
+    internal static string OneOf(string? value, IEnumerable<string> names, string fallback) =>
+        TrimToLower(value ?? string.Empty) is var name && names.Contains(name) ? name : fallback;
+
     // The characters a name of a file cannot contain on Windows. Not used on any platform, so files can be copied
     // between Windows, macOS and Linux
     private const string ReservedFileNameCharacters = "\\/:*?\"<>|";

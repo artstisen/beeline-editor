@@ -22,7 +22,7 @@ internal sealed partial class ShellSession
     // A change: the command, and the files it changed, each with its content before and after
     // (and where $file and $line were before the command and after it: undo and redo put "@" back there)
     private sealed record UndoStep(string Command, List<(string Path, byte[] Before, byte[] After)> Files,
-        (string? File, int? Line) Was, (string? File, int? Line) Now, bool NoRedo = false, WriteStep? Write = null)
+        (string? File, int? Line) Was, (string? File, int? Line) Now, bool NoRedo = false, WriteStep? Written = null)
     {
         // When the step was made, among the others: the oldest is let go first, wherever it is in the list
         internal long Made { get; init; }
@@ -128,6 +128,37 @@ internal sealed partial class ShellSession
         if (files.Count > 0) FileRules.AddToHistory(files);
     }
 
+    // A change was made: what was undone can no longer be redone, as in any editor. But for a write undone whose text is
+    // in no file and not in the buffer (the buffer it came from replaced since): it stays, and is redone over its file as
+    // the file is then (undo puts that back). One that can no longer be kept (its file too large, or not read) goes
+    private void ClearRedo()
+    {
+        var buffer = Buffers.Of(Buffers.Main) is { } kept ? KeptForUndo(kept.Path).Content : null;
+        Dictionary<string, byte[]> now = new(FileOperations.NameComparer);
+        for (var i = _redo.Count - 1; i >= 0; i--)
+        {
+            if (_redo[i] is not { Written: not null, Files: [var file] } step)
+            {
+                _redo.RemoveAt(i);
+                continue;
+            }
+
+            var key = FileOperations.LinksFollowed(file.Path);
+            // (a file gone since: redo makes it again, from nothing)
+            var content = now.TryGetValue(key, out var known) ? known
+                : !File.Exists(file.Path) && !System.IO.Directory.Exists(file.Path) ? [] : KeptForUndo(file.Path).Content;
+            if (content is null || content.AsSpan().SequenceEqual(file.After) || (buffer is not null && buffer.AsSpan().SequenceEqual(file.After)))
+            {
+                _redo.RemoveAt(i);
+                continue;
+            }
+
+            // (made anew: it is newer than the changes made since, so it is not let go before them, see LetGo)
+            _redo[i] = step with { Files = [(file.Path, content, file.After)], Made = ++_stepsMade };
+            now[key] = file.After;
+        }
+    }
+
     // A command starts: the files it changes are one step (the step of a command it runs in, "run", is kept aside)
     private (List<(string Path, byte[] Before, byte[] After)>? Files, bool Lost) StartStep()
     {
@@ -145,14 +176,14 @@ internal sealed partial class ShellSession
     {
         if (_changingLost)
         {
-            _redo.Clear();
+            ClearRedo();
             _changeLost = true;
         }
         else if (_changing is { Count: > 0 } files)
         {
             _undo.Add(new UndoStep(command, files, was, (_file, _line)) { Made = ++_stepsMade });
             // (a change of $cmd alone leaves what can be redone in the files worked on)
-            if (!files.All(file => IsCommandsFile(file.Path))) _redo.Clear();
+            if (!files.All(file => IsCommandsFile(file.Path))) ClearRedo();
             LetGo();
         }
 
@@ -177,17 +208,24 @@ internal sealed partial class ShellSession
 
     // A file that is not there was made again with that name ("write", "new"): its older changes are taken out of undo and
     // redo, and told. Undo would stop at them, as the file is another now, and the steps before them could not be undone
-    private void ForgetMadeAgain(string path)
+    private void ForgetMadeAgain(string path, bool directory = false)
     {
         var key = FileOperations.LinksFollowed(path);
         var before = _undo.Count;
-        var (any, _) = ForgetSteps(file => FileOperations.NameComparer.Equals(FileOperations.LinksFollowed(file), key), false);
+        // (a directory: the changes of the files in it)
+        var (any, _) = ForgetSteps(file => FileOperations.NameComparer.Equals(FileOperations.LinksFollowed(file), key) ||
+                                           (directory && FileOperations.IsInside(FileOperations.LinksFollowed(file), key)), false);
         _changeLost |= any;
         var gone = before - _undo.Count;
         if (gone == 0) return;
-        Line(gone == 1
-            ? Lang.F("(1 older change of {0} cannot be undone now: the file was made again)", Path.GetFileName(path))
-            : Lang.F("({0} older changes of {1} cannot be undone now: the file was made again)", gone, Path.GetFileName(path)));
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        Line(directory
+            ? gone == 1
+                ? Lang.F("(1 older change of a file in {0} cannot be undone now: the folder was made again)", name)
+                : Lang.F("({0} older changes of files in {1} cannot be undone now: the folder was made again)", gone, name)
+            : gone == 1
+                ? Lang.F("(1 older change of {0} cannot be undone now: the file was made again)", name)
+                : Lang.F("({0} older changes of {1} cannot be undone now: the file was made again)", gone, name));
     }
 
     // The changes of some files that are gone taken out of undo and redo: undo would stop at them, and the steps before
@@ -287,7 +325,7 @@ internal sealed partial class ShellSession
         }
 
         // (a change of a file undone before cannot be redone now, as after any change; a change of the buffer can)
-        if (_redo.Exists(step => step.Files.Exists(file => !Buffers.IsBufferPath(file.Path)))) _redo.Clear();
+        if (_redo.Exists(step => step.Files.Exists(file => !Buffers.IsBufferPath(file.Path)))) ClearRedo();
         var at = _undo.Count;
         for (var left = after; at > 0 && _undo[at - 1] is { Files: [var file] } && Buffers.IsBufferPath(file.Path) &&
                                file.After.AsSpan().SequenceEqual(left); at--)
@@ -297,7 +335,7 @@ internal sealed partial class ShellSession
 
         var now = Buffers.Of(Buffers.Main) ?? was;
         _undo.Insert(at, new UndoStep("write " + Path.GetFileName(target), [(target, content, after)], (null, null), (null, null),
-            Write: new WriteStep(now.Id, (was.Source, was.Baseline), (now.Source, now.Baseline)))
+            Written: new WriteStep(now.Id, (was.Source, was.Baseline), (now.Source, now.Baseline)))
         { Made = ++_stepsMade });
         LetGo();
     }
@@ -309,7 +347,7 @@ internal sealed partial class ShellSession
     // not written, and write does not write over the file
     private static (string? Source, string Baseline)? PlaceAfter(UndoStep step, Buffers.Buffer buffer, bool redo)
     {
-        if (step.Write is not { } write) return null;
+        if (step.Written is not { } write) return null;
         var (target, before, after) = step.Files[0];
         var (from, to) = redo ? (write.Was, write.Now) : (write.Now, write.Was);
         return buffer.Id == write.Id && (buffer.Source, buffer.Baseline) == from ? to
@@ -359,13 +397,70 @@ internal sealed partial class ShellSession
     // them. A write undone is not let go: the text it wrote may be nowhere else
     private void LetGo()
     {
-        while (_undo.Count > Shell.UndoSteps) _undo.Remove(_undo.MinBy(step => step.Made)!);
+        while (_undo.Count > Shell.UndoSteps) _undo.Remove(_undo.MinBy(step => step.Made) ?? _undo[0]);
         while (_undo.Count > 1 && _undo.Sum(step => step.Bytes) + _redo.Sum(step => step.Bytes) > UndoMaxBytes)
         {
-            _undo.Remove(_undo.MinBy(step => step.Made)!);
+            _undo.Remove(_undo.MinBy(step => step.Made) ?? _undo[0]);
         }
 
-        while (_redo.Count > Shell.UndoSteps && _redo[0].Write is null) _redo.RemoveAt(0);
+        while (_redo.Count > Shell.UndoSteps && _redo[0].Written is null) _redo.RemoveAt(0);
+    }
+
+    // A file of a step that is not as the step left it (undo) or found it (redo), told: then nothing of the step is
+    // written (null: all are)
+    private static string? Changed(UndoStep step, bool redo)
+    {
+        foreach (var (path, before, after) in step.Files)
+        {
+            if (IsNow(path, redo ? before : after)) continue;
+            // (a write kept in redo for a file gone since: made again)
+            if (redo && step.Written is not null && before.Length == 0 && !File.Exists(path) && !System.IO.Directory.Exists(path)) continue;
+            return !File.Exists(path)
+                ? redo
+                    ? Lang.F("{0} is no longer there: {1} is not redone", path, step.Command)
+                    : Lang.F("{0} is no longer there: {1} is not undone", path, step.Command)
+                : redo
+                    ? Lang.F("{0} has changed since it was undone: {1} is not redone", path, step.Command)
+                    : Lang.F("{0} has changed since: {1} is not undone", path, step.Command);
+        }
+
+        return null;
+    }
+
+    // The files of a step written as it found them (undo) or left them (redo), the last file first ("lines ... cut" put
+    // the lines in, then took them out): each file with what it had. A file that cannot be written: the files of the step
+    // written already are put back as they were, and the buffer marked, so the step stays whole (null, and told)
+    private List<(string Path, byte[] Was)>? WriteFilesOf(UndoStep step, bool redo, (Buffers.Buffer Buffer, string? Source, string Baseline)? marked)
+    {
+        var written = new List<(string Path, byte[] Was)>();
+        foreach (var (path, before, after) in Enumerable.Reverse(step.Files))
+        {
+            try
+            {
+                FileIo.WriteAllBytesSafe(path, redo ? after : before);
+                written.Add((path, redo ? before : after));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Error(Lang.F("{0} cannot be written: {1}", path, e.Message));
+                if (marked is { } kept) Buffers.Put(kept.Buffer, kept.Buffer.Source, kept.Buffer.Baseline);
+                foreach (var (back, was) in written)
+                {
+                    try
+                    {
+                        FileIo.WriteAllBytesSafe(back, was);
+                    }
+                    catch (Exception again) when (again is IOException or UnauthorizedAccessException)
+                    {
+                        Error(Lang.F("{0} cannot be written: {1}", back, again.Message));
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        return written;
     }
 
     // "undo", "undo 3": the newest step put back, or the newest 3, one after another (stops at one that cannot be)
@@ -399,22 +494,9 @@ internal sealed partial class ShellSession
         for (var i = 0; i < steps && from.Count > 0; i++)
         {
             var step = from[^1];
-            // Each file as the step left it (undo) or found it (redo): else nothing of the step is written
-            foreach (var (path, before, after) in step.Files)
-            {
-                if (IsNow(path, redo ? before : after)) continue;
-                Error(!File.Exists(path)
-                    ? redo
-                        ? Lang.F("{0} is no longer there: {1} is not redone", path, step.Command)
-                        : Lang.F("{0} is no longer there: {1} is not undone", path, step.Command)
-                    : redo
-                        ? Lang.F("{0} has changed since it was undone: {1} is not redone", path, step.Command)
-                        : Lang.F("{0} has changed since: {1} is not undone", path, step.Command));
-                Finish(changed);
-                return;
-            }
-
-            var (marked, problem) = MarkBuffer(step, redo);
+            var problem = Changed(step, redo);
+            (Buffers.Buffer Buffer, string? Source, string Baseline)? marked = null;
+            if (problem is null) (marked, problem) = MarkBuffer(step, redo);
             if (problem is not null)
             {
                 Error(problem);
@@ -422,35 +504,10 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            // (the last file first: "lines ... cut" put the lines in, then took them out). A file that cannot be
-            // written: the files of the step written already are put back as they were, so the step stays whole
-            var written = new List<(string Path, byte[] Was)>();
-            foreach (var (path, before, after) in Enumerable.Reverse(step.Files))
+            if (WriteFilesOf(step, redo, marked) is not { } written)
             {
-                try
-                {
-                    FileIo.WriteAllBytesSafe(path, redo ? after : before);
-                    written.Add((path, redo ? before : after));
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    Error(Lang.F("{0} cannot be written: {1}", path, e.Message));
-                    if (marked is { } kept) Buffers.Put(kept.Buffer, kept.Buffer.Source, kept.Buffer.Baseline);
-                    foreach (var (back, was) in written)
-                    {
-                        try
-                        {
-                            FileIo.WriteAllBytesSafe(back, was);
-                        }
-                        catch (Exception again) when (again is IOException or UnauthorizedAccessException)
-                        {
-                            Error(Lang.F("{0} cannot be written: {1}", back, again.Message));
-                        }
-                    }
-
-                    Finish(changed);
-                    return;
-                }
+                Finish(changed);
+                return;
             }
 
             changed.AddRange(written.Select(file => new Item(file.Path, false)));
@@ -458,7 +515,7 @@ internal sealed partial class ShellSession
             from.RemoveAt(from.Count - 1);
             (string? Source, string Baseline)? settled = marked is { } waiting ? SettleBuffer(waiting) : null;
             // ("write" left $file and $line as they were, and so does undoing it)
-            if (step.Write is not { } write)
+            if (step.Written is not { } write)
             {
                 done = step;
             }
@@ -468,7 +525,7 @@ internal sealed partial class ShellSession
                 // (the place the buffer has now, for the other way to find: it can have been given changes not written)
                 if (settled is { } place && marked!.Value.Buffer.Id == write.Id)
                 {
-                    step = step with { Write = redo ? write with { Now = place } : write with { Was = place } };
+                    step = step with { Written = redo ? write with { Now = place } : write with { Was = place } };
                 }
             }
 

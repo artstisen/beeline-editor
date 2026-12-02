@@ -108,6 +108,11 @@ internal static partial class ShellRegisters
     /// <summary>
     /// True for a name set by Beeline (letter case alike)
     /// </summary>
+    /// <summary>
+    /// The names set by Beeline that are paths ($file, $pwd ...): a command that takes a file takes them as that file
+    /// </summary>
+    internal static readonly string[] PathNames = ["file", "pwd", "prev", "cmd", Buffers.Main];
+
     internal static bool IsReserved(string name) => Reserved.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

@@ -59,7 +59,7 @@ internal static class CursorColors
     /// The shape of a setting: thin, thick or underline, or else the default
     /// </summary>
     internal static string ParseBar(string? value) =>
-        Tools.TrimToLower(value ?? string.Empty) is var bar && Bars.ContainsKey(bar) ? bar : DefaultBar;
+        Tools.OneOf(value, Bars.Keys, DefaultBar);
 
     internal static void SetDefaults()
     {

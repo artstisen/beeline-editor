@@ -1,4 +1,6 @@
-﻿namespace Beeline;
+﻿using System.Globalization;
+
+namespace Beeline;
 
 /// <summary>
 /// The files Beeline is started with, as a program that opens files is: "Beeline notes.md" (from "Open with", a file
@@ -45,7 +47,8 @@ internal static class StartFiles
             files.Add(path);
         }
 
-        return new Start(files, line);
+        // (a file given twice is opened once, and is one row)
+        return new Start([.. files.Distinct(FileOperations.NameComparer)], line);
     }
 
     // "+12": a line (from 1)
@@ -53,7 +56,7 @@ internal static class StartFiles
     {
         number = 0;
         return word.Length > 1 && word[0] == '+' && word[1..].All(char.IsAsciiDigit) &&
-               int.TryParse(word.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out number) &&
+               int.TryParse(word.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out number) &&
                number >= 1;
     }
 }

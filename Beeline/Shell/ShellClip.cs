@@ -167,11 +167,7 @@ internal sealed partial class ShellSession
         var rows = LinesOfText(all);
         if (PickedLines(words[1], words.Count == 3 ? words[2] : null, rows, item.Path) is not { } picked) return false;
         text = string.Join("\n", picked.Select(number => rows[number - 1]));
-        shown = picked.Count == 1
-            ? Lang.F("Line {0} of {1}", picked[0], path)
-            : picked[^1] - picked[0] == picked.Count - 1
-                ? Lang.F("Lines {0}-{1} of {2}", picked[0], picked[^1], path)
-                : Lang.F("Lines {0} of {1}", Numbers(picked), path);
+        shown = LinesPicked(picked, path);
         return true;
     }
 
@@ -264,9 +260,9 @@ internal sealed partial class ShellSession
         var words = Words(line);
         if (words.Count < 2 || !words[0].Equals("clip", StringComparison.OrdinalIgnoreCase)) return false;
         var kind = words[1].ToLowerInvariant();
+        // (after lines or text: the register, whatever comes after it; too many words or too few are told in ClipOfRegister)
         return words.Count == 2 ? RegisterIn(words[1], true) is not null
-            : kind == "text" ? words.Count == 3 && RegisterIn(words[2], false) is not null
-            : kind == "lines" && words.Count is 4 or 5 && RegisterIn(words[2], false) is not null;
+            : kind is "text" or "lines" && RegisterIn(words[2], false) is not null;
     }
 
     // The register a word names ("$note", and alone also "$note[2-4]"), or null: none of that name, or not a name alone.
@@ -275,12 +271,9 @@ internal sealed partial class ShellSession
     {
         if (word is not ['$', .. var rest]) return null;
         var name = alone && rest.IndexOf('[') is var at and > 0 && rest.EndsWith(']') ? rest[..at] : rest;
-        if (!alone && PathNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
+        if (!alone && ShellRegisters.PathNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
         return ShellRegisters.IsName(name) && ShellRegisters.Get(name) is not null ? name.ToLowerInvariant() : null;
     }
-
-    // The names set by Beeline that are paths
-    private static readonly string[] PathNames = ["file", "pwd", "prev", "cmd", Buffers.Main];
 
     // The text of a register to copy: its value, some lines of it ("$note[2-4]", as a command takes them: an index that is
     // not lines of it is refused before), or the lines picked as from a file ("clip lines $note 2-4", "+3 5", a text in the
@@ -298,6 +291,12 @@ internal sealed partial class ShellSession
             return true;
         }
 
+        if (kind == "text" ? words.Count != 2 : words.Count is not (3 or 4))
+        {
+            Error(Lang.F("Give the lines of the register: clip lines ${0} 2-4, clip text ${0} (all of it)", name));
+            return false;
+        }
+
         if (kind == "text")
         {
             text = value;
@@ -306,13 +305,19 @@ internal sealed partial class ShellSession
         }
 
         var rows = value.Split('\n').ToList();
-        if (PickedLines(words[2], words.Count == 4 ? words[3] : null, rows, "$" + name) is not { } picked) return false;
+        // (the line was not put in, for the register to stay a name: the other words now, "clip lines $notes $n")
+        var (lines, count) = (ShellRegisters.Expand(words[2], 0), words.Count == 4 ? ShellRegisters.Expand(words[3], 0) : null);
+        if (PickedLines(lines, count, rows, "$" + name) is not { } picked) return false;
         text = string.Join("\n", picked.Select(number => rows[number - 1]));
-        shown = picked.Count == 1
-            ? Lang.F("Line {0} of {1}", picked[0], "$" + name)
-            : picked[^1] - picked[0] == picked.Count - 1
-                ? Lang.F("Lines {0}-{1} of {2}", picked[0], picked[^1], "$" + name)
-                : Lang.F("Lines {0} of {1}", Numbers(picked), "$" + name);
+        shown = LinesPicked(picked, "$" + name);
         return true;
     }
+
+    // The lines copied, as clip tells them: "Line 4 of notes.md", "Lines 2-4 of $notes", "Lines 2, 4, 7 of ..."
+    private static string LinesPicked(List<int> picked, string of) =>
+        picked.Count == 1
+            ? Lang.F("Line {0} of {1}", picked[0], of)
+            : picked[^1] - picked[0] == picked.Count - 1
+                ? Lang.F("Lines {0}-{1} of {2}", picked[0], picked[^1], of)
+                : Lang.F("Lines {0} of {1}", Numbers(picked), of);
 }

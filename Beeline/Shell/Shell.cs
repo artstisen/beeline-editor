@@ -121,12 +121,13 @@ internal static class Shell
     /// The form of the prompt a value of the setting "prompt" is (null: none). "oldShort", the setting "shortprompt" of a
     /// file written by Beeline 0.4.3 and before, when there is no "prompt": true is short, false is full
     /// </summary>
-    internal static string ParsePromptForm(string? value, string? oldShort = null)
-    {
-        var form = Tools.TrimToLower(value ?? string.Empty);
-        if (PromptForms.Contains(form)) return form;
-        return value is null && Tools.TrimToLower(oldShort ?? string.Empty) == DialogText.BFalse ? FullPromptForm : DefaultPromptForm;
-    }
+    internal static string ParsePromptForm(string? value, string? oldShort = null) =>
+        value is null && oldShort is not null ? PromptFormOfShort(oldShort) : Tools.OneOf(value, PromptForms, DefaultPromptForm);
+
+    /// <summary>
+    /// The form of the prompt of a value of "shortprompt" (Beeline 0.4.3 and before): false is full, anything else short
+    /// </summary>
+    internal static string PromptFormOfShort(string value) => Tools.IsOff(value) ? FullPromptForm : ShortPromptForm;
 
     /// <summary>
     /// A line above the prompt with the whole path of the directory you are in (setting "pathline", off unless turned
@@ -327,7 +328,7 @@ internal static class Shell
     /// The frame style of a setting: "box", "bar" or "line", or else the default
     /// </summary>
     internal static string ParseFrameStyle(string? value) =>
-        Tools.TrimToLower(value ?? string.Empty) is var style && FrameStyles.Contains(style) ? style : DefaultFrameStyle;
+        Tools.OneOf(value, FrameStyles, DefaultFrameStyle);
 
     /// <summary>
     /// An empty buffer made when Beeline starts at a terminal and there is none (setting "startbuffer", on unless
@@ -558,6 +559,7 @@ internal static class Shell
     /// <param name="window">The window (AsciiCanvas), split: what the commands show above, the line typed at the bottom</param>
     /// <param name="directory">The directory it starts in</param>
     /// <param name="note">Told when the shell starts (the start directory is not there ...)</param>
+    /// <param name="start">The files Beeline was started with (null: none)</param>
     internal static void Run(SplitWindow window, string directory, string? note = null, StartFiles.Start? start = null)
     {
         var canvas = window.Output.Canvas;

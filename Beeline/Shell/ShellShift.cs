@@ -462,6 +462,8 @@ internal sealed partial class ShellSession
         int? ClipLeftOut(List<string> given)
         {
             if (given is not [var kindWord, ..]) return null;
+            // (a register after lines or text: the lines of the register, "clip lines $notes 2-4")
+            if (given.Count > 1 && RegisterIn(given[1], false) is not null) return null;
             var kind = kindWord.ToLowerInvariant();
             if (kind == "text") return given.Count == 1 ? 1 : null;
             if (kind == "lines")

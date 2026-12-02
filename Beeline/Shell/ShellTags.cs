@@ -421,15 +421,10 @@ internal sealed partial class ShellSession
         if (FileWord(word) is not { } fileWord) return null;
         word = fileWord;
         var words = new List<string> { word };
-        if (word.Length > 1 && word.All(c => char.IsAsciiDigit(c) || c is ',' or '-') && word.Any(char.IsAsciiDigit) &&
-            !File.Exists(PathOf(word)))
+        var (isRows, rows) = RowsWord(word);
+        if (isRows)
         {
-            if (RowsOf(word) is not { } rows)
-            {
-                Error(Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", word));
-                return null;
-            }
-
+            if (rows is null) return null;
             words = [.. rows.Select(row => row.ToString(System.Globalization.CultureInfo.InvariantCulture))];
         }
 
@@ -450,8 +445,32 @@ internal sealed partial class ShellSession
         return files;
     }
 
+    // A word of rows of the last list ("2-5", "2,4,7", "1-3,7"), and not a file or directory of that name here (move, copy
+    // and tag take it): IsRows. Rows: null, and told, when they are not rows of the last list (none shown yet, or past it)
+    private (bool IsRows, List<int>? Rows) RowsWord(string word)
+    {
+        if (word.Length < 2 || !word.All(c => char.IsAsciiDigit(c) || c is ',' or '-') || !word.Any(char.IsAsciiDigit) ||
+            !(word.Contains(',') || word.Contains('-')) || File.Exists(PathOf(word)) || System.IO.Directory.Exists(PathOf(word)))
+        {
+            return (false, null);
+        }
+
+        if (RowsOf(word) is { } rows) return (true, rows);
+        Error(LastList.Count == 0
+            ? Lang.F("No list yet, to take rows {0} from: ls, recent or find shows one", word)
+            : RowsOf(word, int.MaxValue) is null
+                ? Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", word)
+                : LastList.Count == 1
+                    ? Lang.F("The last list has 1 row: {0} is past it", word)
+                    : Lang.F("The last list has {0} rows: {1} is past it", LastList.Count, word));
+        return (true, null);
+    }
+
     // "2,4,7", "2-5", "2,5-7": the rows (null: not rows, or one the last list does not have)
-    private List<int>? RowsOf(string word)
+    private List<int>? RowsOf(string word) => RowsOf(word, LastList.Count);
+
+    // (the most a row can be: "count")
+    private static List<int>? RowsOf(string word, int count)
     {
         var rows = new List<int>();
         foreach (var part in word.Split(','))
@@ -459,7 +478,7 @@ internal sealed partial class ShellSession
             var dash = part.IndexOf('-');
             var (from, to) = dash < 0 ? (part, part) : (part[..dash], part[(dash + 1)..]);
             if (!IsNumber(from, out var first) || !IsNumber(to, out var last) || first < 1 || last < first ||
-                last > LastList.Count)
+                last > count)
             {
                 return null;
             }

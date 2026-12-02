@@ -86,7 +86,8 @@ Name: "addtopath"; Description: "Add Beeline to the PATH (Beeline notes.md in a 
 Name: "openwith"; Description: "Add Beeline to ""Open with"" for text and Markdown files"; GroupDescription: "Beeline:"
 
 [Registry]
-; "Open with": Beeline as a program for files (Applications\Beeline.exe), and a kind of file of Beeline's own (Beeline.Text)
+; "Open with": Beeline as a program for files (Applications\Beeline.exe: also the key Windows makes when Beeline.exe of
+; a zip is chosen in "Choose an app on your PC", so uninstalling takes that away too), and a kind of file of Beeline's own (Beeline.Text)
 ; offered for .md, .markdown and .txt. HKA: the user's part of the registry, or that of all users. Windows still opens the
 ; files with the program chosen for them, until Beeline is chosen there
 Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Beeline"; Flags: uninsdeletekey; Tasks: openwith
@@ -132,7 +133,36 @@ begin
   end;
 end;
 
-// The PATH without a folder in it (as a whole part, letter case alike, with or without a "\" at the end)
+// A part of the PATH is the folder: letter case alike, with or without a "\" at the end, and in quotes or not
+function IsFolder(Part, Folder: String): Boolean;
+begin
+  Part := Trim(Part);
+  if (Length(Part) >= 2) and (Part[1] = '"') and (Part[Length(Part)] = '"') then Part := Copy(Part, 2, Length(Part) - 2);
+  Result := (Part <> '') and (CompareText(RemoveBackslashUnlessRoot(Part), RemoveBackslashUnlessRoot(Folder)) = 0);
+end;
+
+// The PATH has the folder as one of its parts
+function HasFolder(Path, Folder: String): Boolean;
+var
+  I, Start: Integer;
+begin
+  Result := False;
+  Start := 1;
+  for I := 1 to Length(Path) + 1 do
+  begin
+    if (I > Length(Path)) or (Path[I] = ';') then
+    begin
+      if IsFolder(Copy(Path, Start, I - Start), Folder) then
+      begin
+        Result := True;
+        exit;
+      end;
+      Start := I + 1;
+    end;
+  end;
+end;
+
+// The PATH without a folder in it (as a whole part, see IsFolder)
 function WithoutFolder(Path, Folder: String): String;
 var
   Part, Kept: String;
@@ -146,7 +176,7 @@ begin
     begin
       Part := Trim(Copy(Path, Start, I - Start));
       Start := I + 1;
-      if (Part <> '') and (CompareText(RemoveBackslashUnlessRoot(Part), RemoveBackslashUnlessRoot(Folder)) <> 0) then
+      if (Part <> '') and not IsFolder(Part, Folder) then
       begin
         if Kept <> '' then Kept := Kept + ';';
         Kept := Kept + Part;
@@ -156,36 +186,52 @@ begin
   Result := Kept;
 end;
 
-// The folder of the program put at the end of the PATH (once: an installation again does not add it twice)
-procedure AddToPath;
+// A folder taken out of the PATH, when it is there; the PATH is written only then (the rest of it as it is)
+procedure RemoveFolder(Folder: String);
 var
   Root: Integer;
   Key, Path: String;
 begin
+  Key := PathKey(Root);
+  if RegQueryStringValue(Root, Key, 'Path', Path) and HasFolder(Path, Folder) then
+    RegWriteExpandStringValue(Root, Key, 'Path', WithoutFolder(Path, Folder));
+end;
+
+// The folder of the program put at the end of the PATH, when it is not there (an installation again does not add it
+// twice); the folder of an installation before, in another place, taken out
+procedure AddToPath(Before: String);
+var
+  Root: Integer;
+  Key, Path, Folder: String;
+begin
+  Folder := ExpandConstant('{app}');
+  if (Before <> '') and (CompareText(RemoveBackslashUnlessRoot(Before), RemoveBackslashUnlessRoot(Folder)) <> 0) then
+    RemoveFolder(Before);
   Key := PathKey(Root);
   if not RegQueryStringValue(Root, Key, 'Path', Path) then Path := '';
-  Path := WithoutFolder(Path, ExpandConstant('{app}'));
-  if Path <> '' then Path := Path + ';';
-  RegWriteExpandStringValue(Root, Key, 'Path', Path + ExpandConstant('{app}'));
+  if HasFolder(Path, Folder) then exit;
+  if (Path <> '') and (Path[Length(Path)] <> ';') then Path := Path + ';';
+  RegWriteExpandStringValue(Root, Key, 'Path', Path + Folder);
 end;
 
-// And taken out of it when Beeline is uninstalled (the rest of the PATH as it is)
-procedure RemoveFromPath;
+// The folder Beeline was installed in before (empty: none), read before this installation writes its own
 var
-  Root: Integer;
-  Key, Path: String;
-begin
-  Key := PathKey(Root);
-  if RegQueryStringValue(Root, Key, 'Path', Path) then
-    RegWriteExpandStringValue(Root, Key, 'Path', WithoutFolder(Path, ExpandConstant('{app}')));
-end;
+  Before: String;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Root: Integer;
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then AddToPath;
+  if CurStep = ssInstall then
+  begin
+    if IsAdminInstallMode then Root := HKEY_LOCAL_MACHINE else Root := HKEY_CURRENT_USER;
+    if not RegQueryStringValue(Root, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C2B7E-4A0D-4E9B-9C3A-B2E15D7A0C41}_is1',
+      'Inno Setup: App Path', Before) then Before := '';
+  end;
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then AddToPath(Before);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then RemoveFromPath;
+  if CurUninstallStep = usPostUninstall then RemoveFolder(ExpandConstant('{app}'));
 end;

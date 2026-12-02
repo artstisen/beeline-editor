@@ -310,6 +310,8 @@ internal sealed partial class ShellSession
         }
 
         if (Started is { Files.Count: > 0 } started) Guarded("open", () => OpenStarted(started));
+        // (a line, and no file to open at it)
+        else if (Started is { Line: { } line }) Error(Lang.F("+{0} was given without a file: Beeline notes.md +{0}", line));
 
         // The commands typed in the shells before, for Up, Down and again (only at a terminal: typed)
         if (Terminal) ShellHistory.Load();
@@ -624,9 +626,10 @@ internal sealed partial class ShellSession
         var marks = BufferMark + (FileRules.Unprotected ? " [unprotected]" : string.Empty);
         return Shell.PromptForm switch
         {
-            Shell.FullPromptForm => ShortPath(Directory) + marks + "> ",
+            Shell.FullPromptForm => FromHome(Directory) + marks + "> ",
             // (the mode, as the line read shows it: with the keys of Vim, else Insert always, and told by nothing)
-            Shell.ModePromptForm when Shell.EditMode == Shell.VimEditMode => "[" + ShellLineReader.ModeMark + "]" + marks.TrimStart() + "> ",
+            // (the keys of Vim, read key by key: with the setting completion off the line is read whole, in Insert mode)
+            Shell.ModePromptForm when Shell.EditMode == Shell.VimEditMode && Shell.Completion => "[" + ShellLineReader.ModeMark + "]" + marks.TrimStart() + "> ",
             Shell.ModePromptForm or Shell.ArrowPromptForm => marks.TrimStart() + "> ",
             // (nothing but the cursor, or the marks when there are any)
             Shell.NoPromptForm => marks.Length > 0 ? marks.TrimStart() + " " : string.Empty,
@@ -645,7 +648,7 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static string PromptPath(string path)
     {
-        var shown = ShortPath(path);
+        var shown = FromHome(path);
         var separator = Path.DirectorySeparatorChar;
         var (head, rest) = shown == "~" || shown.StartsWith("~" + separator, StringComparison.Ordinal)
             ? ("~", shown[1..])
@@ -666,12 +669,12 @@ internal sealed partial class ShellSession
         if (Shell.InfoLine.Count > 0) lines.Add(TextMetrics.StartPart(string.Join(" | ", Shell.InfoLine.Select(InfoPart)), width));
         if (Shell.PathLine)
         {
-            lines.Add(PathLineOf(ShortPath(Directory), width));
+            lines.Add(PathLineOf(FromHome(Directory), width));
         }
 
         ShowList?.Invoke(ListShown());
         // (the title of the window: the directory, also when the prompt does not show it)
-        ShowDirectory?.Invoke(Shell.PromptForm == Shell.FullPromptForm ? ShortPath(Directory) : PromptPath(Directory));
+        ShowDirectory?.Invoke(Shell.PromptForm == Shell.FullPromptForm ? FromHome(Directory) : PromptPath(Directory));
         // (in the window of Beeline: under the line across it, apart from the output)
         if (ShowPromptLines is not null)
         {
@@ -745,8 +748,8 @@ internal sealed partial class ShellSession
     // A file as the info line names it: the buffer as "$buffer", another by its name
     private static string FileShown(string path) => Buffers.NameOf(path) is { } buffer ? "$" + buffer : Path.GetFileName(path);
 
-    // A path in the home directory from "~" ("~/notes/novel")
-    private static string ShortPath(string path)
+    // A whole path, in the home directory from "~" ("~/notes/novel")
+    private static string FromHome(string path)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (home.Length == 0) return path;

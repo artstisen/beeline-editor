@@ -318,7 +318,7 @@ internal sealed partial class ShellSession
         }
 
         if (Failed(result)) return;
-        if (_file is not null && FileOperations.SamePath(_file, buffer.Path))
+        if (IsFile(buffer.Path))
         {
             _file = buffer.Source is { } source && File.Exists(source) ? source : null;
             _line = null;

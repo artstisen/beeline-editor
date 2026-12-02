@@ -418,16 +418,16 @@ internal static class FileIo
     }
 
     /// <summary>
-    /// The settings as Beeline writes them in the settings file, with their values now (all the settings of this
-    /// version: a file written by an earlier one can lack some)
-    /// </summary>
-    /// <summary>
     /// The categories of the settings, by the comment before each in the settings file ("; PEEK"), in their order:
     /// "set" lists the settings under them
     /// </summary>
     internal static readonly string[] SettingCategories =
         ["GENERAL", "CLIPBOARD AND PASTE BIN", "PROMPT AND LISTS", "TYPING", "PEEK", "WINDOW", "TEXTURE", "KEPT BY BEELINE"];
 
+    /// <summary>
+    /// The settings as Beeline writes them in the settings file, with their values now (all the settings of this
+    /// version: a file written by an earlier one can lack some)
+    /// </summary>
     internal static string SettingsText()
     {
         // (the settings in categories, each after a comment with its name: "set" lists them under these, see
@@ -760,7 +760,7 @@ internal static class FileIo
     {
         string Get(string name) => settings.GetValueOrDefault(name, string.Empty);
         // (a setting of true or false: on unless "false", or off unless "true")
-        bool OnUnlessOff(string name) => Tools.TrimToLower(Get(name)) != DialogText.BFalse;
+        bool OnUnlessOff(string name) => !Tools.IsOff(Get(name));
         bool OffUnlessOn(string name) => Tools.TrimToLower(Get(name)) == DialogText.BTrue;
 
         var language = Tools.TrimToLower(Get("language"));
@@ -800,8 +800,7 @@ internal static class FileIo
         Shell.InfoLine = Shell.ParseInfoLine(Get("infoline")) ?? Shell.DefaultInfoLine;
         // ("shortprompt", true or false, written by Beeline 0.4.3 and before, read when there is no "prompt": the next save
         // writes it as "prompt")
-        Shell.PromptForm = Shell.ParsePromptForm(settings.TryGetValue("prompt", out var prompt) ? prompt : null,
-            settings.TryGetValue("shortprompt", out var shortPrompt) ? shortPrompt : null);
+        Shell.PromptForm = Shell.ParsePromptForm(settings.GetValueOrDefault("prompt"), settings.GetValueOrDefault("shortprompt"));
         Shell.PathLine = OffUnlessOn("pathline");
         Shell.Separator = OnUnlessOff("separator");
         Shell.ListLine = OnUnlessOff("listline");
@@ -900,7 +899,7 @@ internal static class FileIo
     {
         settings ??= SettingsOnDisk();
         return (Shell.ParseFrame(settings.GetValueOrDefault("frame")), Shell.ParseFrameStyle(settings.GetValueOrDefault("framestyle")),
-            Tools.TrimToLower(settings.GetValueOrDefault("frametitle") ?? string.Empty) != DialogText.BFalse);
+            !Tools.IsOff(settings.GetValueOrDefault("frametitle")));
     }
 
     /// <summary>

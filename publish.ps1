@@ -172,6 +172,11 @@ function New-ReleaseArchive([string]$platform, [string]$folder) {
     }
 }
 
+# (the portable version of Beeline 0.4.3 and before is no longer made: a folder or archive of it left from then is not
+# released)
+if (Test-Path (Join-Path $output "portable")) { Remove-Item -Recurse -Force (Join-Path $output "portable") }
+if (Test-Path $release) { Get-ChildItem $release -Filter "Beeline-*-portable.zip" -File | Remove-Item }
+
 # Everything is built anew: a library left from an ordinary Release build has the path of its debug symbols in it
 dotnet clean $project -c Release --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw "The Release build made before could not be cleaned: nothing was published" }

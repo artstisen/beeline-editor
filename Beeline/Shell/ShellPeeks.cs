@@ -60,7 +60,7 @@ internal sealed partial class ShellSession
     // (which is no file), or a file no longer there (renamed in another window: it is listed there by the new name)
     private PeekMarks.Window? PeekListed =>
         LastPeekKept is { } kept && _peekLast is { } last && !Buffers.IsBufferPath(kept.Path) && File.Exists(kept.Path)
-            ? kept with { Last = last }
+            ? kept with { LastShown = last }
             : null;
 
     // Another file is peeked: the window of the one before it is where it was left
@@ -71,7 +71,7 @@ internal sealed partial class ShellSession
         if (!_lastPeekChanged && LastPeekWindow is { } restored)
         {
             PeekMarks.Load();
-            if (PeekMarks.Recent.Any(window => FileOperations.SamePath(window.Path, restored.Path)) || ShownWindow() is not { } shown) return;
+            if (PeekMarks.Recent.Any(recent => FileOperations.SamePath(recent.Path, restored.Path)) || ShownWindow() is not { } shown) return;
             _peekLast = (int)Math.Min((long)shown.First + shown.Count - 1, int.MaxValue);
         }
 

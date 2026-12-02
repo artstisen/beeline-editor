@@ -232,16 +232,14 @@ internal sealed partial class ShellSession
             return;
         }
 
-        var rows = IsRowsWord(words[0]) ? RowsOf(words[0]) : null;
-        if (IsRowsWord(words[0]) && rows is null)
-        {
-            Error(Lang.F("Not rows: {0} (as 2,4,7 or 2-5)", words[0]));
-            return;
-        }
-
+        var (isRows, rows) = RowsWord(words[0]);
+        if (isRows && rows is null) return;
         Item? item = null;
-        if (rows is null && (Existing(words[0]) is not { } one || (move ? Protected(one, itself: true) : RefusedBuffer(one.Path)))) return;
-        if (rows is null) item = Existing(words[0]);
+        if (rows is null)
+        {
+            if (Existing(words[0]) is not { } one || (move ? Protected(one, itself: true) : RefusedBuffer(one.Path))) return;
+            item = one;
+        }
         if (Resolve(words[1], true) is not { } target) return;
         if (!System.IO.Directory.Exists(target.Path))
         {
@@ -256,15 +254,17 @@ internal sealed partial class ShellSession
         }
 
         var result = CopyOrMoveOne(item!, target.Path, move, out var path);
+        // (a name there already: which file is in the way)
+        if (result == DialogText.ErrorFileAlreadyExist) result = Lang.F("{0}: {1}", result, InTheWay(result, item!, target.Path));
         Done(result, move ? Lang.F("Moved to {0}", path) : Lang.F("Copied to {0}", path),
             result == DialogText.Success ? path : null);
         if (result == DialogText.Success) MadeAgain(item!, path);
     }
 
-    // Rows of the last list given as a word ("2-5", "2,4,7", "1-3,7"), and not a file or directory of that name here
-    private bool IsRowsWord(string word) =>
-        word.Length > 1 && word.All(c => char.IsAsciiDigit(c) || c is ',' or '-') && word.Any(char.IsAsciiDigit) &&
-        (word.Contains(',') || word.Contains('-')) && !File.Exists(PathOf(word)) && !System.IO.Directory.Exists(PathOf(word));
+    // The path a failure of copy or move is about: the file of that name in the directory, when one is in the way, else the
+    // file copied or moved
+    private static string InTheWay(string result, Item item, string target) =>
+        result == DialogText.ErrorFileAlreadyExist ? Path.Combine(target, Path.GetFileName(Path.TrimEndingDirectorySeparator(item.Path))) : item.Path;
 
     // One file or directory copied or moved into a directory, and the lists follow it: DialogText.Success or what went wrong
     private string CopyOrMoveOne(Item item, string target, bool move, out string path)
@@ -306,7 +306,7 @@ internal sealed partial class ShellSession
             var result = CopyOrMoveOne(item, target, move, out var path);
             if (result != DialogText.Success)
             {
-                Error(Lang.F("{0}: {1}", result, item.Path));
+                Error(Lang.F("{0}: {1}", result, InTheWay(result, item, target)));
                 continue;
             }
 
@@ -323,7 +323,7 @@ internal sealed partial class ShellSession
     // file itself, renamed in letter case only
     private void MadeAgain(Item item, string path)
     {
-        if (!item.IsDirectory && !FileOperations.SamePath(item.Path, path)) ForgetMadeAgain(path);
+        if (!FileOperations.SamePath(item.Path, path)) ForgetMadeAgain(path, item.IsDirectory);
     }
 
     // "delete 3": to the trash (unless deleting to the trash is turned off), after asking: the name is typed to go
@@ -597,7 +597,7 @@ internal sealed partial class ShellSession
     // The line worked on in that file, which stays in the window when it is shown again (with a line added at the end, or
     // less high). 0: none
     private int OpenedLine =>
-        _peekFilled && _lastPeek is { } last && _file is not null && FileOperations.SamePath(_file, last.Path) ? FileLine ?? 0 : 0;
+        _peekFilled && _lastPeek is { } last && IsFile(last.Path) ? FileLine ?? 0 : 0;
 
     // How high the last peek is: the rows it was given, when there was no room for all the lines asked for (and the room
     // there is, when it was as high as that in the shell before)
@@ -870,6 +870,15 @@ internal sealed partial class ShellSession
         }
     }
 
+    // The kind of text of a file, for the colors of the window (setting "syntaxcolors"): None without them
+    private SyntaxType SyntaxOf(string path, List<string> lines) =>
+        ShowStyledLine is not null && Shell.SyntaxColors
+            ? SyntaxHighlighter.TypeOfFile(path, lines.Count > 0 ? lines[0] : null)
+            : SyntaxType.None;
+
+    // $file is that file
+    private bool IsFile(string path) => _file is not null && FileOperations.SamePath(_file, path);
+
     // The lines of a window of peek: numbered, colored, with the bar and the marks of the window beside them ("cut": the
     // rows of the last line, when it is cut; "all": the whole file, which has no bar; "below": more of it below; "width":
     // how wide the numbers are)
@@ -879,9 +888,7 @@ internal sealed partial class ShellSession
         // The kind of text, for the colors of the window (setting "syntaxcolors"): the lines above the
         // window are read for the state the first line starts in (inside a block of code, a comment ...). Not with
         // the blank space shown, where the marks take the place of the blanks
-        var syntax = ShowStyledLine is not null && Shell.SyntaxColors && !_blanksShown
-            ? SyntaxHighlighter.TypeOfFile(path, lines.Count > 0 ? lines[0] : null)
-            : SyntaxType.None;
+        var syntax = _blanksShown ? SyntaxType.None : SyntaxOf(path, lines);
         var state = 0;
         if (syntax != SyntaxType.None)
         {
@@ -1122,7 +1129,7 @@ internal sealed partial class ShellSession
         // when the same text was searched for in this file before; or from the top
         var from = direction != 0 && _lastSearch is { } last && last.Text == text && last.Expression == expression &&
                    FileOperations.SamePath(last.Path, path)
-            ? _file is not null && FileOperations.SamePath(_file, path) && FileLine is { } worked ? worked : last.Line
+            ? IsFile(path) && FileLine is { } worked ? worked : last.Line
             : 0;
         int target;
         if (direction > 0)

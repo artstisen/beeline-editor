@@ -251,7 +251,8 @@ internal static class Buffers
     {
         // (another Beeline has made another buffer meanwhile: that one keeps the file it is written to)
         var kept = InfoText(buffer.Name);
-        if (buffer.Id.Length > 0 && kept.Contains("\nid=") && !kept.Contains("\nid=" + buffer.Id + "\n"))
+        // (a buffer kept by an earlier version has no id: any id on the disk is of another buffer, as Put writes none empty)
+        if (kept.Contains("\nid=") && !kept.Contains("\nid=" + buffer.Id + "\n"))
         {
             Read.Remove(buffer.Name);
             return DialogText.Success;

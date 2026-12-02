@@ -578,7 +578,10 @@ internal sealed partial class ShellSession
     }
 
     // The most files "recent" lists
-    private const int RecentFiles = 9;
+    internal const int RecentFiles = 9;
+
+    // The command that lists the recent peeks alone
+    private const string RecentPeeksCommand = "recent -p";
 
     // No commands typed at the prompt yet (looked up when shown: the setting can change)
     private static string NoCommandsYet => ShellHistory.Kept
@@ -1020,10 +1023,8 @@ internal sealed partial class ShellSession
             return;
         }
 
-        var syntax = ShowStyledLine is not null && Shell.SyntaxColors
-            ? SyntaxHighlighter.TypeOfFile(_file, lines.Count > 0 ? lines[0] : null)
-            : SyntaxType.None;
-        var width = numbers[^1].ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        var syntax = SyntaxOf(_file, lines);
+        var width = numbers[^1].ToString(CultureInfo.InvariantCulture).Length;
         var state = 0;
         var next = 1;
         foreach (var number in numbers)
@@ -1470,6 +1471,7 @@ internal sealed partial class ShellSession
         _peeksUnwritten = false;
         _peekLast = null;
         _peekFilled = false;
+        _peekRecalled = null;
         _peekShownLines = null;
         _marked = null;
         _peekSeen = null;
@@ -2052,62 +2054,72 @@ internal sealed partial class ShellSession
                          (sizeTexts is not null ? "  " + sizeTexts[row.Item.Path].PadLeft(sizeWidth) : string.Empty)))];
     }
 
-    // "hist", "recent": the files by name and when they were opened. Options before anything else, in any order:
-    // "-l" the full paths, "-s" the size of each file, "-f" the folder and the name ("Book/chapter-3.md"), "-n" sorted
-    // by name (the rows are numbered as shown, so "open 3" is row 3 of the sorted list)
-    private void ListHistory(int most, string argument)
+    // What "hist" or "recent" is asked to show: the text of -t, the text of "hist filter", and the options
+    private readonly record struct HistoryAsked(string? Search, string? Filter, bool Peeks, bool Full, bool Sizes, bool Folder, bool ByName);
+
+    // The options of "hist" ("history": true) or "recent", and the words after them. Null (and told) when they are not
+    // taken
+    private HistoryAsked? HistoryAskedOf(bool history, string argument)
     {
         // "recent -t storm": the files with the text in a line, with the line found (as find -t)
         var (before, search) = TextOption(argument);
         if (search == string.Empty)
         {
-            Error(most == int.MaxValue
+            Error(history
                 ? Lang.T("Give a text after -t: hist -t storm, hist -t *")
                 : Lang.T("Give a text after -t: recent -t storm, recent -t *"));
-            return;
+            return null;
         }
 
-        argument = before;
-        var (options, rest) = LeadingOptions(argument);
+        var (options, rest) = LeadingOptions(before);
         // "hist filter draft" ("hist -l -s filter draft": with options)
         string? filter = null;
-        if (most == int.MaxValue && rest.Split(' ', 2)[0].Equals("filter", StringComparison.OrdinalIgnoreCase))
+        if (history && rest.Split(' ', 2)[0].Equals("filter", StringComparison.OrdinalIgnoreCase))
         {
             var typed = Rest(rest).Trim();
             filter = Unquoted(typed) ?? typed;
             if (filter.Length == 0)
             {
                 Error(Lang.T("Give a text: hist filter draft (or *.md)"));
-                return;
+                return null;
             }
 
             rest = string.Empty;
         }
 
         // "recent -p": the peeks alone, without sizes and lines found
-        var peeks = most != int.MaxValue && options.Contains("-p");
+        var peeks = !history && options.Contains("-p");
         if (peeks && (search is not null || options.Contains("-s")))
         {
             Error(Lang.T("recent -p lists peeks: -s and -t are for files (recent -p -f, recent -p -n)"));
-            return;
+            return null;
         }
 
         var unknown = options.Where(option => option is not ("-l" or "-s" or "-f" or "-n") && !(peeks && option == "-p"))
             .Concat(Words(rest)).ToList();
         if (unknown.Count > 0)
         {
-            Error(most == int.MaxValue
+            Error(history
                 ? Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name)", string.Join(' ', unknown))
                 : Lang.F("Not taken: {0} (-l full paths, -s sizes, -f folder/name, -n by name, -p peeks)", string.Join(' ', unknown)));
-            return;
+            return null;
         }
 
-        var (full, sizes, folder, byName) =
-            (options.Contains("-l"), options.Contains("-s"), options.Contains("-f"), options.Contains("-n"));
+        return new HistoryAsked(search, filter, peeks, options.Contains("-l"), options.Contains("-s"), options.Contains("-f"),
+            options.Contains("-n"));
+    }
+
+    // "hist", "recent": the files by name and when they were opened. Options before anything else, in any order:
+    // "-l" the full paths, "-s" the size of each file, "-f" the folder and the name ("Book/chapter-3.md"), "-n" sorted
+    // by name (the rows are numbered as shown, so "open 3" is row 3 of the sorted list)
+    private void ListHistory(int most, string argument)
+    {
+        var history = most == int.MaxValue;
+        if (HistoryAskedOf(history, argument) is not var (search, filter, peeks, full, sizes, folder, byName)) return;
         FileHistory.Load();
-        var name = most == int.MaxValue ? "hist" : "recent";
+        var name = history ? "hist" : "recent";
         var entries = peeks ? [] : FileHistory.Items.Take(most).ToList();
-        List<PeekMarks.Window> windows = most == int.MaxValue || search is not null ? [] : RecentPeeks();
+        List<PeekMarks.Window> windows = history || search is not null ? [] : RecentPeeks();
         // (the names of the files and the peeks found together: two files with one name get the folder in both parts.
         // With the full paths the folder is in them already)
         List<string> paths = [.. entries.Select(entry => entry.Path).Concat(windows.Select(window => window.Path))
@@ -2152,7 +2164,7 @@ internal sealed partial class ShellSession
 
         if (windows.Count == 0)
         {
-            if (peeks) List([], Lang.T("No recent peeks yet: peek a file, then another"), "recent -p");
+            if (peeks) List([], Lang.T("No recent peeks yet: peek a file, then another"), RecentPeeksCommand);
             else List(rows, Lang.T("No files changed yet"), name);
             return;
         }
@@ -2166,8 +2178,8 @@ internal sealed partial class ShellSession
 
         // (lined up with the files; -p has no files)
         List<(Item Item, string Text)> peekRows = [.. windows.Select(window => (new Item(window.Path, false, Window: window),
-            Padded(nameOf[window.Path], width) + "  " + RangeText(window with { Count = (window.Last ?? window.First) - window.First + 1 })))];
-        ListPeeks(rows, peekRows, peeks, peeks ? "recent -p" : name);
+            Padded(nameOf[window.Path], width) + "  " + RangeText(window with { Count = (window.LastShown ?? window.First) - window.First + 1 })))];
+        ListPeeks(rows, peekRows, peeks, peeks ? RecentPeeksCommand : name);
     }
 
     // The rows of the peeks after those of the files, numbered on
@@ -2704,6 +2716,13 @@ internal sealed partial class ShellSession
         var first = started.Files[0];
         // English: the log (the command by name only)
         EventLog.Add(DialogText.LogShell + ": open (started with a file)");
+        // (in a folder that is not there: new would not make it there, so the whole path is told)
+        if (Path.GetDirectoryName(first) is { } parent && !System.IO.Directory.Exists(parent))
+        {
+            Error(Lang.F("Not found: {0}", first));
+            return true;
+        }
+
         if (Path.GetDirectoryName(first) is { } folder && System.IO.Directory.Exists(folder) && !System.IO.Directory.Exists(first))
         {
             Directory = folder;
