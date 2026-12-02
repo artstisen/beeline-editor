@@ -3255,7 +3255,7 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("  j, jj, k, kk, gg, G", output[most..all]);
         Assert.Contains("  j, jj, k, kk, gg, G", output[all..]);
         // (Enter below peek, ps, which saves a peek, and pr, which goes back to where the file was opened)
-        Assert.Matches(@"\n  peek 3, find text[^\n]*\n  ps text[^\n]*\n[^\n]*\n  pr +[^\n]*\n  Enter +", output[most..all]);
+        Assert.Matches(@"\n  p, p 4-6[^\n]*\n  peek 3, find text[^\n]*\n  ps text[^\n]*\n[^\n]*\n  pr +[^\n]*\n  Enter +", output[most..all]);
         // (below them: +12 is always a line)
         Assert.Matches(@"\n  exit\s+[^\n]+\n" + System.Text.RegularExpressions.Regex.Escape(
             Lang.T("+12 is always line 12: open notes.md +12, a +12, peek +12")) + "\n" + System.Text.RegularExpressions.Regex.Escape(

@@ -25,6 +25,7 @@ internal sealed partial class ShellSession
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
         ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
+        ("p [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -187,7 +188,6 @@ internal sealed partial class ShellSession
         ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add it)")),
         ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
         ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
-        ("p [lines|@]", Lang.T("Show the line you are at, or lines of $file (p 4-6), not as a peek")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist), options as for recent")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
@@ -2358,6 +2358,7 @@ internal sealed partial class ShellSession
             ("+12 text", Lang.T("Put text in $file as line 12")),
             ("+12! text", Lang.T("Put text in place of line 12 (+.! text: where you are)")),
             ("+12= old new", Lang.T("Replace text in line 12 (more options: help +12)")),
+            ("p, p 4-6", Lang.T("Print the line you are at, or lines (plain, not a peek)")),
             ("peek 3, find text", Lang.T("Show lines of a file; find files by name (-t: by text)")),
             ("ps text", Lang.T("Save the current peek for easy recall")),
             ("", Lang.T("Recall with pb text and Tab completion")),
