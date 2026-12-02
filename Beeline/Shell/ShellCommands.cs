@@ -2292,6 +2292,7 @@ internal sealed partial class ShellSession
             ("peek 3, find text", Lang.T("Show lines of a file; find files by name (-t: by text)")),
             ("ps text", Lang.T("Save the current peek for easy recall")),
             ("", Lang.T("Recall with pb text and Tab completion")),
+            ("pr", Lang.T("Back to the peek the file was opened with (pr again: back)")),
             // (Enter after a peek: as the row of help, setting peekenter)
             ("Enter", Lang.T("Scroll down through a peek (Shift+Enter: up)")),
             // (the texts of the rows of help)
