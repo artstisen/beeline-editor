@@ -26,8 +26,9 @@ internal static class Buffers
     private const string FolderName = "buffers";
 
     // A buffer kept: its name, its file in the data directory, the file it is written to (null: none yet), and the
-    // hash of the content as read or last written
-    internal sealed record Buffer(string Name, string Path, string? Source, string Baseline);
+    // hash of the content as read or last written. The id tells it from another buffer made later (also by another
+    // Beeline; empty: kept by a version that gave none)
+    internal sealed record Buffer(string Name, string Path, string? Source, string Baseline, string Id);
 
     // The buffers read, each with the text of its info then: read again when the info has changed (another Beeline
     // may have dropped the buffer, or made another). By the data directory they were read from (the tests change it)
@@ -103,6 +104,22 @@ internal static class Buffers
         }
     }
 
+    /// <summary>
+    /// Why the info of a buffer cannot be read now (null: it can, or there is none): the buffer is then not known
+    /// </summary>
+    internal static string? InfoProblem(string name)
+    {
+        try
+        {
+            if (File.Exists(InfoPath(name))) File.ReadAllText(InfoPath(name));
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return e.Message;
+        }
+    }
+
     // The buffer as kept: its file (the name with any extension) and its info. An info still marked "making" (Beeline
     // was stopped while the buffer was made): the buffer has no file to be written to, so write never puts it in the
     // file of the buffer before
@@ -125,9 +142,10 @@ internal static class Buffers
             }
 
             return info.ContainsKey("making")
-                ? new Buffer(name, path, null, string.Empty)
+                ? new Buffer(name, path, null, string.Empty, string.Empty)
                 : new Buffer(name, path, info.TryGetValue("file", out var source) && FileOperations.IsListedPath(source) ? source : null,
-                    info.TryGetValue("content", out var baseline) ? baseline : string.Empty);
+                    info.TryGetValue("content", out var baseline) ? baseline : string.Empty,
+                    info.TryGetValue("id", out var id) ? id : string.Empty);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -201,12 +219,13 @@ internal static class Buffers
             var path = Path.Combine(Folder, "$" + name + extension);
             // (first the info marked "making": Beeline stopped before the buffer is made leaves one with no file to be
             // written to, never the new text with the file of the buffer before)
-            WriteInfo(name, source, content, true);
+            var buffer = new Buffer(name, path, source, Hash(content), NewId());
+            WriteInfo(buffer, true);
             if (before is not null && !FileOperations.SamePath(before.Path, path)) FileIo.DeleteFile(before.Path);
             if (!File.Exists(path)) FileIo.CreateNewFile(path);
             FileIo.WriteAllBytesSafe(path, content);
-            WriteInfo(name, source, content, false);
-            Read[name] = (new Buffer(name, path, source, Hash(content)), InfoText(name));
+            WriteInfo(buffer, false);
+            Read[name] = (buffer, InfoText(name));
             return DialogText.Success;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -221,28 +240,45 @@ internal static class Buffers
     /// next
     /// </summary>
     /// <returns>DialogText.Success or what went wrong</returns>
-    internal static string Written(Buffer buffer, string target, byte[] content)
+    internal static string Written(Buffer buffer, string target, byte[] content) => Put(buffer, target, Hash(content));
+
+    /// <summary>
+    /// The file a buffer is written to, and the hash of the content that file has (write, and undo and redo of it)
+    /// </summary>
+    /// <returns>DialogText.Success or what went wrong: the info is not written, and this Beeline goes on with the buffer
+    /// as put all the same, so the next write is not refused as one over a file changed meanwhile</returns>
+    internal static string Put(Buffer buffer, string? source, string baseline)
     {
+        // (another Beeline has made another buffer meanwhile: that one keeps the file it is written to)
+        var kept = InfoText(buffer.Name);
+        if (buffer.Id.Length > 0 && kept.Contains("\nid=") && !kept.Contains("\nid=" + buffer.Id + "\n"))
+        {
+            Read.Remove(buffer.Name);
+            return DialogText.Success;
+        }
+
+        buffer = buffer with { Source = source, Baseline = baseline, Id = buffer.Id.Length > 0 ? buffer.Id : NewId() };
+        var result = DialogText.Success;
         try
         {
-            WriteInfo(buffer.Name, target, content, false);
-            Read[buffer.Name] = (buffer with { Source = target, Baseline = Hash(content) }, InfoText(buffer.Name));
-            return DialogText.Success;
+            WriteInfo(buffer, false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // (the file is written, the info not: this Beeline goes on with the buffer as written, so the next write
-            // is not refused as a file changed meanwhile; told)
-            Read[buffer.Name] = (buffer with { Source = target, Baseline = Hash(content) }, InfoText(buffer.Name));
-            return e.Message;
+            result = e.Message;
         }
+
+        Read[buffer.Name] = (buffer, InfoText(buffer.Name));
+        return result;
     }
 
-    // The info of a buffer written: the file it is written to, the hash of the content, and "making" while it is made
-    private static void WriteInfo(string name, string? source, byte[] content, bool making)
+    private static string NewId() => Guid.NewGuid().ToString("N");
+
+    // The info of a buffer written: the file it is written to, the hash of the content, the id, and "making" while it is made
+    private static void WriteInfo(Buffer buffer, bool making)
     {
-        var text = "file=" + source + "\ncontent=" + Hash(content) + "\n" + (making ? "making=yes\n" : string.Empty);
-        var infoPath = InfoPath(name);
+        var text = "file=" + buffer.Source + "\ncontent=" + buffer.Baseline + "\nid=" + buffer.Id + "\n" + (making ? "making=yes\n" : string.Empty);
+        var infoPath = InfoPath(buffer.Name);
         if (!File.Exists(infoPath)) FileIo.CreateNewFile(infoPath);
         FileIo.WriteAllBytesSafe(infoPath, new System.Text.UTF8Encoding(false).GetBytes(text));
     }
@@ -287,5 +323,5 @@ internal static class Buffers
     }
 
     // The hash of a content: to tell whether a buffer, or the file it is written to, has changed
-    private static string Hash(byte[] content) => Convert.ToHexString(SHA256.HashData(content));
+    internal static string Hash(byte[] content) => Convert.ToHexString(SHA256.HashData(content));
 }

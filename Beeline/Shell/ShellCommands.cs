@@ -151,7 +151,7 @@ internal sealed partial class ShellSession
         ("preset back", Lang.T("Undo the last load of a preset (again: redo it)")),
         ("reset", Lang.T("Reset all settings to the defaults (asks first)")),
         ("reload", Lang.T("Read the settings file and the registers again, after editing them")),
-        ("forget", Lang.T("Forget commands typed, $clip, $peek, $out, $calc, last search, undo (asks)")),
+        ("forget", Lang.T("Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks)")),
         ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to them (1 to 8)")),
         ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
         ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
@@ -210,7 +210,7 @@ internal sealed partial class ShellSession
         ("again filter text", Lang.T("Show the commands typed with a text in them")),
         ("again edit [n|n-m]", Lang.T("Put commands in a file to change, then run $cmd")),
         ("again n|n-m > $name", Lang.T("Keep commands typed in a register, for run (>>: add)")),
-        ("undo [n]", Lang.T("Undo the last change of a file (insert, change ...)")),
+        ("undo [n]", Lang.T("Undo the last change of a file (insert, change, write ...)")),
         ("redo [n]", Lang.T("Undo the last undo")),
         ("changes", Lang.T("List the changes undo goes back through")),
         ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
@@ -1376,8 +1376,8 @@ internal sealed partial class ShellSession
         var commands = Math.Max(0, CommandHistory.Of().Count - (_typed && !_notKept ? 1 : 0));
         var note = ShellHistory.Kept
             ? Lang.F("Commands typed: {0}, also those kept in commandhistory.txt. Undo steps: {1}. And $clip, $peek, " +
-                     "$out, $calc, what & repeats and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
-            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, $out, $calc, what & repeats and the last search. " +
+                     "recent peeks, $out, $calc, what & repeats and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
+            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, recent peeks, $out, $calc, what & repeats and the last search. " +
                      "Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
         if (!ChoiceBox.Confirm(Lang.T("Memory"), Lang.T("Forget what Beeline keeps?"), note, true))
         {
@@ -1387,7 +1387,8 @@ internal sealed partial class ShellSession
 
         // (the commands kept for the next shell too, first: a file that cannot be deleted leaves all as it was; also
         // when the setting is 0 now, so none are left in it)
-        if (Failed(ShellHistory.Clear())) return;
+        // (and the peeks in peeks.txt: a terminal closed before the shell is left does not keep them)
+        if ((Terminal && Failed(PeekMarks.Forget())) || Failed(ShellHistory.Clear())) return;
         CommandHistory.Clear();
         ShellRegisters.Clip = null;
         ShellRegisters.Peek = null;
@@ -1397,14 +1398,14 @@ internal sealed partial class ShellSession
         _lastPeek = null;
         _peeksLeft.Clear();
         _peeksUnwritten = false;
+        _peekLast = null;
+        _peekFilled = false;
         _peekShownLines = null;
         _marked = null;
         _peekSeen = null;
         _peekRows = null;
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
         _lastPeekChanged = true;
-        // (also in peeks.txt at once: a terminal closed before the shell is left does not keep it)
-        if (Terminal) PeekMarks.Forget();
         _wordsShown = null;
         _lastSearch = null;
         // (the rows of again and changes are gone; those of peek saved are kept)
@@ -1414,7 +1415,7 @@ internal sealed partial class ShellSession
         _undo.Clear();
         _redo.Clear();
         _changeLost = false;
-        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"));
+        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"));
     }
 
     // "echo $file", "echo Tidied on $date": the text written as typed, with the $names put in ("$$": a "$"), a value
@@ -2047,7 +2048,7 @@ internal sealed partial class ShellSession
         entries = [.. order.Select(i => entries[i])];
         names = [.. order.Select(i => names[i])];
         // (the dates lined up after the names; after full paths not: the rows would be wider than the window)
-        var width = full || names.Count == 0 ? 0 : shownNames.Max(TextMetrics.WidthOf);
+        var width = full || shownNames.Count == 0 ? 0 : shownNames.Max(TextMetrics.WidthOf);
         var sizeTexts = sizes ? entries.Select(entry => SizeOf(entry.Path)).ToList() : null;
         var sizeWidth = sizeTexts is { Count: > 0 } ? sizeTexts.Max(TextMetrics.WidthOf) : 0;
         var rows = entries.Select((entry, i) => (Item: new Item(entry.Path, false), Text:
@@ -2079,20 +2080,24 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // The peeks after the files, numbered on: the latest of each file, and the lines it showed
+        // The peeks after the files, sorted as they are
         if (byName)
         {
             windows = [.. windows.OrderBy(window => nameOf[window.Path], StringComparer.OrdinalIgnoreCase)
                 .ThenBy(window => window.Path, StringComparer.Ordinal)];
         }
 
-        var peekWidth = full ? 0 : windows.Max(window => TextMetrics.WidthOf(nameOf[window.Path]));
-        if (!peeks && !full) peekWidth = Math.Max(peekWidth, width);
+        // (lined up with the files; -p has no files)
         List<(Item Item, string Text)> peekRows = [.. windows.Select(window => (new Item(window.Path, false, Window: window),
-            Padded(nameOf[window.Path], peekWidth) + "  " + window.First.ToString(System.Globalization.CultureInfo.InvariantCulture) +
-            "-" + (window.Last ?? window.First).ToString(System.Globalization.CultureInfo.InvariantCulture)))];
-        ShowRows([.. rows.Concat(peekRows).Select(row => row.Item)], peeks ? "recent -p" : name);
-        var digits = (rows.Count + peekRows.Count).ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+            Padded(nameOf[window.Path], width) + "  " + RangeText(window with { Count = (window.Last ?? window.First) - window.First + 1 })))];
+        ListPeeks(rows, peekRows, peeks, peeks ? "recent -p" : name);
+    }
+
+    // The rows of the peeks after those of the files, numbered on
+    private void ListPeeks(List<(Item Item, string Text)> rows, List<(Item Item, string Text)> peekRows, bool peeks, string name)
+    {
+        ShowRows([.. rows.Concat(peekRows).Select(row => row.Item)], name);
+        var digits = DigitsOf(rows.Count + peekRows.Count);
         for (var i = 0; i < rows.Count; i++)
         {
             Row(i + 1, digits, rows[i].Text);
@@ -2631,6 +2636,13 @@ internal sealed partial class ShellSession
         }
 
         var path = Path.GetFullPath(item.Path);
+        // (a row of recent: a file then, a directory now)
+        if (System.IO.Directory.Exists(path))
+        {
+            Error(Lang.F("Not a file: {0}", path));
+            return;
+        }
+
         if (!FileOperations.IsFileThere(path))
         {
             Error(Lang.F("{0} is not there: new {0} makes it", Path.GetFileName(path)));
@@ -2650,6 +2662,8 @@ internal sealed partial class ShellSession
         // file it is the last line)
         // (a file that cannot be read now has no line to take: peek tells why)
         var given = line ?? item.At?.Line;
+        // ($line past the end, of a file made shorter elsewhere: the last line too)
+        if (given is null && sameFile && _line > (LineCount(path).Count ?? int.MaxValue)) given = _line;
         if (given is { } asked) given = LineCount(path).Count is { } count ? Math.Clamp(asked, Math.Min(1, count), count) : null;
         var at = given ?? (sameFile ? _line : null);
         var words = new List<string> { path };

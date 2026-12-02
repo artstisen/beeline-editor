@@ -63,6 +63,8 @@ internal sealed partial class ShellSession
     {
         var all = LineWords.Find(line, blanks);
         var next = 0;
+        // (the words found, a line with many of them too)
+        HashSet<int> marked = [.. (found ?? []).SelectMany(match => Enumerable.Range(match.First, match.Last - match.First + 1))];
         if (Shell.Markers) MarkerLine(TopMarker + Lang.F("{0}, line {1}", Path.GetFileName(path), number));
         foreach (var (row, numbers) in LineWords.NumberedRows(line, WordsWidth(), blanks))
         {
@@ -73,7 +75,7 @@ internal sealed partial class ShellSession
                 Array.Fill(styles, SyntaxStyle.ListMarker, start, length);
                 var word = ++next;
                 // (the word is after its number and a blank)
-                if (found is not null && found.Any(match => word >= match.First && word <= match.Last))
+                if (marked.Contains(word))
                 {
                     Array.Fill(styles, SyntaxStyle.Match, start + length + 1, all[word - 1].Length);
                 }

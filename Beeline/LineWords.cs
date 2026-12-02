@@ -148,11 +148,21 @@ internal static partial class LineWords
         var row = string.Empty;
         List<(int, int)> numbers = [];
         var words = Find(line, blanks);
+        // (measured once along the line: from its start for each word, a long line took seconds)
+        var (measured, cells) = (0, 0);
         for (var n = 0; n < words.Count; n++)
         {
+            // (a word can start inside an element, an accent alone: it is measured with the element, as ColumnOf does)
+            while (measured < words[n].Start)
+            {
+                var length = TextMetrics.ElementLength(line, measured);
+                cells += TextMetrics.Width(line, measured, length);
+                measured += length;
+            }
+
             // ("#" before the number: told apart from a word that is a number, "#3:9 5"; word takes "#3" and "#3:9"
             // too. The column after ":", for "lines ... at 9")
-            var number = "#" + (n + 1) + ":" + ColumnOf(line, words[n].Start);
+            var number = "#" + (n + 1) + ":" + (cells + 1);
             var part = number + " " + line.Substring(words[n].Start, words[n].Length);
             if (row.Length > 0 && TextMetrics.WidthOf(row) + 2 + TextMetrics.WidthOf(part) > width)
             {

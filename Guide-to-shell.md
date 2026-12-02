@@ -107,10 +107,10 @@ The history (`hist` and `recent`) shows the names of the files, not the paths, s
 The last list stays until another command replaces it, however long that takes (but only until Beeline ends: it is not kept for the next time):
 
 - A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was)
-- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `c`, `get`, `word`, `replace`, `shift` and `trim` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
+- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `c`, `get`, `word`, `replace`, `shift` and `trim` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
-- The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (9)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
+- The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
 - `peek saved`, `again`, `changes` and `preset` number the rows too, but the rows are not files, and the last list stays as it was: after `ls` and `again`, `open 1` still opens row 1 of `ls`. Use a row with the command of that list: `peek back 1`, `again 1`, `preset 2`. When the last list has no row of that number, Beeline tells which command takes it
 
 A control character of a file (an escape sequence, a carriage return in the middle of a line) is shown as `?`, so what is shown is always the text. When a command fails unexpectedly, Beeline says so (`The command failed: ...`) and goes on.
@@ -139,7 +139,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `home` | Go to your home directory (as `cd` alone) |
 | `data` | Go to Beeline's [data directory](Guide-to-installation.md#good-to-know), with the settings, lists and log. `cd data` goes to a directory here named _data_ |
 | `protect [on\|off]` | `protect off` lets the commands change, rename, move and delete Beeline's own files (the settings, the lists, the data directory), until Beeline ends or `protect on`; it asks first, and is never saved. The prompt shows `[unprotected]` meanwhile, and `protect` alone tells whether the files are protected. For testing and tweaking Beeline. See [Good to know](Guide-to-installation.md#good-to-know) |
-| `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`), else at `$line` when the file is `$file` already. On a directory, go to it. A file that is not there is told: `new` makes it |
+| `open file\|n [+line]` | Make a file `$file`, and show the lines there, as `peek` shows them: at the line given (`open plot.md +12`; past the end: the last line), else at the line of the row (a line found by `find -t`, the window of a recent peek), else at `$line` when the file is `$file` already. On a directory, go to it. A file that is not there is told: `new` makes it |
 | `open [+line]` | Show `$file` again, at `$line`: `open` alone goes back to where you are, also after other lists and in another directory, and `open +12` goes to line 12 |
 | `peek file\|n [lines]` | Show the lines of a text file, numbered: from the top, as many as fit (the setting `peeklines`), `peek plot.md 40` the first 40, `peek plot.md 100-120` lines 100 to 120, `peek plot.md +100` as many as fit from line 100, and `peek plot.md +100 30` 30 lines from line 100. Read-only. After a peek from a line, `open 1` shows the file at that line again. See [Peeking into a file](#peeking-into-a-file) |
 | `peek [file\|n] top\|middle\|bottom\|50%` | Put the window of the last peek (same number of lines) at the top, in the middle, at the end, or at a point in the file (`peek 50%`: from halfway). Without a file: the file peeked last. See [Peeking into a file](#peeking-into-a-file) |
@@ -160,7 +160,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
 | `find -x [pattern] [-t pattern]` | Find files by regular expressions: the name (`find -x "^chapter-\d+\.md$"`, the whole name), the text in them (`find -x -t "^- \[ \]"`), or both. See [Regular expressions](#regular-expressions) |
 | `find [-l\|-f\|-b\|-d]`, `find -r` | `find` alone shows the last search again, as it was found, from wherever you are (`find -b`: with the names only); `find -r` searches again for the same, in the directory where it was searched |
-| `find\|recent\|hist ... > $name` | Show the list, and keep the full paths of the rows shown in a register, one per line (`find -t TODO > $open`); `>> $name` adds them. See [Results in a register](#results-in-a-register) |
+| `find\|recent\|hist ... > $name` | Show the list, and keep the full paths of the rows shown (of `recent` those of the files) in a register, one per line (`find -t TODO > $open`); `>> $name` adds them. See [Results in a register](#results-in-a-register) |
 | `new name` | Make a new, empty file here (`new ideas` makes `ideas.md`: without an extension, the kind of new files is used). It is added to the latest files at once: `recent` lists it, and `Tab` with nothing typed offers it first |
 | `buffer [file\|n\|new]` | Read a file into the buffer, to change it there and write it when you are done, or make an empty one (`e`, as in `ed`). It is then `$file`. See [Buffer](#buffer) |
 | `write [file]` | Write the buffer to the file it came from, or to another (`w`). See [Buffer](#buffer) |
@@ -228,7 +228,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `preset back` | Undo the last load of a preset; again: redo it |
 | `reset` | Put all the settings back to the defaults (asks first). The language stays as it is |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
-| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
+| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
 | `reg [name [text\|.\|#n]]` | Keep a text or a path in a register, show one, or list them (see [Registers](#registers)) |
 | `$name[n]`, `$name[n-m]` | Line n of a register, or lines n to m, numbered from 1: `open $hits[3]`, `echo $notes[2-4]`. An index past the end is refused. See [Lines of a register](#lines-of-a-register) |
 | `reg -t text` | Find the registers with a text in the name or in the value (`reg -t storm`, `reg -t chap*`), the names set by Beeline too |
@@ -249,7 +249,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `$out` | The lines the last command wrote, as text (`$out[3]` is line 3). See [Editing lines in place](#editing-lines-in-place) |
 | `history [-l] [-s] [-f] [-n]` (`hist`) | List the files made or changed by a command, by name, newest first, with the time each was changed. A file only looked at (`open`, `peek`) is not added. The options are those of `recent` |
 | `history [-l] filter text` | Show the files of the history with a text in the path (`hist filter chapter`), or whose name fits a pattern (`hist filter *.typ`), numbered as in the whole history, so `open 7` is row 7 of `hist`. The options of `recent` go before `filter` (`hist -n -f filter chapter`) |
-| `recent [-l] [-s] [-f] [-n]` (`rec`) | List the latest files (the first nine of the history), by name. `-l` shows the full paths, `-s` the size of each file (`-` for a file that is gone), `-f` the folder and the name (`Book/chapter-3.md`; two rows alike get the folder above it: `Book/a.md (novel)`), and `-n` sorts the rows by name, A to Z, numbered as shown, so `open 3` opens row 3. The options go in any order: `recent -n -f -s`. After the files come the latest peeks: `open 10` shows the one of row 10 again. See [Recent peeks](#recent-peeks) |
+| `recent [-l] [-s] [-f] [-n]` (`rec`) | List the latest files (the first nine of the history), by name. `-l` shows the full paths, `-s` the size of each file (`-` for a file that is gone), `-f` the folder and the name (`Book/chapter-3.md`; two rows alike get the folder above it: `Book/a.md (novel)`), and `-n` sorts the rows by name, A to Z, numbered as shown, so `open 3` opens row 3. The options go in any order: `recent -n -f -s`. After the files come the latest peeks, at most nine: `open 10` shows the one of row 10 again. See [Recent peeks](#recent-peeks) |
 | `recent -p [-l] [-f] [-n]` | List the latest peeks alone, numbered from 1 (`recent -p`, then `open 1`). See [Recent peeks](#recent-peeks) |
 | `recent\|hist ... -t text` | Only the files of the list with the text in a line, and the first line with it, instead of the date: `recent -t storm` shows `02-storm.md:3  The storm came at night.` The text is taken as `find -t` takes it (letter case alike, `*` and `?`), and goes last, after the other options and a filter (`hist -n -t storm`, `hist filter draft -t storm`). The rows are numbered as in the whole list, and `open 4` opens row 4 at the line found. Directories and files that are not text are left out. `recent -t *` shows the first line of each file, and `recent -t "# *"` the first heading |
 | `tag name`, `tag` | List the files with a tag, or with `$tag` (see [Tags](#tags)) |
@@ -268,7 +268,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, how to find the commands (`help`, `help -t`), and that the guides tell more; `about license` shows the license |
-| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `c`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, and `cut` of `clip words`), or the last `n`. See [Undo](#undo) |
+| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `c`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `write`, and `cut` of `clip words`), or the last `n`. See [Undo](#undo) |
 | `redo [n]` | Do again what `undo` put back |
 | `changes` | List the changes `undo` goes back through, the newest first, and those `redo` does again |
 | `again filter text` | Show the commands you typed that contain a text (`again filter lines`), or that match a pattern (`again filter peek*`), with the numbers: `!7` runs the one numbered 7 |
@@ -679,7 +679,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 The window of the last peek is also kept when you leave Beeline (`exit`, or closing the window): the next start has it, so `.` shows it and `+` goes on from it, as `$file` goes on. `forget` clears it, also for the next start.
 
 ### Recent peeks
-Beeline remembers where you were in the files you peeked, without `peek save`. `recent` lists the nine latest peeks after the latest files, the newest first, and `open` with the number of a row brings you back:
+Beeline remembers where you were in the files you peeked or opened, without `peek save`. `recent` lists the nine latest peeks after the latest files, the newest first, and `open` with the number of a row brings you back:
 
 ```
 ~/novel> recent
@@ -1589,7 +1589,7 @@ write chapter-4                   written to a new file, chapter-4.md
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))
 - `write` (`w`) writes the buffer to the file it came from, once, safely. Without changes, nothing is written (the time of the file stays). A file deleted meanwhile is made again, and Beeline tells you
 - If another program has changed that file meanwhile (Beeline compares the content, not the time), nothing is written. `write other.md` keeps your work in another file
-- `write chapter.md` writes to another file: a new one is made, and one that is there is replaced only after you type `yes`
+- `write chapter.md` writes to another file: a new one is made, and one that is there is replaced only after you type `yes`. `undo` can take back a write over a file (see [Undo](#undo))
 - After `write` the buffer goes on, with that file, and is still `$file`: the next `a` or `c` changes the buffer, not the file written
 - `drop` throws the buffer away. With changes not written it asks first, and only `yes` typed in full throws them away
 - When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. Name the buffer to use it: `input $buffer` (or `a $buffer`) types lines into it, `insert $buffer bottom ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. A buffer that is already there is kept as it is. `set startbuffer false` starts without one
@@ -1616,7 +1616,7 @@ $buffer written to /home/anna/novel/today.md (2 lines)
 - A file read into the buffer must be in UTF-8 with one kind of line endings, as for the other commands that change a file, and `write` keeps the line endings and byte order mark of that file. An empty buffer gets the line endings of the setting `newlineendings`
 
 ## Undo
-The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `c`, `shift`, `lines`, `word`, `replace`, `trim`, `convert` and `clip words ... cut`) keep what the file was before, so `undo` puts it back:
+The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `c`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `clip words ... cut`, and `write` over a file) keep what the file was before, so `undo` puts it back:
 
 ```
 ~/notes> change todo.md +3 Get pencils and paper
@@ -1637,9 +1637,25 @@ Redone: change todo.md +3 Get pencils and paper
 - A step is only undone while the files are as the step left them. If a file was changed since (by another program), Beeline says so and writes none of the step: your change is never written over
 - The last 50 steps are kept (the setting `undosteps`, 10 to 200: `set undosteps 100`), while Beeline runs: they are never written to a file, so no copy of your text stays on the disk
 - A command that works on a file larger than 2 MB (or on a file that could not be read first) cannot be undone: Beeline says so, and what was undone before it can no longer be redone. A change that leaves a file as it was is not a step. All steps together keep at most 32 MB: beyond that, the oldest are dropped
-- When the files of a step are no longer there (renamed, moved, deleted), Beeline says so. When a file cannot be written, the files of the step written already are put back, so the step stays whole
-- The changes of a buffer that is gone (`drop`, or `buffer` with another file) are taken out of the steps, so `undo` goes on with the changes before them. Lines that were moved from the buffer to a file stay in the file, and older changes of that file can then not be undone (Beeline says so). Lines moved from a file to the buffer can still be put back in the file
+- When the files of a step are no longer there (renamed, moved, deleted), Beeline says so. When a file is made again with that name (`write`, `new`, `rename`, `move`, `copy`), the older changes of that file are let go, and Beeline says so: `undo` then goes on with the changes before them. When a file cannot be written, the files of the step written already are put back, so the step stays whole
+- The changes of a buffer that is gone (`drop`, or `buffer` with another file) are taken out of the steps, so `undo` goes on with the changes before them. Lines that were moved from the buffer to a file stay in the file, and older changes of that file can then not be undone (Beeline says so). Lines moved from a file to the buffer can still be put back in the file. What `redo` can do again is kept: it writes the files as the step left them
 - `lines a.md 4-6 > $notes cut` is undone in `a.md`; the register keeps the lines (`reg -d notes` takes it away)
+- `write` over a file that is there is a step too. `undo` first takes back what you typed in the buffer since the last change of another file, as in an editor after a save, and the file stays as written. Then `undo` takes back the write (`Undone: write notes.md`): the file is as it was before, and after that the older changes of the file can be undone. `redo` writes it again. Below, `undo` takes back the line in the buffer, `undo 2` the write too, and `undo 3` all of it:
+
+```
+~/notes> change notes.md +1 # Notes
+~/notes> buffer notes.md
+~/notes> insert $buffer bottom Call Anna
+~/notes [$buffer*]> write
+~/notes> changes
+  1  insert $buffer bottom Call Anna
+  2  write notes.md
+  3  change notes.md +1 # Notes
+```
+
+- After `write other.md` over another file, undoing the write gives that file back what it had, and the buffer is again written to the file it had before. A new file written is not taken away by `undo`
+- When a write was undone and the buffer has the only copy of the text, the buffer has changes not written, so `drop` and `buffer` with another file ask first. When another buffer was read from that file since, `write` does not write over the file after the `undo` (`redo` first, or `write other.md`)
+- What `redo` can write again is never dropped because of a buffer that is gone: after `undo` of a write and `drop`, `redo` still puts the text in the file
 - `new`, `copy`, `rename`, `move` and `delete` are not undone: they change files, not the text in files (`delete` goes to the trash)
 
 ## Editing in a window
@@ -1974,7 +1990,7 @@ find -t TODO > $open                the full paths of the rows of a list
 insert todo.md bottom $open         ... put in a file, one per line
 ```
 
-- The lists are `find`, `recent` and `hist` (also `hist filter draft > $h`): the list is shown as always, and the register gets the full path of each row shown, whatever the list shows (`-b`, `-f`). An empty list leaves the register as it was
+- The lists are `find`, `recent` and `hist` (also `hist filter draft > $h`): the list is shown as always, and the register gets the full path of each row shown, whatever the list shows (`-b`, `-f`). `recent` gives the paths of the files alone, and `recent -p` those of the peeks. An empty list leaves the register as it was
 - A name set by Beeline (`$calc`, `$file` ...) cannot be the register: it is refused, and nothing is kept
 - The `$` after `>` stays the name: `calc 2 * 3 > $price` keeps 6 in `$price`, whatever `$price` held
 

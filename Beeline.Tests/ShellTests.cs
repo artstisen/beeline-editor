@@ -6279,7 +6279,7 @@ public class ShellTests : IDisposable
         {
             MemoryBefore();
             var (output, errors, _, session) = Run(Memory + "forget\nfind -r\nundo\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"),
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"),
                 output);
             Assert.Empty(CommandHistory.Of());
             Assert.Null(ShellRegisters.Clip);
@@ -8902,7 +8902,7 @@ public class ShellTests : IDisposable
             Assert.Contains(DialogText.FileUsedByBeeline, errors);
             // forget deletes it
             var (output, _, _, _) = Run("forget\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, $out, $calc, what & repeats, the last search and the undo steps"), output);
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"), output);
             Assert.False(File.Exists(ShellHistory.FilePath));
             // 0: the commands are kept while Beeline runs, not in the file
             Shell.HistoryCount = 0;
@@ -14088,11 +14088,12 @@ public class ShellTests : IDisposable
         foreach (var name in (string[])["a", "b", "c", "other"]) File.WriteAllText(In("work", name + ".md"), NumberedLines(5));
         Shell.StartBuffer = false;
         var (output, errors, _, _) = Run("change c.md +2 X\nchange a.md +1 Y\nreplace a.md L3 Z\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\ninsert c.md top W\nwrite\n" +
-                                         command + "\nundo\nundo\nundo\n", yes: true, terminal: true);
+                                         command + "\nundo\nundo\nundo\nundo\n", yes: true, terminal: true);
         Assert.Equal(string.Empty, errors);
         Assert.Equal(NumberedLines(5), Text("c.md"));
         Assert.Equal("Y\nL2\nZ\nL4\nL5\nL1\n", Text("a.md"));
         Assert.Contains(Lang.F("({0} older changes cannot be undone now: lines of those files came from $buffer)", 2), output);
+        Assert.Contains(Lang.F("Undone: {0}", "write b.md"), output);
         Assert.Contains(Lang.T("Nothing more to undo (redo does it again)"), output);
     }
 
@@ -14101,10 +14102,11 @@ public class ShellTests : IDisposable
     {
         foreach (var name in (string[])["a", "b", "c"]) File.WriteAllText(In("work", name + ".md"), NumberedLines(5));
         Shell.StartBuffer = false;
-        var (output, errors, _, _) = Run("insert c.md top W\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\ninsert a.md bottom typed\nundo 3\ndrop\nredo\nredo\n", yes: true, terminal: true);
+        var (output, errors, _, _) = Run("insert c.md top W\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\ninsert a.md bottom typed\nundo 3\ndrop\nredo\nredo\nredo\n", yes: true, terminal: true);
         Assert.Equal(string.Empty, errors);
         Assert.Equal("W\n" + NumberedLines(5), Text("c.md"));
-        Assert.Equal(NumberedLines(5), Text("a.md"));
+        // (the line typed is not lost: the file as that step left it, with the line of the buffer that is gone)
+        Assert.Equal(NumberedLines(5) + "L1\ntyped\n", Text("a.md"));
         Assert.Contains(Lang.T("Nothing to redo"), output);
         // One older change is told as one
         (output, _, _, _) = Run("change a.md +1 Y\nbuffer b.md\nlines $buffer 1 > a.md bottom cut\nwrite\ndrop\n", yes: true, terminal: true);
@@ -14389,7 +14391,7 @@ public class ShellTests : IDisposable
         Run("peek a.md 1\npeek b.md 1\n", terminal: true);
         PeekMarks.Add([new(In("work", "d.md"), 4, 2, Last: 5)]);
         Run("peek c.md 1\n", terminal: true);
-        Assert.Equal(["c.md", "b.md", "d.md", "a.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        Assert.Equal(["c.md", "d.md", "b.md", "a.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
         // The saved peeks are not touched
         Run("peek a.md +3 2\npeek save intro\npeek b.md 1\npeek c.md 1\n", terminal: true);
         Assert.Equal("intro", Assert.Single(PeekMarks.Saved).Name);
@@ -14576,6 +14578,899 @@ public class ShellTests : IDisposable
         Assert.Contains("end30", Lines(shown)[^1].Text);
         Assert.Contains(shown, row => row.Text.Contains("27  P27"));
         Assert.Equal(29, session.WorkedLine);
+    }
+
+    // The steps of undo, as changes lists them after commands
+    private static List<string> Steps(string output) =>
+        [.. output.Split('\n').Where(line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^ +\d+  ")).Select(line => line.Trim().Split("  ", 2)[1])];
+
+    private string BufferText => File.ReadAllText(Buffers.Of(Buffers.Main)!.Path);
+
+    [Fact]
+    public void Write_IsAStep_BelowTheChangesOfTheBuffer_AndOlderChangesOfTheFileCanBeUndone()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        const string work = "change n.md +1 ONE\nbuffer n.md\ninsert $buffer bottom two\ninsert $buffer bottom three\nwrite\n";
+        Assert.Equal(["insert $buffer bottom three", "insert $buffer bottom two", "write n.md", "change n.md +1 ONE"],
+            Steps(Run(work + "changes\n").Output));
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Run("drop\n", yes: true);
+        // The buffer first, as before: the file stays
+        var (output, errors, _, _) = Run(work + "undo 2\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("ONE\ntwo\nthree\n", Text("n.md"));
+        Assert.Equal("ONE\n", BufferText);
+        Run("drop\n", yes: true);
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        // A change of another file after those of the buffer: the write comes before it
+        Assert.Equal(["insert $buffer bottom two", "write n.md", "insert plot.md bottom X", "insert $buffer bottom one"],
+            Steps(Run("buffer n.md\ninsert $buffer bottom one\ninsert plot.md bottom X\ninsert $buffer bottom two\nw\nchanges\n").Output));
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Run("drop\n", yes: true);
+        // Then the write, and the older change
+        (output, errors, _, _) = Run(work + "undo 3\nbuffer\nundo\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("Undone: {0}", "write n.md"), output);
+        Assert.Contains(Lang.F("Undone: {0}", "change n.md +1 ONE"), output);
+        Assert.DoesNotContain(Lang.T("It has changes not written: write writes them, drop throws them away"), output);
+        Assert.Equal("one\n", Text("n.md"));
+        // And all again
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        Run("drop\n", yes: true);
+        (output, errors, _, _) = Run(work + "undo 4\nredo 4\nwrite\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("ONE\ntwo\nthree\n", Text("n.md"));
+        Assert.Equal("ONE\ntwo\nthree\n", BufferText);
+        Assert.Contains(Lang.F("Nothing to write: {0} is as $buffer", In("work", "n.md")), output);
+    }
+
+    [Fact]
+    public void Write_Undone_LeavesTheBuffer_AndTheNextWriteIsNotRefused()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var (_, errors, _, session) = Run("buffer n.md\nchange $buffer +1 ONE\nwrite\nundo\nundo\nredo\nredo\nchange $buffer +1 TWO\nwrite\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("TWO\n", Text("n.md"));
+        // $file and $line stay where they were, as write leaves them
+        (_, errors, _, session) = Run("insert $buffer bottom two\nwrite\ndrop\nfile plot.md 1\nundo\n", yes: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("TWO\n", Text("n.md"));
+        Assert.Equal((In("work", "plot.md"), 1), (session.WorkedFile, session.WorkedLine));
+        Assert.Equal(In("work", "n.md"), session.LastList.Single().Path);
+        // The text written is not lost: redo brings it back
+        Assert.Equal("TWO\n", Text("n.md"));
+        Run("buffer n.md\ninsert $buffer bottom two\nwrite\ndrop\nundo\nredo\n", yes: true);
+        Assert.Equal("TWO\ntwo\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void Write_OverAnotherFile_CanBeUndone_AndTheBufferIsThenWrittenToTheFileBefore()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "m.md"), "other\n");
+        Run("buffer n.md\nwrite m.md\nundo\n", yes: true);
+        Assert.Equal("other\n", Text("m.md"));
+        Assert.Equal(In("work", "n.md"), Buffers.Of(Buffers.Main)!.Source);
+        Assert.False(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        // (kept in buffer.info: the next start has it)
+        Assert.Contains("file=" + In("work", "n.md") + "\n", File.ReadAllText(Buffers.InfoPath(Buffers.Main)));
+        Run("change $buffer +1 ONE\nwrite\n");
+        Assert.Equal(("ONE\n", "other\n"), (Text("n.md"), Text("m.md")));
+        // Written elsewhere since: undone in the file, and the buffer stays with the file it has
+        Run("write m.md\nwrite new.md\nundo\n", yes: true);
+        Assert.Equal("other\n", Text("m.md"));
+        Assert.Equal(In("work", "new.md"), Buffers.Of(Buffers.Main)!.Source);
+    }
+
+    [Fact]
+    public void Write_OfAFileChangedByAnotherProgram_IsNotUndone_AndAnotherBufferIsNotTouched()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "m.md"), "other\n");
+        // Another buffer: a write of the buffer before it is undone in the file, and says nothing about this one
+        var (_, errors, _, _) = Run("buffer n.md\nchange $buffer +1 ONE\nwrite\nbuffer n.md\nundo\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\n", Text("n.md"));
+        (_, errors, _, _) = Run("change $buffer +1 TWO\nwrite\n");
+        Assert.Contains(Lang.F("{0} was changed meanwhile: nothing is written (write other.md keeps $buffer in another file)", In("work", "n.md")), errors);
+        Assert.Equal("one\n", Text("n.md"));
+        // Changed since: nothing is written over
+        Run("drop\n", yes: true);
+        var output = Session("buffer n.md\nchange $buffer +1 ONE\nwrite\n", () => File.WriteAllText(In("work", "n.md"), "elsewhere\n"), "undo 2\nredo\nwrite kept.md\n");
+        Assert.Contains(Lang.F("{0} has changed since: {1} is not undone", In("work", "n.md"), "write n.md"), output);
+        Assert.Equal("elsewhere\n", Text("n.md"));
+        Assert.Equal("ONE\n", File.ReadAllText(In("work", "kept.md")));
+
+        // A session with something done between two commands
+        string Session(string first, Action between, string then)
+        {
+            var lines = new Queue<string>((first + "\0\n" + then).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            var output = new StringWriter();
+            var run = new ShellSession(new Reader(() =>
+            {
+                if (lines.TryPeek(out var next) && next == "\0")
+                {
+                    lines.Dequeue();
+                    between();
+                }
+
+                return lines.TryDequeue(out var line) ? line : null;
+            }), output, output, In("work"), false, true);
+            Shell.Run(run);
+            return output.ToString();
+        }
+    }
+
+    private sealed class Reader(Func<string?> next) : TextReader
+    {
+        public override string? ReadLine() => next();
+    }
+
+    [Fact]
+    public void Write_OfANewFile_OrOfAFileAsItIs_IsNoStep_AndOneTooLargeIsTold()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        File.WriteAllText(In("work", "same.md"), "one\n");
+        var (none, _, _, _) = Run("buffer n.md\nwrite\nwrite new.md\nwrite same.md\nchanges\n", yes: true);
+        Assert.Empty(Steps(none));
+        Assert.DoesNotContain("new.md", none.Replace(In("work", "new.md"), string.Empty));
+        File.WriteAllText(In("work", "big.md"), new string('x', 2 * 1024 * 1024 + 1) + "\n");
+        var (output, _, _, _) = Run("buffer n.md\nwrite big.md\nchanges\n", yes: true);
+        Assert.Contains(Lang.F("(this cannot be undone: {0} is larger than 2 MB)", "big.md"), output);
+        Assert.Contains(Lang.T("Nothing to undo: the changes made here cannot be undone"), output);
+        Assert.Equal("one\n", Text("big.md"));
+    }
+
+    [Fact]
+    public void Write_LeavesWhatCanBeRedoneInTheBuffer_ButNotInTheFile()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var (_, errors, _, _) = Run("buffer n.md\ninsert $buffer bottom two\ninsert $buffer bottom three\nundo\nwrite\nredo\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(("one\ntwo\n", "one\ntwo\nthree\n"), (Text("n.md"), BufferText));
+        Run("drop\n", yes: true);
+        // A change of the file undone before the write: nothing to redo, and nothing written over
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var (output, _, _, _) = Run("insert n.md bottom lost\nundo\nbuffer n.md\ninsert $buffer bottom two\nwrite\nredo\n");
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+        Assert.Equal("one\ntwo\n", Text("n.md"));
+        Run("drop\n", yes: true);
+        // (the buffer not changed in between)
+        output = Run("insert plot.md bottom lost\nundo\nbuffer n.md\nwrite plot.md\nredo\n", yes: true).Output;
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+        output = Run("buffer n.md\ninsert $buffer bottom three\nwrite\nundo 2\nredo\ninsert $buffer bottom X\nwrite plot.md\nredo\n", yes: true).Output;
+        Assert.Contains(Lang.T("Nothing to redo"), output);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void UndoAndRedo_GoThroughAllSteps_WhateverIsWrittenFromTheBuffer(int seed)
+    {
+        // Commands in any order on two files and the buffer, also lines moved between them and some undone on the way: undo
+        // goes back to the start, and redo to the end, never stopped, and each write after that is as it should be
+        var random = new Random(seed);
+        for (var round = 0; round < 3; round++)
+        {
+            string[] files = [In("work", "a.md"), In("work", "b.md")];
+            File.WriteAllText(files[0], "a1\na2\na3\na4\n");
+            File.WriteAllText(files[1], "b1\nb2\nb3\nb4\n");
+            Run("buffer a.md\n", yes: true);
+            List<string> script = [];
+            for (var i = 0; i < 25; i++)
+            {
+                string Name() => random.Next(4) switch { 0 => "a.md", 1 => "b.md", _ => "$buffer" };
+                var (from, to) = (Name(), Name());
+                script.Add(random.Next(8) switch
+                {
+                    0 or 1 or 2 => "insert " + Name() + " bottom t" + i,
+                    3 => "write",
+                    4 => "write " + (random.Next(2) == 0 ? "a.md" : "b.md"),
+                    5 when from != to => "lines " + from + " 1 > " + to + " bottom cut",
+                    6 => random.Next(2) == 0 ? "undo" : "undo 2",
+                    7 => "redo",
+                    _ => "change " + Name() + " +1 c" + i
+                });
+            }
+
+            // (a change at the end: nothing left to redo, so redo ends where the commands did)
+            script.Add("insert a.md bottom end");
+            string State() => string.Join("|", files.Append(Buffers.Of(Buffers.Main)!.Path).Select(File.ReadAllText));
+            string start = State(), end = string.Empty, back = string.Empty;
+            var wrong = new StringWriter();
+            var step = 0;
+            var reader = new Reader(() =>
+            {
+                if (step < script.Count) return script[step++];
+                switch (step++ - script.Count)
+                {
+                    case 0:
+                        end = State();
+                        wrong.GetStringBuilder().Clear();
+                        return "undo 200";
+                    case 1:
+                        back = State();
+                        return "redo 200";
+                    default:
+                        return null;
+                }
+            });
+            Shell.Run(new ShellSession(reader, new StringWriter(), wrong, In("work"), false, true));
+            var told = string.Join("\n", script) + "\n" + wrong;
+            Assert.True(wrong.ToString().Length == 0, told);
+            Assert.True(back == start, told + "\n" + back);
+            Assert.True(end == State(), told);
+            Run("drop\n", yes: true);
+        }
+    }
+
+    // A session with something done between the commands (an Action)
+    private string Between(bool yes, params object[] items) => Between(yes, false, items);
+
+    private string Between(bool yes, bool terminal, object[] items)
+    {
+        var queue = new Queue<object>(items);
+        var output = new StringWriter();
+        Shell.Run(new ShellSession(new Reader(() =>
+        {
+            while (queue.TryDequeue(out var item))
+            {
+                if (item is string line) return line;
+                ((Action)item)();
+            }
+
+            return null;
+        }), output, output, In("work"), terminal, yes));
+        return output.ToString();
+    }
+
+    [Fact]
+    public void Write_Undone_IsKeptForRedo_WhenHalfOfAnOlderStepIsUndone()
+    {
+        // Lines cut to the buffer, and the buffer dropped: undo puts them back in the file, and the text typed and written is
+        // only in redo
+        foreach (var (first, gone) in new[] { ("buffer n.md", "buffer plot.md"), ("buffer new", "drop") })
+        {
+            File.WriteAllText(In("work", "n.md"), "n1\n");
+            File.WriteAllText(In("work", "m.md"), "m1\nm2\n");
+            var output = Between(true, first, "lines m.md 1 > $buffer bottom cut", "insert $buffer bottom LONG", "write m.md", gone, "undo 2",
+                () => Assert.Equal("m1\nm2\n", Text("m.md")), "changes", "redo", "undo", "redo");
+            Assert.Contains(Lang.F("Redone: {0}", "write m.md"), output);
+            Assert.DoesNotContain("is not redone", output);
+            Assert.EndsWith("m1\nLONG\n", Text("m.md").Replace("\r\n", "\n"));
+            Run("drop\n", yes: true);
+        }
+    }
+
+    [Fact]
+    public void Write_Undone_IsKeptForRedo_WhenTheBufferIsDropped_AndStepsAfterItToo()
+    {
+        File.WriteAllText(In("work", "m.md"), "m1\nm2\n");
+        var output = Between(true, "buffer new", "lines m.md 1 > $buffer bottom cut", "insert $buffer bottom LONG", "insert plot.md bottom P",
+            "write m.md", "insert m.md bottom END", "undo 5", () => Assert.Equal("m1\nm2\n", Text("m.md")), "drop", "redo 9");
+        Assert.DoesNotContain("is not redone", output);
+        Assert.Equal("m1\nLONG\nEND\n", Text("m.md").Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    public void Write_IsNotLetGoBeforeOlderSteps_AndTheFileWrittenOverCanBeBroughtBack()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        File.WriteAllText(In("work", "m.md"), "other\n");
+        var typed = string.Concat(Enumerable.Range(1, 60).Select(i => "insert $buffer bottom t" + i + "\n"));
+        var (output, _, _, _) = Run("buffer n.md\n" + typed + "write m.md\nchanges\nundo 49\nundo\n", yes: true);
+        Assert.Equal(50, Steps(output).Count);
+        Assert.Equal("write m.md", Steps(output)[^1]);
+        Assert.Equal("other\n", Text("m.md"));
+        // Typed on: the older lines are let go first
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Run("drop\n", yes: true);
+        (output, _, _, _) = Run("buffer n.md\n" + typed + "write m.md\n" + string.Concat(Enumerable.Repeat("insert $buffer bottom x\n", 30)) + "changes\n", yes: true);
+        Assert.Equal("write m.md", Steps(output)[^1]);
+    }
+
+    [Fact]
+    public void Write_IsOnTop_WhenTheBufferIsNotAsItsStepsLeftIt()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        File.WriteAllText(In("work", "m.md"), "other\n");
+        var output = Between(true, "buffer n.md", "insert $buffer bottom one",
+            () => File.AppendAllText(Buffers.Of(Buffers.Main)!.Path, "elsewhere\n"), "write m.md", "changes", "undo");
+        Assert.Equal(["write m.md", "insert $buffer bottom one"], Steps(output));
+        Assert.Equal("other\n", Text("m.md"));
+    }
+
+    [Fact]
+    public void Write_Undone_TheBufferWithTheOnlyCopy_HasChangesNotWritten()
+    {
+        // Read from the file written
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "buffer n.md", "insert $buffer bottom TYPED", "write", "buffer n.md", "undo");
+        Assert.Equal(("n1\n", "n1\nTYPED\n"), (Text("n.md"), BufferText));
+        Assert.True(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        var (_, errors, _, _) = Run("write\n");
+        Assert.Contains(Lang.F("{0} was changed meanwhile: nothing is written (write other.md keeps $buffer in another file)", In("work", "n.md")), errors);
+        Run("drop\n", yes: true);
+        // (and redone: it has none)
+        Between(true, "buffer n.md", "insert $buffer bottom TYPED", "write", "buffer n.md", "undo", "redo");
+        Assert.False(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        Assert.Equal("n1\nTYPED\n", Text("n.md"));
+        Run("drop\n", yes: true);
+        // Written to another file, and the file it came from does not have the text
+        File.WriteAllText(In("work", "m.md"), "other\n");
+        Between(true, "buffer n.md", () => File.WriteAllText(In("work", "n.md"), "gone\n"), "write m.md", "undo");
+        Assert.True(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        Run("drop\n", yes: true);
+        // (deleted: nor)
+        Between(true, "buffer n.md", () => File.Delete(In("work", "n.md")), "write m.md", "undo");
+        Assert.True(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        Run("drop\n", yes: true);
+        // (an empty buffer has nothing to lose)
+        Between(true, "buffer new", "write m.md", "undo");
+        Assert.False(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+        Assert.Equal("other\n", Text("m.md"));
+        // (as the file has it: none)
+        File.WriteAllText(In("work", "n.md"), "gone\n");
+        Run("drop\n", yes: true);
+        Between(true, "buffer n.md", "write m.md", "undo");
+        Assert.False(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
+    }
+
+    [Fact]
+    public void Write_Undone_InOneBeeline_AnotherBufferOfTheFile_IsNotWrittenOverIt()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "buffer n.md", "insert $buffer bottom X", "insert plot.md bottom z", "write", () =>
+        {
+            // (another Beeline: the buffer read again, with the same file and content)
+            var buffer = Buffers.Of(Buffers.Main)!;
+            Assert.Equal(DialogText.Success, Buffers.Make(Buffers.Main, ".md", File.ReadAllBytes(buffer.Path), buffer.Source));
+            File.AppendAllText(buffer.Path, "Y\n");
+        }, "undo");
+        Assert.Equal("n1\n", Text("n.md"));
+        var (_, errors, _, _) = Run("write\n");
+        Assert.Contains("was changed meanwhile", errors);
+        Assert.Equal("n1\nX\nY\n", BufferText);
+    }
+
+    [Fact]
+    public void Write_OfABufferWithoutAnId_FromAnOlderVersion_IsUndoneAsAnother()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Run("buffer n.md\n");
+        var info = Buffers.InfoPath(Buffers.Main);
+        File.WriteAllLines(info, File.ReadAllLines(info).Where(line => !line.StartsWith("id=", StringComparison.Ordinal)));
+        var (_, errors, _, _) = Run("insert $buffer bottom X\nwrite\nundo 2\nredo 2\ninsert $buffer bottom Y\nwrite\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("n1\nX\nY\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void Write_Undone_WhenTheInfoOrTheFileCannotBeWritten_IsNotHalfUndone()
+    {
+        if (!OperatingSystem.IsWindows()) return; // (a file locked)
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        FileStream? locked = null;
+        Between(true, "buffer n.md", "insert $buffer bottom X", "write", "insert plot.md bottom z", "undo",
+            () => { locked = new FileStream(Buffers.InfoPath(Buffers.Main), FileMode.Open, FileAccess.Read, FileShare.Read); }, "undo 2",
+            () => locked!.Dispose());
+        // (the buffer first: the line typed is undone, and then the write is not)
+        Assert.Equal("n1\nX\n", Text("n.md"));
+        Run("drop\n", yes: true);
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "buffer n.md", "insert $buffer bottom X", "write", "undo",
+            () => { locked = new FileStream(In("work", "n.md"), FileMode.Open, FileAccess.Read, FileShare.Read); }, "undo",
+            () => locked!.Dispose());
+        Assert.Equal("n1\nX\n", Text("n.md"));
+        // (the info put back as it was: the file is as the buffer knows it)
+        Assert.True(Buffers.SourceIsAsKept(Buffers.Of(Buffers.Main)!));
+    }
+
+    [Fact]
+    public void Write_Undone_LineIsNotPastTheEndOfTheFile()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        var (_, _, _, session) = Run("drop\nbuffer new\ninsert $buffer bottom A\ninsert $buffer bottom B\ninsert plot.md bottom z\nwrite n.md\nfile n.md 2\nundo\n", yes: true);
+        Assert.Equal((In("work", "n.md"), (int?)null), (session.WorkedFile, session.WorkedLine));
+        (_, _, _, session) = Run("drop\nbuffer new\ninsert $buffer bottom A\ninsert $buffer bottom B\ninsert plot.md bottom z\nwrite n.md\nfile n.md 1\nundo\n", yes: true);
+        Assert.Equal(1, session.WorkedLine);
+    }
+
+    [UnixFact]
+    public void Write_ToALinkToAFileNotThere_LeavesTheLink()
+    {
+        File.CreateSymbolicLink(In("work", "link.md"), In("work", "nowhere.md"));
+        var (_, errors, _, _) = Run("buffer new\ninsert $buffer bottom A\nwrite link.md\nundo\n", yes: true);
+        Assert.NotEqual(string.Empty, errors);
+        Assert.Equal(In("work", "nowhere.md"), new FileInfo(In("work", "link.md")).LinkTarget);
+    }
+
+    [Fact]
+    public void Open_NearTheEnd_ALineAdded_AndAWindowLessHigh_ShowTheLineOpened()
+    {
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 100).Select(i => "l" + i + "\n")));
+        Run("set autopeek true\n");
+        foreach (var added in new[] { "insert bottom NEW", "set autopeek false\ninsert bottom NEW\n." })
+        {
+            foreach (var window in new[] { false, true })
+            {
+                File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 100).Select(i => "l" + i + "\n")));
+                Shell.AutoPeek = added.StartsWith("insert", StringComparison.Ordinal);
+                var script = "open long.md +98\n" + added + "\n";
+                var shown = window ? InWindow(script, (80, 24)).Output : Run(script).Output;
+                Assert.Contains("101  NEW", shown);
+            }
+        }
+
+        Shell.AutoPeek = false;
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 100).Select(i => "l" + i + "\n")));
+        var (shownLines, _, _) = InWindow("open long.md +98\npeek = 4\n", (80, 24));
+        Assert.Equal(["l95", "l96", "l97", "l98"], Lines(shownLines)[^4..].Select(line => line.Text.Trim().Split("  ")[1]));
+        // A look elsewhere is as it was
+        (shownLines, _, _) = InWindow("open long.md +98\npeek top\n.\n", (80, 24));
+        Assert.DoesNotContain(Lines(shownLines)[^5..], line => line.Text.Contains("l100") || line.Text.Contains("l98"));
+        Run("set autopeek false\n");
+    }
+
+    [Fact]
+    public void Open_AFileMadeShorterElsewhere_IsAtTheLastLine()
+    {
+        File.WriteAllText(In("work", "long.md"), "1\n2\n3\n4\n5\n");
+        ShellSession? session = null;
+        Between(true, "file long.md 5", () => File.WriteAllText(In("work", "long.md"), "1\n2\n"), "open long.md", "echo $line", () => { session = Shell.Current; });
+        Assert.Equal(2, session!.WorkedLine);
+    }
+
+    [Fact]
+    public void RecentPeeks_AreTheLinesShown_NotThoseOfTheFileLater()
+    {
+        File.WriteAllText(In("work", "wide.md"), string.Concat(Enumerable.Repeat(new string('w', 300) + "\n", 40)));
+        PeekFiles("b");
+        InWindow("peek wide.md\npeek b.md 2\n", (80, 24));
+        var kept = PeekMarks.Recent.Single(window => Path.GetFileName(window.Path) == "wide.md");
+        Assert.InRange(kept.Last!.Value, 2, 8);
+        // Restored and left without a look: as it was
+        Run("peek wide.md 3\n", terminal: true);
+        var text = File.ReadAllText(PeekMarks.FilePath);
+        Run("recent\n", terminal: true);
+        Assert.Equal(text, File.ReadAllText(PeekMarks.FilePath));
+        // A newer place of another window is not put back by a shell that did not show it
+        Run("peek wide.md 3\n", terminal: true);
+        PeekMarks.Add([new(In("work", "wide.md"), 30, 2, Last: 31)]);
+        Run("peek b.md 1\n", terminal: true);
+        Assert.Equal(30, PeekMarks.Recent.Single(window => Path.GetFileName(window.Path) == "wide.md").First);
+        // (from a version without recent peeks: listed)
+        File.WriteAllText(PeekMarks.FilePath, "*\t3\t2\t" + In("work", "wide.md") + "\n");
+        Run("peek b.md 1\n", terminal: true);
+        Assert.Equal((3, 4), PeekMarks.Recent.Where(window => Path.GetFileName(window.Path) == "wide.md").Select(window => (window.First, window.Last!.Value)).Single());
+    }
+
+    [Fact]
+    public void RecentPeeks_LeaveOutAPeekOfNoLines_AndAFileNoLongerThere()
+    {
+        PeekFiles("a", "b");
+        File.WriteAllText(In("work", "empty.md"), string.Empty);
+        Run("peek empty.md\npeek b.md 1\npeek a.md +900 3\npeek b.md 1\n", terminal: true);
+        Assert.Equal(["b.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        Between(true, true, ["peek a.md 1", () => File.Move(In("work", "a.md"), In("work", "renamed.md")), "peek b.md 1", "recent -p"]);
+        Assert.DoesNotContain(PeekMarks.Recent, window => Path.GetFileName(window.Path) == "a.md");
+    }
+
+    [Fact]
+    public void RecentPeeks_AFileRenamedToTheNameOfOneGone_HasNotThePlaceOfThatOne()
+    {
+        PeekFiles("a", "b", "c");
+        Run("peek a.md +10 3\npeek b.md +20 4\npeek c.md 1\n", terminal: true);
+        File.Delete(In("work", "a.md"));
+        Run("rename b.md a.md\n", terminal: true);
+        Assert.Equal([("c.md", 1), ("a.md", 20)], PeekMarks.Recent.Select(window => (Path.GetFileName(window.Path), window.First)));
+        // (in memory too, and one that was not peeked)
+        File.WriteAllText(In("work", "new.md"), "x\n");
+        File.Delete(In("work", "a.md"));
+        Run("rename new.md a.md\n", terminal: true);
+        Assert.Equal(["c.md"], PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+        Assert.Equal([In("work", "x.md")], PeekMarks.Followed([new(In("work", "y.md"), 1, 1)], In("work", "y.md"), In("work", "x.md")).Select(window => window.Path));
+    }
+
+    [Fact]
+    public void RecentPeeks_NotWritten_AreWrittenAtALaterPrompt_AndLoggedOnce()
+    {
+        if (!OperatingSystem.IsWindows()) return; // (a file locked)
+        PeekFiles("a", "b");
+        Run("peek a.md 1\npeek b.md 1\npeek save\n", terminal: true);
+        File.WriteAllText(PeekMarks.FilePath, "\t1\t1\t" + In("work", "a.md") + "\n");
+        var locked = new FileStream(PeekMarks.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+        EventLog.Clear();
+        Between(true, true, ["peek a.md 2", "peek b.md 1", "pwd", "pwd",
+            () => Assert.Equal(1, EventLog.All.Count(line => line.Contains("Peeks not read"))), () => locked.Dispose(), "pwd",
+            () => Assert.Contains("a.md", File.ReadAllText(PeekMarks.FilePath).Split('\n')[1])]);
+        PeekMarks.Load();
+        Assert.Contains("a.md", PeekMarks.Recent.Select(window => Path.GetFileName(window.Path)));
+    }
+
+    [Fact]
+    public void Forget_WithPeeksThatCannotBeRead_ForgetsNothing_AndTellsIt()
+    {
+        if (!OperatingSystem.IsWindows()) return; // (a file locked)
+        PeekFiles("a", "b");
+        Run("peek a.md 1\npeek b.md 1\n", terminal: true);
+        using (new FileStream(PeekMarks.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var (output, _, _, _) = Run("clip lines a.md 1\nforget\ny\n", terminal: true, yes: true);
+            Assert.DoesNotContain(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"), output);
+            Assert.NotNull(ShellRegisters.Clip);
+        }
+
+        // Only recent peeks (no last one): forgotten too
+        File.WriteAllText(PeekMarks.FilePath, "+3\t1\t3\t" + In("work", "a.md") + "\n");
+        Assert.Equal(DialogText.Success, PeekMarks.Forget());
+        Assert.Equal(string.Empty, File.ReadAllText(PeekMarks.FilePath));
+    }
+
+    [UnixFact]
+    public void RecentPeeks_OfAPathWithATab_AreKeptInMemory()
+    {
+        PeekFiles("a", "b\tx");
+        var (output, _, _, _) = Run("peek \"b\tx.md\" 2\npeek a.md 1\npwd\nrecent -p\n", terminal: true);
+        Assert.Contains("1-2", output);
+    }
+
+    [Fact]
+    public void Recent_ARowThatIsADirectoryNow_IsTold()
+    {
+        PeekFiles("a", "b");
+        var output = Between(true, true, ["peek a.md 1", "peek b.md 1", "recent -p", () =>
+        {
+            File.Delete(In("work", "a.md"));
+            Directory.CreateDirectory(In("work", "a.md"));
+        }, "open 1"]);
+        Assert.Contains(Lang.F("Not a file: {0}", In("work", "a.md")), output);
+        Directory.Delete(In("work", "a.md"));
+    }
+
+    [Fact]
+    public void Recent_WithTenRowsOrMore_LinesUp_AndAFileInBothPartsIsNamedOnce()
+    {
+        PeekFiles("a", "b", "c", "d", "e", "f", "a-much-longer-name");
+        var script = string.Concat(new[] { "a", "b", "c", "d", "e", "f", "a-much-longer-name" }.Select(name => "insert " + name + ".md bottom x\npeek " + name + ".md 3\n"));
+        var (output, errors, _, _) = Run(script + "recent\n", terminal: true);
+        Assert.Equal(string.Empty, errors);
+        var rows = output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^ +\d+  \S+\.md +\d")).ToList();
+        Assert.True(rows.Count >= 12, output[^1500..]);
+        // (the first row is after the prompt)
+        rows = rows[^12..];
+        Assert.Single(rows.Select(row => System.Text.RegularExpressions.Regex.Match(row, @"^ +\d+  \S+ +").Length).Distinct());
+        Assert.StartsWith("   2  ", rows[0]);
+        Assert.EndsWith("  1-3", rows[^1]);
+    }
+
+    [Fact]
+    public void Words_OfALongLine_AreNumberedOnce_WithTheColumnsOfEachWord()
+    {
+        var random = new Random(5);
+        string[] parts = ["a", "bc", " ", "  ", "é", "e\u0301", "\u0301", "漢", "\U0001F600", "\U0001F468\u200D\U0001F469", "\u200B", "-", "'", "\t", "\r", "\n", ".", "\u00AD", "1"];
+        for (var round = 0; round < 3000; round++)
+        {
+            var line = string.Concat(Enumerable.Range(0, random.Next(30)).Select(_ => parts[random.Next(parts.Length)]));
+            foreach (var blanks in new[] { false, true })
+            {
+                var numbers = LineWords.NumberedRows(line, 60, blanks).SelectMany(row => row.Numbers.Select(number => row.Text.Substring(number.Start, number.Length)));
+                Assert.Equal(LineWords.Find(line, blanks).Select((word, n) => "#" + (n + 1) + ":" + LineWords.ColumnOf(line, word.Start)), numbers);
+            }
+        }
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        LineWords.NumberedRows(string.Concat(Enumerable.Repeat("word ", 20000)), 80);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), clock.Elapsed.ToString());
+    }
+
+    [Theory]
+    [InlineData(1, 50)]
+    [InlineData(2, 50)]
+    [InlineData(3, 10)]
+    [InlineData(4, 10)]
+    [InlineData(5, 200)]
+    [InlineData(6, 200)]
+    public void Undo_NeverTakesTextOffTheDisk_ThatRedoCannotBringBack_WhateverHappensToTheBuffer(int seed, int steps)
+    {
+        // Commands in any order, with buffers dropped and read anew: each text typed that undo takes off the disk is in redo,
+        // no step is stopped, and each write over a file can be undone
+        var random = new Random(seed);
+        var settings = Shell.UndoSteps;
+        var redo = typeof(ShellSession).GetField("_redo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        string[] files = [In("work", "a.md"), In("work", "b.md"), In("work", "c.md")];
+        try
+        {
+            Shell.UndoSteps = steps;
+            for (var round = 0; round < 12; round++)
+            {
+                foreach (var other in Directory.GetFiles(In("work"), "x*.md")) File.Delete(other);
+                foreach (var file in files) File.WriteAllText(file, string.Concat(Enumerable.Range(1, 5).Select(i => Path.GetFileName(file)[..1] + i + "\n")));
+                Run("drop\nbuffer a.md\n", yes: true);
+                List<string> script = [];
+                HashSet<string> before = [];
+                var told = new StringWriter();
+                ShellSession session = null!;
+                var reader = new Reader(() =>
+                {
+                    if (script.Count > 0) Check(script[^1]);
+                    told.GetStringBuilder().Clear();
+                    if (script.Count == 35) return null;
+                    before = [.. Disk()];
+                    script.Add(Next(script.Count));
+                    return script[^1];
+                });
+                session = new ShellSession(reader, told, told, In("work"), false, true);
+                Shell.Run(session);
+                Run("drop\n", yes: true);
+
+                IEnumerable<string> Disk() => Directory.GetFiles(In("work"), "*.md").Append(Buffers.Of(Buffers.Main)?.Path ?? files[0])
+                    .Where(File.Exists).SelectMany(file => Typed(File.ReadAllBytes(file)));
+
+                IEnumerable<string> Typed(byte[] content) => System.Text.Encoding.UTF8.GetString(content).Split('\n').Where(line => line.StartsWith('t'));
+
+                void Check(string command)
+                {
+                    var all = string.Join("\n", script) + "\n" + told;
+                    // (a file deleted: told, and the steps before it stay)
+                    Assert.False(!told.ToString().Contains("no longer there") && (told.ToString().Contains("is not undone") || told.ToString().Contains("is not redone")), all);
+                    if (!command.StartsWith("undo", StringComparison.Ordinal)) return;
+                    HashSet<string> kept = [.. Disk()];
+                    foreach (var step in (System.Collections.IEnumerable)redo.GetValue(session)!)
+                    {
+                        var changed = (List<(string Path, byte[] Before, byte[] After)>)step.GetType().GetProperty("Files", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)!.GetValue(step)!;
+                        foreach (var (_, _, after) in changed) kept.UnionWith(Typed(after));
+                    }
+
+                    Assert.True(before.IsSubsetOf(kept), all + "\nlost: " + string.Join(' ', before.Except(kept)));
+                }
+
+                string Next(int i)
+                {
+                    string Name() => random.Next(4) switch { 0 => "a.md", 1 => "b.md", 2 => "c.md", _ => "$buffer" };
+                    var (from, to) = (Name(), Name());
+                    return random.Next(18) switch
+                    {
+                        16 => "delete " + Path.GetFileName(files[random.Next(1, 3)]),
+                        17 => random.Next(2) == 0 ? "new " + Path.GetFileName(files[random.Next(1, 3)]) : "rename " + Path.GetFileName(files[random.Next(1, 3)]) + " x" + i + ".md",
+                        0 or 1 or 2 or 3 => "insert $buffer bottom t" + i,
+                        4 => "insert " + Name() + " bottom t" + i,
+                        5 or 6 => "write",
+                        7 => "write " + Path.GetFileName(files[random.Next(3)]),
+                        8 or 9 when from != to => "lines " + from + " 1 > " + to + " bottom cut",
+                        10 => "undo",
+                        11 or 12 => "undo " + random.Next(2, 6),
+                        13 => "redo " + random.Next(1, 4),
+                        14 => random.Next(3) switch { 0 => "drop", 1 => "buffer new", _ => "buffer " + Path.GetFileName(files[random.Next(3)]) },
+                        _ => "pwd"
+                    };
+                }
+            }
+        }
+        finally
+        {
+            Shell.UndoSteps = settings;
+        }
+    }
+
+    // As at the next start: the buffers are read from the disk
+    private static void BuffersReadAnew() =>
+        ((System.Collections.IDictionary)typeof(Buffers).GetField("Read", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!).Clear();
+
+    private static Buffers.Buffer TheBuffer => Buffers.Of(Buffers.Main)!;
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Write_UndoneOrRedone_BeelineStoppedInBetween_TheBufferHasChangesAtTheNextStart(bool redo, bool fileWritten)
+    {
+        // Stopped after the buffer is marked, before the file is written or after it: the first part is run alone
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "buffer n.md", "insert $buffer bottom X", "write", redo ? "undo 2" : "undo", () =>
+        {
+            var steps = (System.Collections.IList)typeof(ShellSession).GetField(redo ? "_redo" : "_undo", hidden)!.GetValue(Shell.Current)!;
+            typeof(ShellSession).GetMethod("MarkBuffer", hidden)!.Invoke(null, [steps[^1], redo]);
+        });
+        if (fileWritten) File.WriteAllText(In("work", "n.md"), redo ? "n1\nX\n" : "n1\n");
+        BuffersReadAnew();
+        Assert.True(Buffers.HasChanges(TheBuffer));
+        var (_, errors, _, _) = Run("write\n");
+        Assert.Contains("was changed meanwhile", errors);
+    }
+
+    [Fact]
+    public void Write_Redone_WhenTheInfoCannotBeWritten_IsNotRedone()
+    {
+        if (!OperatingSystem.IsWindows()) return; // (a file locked)
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        FileStream? locked = null;
+        var output = Between(true, "buffer n.md", "insert $buffer bottom X", "write", "undo 2",
+            () => { locked = new FileStream(Buffers.InfoPath(Buffers.Main), FileMode.Open, FileAccess.Read, FileShare.Read); }, "redo",
+            () => locked!.Dispose(),
+            () => Assert.Equal("n1\n", Text("n.md")), () => Assert.True(Buffers.SourceIsAsKept(TheBuffer)), "redo 2");
+        Assert.Contains(Lang.F("Redone: {0}", "write n.md"), output);
+        Assert.Equal("n1\nX\n", Text("n.md"));
+        BuffersReadAnew();
+        Assert.False(Buffers.HasChanges(TheBuffer));
+    }
+
+    [Fact]
+    public void Write_Undone_WhenTheInfoOrTheBufferCannotBeRead_LosesNothing()
+    {
+        if (!OperatingSystem.IsWindows()) return; // (a file locked)
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        File.WriteAllText(In("work", "m.md"), "m1\n");
+        FileStream? locked = null;
+        void Lock(string path) => locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        Between(true, "buffer n.md", "insert plot.md bottom q", () => File.AppendAllText(TheBuffer.Path, "X\n"), "write",
+            () => Lock(Buffers.InfoPath(Buffers.Main)), "undo", () => locked!.Dispose());
+        Assert.Equal("n1\nX\n", Text("n.md"));
+        Run("drop\n", yes: true);
+        Between(true, "buffer n.md", "write m.md", () => File.Delete(In("work", "n.md")), () => Lock(TheBuffer.Path), "undo", () => locked!.Dispose());
+        Assert.True(Buffers.HasChanges(TheBuffer));
+    }
+
+    [Fact]
+    public void Write_Undone_AfterTheBufferWasWrittenElsewhere_TheOnlyCopyIsNotThrownAwayUnasked()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        File.WriteAllText(In("work", "m.md"), "m1\n");
+        Between(true, "buffer n.md", "insert $buffer bottom X", "insert plot.md bottom z", "write m.md", "write c.md",
+            () => File.Delete(In("work", "c.md")), "undo");
+        Assert.Equal("m1\n", Text("m.md"));
+        Assert.True(Buffers.HasChanges(TheBuffer));
+        Run("drop\n", yes: true);
+        // Not only a write: the text of the buffer taken out of the file, and put back
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "insert n.md bottom X", "buffer n.md", "write m.md", "undo 2",
+            () => Assert.True(Buffers.HasChanges(TheBuffer)), "redo 2",
+            () => Assert.False(Buffers.HasChanges(TheBuffer)));
+        Assert.Equal(In("work", "m.md"), TheBuffer.Source);
+    }
+
+    [Fact]
+    public void Write_Undone_AndRedone_TheBufferOfAnOlderVersion_IsWrittenToTheFileItHad()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        File.WriteAllText(In("work", "m.md"), "m1\n");
+        Run("buffer n.md\n");
+        var info = Buffers.InfoPath(Buffers.Main);
+        File.WriteAllLines(info, File.ReadAllLines(info).Where(line => !line.StartsWith("id=", StringComparison.Ordinal)));
+        Between(true, "write m.md", "undo", () => Assert.Equal(In("work", "n.md"), TheBuffer.Source), "redo");
+        Assert.Equal(In("work", "m.md"), TheBuffer.Source);
+        Assert.Contains("\nid=", File.ReadAllText(info));
+        // (the same when the file it had is gone: redo finds the buffer with the changes undo gave it)
+        Between(true, "buffer n.md", () => File.Delete(In("work", "n.md")), () => File.WriteAllText(In("work", "m.md"), "m1\n"), "write m.md", "undo", "redo");
+        Assert.Equal(In("work", "m.md"), TheBuffer.Source);
+        Assert.False(Buffers.HasChanges(TheBuffer));
+    }
+
+    [Fact]
+    public void Write_OfAFileWithTwoPaths_IsRedone_AndTheOnlyCopyIsKept()
+    {
+        Directory.CreateDirectory(In("work", "sub"));
+        if (OperatingSystem.IsWindows())
+        {
+            // (a junction needs no rights, as a link does)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", ["/c", "mklink", "/J", In("work", "j"), In("work", "sub")]) { CreateNoWindow = true })!.WaitForExit();
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(In("work", "j"), In("work", "sub"));
+        }
+
+        var file = Path.Combine(In("work", "sub"), "n.md");
+        File.WriteAllText(file, "s1\ns2\n");
+        var output = Between(true, "buffer new", "lines sub/n.md 1 > $buffer bottom cut", "insert $buffer bottom LONG", "write j/n.md", "drop",
+            "undo 2", () => Assert.Equal("s1\ns2\n", File.ReadAllText(file)), "redo");
+        Assert.DoesNotContain("is not redone", output);
+        Assert.Contains("LONG", File.ReadAllText(file));
+        File.WriteAllText(file, "s1\n");
+        Between(true, "buffer sub/n.md", () => File.WriteAllText(file, "other\n"), "write j/n.md", "undo");
+        // (the link before the folder it leads to: the folder of the test can be deleted)
+        Directory.Delete(In("work", "j"));
+        Assert.Equal("other\n", File.ReadAllText(file));
+        Assert.True(Buffers.HasChanges(TheBuffer));
+    }
+
+    [Fact]
+    public void Write_IsNotLetGoForTheMemory_BeforeOlderSteps()
+    {
+        File.WriteAllText(In("work", "n.md"), string.Concat(Enumerable.Repeat(new string('x', 99) + "\n", 15000)));
+        File.WriteAllText(In("work", "m.md"), "m1\n");
+        var (output, _, _, _) = Run("buffer n.md\n" + string.Concat(Enumerable.Repeat("insert $buffer bottom x\n", 14)) + "write m.md\nchanges\n", yes: true);
+        Assert.Equal("write m.md", Steps(output)[^1]);
+        Assert.InRange(Steps(output).Count, 5, 13);
+    }
+
+    [Fact]
+    public void Undo_OfHalfAStep_LeavesWhatWasTypedInRedo()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\nn2\nn3\n");
+        File.WriteAllText(In("work", "m.md"), "m1\n");
+        (string, string) Both() => (Text("n.md"), Text("m.md"));
+        var output = Between(true, "buffer new", "lines n.md 1 > $buffer bottom cut", "lines n.md 1 > m.md bottom cut", "insert m.md bottom Z",
+            "insert n.md bottom LONG", "drop", "undo 4", () => Assert.Equal(("n1\nn2\nn3\n", "m1\n"), Both()), "redo 9",
+            () => Assert.Equal(("n3\nLONG\n", "m1\nn2\nZ\n"), Both()), "undo 9");
+        Assert.DoesNotContain("is not redone", output);
+        Assert.DoesNotContain("is not undone", output);
+        Assert.Equal(("n1\nn2\nn3\n", "m1\n"), Both());
+    }
+
+    [Fact]
+    public void Undo_GoesOn_PastAFileMadeAgain_AndTellsIt()
+    {
+        foreach (var made in new[] { "write n.md", "new n.md", "rename x.md n.md", "copy src/n.md sub", "move src/n.md sub" })
+        {
+            var dir = made.EndsWith("sub", StringComparison.Ordinal) ? In("work", "sub") : In("work");
+            Directory.CreateDirectory(In("work", "sub"));
+            Directory.CreateDirectory(In("work", "src"));
+            File.WriteAllText(Path.Combine(dir, "n.md"), "n1\n");
+            File.WriteAllText(In("work", "x.md"), "x1\n");
+            File.WriteAllText(In("work", "src", "n.md"), "s1\n");
+            var name = Path.GetRelativePath(In("work"), Path.Combine(dir, "n.md")).Replace('\\', '/');
+            var output = Between(true, "insert plot.md bottom P", "insert " + name + " bottom A", "insert " + name + " bottom B",
+                () => File.Delete(Path.Combine(dir, "n.md")), "buffer new", made, "undo 9");
+            Assert.True(output.Contains(Lang.F("({0} older changes of {1} cannot be undone now: the file was made again)", 2, "n.md")), made + "\n" + output);
+            Assert.Contains(Lang.F("Undone: {0}", "insert plot.md bottom P"), output);
+            Assert.DoesNotContain("is not undone", output);
+            Run("drop\n", yes: true);
+            foreach (var folder in new[] { "sub", "src" }) Directory.Delete(In("work", folder), true);
+            File.Delete(In("work", "x.md"));
+            if (File.Exists(In("work", "n.md"))) File.Delete(In("work", "n.md"));
+        }
+
+        // A file renamed in letter case only keeps them
+        File.WriteAllText(In("work", "c.md"), "c1\n");
+        var (kept, _, _, _) = Run("insert c.md bottom A\nrename c.md C.md\nchanges\n");
+        Assert.DoesNotContain("cannot be undone now", kept);
+    }
+
+    [Fact]
+    public void Open_NearTheEnd_LinesAddedOneAfterAnother_AreAllShown()
+    {
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 100).Select(i => "l" + i + "\n")));
+        var (shown, _, _) = InWindow("open long.md +98\ninsert bottom A\n.\ninsert bottom B\n.\n", (80, 24));
+        Assert.Contains("102  B", Lines(shown)[^1].Text);
+    }
+
+    [Fact]
+    public void RecentPeeks_OfAFileShownWhole_AreTheWindowKept()
+    {
+        PeekFiles("a", "b");
+        Shell.PeekLinesAuto = false;
+        Shell.PeekLines = 7;
+        Run("peek a.md all\npeek b.md 1\n", terminal: true);
+        Assert.Equal((1, 7), PeekMarks.Recent.Where(window => Path.GetFileName(window.Path) == "a.md").Select(window => (window.First, window.Last!.Value)).Single());
+    }
+
+    [Fact]
+    public void Redo_TakesTheOnlyCopyOutOfTheFile_TheBufferWithIt_HasChangesNotWritten()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Between(true, "insert n.md bottom X", "undo", "buffer n.md", () => Assert.False(Buffers.HasChanges(TheBuffer)), "redo");
+        Assert.Equal("n1\nX\n", Text("n.md"));
+        Assert.True(Buffers.HasChanges(TheBuffer));
+    }
+
+    [Fact]
+    public void Buffers_Put_LeavesABufferMadeByAnotherBeelineMeanwhile_AsItIs()
+    {
+        File.WriteAllText(In("work", "n.md"), "n1\n");
+        Run("buffer n.md\n");
+        var old = TheBuffer;
+        var other = File.ReadAllText(Buffers.InfoPath(Buffers.Main)).Replace("id=" + old.Id, "id=other");
+        File.WriteAllText(Buffers.InfoPath(Buffers.Main), other);
+        Assert.Equal(DialogText.Success, Buffers.Put(old, In("work", "m.md"), "X"));
+        Assert.Equal(other, File.ReadAllText(Buffers.InfoPath(Buffers.Main)));
+        Assert.Equal(("other", In("work", "n.md")), (TheBuffer.Id, TheBuffer.Source));
     }
 
     [Fact]

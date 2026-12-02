@@ -45,15 +45,28 @@ internal sealed partial class ShellSession
     // One of them was added since they were written
     private bool _peeksUnwritten;
 
-    // The last peek as "recent" lists it, with the last line it showed (null: none, or the buffer, which is no file)
+    // The last line the last peek showed, as it was shown (null: none, or a peek of the shell before, not shown yet)
+    private int? _peekLast;
+
+    // The last peek as "recent" lists it, with the last line it showed. Null: none, one that showed no lines, the buffer
+    // (which is no file), or a file no longer there (renamed in another window: it is listed there by the new name)
     private PeekMarks.Window? PeekListed =>
-        LastPeekKept is { } kept && ShownWindow() is { } shown && !Buffers.IsBufferPath(kept.Path)
-            ? kept with { Last = (int)Math.Min((long)shown.First + shown.Count - 1, int.MaxValue) }
+        LastPeekKept is { } kept && _peekLast is { } last && !Buffers.IsBufferPath(kept.Path) && File.Exists(kept.Path)
+            ? kept with { Last = last }
             : null;
 
     // Another file is peeked: the window of the one before it is where it was left
     private void PeekLeft()
     {
+        // (a window from the shell before, not shown here: another shell may have peeked the file since. Listed only when
+        // the file is not listed yet)
+        if (!_lastPeekChanged && LastPeekWindow is { } restored)
+        {
+            PeekMarks.Load();
+            if (PeekMarks.Recent.Any(window => FileOperations.SamePath(window.Path, restored.Path)) || ShownWindow() is not { } shown) return;
+            _peekLast = (int)Math.Min((long)shown.First + shown.Count - 1, int.MaxValue);
+        }
+
         if (PeekListed is not { } window) return;
         _peeksLeft = PeekMarks.Latest([window], _peeksLeft);
         _peeksUnwritten = true;
@@ -64,9 +77,11 @@ internal sealed partial class ShellSession
     private void KeepPeeksLeft()
     {
         if (!_peeksUnwritten) return;
-        _peeksUnwritten = false;
-        // (written: another window of Beeline can put newer ones before them. Not written, they stay in memory)
-        if (PeekMarks.Add(_peeksLeft)) _peeksLeft.Clear();
+        _peeksUnwritten = !PeekMarks.Add(_peeksLeft);
+        if (_peeksUnwritten) return;
+        // (written: another window of Beeline can put newer ones before them. Not written, they stay in memory, and so do
+        // those with a path the file cannot keep)
+        _peeksLeft.RemoveAll(window => FileOperations.FitsOnALine(window.Path, true));
     }
 
     /// <summary>
@@ -86,8 +101,7 @@ internal sealed partial class ShellSession
 
     // The windows of the files left follow a file renamed or moved
     private void PeeksLeftFollow(string from, string to) =>
-        _peeksLeft = PeekMarks.Latest(_peeksLeft.Select(window =>
-            FileOperations.FollowedPath(window.Path, from, to) is { } path ? window with { Path = path } : window), []);
+        _peeksLeft = PeekMarks.Followed(_peeksLeft, from, to);
 
     // A window of "recent" shown again, as the file is now ("open 10", "peek 10"): as high as it was. One that was as
     // high as the room there was is as high as the setting peeklines tells now
@@ -379,7 +393,6 @@ internal sealed partial class ShellSession
     private static string RangeText(PeekMarks.Window window) =>
         window.First.ToString(CultureInfo.InvariantCulture) + "-" +
         ((long)window.First + window.Count - 1).ToString(CultureInfo.InvariantCulture);
-
 
     // The first line of a window with a text, as the file is now: its number and its text (trimmed). Null when none
     // has it, or the file is gone or cannot be read

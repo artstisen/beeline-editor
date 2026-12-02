@@ -716,8 +716,10 @@ Beeline keeps the files you made or changed, and the directories you want to go 
 
 ```
 ~/novel> recent
-  1  plot.md        2026-11-15 14:02
-  2  02-storm.md    2026-11-15 13:40
+  1  plot.md      2026-11-15 14:02
+  2  02-storm.md  2026-11-15 13:40
+Peeks:
+  3  02-storm.md  1-18
 ~/novel> hot add
 Added to the hotlist: /home/anna/novel
 ```
@@ -726,7 +728,7 @@ Added to the hotlist: /home/anna/novel
 - `recent -t storm` shows only the latest files with _storm_ in a line, and the line, as `find -t` does; `recent -t *` shows the first line of each file, a quick look at what the files hold. `hist` takes `-t` too
 - `recent -s` adds the size of each file, `recent -f` shows the folder before the name (`novel/plot.md`), and `recent -n` sorts the list by name. They work together (`recent -n -f -s`), and with `hist` too
 - The lists show names only. `info 1` tells where the file of row 1 is and shows the size and dates, and the list stays, so `info 2` and `open 2` work after it. `hist -l` shows the full paths
-- `recent` also lists the latest peeks, after the files: `open 5` brings you back to the lines you were reading in the file of row 5. `recent -p` lists the peeks alone, so `recent -p`, then `open 1`, goes back to the file you peeked before this one. Each file has one row
+- `recent` also lists the latest peeks, after the files: `open 3` brings you back to the lines you were reading in the file of row 3. `recent -p` lists the peeks alone, so `recent -p`, then `open 1`, goes back to the file you peeked before this one. Each file has one row
 - `hot` lists the directory hotlist, and `cd 2` goes to row 2. `hot add` adds the directory you are in, and `hot remove 2` takes row 2 off
 
 ## Tags
@@ -840,6 +842,8 @@ recent -s
   1  plot.md      2026-11-17 09:12     1.2 kB
   2  02-storm.md  2026-11-16 21:40     4.8 kB
   3  todo.md      2026-11-16 18:05  312 bytes
+Peeks:
+  4  02-storm.md  1-18
 info 1
   Name:          plot.md
   Type:          MD file

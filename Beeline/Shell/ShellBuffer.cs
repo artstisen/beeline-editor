@@ -220,20 +220,27 @@ internal sealed partial class ShellSession
         }
 
         byte[] content = [];
+        (byte[]? Content, bool TooLarge) before = (null, false);
         string result;
         var made = false;
+        var written = false;
         try
         {
             content = File.ReadAllBytes(buffer.Path);
-            // (a new file is made first: one that has come since it was looked for is not emptied)
-            if (!exists)
+            if (exists)
             {
+                before = KeptForUndo(target);
+            }
+            else
+            {
+                // (a new file is made first: one that has come since it was looked for is not emptied)
                 FileIo.CreateNewFile(target);
                 made = true;
             }
 
             FileIo.WriteAllBytesSafe(target, content);
             made = false;
+            written = true;
             result = Buffers.Written(buffer, target, content);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -256,6 +263,10 @@ internal sealed partial class ShellSession
 
         // (the path, never the text)
         FileRules.LogFileOperation("Write buffer", target, result);
+        // (also when only the info of the buffer could not be written: the file is)
+        if (written && exists) AddWriteStep(Path.GetFullPath(target), before, content, buffer);
+        else if (written) ForgetMadeAgain(target);
+
         if (Failed(result)) return false;
         FileRules.AddToHistory(target);
         // (the file written is the last list, "open 1"; $file and $line stay the buffer, which goes on after write)

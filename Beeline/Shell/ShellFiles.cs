@@ -183,6 +183,7 @@ internal sealed partial class ShellSession
         Done(result, Lang.F("Made: {0}", path), path);
         // (@ at the top of the empty file: "insert @ text" writes its first line, and @ goes on from there)
         if (result == DialogText.Success) _line = 0;
+        if (result == DialogText.Success) ForgetMadeAgain(path);
     }
 
     // "mkdir drafts": a new directory in the directory you are in
@@ -216,6 +217,7 @@ internal sealed partial class ShellSession
         if (result == DialogText.Success) Moved(item, path);
         if (result == DialogText.Success) LatestFile(item, path);
         Done(result, Lang.F("Renamed: {0}", path), result == DialogText.Success ? path : null);
+        if (result == DialogText.Success) MadeAgain(item, path);
     }
 
     // "copy 3 drafts", "move 3 ../old": into a directory (a copy in the same directory gets a new name). A file of
@@ -247,6 +249,14 @@ internal sealed partial class ShellSession
         if (result == DialogText.Success) LatestFile(item, path);
         Done(result, move ? Lang.F("Moved to {0}", path) : Lang.F("Copied to {0}", path),
             result == DialogText.Success ? path : null);
+        if (result == DialogText.Success) MadeAgain(item, path);
+    }
+
+    // A file put where one was before (renamed, moved or copied there): the older changes of that file are let go. Not the
+    // file itself, renamed in letter case only
+    private void MadeAgain(Item item, string path)
+    {
+        if (!item.IsDirectory && !FileOperations.SamePath(item.Path, path)) ForgetMadeAgain(path);
     }
 
     // "delete 3": to the trash (unless deleting to the trash is turned off), after asking: the name is typed to go
@@ -507,8 +517,16 @@ internal sealed partial class ShellSession
         // "again": a window past the end of the file is fitted to the end, as "+" and "bottom" fit it
         var mark = _lastPeekMark > 0 && TextHashOf(previous.Path) == previous.Hash ? _lastPeekMark : 0;
         PeekLinesFrom(previous.Path, previous.First, count, mark: mark, sized: words.Count == 1 ? DefaultPeekSize
-            : words[0] != "=" && _peekSize == PeekSize.Lines ? PeekSize.Lines : PeekSize.Rows);
+            : words[0] != "=" && _peekSize == PeekSize.Lines ? PeekSize.Lines : PeekSize.Rows, into: mark > 0 ? 0 : OpenedLine);
     }
+
+    // The last peek is of a file opened near the end, and was moved up, so it is full: the line opened is not the first
+    private bool _peekFilled;
+
+    // The line worked on in that file, which stays in the window when it is shown again (with a line added at the end, or
+    // less high). 0: none
+    private int OpenedLine =>
+        _peekFilled && _lastPeek is { } last && _file is not null && FileOperations.SamePath(_file, last.Path) ? FileLine ?? 0 : 0;
 
     // How high the last peek is: the rows it was given, when there was no room for all the lines asked for (and the room
     // there is, when it was as high as that in the shell before)
@@ -537,11 +555,11 @@ internal sealed partial class ShellSession
     // a path with a quote in it is one word)
     private void PeekLinesFrom(string path, int first, int count, bool auto = false, int mark = 0,
         (int Number, int Count)? match = null, string? loaded = null, PeekSize? sized = null,
-        (int First, int Last)? around = null) =>
+        (int First, int Last)? around = null, int into = 0) =>
         PeekWindow(
         [
             path, "+" + first.ToString(CultureInfo.InvariantCulture), count.ToString(CultureInfo.InvariantCulture)
-        ], null, 1, true, auto, mark, match, loaded, sized, around);
+        ], null, 1, true, auto, mark, match, loaded, sized, around, into);
 
     // The window of a peek shown: the file (words[0]) and its lines or place. "again": the window of the last peek
     // (moved to the last lines when the file got shorter); "auto": shown again by the setting autopeek, which
@@ -670,6 +688,9 @@ internal sealed partial class ShellSession
             first = Math.Max(1, last - asked + 1);
         }
 
+        // (no rows to fit, as in a script)
+        if (room is null && into > last && into <= lines.Count) (first, last) = (Math.Max(1, into - asked + 1), into);
+
         // As many lines as there are rows for: a line that wraps takes several, and the last is cut
         var numbered = Shell.PeekNumbers || _numbersShown;
         int? cut = null;
@@ -703,6 +724,9 @@ internal sealed partial class ShellSession
         {
             if (!same) PeekLeft();
             _lastPeekChanged = true;
+            // (again: the window opened, shown again)
+            _peekFilled = !all && (fill ? first < firstAsked : into > 0 && again && _peekFilled);
+            if (!all || !same) _peekLast = first <= lines.Count ? Math.Min(all ? size : last, lines.Count) : null;
             if (!all || !same) _peekSize = kind;
             if (!all) (_peekShownLines, _peekSeen, _peekRows) = (shownLines, seen, rowsGiven);
             // (all of a file is seen: Enter tells that it is the end)
@@ -1086,7 +1110,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        PeekLinesFrom(previous.Path, previous.First, previous.Count, auto);
+        PeekLinesFrom(previous.Path, previous.First, previous.Count, auto, into: OpenedLine);
     }
 
     // When a file was last written, and how long it is (null: it is not there, or cannot be read)

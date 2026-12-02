@@ -22,6 +22,17 @@ internal static class PeekMarks
     // And its name when its height is rows ("peek = 20"), not lines that were given
     private const string LastRowsName = "*=";
 
+    // What the name of a recent window starts with, before the last line it showed
+    private const string RecentMark = "+";
+
+    // And when its height is rows
+    private const string RecentRowsMark = "+=";
+
+    /// <summary>
+    /// The most recent windows kept: one more than "recent" lists, as the file peeked now is one it leaves out
+    /// </summary>
+    internal const int MostRecent = 10;
+
     /// <summary>
     /// A window of peek: the file, the first line and how many lines ("Rows": the rows it has at most, of the last peek
     /// and the recent ones; "Last": the last line it showed, of the recent ones)
@@ -31,19 +42,16 @@ internal static class PeekMarks
     // The windows saved, in the order they were first saved
     private static readonly List<(string Name, Window Window)> Entries = [];
 
-    // What the name of a recent window starts with, before the last line it showed (and "=" when its height is rows)
-    private const char RecentMark = '+';
-
-    /// <summary>
-    /// The most recent windows kept: one more than "recent" lists, as the file peeked now is one it leaves out
-    /// </summary>
-    internal const int MostRecent = 10;
-
     // The latest peek of each of the files peeked last, the newest first
     private static readonly List<Window> RecentWindows = [];
 
     // The window of the last peek of the shell left last
     private static Window? _last;
+
+    // What went wrong last when the file was read and written, as it was logged: logged once (a write is tried again at each
+    // prompt)
+    private static string _readProblem = string.Empty;
+    private static string _writeProblem = string.Empty;
 
     // The file could not be read: it is not written over (it may only be locked for a moment)
     private static bool _unreadable;
@@ -105,12 +113,12 @@ internal static class PeekMarks
         if (FileIo.ReadList(FilePath, out var error) is { } text)
         {
             Parse(text);
+            _readProblem = string.Empty;
         }
         else
         {
             _unreadable = true;
-            // English: the log (the path, never what is in it)
-            EventLog.Add(DialogText.LogFile + "Peeks not read: " + FilePath + ": " + error);
+            LogProblem(ref _readProblem, "Peeks not read: " + FilePath + ": " + error); // English: the log
         }
     }
 
@@ -135,10 +143,10 @@ internal static class PeekMarks
             var window = new Window(parts[3], first, count);
             if (parts[0] is LastName or LastRowsName) _last = window with { Rows = parts[0] == LastRowsName };
             else if (parts[0].Length == 0 || IsName(parts[0])) Put(parts[0], window);
-            else if (parts[0][0] == RecentMark)
+            else if (parts[0].StartsWith(RecentMark, StringComparison.Ordinal))
             {
-                var rows = parts[0].StartsWith("+=", StringComparison.Ordinal);
-                if (int.TryParse(parts[0].AsSpan(rows ? 2 : 1), NumberStyles.None, CultureInfo.InvariantCulture, out var last) &&
+                var rows = parts[0].StartsWith(RecentRowsMark, StringComparison.Ordinal);
+                if (int.TryParse(parts[0].AsSpan((rows ? RecentRowsMark : RecentMark).Length), NumberStyles.None, CultureInfo.InvariantCulture, out var last) &&
                     last >= first)
                 {
                     RecentWindows.Add(window with { Rows = rows, Last = last });
@@ -160,7 +168,7 @@ internal static class PeekMarks
     {
         var all = Entries.Select(entry => (entry.Name, entry.Window)).ToList();
         if (_last is not null) all.Add((_last.Rows ? LastRowsName : LastName, _last));
-        all.AddRange(RecentWindows.Select(window => (RecentMark + (window.Rows ? "=" : string.Empty) +
+        all.AddRange(RecentWindows.Select(window => ((window.Rows ? RecentRowsMark : RecentMark) +
             (window.Last ?? window.First).ToString(CultureInfo.InvariantCulture), window)));
         return string.Concat(all.Where(entry => FileOperations.FitsOnALine(entry.Window.Path, true)).Select(entry =>
             entry.Name + "\t" + entry.Window.First.ToString(CultureInfo.InvariantCulture) + "\t" +
@@ -258,13 +266,14 @@ internal static class PeekMarks
     /// <summary>
     /// The last peek and the recent ones forgotten. Written when there were any
     /// </summary>
-    internal static void Forget()
+    /// <returns>DialogText.Success or an error message</returns>
+    internal static string Forget()
     {
         Load();
-        if (_last is null && RecentWindows.Count == 0) return;
+        if (!_unreadable && _last is null && RecentWindows.Count == 0) return DialogText.Success;
         _last = null;
         RecentWindows.Clear();
-        SaveLogged();
+        return Save();
     }
 
     // The file written after a change Beeline made by itself (the last peek, a file renamed): a failure is logged, as
@@ -272,10 +281,28 @@ internal static class PeekMarks
     private static bool SaveLogged()
     {
         var result = Save();
-        // English: the log (the path, never what is in it)
-        if (result != DialogText.Success) EventLog.Add(DialogText.LogFile + "Peeks not saved: " + FilePath + ": " + result);
+        // (not read: logged already)
+        if (result == DialogText.Success) _writeProblem = string.Empty;
+        else if (!_unreadable) LogProblem(ref _writeProblem, "Peeks not saved: " + FilePath + ": " + result); // English: the log
         return result == DialogText.Success;
     }
+
+    // (the path, never what is in the file)
+    private static void LogProblem(ref string last, string problem)
+    {
+        if (problem == last) return;
+        last = problem;
+        EventLog.Add(DialogText.LogFile + problem);
+    }
+
+    /// <summary>
+    /// Windows of files, when a file or directory was renamed or moved: they follow it. One of a file that had the new path
+    /// before is let go: that file is gone, and the window says nothing about the file renamed
+    /// </summary>
+    internal static List<Window> Followed(IEnumerable<Window> windows, string oldPath, string newPath) =>
+        [.. windows.Select(window => (Window: window, Path: FileOperations.FollowedPath(window.Path, oldPath, newPath)))
+            .Where(followed => followed.Path is not null || FileOperations.FollowedPath(followed.Window.Path, newPath, newPath) is null)
+            .Select(followed => followed.Path is { } path ? followed.Window with { Path = path } : followed.Window)];
 
     /// <summary>
     /// A file or directory was renamed or moved: the windows of it (or of a file in it) follow it. Written when one did
@@ -297,16 +324,11 @@ internal static class PeekMarks
             changed = true;
         }
 
-        for (var i = 0; i < RecentWindows.Count; i++)
-        {
-            if (FileOperations.FollowedPath(RecentWindows[i].Path, oldPath, newPath) is not { } path) continue;
-            RecentWindows[i] = RecentWindows[i] with { Path = path };
-            changed = true;
-        }
-
-        // (a file that has the name of one gone before: one window of it)
-        if (changed) SetRecent(Latest(RecentWindows, []));
-        if (changed) SaveLogged();
+        var recent = Followed(RecentWindows, oldPath, newPath);
+        changed |= !recent.SequenceEqual(RecentWindows);
+        if (!changed) return;
+        SetRecent(recent);
+        SaveLogged();
     }
 
     /// <summary>
@@ -318,5 +340,6 @@ internal static class PeekMarks
         RecentWindows.Clear();
         _last = null;
         _unreadable = false;
+        (_readProblem, _writeProblem) = (string.Empty, string.Empty);
     }
 }
