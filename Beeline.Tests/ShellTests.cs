@@ -15982,6 +15982,52 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void P_ShowsTheLineYouAreAt_AndLinesOfTheFile_NotAsAPeek()
+    {
+        File.WriteAllText(In("work", "t.md"), string.Concat(Enumerable.Range(1, 12).Select(i => "line " + i + "\n")));
+        var (output, errors, _, session) = Run("words t.md 9\np\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith("\n  9  line 9\n", output);
+        // Lines of $file, the numbers as wide as the widest
+        Assert.EndsWith("\n   8  line 8\n   9  line 9\n  10  line 10\n", Run("words t.md 9\np 8-10\n").Output);
+        Assert.EndsWith("\n   2  line 2\n  11  line 11\n", Run("words t.md 9\np 2,11\n").Output);
+        Assert.EndsWith("\n  9  line 9\n", Run("words t.md 9\np @\n").Output);
+        Assert.EndsWith("\n  4  line 4\n", Run("words t.md 9\np +4\n").Output);
+        // Not a peek: the last peek, $peek, the last list and $line stay
+        (output, _, _, session) = Run("peek t.md 3-4\nline 9\np 1-2\necho $peek\n.\n");
+        Assert.Equal(9, session.WorkedLine);
+        Assert.Equal(In("work", "t.md"), session.LastList.Single().Path);
+        // (and . shows the window of the peek again)
+        Assert.EndsWith("line 3\nline 4\n  3  line 3\n  4  line 4\n(lines 3-4 of 12)\n", output);
+    }
+
+    [Fact]
+    public void P_IsTold_WithoutAFileOrALine_AndLinesNotThere()
+    {
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\n");
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("p\n").Errors);
+        Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "t.md"), Run("file t.md\np\n").Errors);
+        Assert.Contains(Lang.F("{0} has {1} lines", "t.md", 2), Run("words t.md 1\np 3\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @)", "x"), Run("words t.md 1\np x\n").Errors);
+        Assert.Contains(Lang.T("p shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"), Run("words t.md 1\np t.md 2\n").Errors);
+        // (an empty file: no line)
+        Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "e.md"), Run("new e.md\np\n").Errors);
+        // The buffer, as it is named
+        var (output, _, _, _) = Run("buffer new\ninsert $buffer bottom typed\np\ndrop\n", yes: true);
+        Assert.Contains("  1  typed\n", output);
+    }
+
+    [Fact]
+    public void P_InTheWindow_HasTheColorsOfTheFile()
+    {
+        File.WriteAllText(In("work", "t.md"), "# Title\n\nText\n");
+        var (shown, _, _) = InWindow("words t.md 1\np\n", (80, 24));
+        var line = shown.Last(row => row.Text.EndsWith("# Title", StringComparison.Ordinal));
+        Assert.NotNull(line.Styles);
+        Assert.Contains(line.Styles!, style => style != SyntaxStyle.None);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

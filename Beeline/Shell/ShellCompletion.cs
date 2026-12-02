@@ -226,6 +226,9 @@ internal sealed class ShellCompletion
                 return position == 0 ? (Kind.PathThenWords, ["new"]) : (Kind.None, none);
             case "write":
                 return (position == 0 ? Kind.Path : Kind.None, none);
+            // ("p @": the line you are at; numbers are typed)
+            case "p":
+                return (position == 0 ? Kind.Words : Kind.None, ["@"]);
             case "peek":
                 // ("peek bottom": the file peeked last; "peek plot.md middle"; the files first, as with nothing typed
                 // the files changed last come first)

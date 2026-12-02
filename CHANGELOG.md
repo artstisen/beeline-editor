@@ -2,6 +2,7 @@
 
 ## v0.4.4 (not released)
 
+- **`p` shows the line you are at**, with its number, as in ed: `p`, and `p 12`, `p 4-6` or `p @` for lines of `$file`. It is not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](Guide-to-shell.md#working-on-one-line)
 - **`frametitle`**: `set frametitle false` leaves the title and the directory out of the frame drawn in the cells (`frame` canvas), which then has the lines and the buttons alone. The frame of the system shows `Beeline` alone, without the directory
 - **The icon of the window** comes back in the title bar after `set frame system`, when the frame was drawn in the cells (`frame` canvas) before
 - **Settings in groups**: the settings file has its settings under headings (General, Clipboard and paste bin, Prompt and lists, Typing, Peek, Window, Texture, Kept by Beeline), and `set` lists them under the same headings, with the values in colors, as a peek of the file shows them. The guide to the settings file follows the same groups, and the splash screen tells about `set`. See [Settings file](Guide-to-settings-file.md)

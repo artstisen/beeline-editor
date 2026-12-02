@@ -187,6 +187,7 @@ internal sealed partial class ShellSession
         ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add it)")),
         ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
         ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
+        ("p [lines|@]", Lang.T("Show the line you are at, or lines of $file (p 4-6), not as a peek")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist), options as for recent")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
@@ -975,6 +976,71 @@ internal sealed partial class ShellSession
         Line(Lang.F("$line: {0} ({1})", line, Path.GetFileName(_file)));
     }
 
+    // "p": the line of $file you are at ($line), its number and its text, as ed prints it; "p 12", "p 4-6", "p 4,7", "p @":
+    // those lines of $file. Not a peek: the last peek, $peek, the last list and $line stay as they were. In the window the
+    // text is in the colors of its kind of file, as a peek has them (setting syntaxcolors)
+    private void PrintLines(string argument)
+    {
+        var words = Words(argument);
+        if (words.Count > 1)
+        {
+            Error(Lang.T("p shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"));
+            return;
+        }
+
+        if (_file is null)
+        {
+            Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
+            return;
+        }
+
+        var name = Buffers.Shown(Path.GetFileName(_file));
+        var at = words.Count == 0 || words[0] == "@";
+        if (at && FileLine is not > 0)
+        {
+            Error(Lang.F("{0} has no line yet: line 3 sets one", name));
+            return;
+        }
+
+        if (ReadableFile(new Item(_file, false)) is not { } file) return;
+        var text = file.Text;
+        var lines = LinesOfText(text);
+        List<int> numbers = [];
+        var word = at ? string.Empty : words[0].TrimStart('+');
+        if (at) numbers.Add(FileLine!.Value);
+        else if (!LineSet(word, lines.Count, out numbers) || numbers.Count == 0)
+        {
+            Error(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @)", words[0]));
+            return;
+        }
+
+        if (numbers[^1] > lines.Count)
+        {
+            Error(HasLines(name, lines.Count));
+            return;
+        }
+
+        var syntax = ShowStyledLine is not null && Shell.SyntaxColors
+            ? SyntaxHighlighter.TypeOfFile(_file, lines.Count > 0 ? lines[0] : null)
+            : SyntaxType.None;
+        var width = numbers[^1].ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        var state = 0;
+        var next = 1;
+        foreach (var number in numbers)
+        {
+            // (the state of the lines above it: inside a block of code, a comment ...)
+            SyntaxStyle[]? styles = null;
+            if (syntax != SyntaxType.None)
+            {
+                for (; next < number; next++) SyntaxHighlighter.Highlight(syntax, lines[next - 1], state, out state);
+                styles = SyntaxHighlighter.Highlight(syntax, lines[number - 1], state, out state);
+                next = number + 1;
+            }
+
+            StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
+        }
+    }
+
     // The line of a file a word gives ("3", "+3", "top", "bottom"; top and bottom of an empty file: 0, before its
     // first line, as after "new"). Null (and told) when it is not a line, or the file has fewer lines or cannot be read
     private int? LineIn(string path, string word)
@@ -1674,6 +1740,9 @@ internal sealed partial class ShellSession
                 break;
             case "line":
                 LineCommand(argument);
+                break;
+            case "p":
+                PrintLines(argument);
                 break;
             // The path or name of $file, or of a file or row given
             case "path":

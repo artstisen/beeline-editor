@@ -244,6 +244,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `calc expression > $name` | Also keep the result in a register (`calc 22 * 3500 > $words`); `>> $name` adds it as a line. See [Results in a register](#results-in-a-register) |
 | `file [file\|n [line]]` | Make a file from a list `$file` without showing it: `recent`, then `file 2`; or name the file (`file plot.md`). The last list stays, so `file 3` or `open 4` still use it. `file` alone shows `$file`. `file plot.md > $other` keeps the full path in a register instead, and leaves `$file` as it is. `file plot.md 12` also makes line 12 `$line`, for `@`. See [Registers](#registers) |
 | `line [n\|top\|bottom]` | Set `$line`, the line of `$file` that `@` stands for, without peeking the file: `line 3`, `line bottom` (the last line). `line` alone shows it. See [Working on one line](#working-on-one-line) |
+| `p [lines\|@]` | Show the line you are at (`$line` of `$file`), with its number: `p`. `p 12`, `p 4-6`, `p 4,7` and `p @` show those lines of `$file`. Not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](#working-on-one-line) |
 | `clip [path\|name] file\|dir\|n\|.` | Copy the full path of a file or directory (`clip 3`: row 3 of the last list; `clip .`: the directory you are in), or the name, to the clipboard (see [Clipboard](#clipboard)) |
 | `clip text file\|n` | Copy the text of a file to the clipboard |
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
@@ -1492,6 +1493,17 @@ shift @ up                                   ... and up again
 - `@` is checked against the file as it is now: a line past the end (the file got shorter in another program) is refused, not taken as the end
 - `$file` and `$line` are the two parts: `echo $file $line` shows where `@` is
 - With `line 3` you set the line: `file test1.html`, `line 3`, then `insert @ <p>&nbsp;</p>` puts the text in after line 3. `line top` and `line bottom` are the first and the last line, and `file test1.html 3` sets both at once. `line` alone shows the line. Nothing is written, and a line that is not in the file is refused
+- `p` shows the line you are at, with its number, as `p` prints a line in ed: `p 12`, `p 4-6` and `p 4,7` show those lines of `$file`, and `p @` the line of `@`. It is not a peek: the last peek (`.`), `$peek`, the last list and `$line` stay as they were, so it is a quick look at where you are before `insert @` or `c`:
+
+```
+~/novel> p
+  43  The harbour lights went out one by one.
+~/novel> p 41-43
+  41  The ferry was late.
+  42  Nobody waited on the quay.
+  43  The harbour lights went out one by one.
+```
+
 - `line` only sets the line, and `lines` changes the text in lines. As the names are a letter apart, `line` given a file or a word of `lines` (`line $file +4 replace old new`) does nothing, and tells you to use `lines`
 - A file you pick before any command has worked on a line in that file (`recent`, then `file 2`; `file plot.md`) has no line until a command works on one, and `@` says so (`peek` it, `line 12`, or give the line: `file plot.md 12`)
 - `%` alone, in the place of a file, is `$file`, as in Vim: `peek %`, `copy % backup`, `lines % 4-6 dup`, `tag add % draft`, `cd %` (the directory of the file). Where a command takes a line too, `@` is still the file and the line together. In a text `%` stays as it is (`insert notes.md bottom 100% done`), and so does `peek notes.md 50%`; a file named `%` is written `./%`
