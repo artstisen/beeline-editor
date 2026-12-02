@@ -8,7 +8,7 @@ The rules for working on Beeline are in `AGENTS.md` (above). The general C# rule
 
 ## Project
 - **What it is:** Beeline, a line editor in a window: the shell writes its lines on an AsciiCanvas window (an embedded console). Files are changed with commands typed at a prompt, as in `ed`. Derived from the shell of Blyant 1.6.3
-- **Type:** a window program (`WinExe`) that writes lines of text on AsciiCanvas (`CanvasApp.RunTerminal`, no full screen), `Beeline/Beeline.csproj` (the program is `Beeline`, `Beeline.exe` on Windows; the prompt is the directory alone, `~/../novel>`); tests in `Beeline.Tests` (xUnit 2). It takes **no command-line arguments**: everything is typed at the prompt of the window
+- **Type:** a window program (`WinExe`) that writes lines of text on AsciiCanvas (`CanvasApp.RunTerminal`, no full screen), `Beeline/Beeline.csproj` (the program is `Beeline`, `Beeline.exe` on Windows; the prompt is the directory alone, `~/../novel>`); tests in `Beeline.Tests` (xUnit 2). It takes **files from the command line, and nothing else** (`Beeline notes.md +12`, see `StartFiles`): everything else is typed at the prompt of the window
 - **Target:** `net10.0`, C# 14, nullable reference types on
 - **One dependency besides .NET: AsciiCanvas** (and the Avalonia packages it brings), cloned into `external/AsciiCanvas` (`tools/get-asciicanvas.ps1`, not part of the repository). No other packages (see `AGENTS.md`)
 - **GitHub:** `artstisen/beeline-editor` (home page beeline-editor.com). Never push to another repository

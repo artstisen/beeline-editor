@@ -108,6 +108,25 @@ function New-Installer([string]$platform, [string]$folder) {
     if ($LASTEXITCODE -ne 0) { throw "The installer of $platform could not be made" }
 }
 
+# The icon of Beeline as a PNG (the largest picture of Beeline.ico, which is a PNG in it), for the menu of the desktop
+# of Linux (install-desktop.sh)
+function Save-IconPng([string]$target) {
+    $ico = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "Beeline/Beeline.ico"))
+    $count = [BitConverter]::ToUInt16($ico, 4)
+    $best = $null
+    for ($i = 0; $i -lt $count; $i++) {
+        $at = 6 + 16 * $i
+        # (0 is 256 pixels)
+        $width = if ($ico[$at] -eq 0) { 256 } else { $ico[$at] }
+        $size = [BitConverter]::ToUInt32($ico, $at + 8)
+        $offset = [BitConverter]::ToUInt32($ico, $at + 12)
+        $png = $ico[$offset] -eq 0x89 -and $ico[$offset + 1] -eq 0x50
+        if ($png -and (-not $best -or $width -gt $best.Width)) { $best = @{ Width = $width; Offset = $offset; Size = $size } }
+    }
+    if (-not $best) { throw "Beeline.ico has no picture stored as PNG: no icon for Linux" }
+    [IO.File]::WriteAllBytes($target, $ico[$best.Offset..($best.Offset + $best.Size - 1)])
+}
+
 # Pack the files of a version for a release, in a folder "Beeline": a tar.gz for Linux and macOS (the program
 # marked as one that can be run, which a zip made on Windows cannot tell), else a zip
 function New-ReleaseArchive([string]$platform, [string]$folder) {
@@ -123,8 +142,8 @@ function New-ReleaseArchive([string]$platform, [string]$folder) {
             foreach ($file in $files) {
                 $name = [System.IO.Path]::GetRelativePath($folder, $file.FullName).Replace('\', '/')
                 $entry = [System.Formats.Tar.PaxTarEntry]::new([System.Formats.Tar.TarEntryType]::RegularFile, "Beeline/$name")
-                # rwxr-xr-x for the program, rw-r--r-- for the others
-                $entry.Mode = [System.IO.UnixFileMode]$(if ($name -eq $program) { 493 } else { 420 })
+                # rwxr-xr-x for the program and install-desktop.sh, rw-r--r-- for the others
+                $entry.Mode = [System.IO.UnixFileMode]$(if ($name -eq $program -or $name -eq "install-desktop.sh") { 493 } else { 420 })
                 $entry.ModificationTime = [DateTimeOffset]$file.LastWriteTimeUtc
                 $data = $file.OpenRead()
                 try {
@@ -194,6 +213,11 @@ foreach ($platform in $Platforms) {
     Copy-Item (Join-Path $PSScriptRoot "LICENSE") (Join-Path $folder "LICENSE.txt")
     python (Join-Path $PSScriptRoot "tools/notices.py") (Join-Path $folder "THIRD-PARTY-NOTICES.txt")
     if ($LASTEXITCODE -ne 0) { throw "The notices could not be made: nothing was packed" }
+    # Linux: the script that makes Beeline a program of the desktop, and its icon
+    if ($platform -like "linux-*") {
+        Copy-Item (Join-Path $PSScriptRoot "tools/install-desktop.sh") $folder
+        Save-IconPng (Join-Path $folder "beeline.png")
+    }
     # No path of this computer in the files, the manual too (a debug symbol path or a source path would name the
     # user): the folder of the project and the home folder are looked for, as UTF-8 and UTF-16, and nothing is packed
     # when one is found. (Each file is read once as Latin-1, where every byte is one character, so the bytes of a

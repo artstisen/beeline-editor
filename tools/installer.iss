@@ -5,6 +5,9 @@
 ; It installs the program and the files next to it (lang, the user manual, the licenses) for the user who runs it, or, when asked
 ; for, for all users (in Program Files, where the program folder cannot be written to: the data then goes to
 ; "Beeline/data" in the user's application data). A start menu entry, a desktop icon if wanted, and an uninstaller.
+; Also, if wanted (both are ticked): the program folder on the PATH (of the user, or of all users), so "Beeline notes.md"
+; works in a terminal, and Beeline in "Open with" for text and Markdown files, without taking them over (the program
+; Windows opens them with stays as it is). The uninstaller takes both away again
 ; The data folder that Beeline makes next to the program is left when Beeline is uninstalled: it holds the settings
 ; and lists of the user
 
@@ -59,6 +62,9 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=auto
+; (the PATH and "Open with" are told to Windows at once: a terminal opened after it, and Explorer, have them)
+ChangesEnvironment=yes
+ChangesAssociations=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -75,6 +81,26 @@ Name: "fi"; MessagesFile: "compiler:Languages\Finnish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; (English in all languages of the installer, as the names of the program and the files)
+Name: "addtopath"; Description: "Add Beeline to the PATH (Beeline notes.md in a terminal)"; GroupDescription: "Beeline:"
+Name: "openwith"; Description: "Add Beeline to ""Open with"" for text and Markdown files"; GroupDescription: "Beeline:"
+
+[Registry]
+; "Open with": Beeline as a program for files (Applications\Beeline.exe), and a kind of file of Beeline's own (Beeline.Text)
+; offered for .md, .markdown and .txt. HKA: the user's part of the registry, or that of all users. Windows still opens the
+; files with the program chosen for them, until Beeline is chosen there
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Beeline"; Flags: uninsdeletekey; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe\DefaultIcon"; ValueType: string; ValueData: "{app}\Beeline.exe,0"; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe\shell\open\command"; ValueType: string; ValueData: """{app}\Beeline.exe"" ""%1"""; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe\SupportedTypes"; ValueType: string; ValueName: ".markdown"; ValueData: ""; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Applications\Beeline.exe\SupportedTypes"; ValueType: string; ValueName: ".txt"; ValueData: ""; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Beeline.Text"; ValueType: string; ValueData: "Text file (Beeline)"; Flags: uninsdeletekey; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Beeline.Text\DefaultIcon"; ValueType: string; ValueData: "{app}\Beeline.exe,0"; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\Beeline.Text\shell\open\command"; ValueType: string; ValueData: """{app}\Beeline.exe"" ""%1"""; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "Beeline.Text"; ValueData: ""; Flags: uninsdeletevalue; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\.markdown\OpenWithProgids"; ValueType: string; ValueName: "Beeline.Text"; ValueData: ""; Flags: uninsdeletevalue; Tasks: openwith
+Root: HKA; Subkey: "Software\Classes\.txt\OpenWithProgids"; ValueType: string; ValueName: "Beeline.Text"; ValueData: ""; Flags: uninsdeletevalue; Tasks: openwith
 
 [Files]
 ; (the build as publish.ps1 made it: the program, the native libraries of the window, lang and the user manual; never
@@ -89,3 +115,77 @@ Name: "{autodesktop}\Beeline"; Filename: "{app}\Beeline.exe"; WorkingDir: "{user
 
 [Run]
 Filename: "{app}\Beeline.exe"; WorkingDir: "{userdocs}"; Description: "{cm:LaunchProgram,Beeline}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// The PATH Beeline's folder is added to: the user's, or that of all users (installed for all users)
+function PathKey(var Root: Integer): String;
+begin
+  if IsAdminInstallMode then
+  begin
+    Root := HKEY_LOCAL_MACHINE;
+    Result := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+  end
+  else
+  begin
+    Root := HKEY_CURRENT_USER;
+    Result := 'Environment';
+  end;
+end;
+
+// The PATH without a folder in it (as a whole part, letter case alike, with or without a "\" at the end)
+function WithoutFolder(Path, Folder: String): String;
+var
+  Part, Kept: String;
+  I, Start: Integer;
+begin
+  Kept := '';
+  Start := 1;
+  for I := 1 to Length(Path) + 1 do
+  begin
+    if (I > Length(Path)) or (Path[I] = ';') then
+    begin
+      Part := Trim(Copy(Path, Start, I - Start));
+      Start := I + 1;
+      if (Part <> '') and (CompareText(RemoveBackslashUnlessRoot(Part), RemoveBackslashUnlessRoot(Folder)) <> 0) then
+      begin
+        if Kept <> '' then Kept := Kept + ';';
+        Kept := Kept + Part;
+      end;
+    end;
+  end;
+  Result := Kept;
+end;
+
+// The folder of the program put at the end of the PATH (once: an installation again does not add it twice)
+procedure AddToPath;
+var
+  Root: Integer;
+  Key, Path: String;
+begin
+  Key := PathKey(Root);
+  if not RegQueryStringValue(Root, Key, 'Path', Path) then Path := '';
+  Path := WithoutFolder(Path, ExpandConstant('{app}'));
+  if Path <> '' then Path := Path + ';';
+  RegWriteExpandStringValue(Root, Key, 'Path', Path + ExpandConstant('{app}'));
+end;
+
+// And taken out of it when Beeline is uninstalled (the rest of the PATH as it is)
+procedure RemoveFromPath;
+var
+  Root: Integer;
+  Key, Path: String;
+begin
+  Key := PathKey(Root);
+  if RegQueryStringValue(Root, Key, 'Path', Path) then
+    RegWriteExpandStringValue(Root, Key, 'Path', WithoutFolder(Path, ExpandConstant('{app}')));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then AddToPath;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then RemoveFromPath;
+end;

@@ -50,10 +50,13 @@ public class WindowTests
     }
 
     [Fact]
-    public void Main_TakesNoArgumentsFromTheCommandLine()
+    public void Main_TakesFilesFromTheCommandLine_AndNothingElse()
     {
+        // (the words go to StartFiles alone: no options)
         var program = File.ReadAllText(Path.Combine(SourceDirectory(), "Program.cs"));
-        Assert.Matches(@"static int Main\(\)", program);
+        Assert.Matches(@"static int Main\(string\[\] args\)", program);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(program, @"\bargs\b").Skip(1));
+        Assert.Contains("StartFiles.Parse(args, ", program);
         Assert.DoesNotContain("GetCommandLineArgs", program);
     }
 }

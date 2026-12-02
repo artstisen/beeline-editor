@@ -2626,6 +2626,23 @@ internal sealed partial class ShellSession
         if (Resolve(name, false) is { } item) OpenFile(item, line);
     }
 
+    // The files Beeline was started with: the first opened, as "open" opens it, at the line given, in its directory, and all
+    // of them the last list ("open 2"). A directory given is gone to. One that is not there is told, as open tells it
+    private bool OpenStarted(StartFiles.Start started)
+    {
+        var first = started.Files[0];
+        // English: the log (the command by name only)
+        EventLog.Add(DialogText.LogShell + ": open (started with a file)");
+        if (Path.GetDirectoryName(first) is { } folder && System.IO.Directory.Exists(folder) && !System.IO.Directory.Exists(first))
+        {
+            Directory = folder;
+        }
+
+        OpenFile(new Item(first, System.IO.Directory.Exists(first)), started.Line);
+        if (started.Files.Count > 1) LastList = [.. started.Files.Select(file => new Item(file, System.IO.Directory.Exists(file)))];
+        return true;
+    }
+
     // A file made $file and peeked at a line (a line given, the line of the row, or $line of that file); a directory:
     // gone to
     private void OpenFile(Item item, int? line)

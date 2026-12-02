@@ -82,7 +82,7 @@ The screenshots are from a made-up writing project.
 
 ## Getting started
 1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unzip it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.4-win-x64-setup.exe`.
-2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there: Beeline takes nothing from the command line.
+2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there. Started with a file (`Beeline notes.md`, or "Open with"), Beeline opens it.
 3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
 4. Create a file, write in it, and change it:
 

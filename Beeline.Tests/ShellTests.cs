@@ -15706,6 +15706,80 @@ public class ShellTests : IDisposable
         Assert.Equal([In("work", "m", "moved", "a.md"), In("work", "m", "moved", "b.md")], session.LastList.Select(item => item.Path));
     }
 
+    // A shell started with words of the command line, as Beeline is ("Beeline notes.md +12"), and a script after it
+    private (string Output, string Errors, ShellSession Session) Started(string[] words, string script, string from = "work")
+    {
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        var session = new ShellSession(new StringReader(script), output, errors, In("work"), false, true)
+        {
+            Started = StartFiles.Parse(words, In(from))
+        };
+        Shell.Run(session);
+        return (output.ToString().Replace("\r\n", "\n"), errors.ToString().Replace("\r\n", "\n"), session);
+    }
+
+    [Fact]
+    public void StartFiles_AreFiles_AndALineWithAPlus_AndNothingElse()
+    {
+        var current = In("work");
+        Assert.Equal(new StartFiles.Start([], null), StartFiles.Parse([], current) with { Files = [] });
+        var start = StartFiles.Parse(["notes.md", "+12"], current);
+        Assert.Equal([Path.Combine(current, "notes.md")], start.Files);
+        Assert.Equal(12, start.Line);
+        Assert.Equal(12, StartFiles.Parse(["+12", "notes.md"], current).Line);
+        // Options are files: Beeline takes no options
+        Assert.Equal([Path.Combine(current, "--version"), Path.Combine(current, "-h")], StartFiles.Parse(["--version", "-h"], current).Files);
+        // "+0", "+", "+x" are no lines; a file named "+12" is that file
+        Assert.Equal(3, StartFiles.Parse(["+0", "+", "+x"], current).Files.Count);
+        File.WriteAllText(In("work", "+12"), "x");
+        Assert.Equal([In("work", "+12")], StartFiles.Parse(["+12"], current).Files);
+        // An absolute path stays, and blank words are left out
+        Assert.Equal([In("work", "a.md")], StartFiles.Parse([In("work", "a.md"), " "], In("work", "..")).Files);
+    }
+
+    [Fact]
+    public void Started_WithAFile_OpensIt_InItsDirectory_AtTheLine()
+    {
+        Directory.CreateDirectory(In("work", "book"));
+        File.WriteAllText(In("work", "book", "ch.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "c" + i + "\n")));
+        var (output, errors, session) = Started([In("work", "book", "ch.md"), "+20"], "pwd\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("  20  c20\n", output);
+        Assert.Equal((In("work", "book", "ch.md"), 20), (session.WorkedFile!, session.WorkedLine!.Value));
+        Assert.Equal(In("work", "book"), session.Directory);
+        // Relative to the directory Beeline is started in, and the start of a look for pr
+        (output, _, session) = Started(["ch.md"], "G\npr\n", "work/book");
+        Assert.Equal(In("work", "book", "ch.md"), session.WorkedFile);
+        Assert.True(output.LastIndexOf("  1  c1\n", StringComparison.Ordinal) > output.LastIndexOf("  40  c40\n", StringComparison.Ordinal), output);
+    }
+
+    [Fact]
+    public void Started_WithSeveralFiles_OpensTheFirst_AndAllAreTheLastList()
+    {
+        File.WriteAllText(In("work", "a.md"), "a\n");
+        File.WriteAllText(In("work", "b.md"), "b\n");
+        var (output, _, session) = Started([In("work", "a.md"), In("work", "b.md")], "open 2\n");
+        Assert.Equal(In("work", "b.md"), session.WorkedFile);
+        Assert.Contains("  1  a\n", output);
+        Assert.Contains("  1  b\n", output);
+    }
+
+    [Fact]
+    public void Started_WithAFileNotThere_OrADirectory_IsToldOrGoneTo()
+    {
+        var (_, errors, session) = Started([In("work", "missing.md")], "pwd\n");
+        Assert.Contains(Lang.F("{0} is not there: new {0} makes it", "missing.md"), errors);
+        Assert.Null(session.WorkedFile is { } file && file.EndsWith("missing.md", StringComparison.Ordinal) ? file : null);
+        Directory.CreateDirectory(In("work", "dir"));
+        (_, _, session) = Started([In("work", "dir")], "pwd\n");
+        Assert.Equal(In("work", "dir"), session.Directory);
+        // (a file of the name of an option, there: opened)
+        File.WriteAllText(In("work", "--help"), "help text\n");
+        var (output, _, _) = Started(["--help"], "pwd\n");
+        Assert.Contains("  1  help text\n", output);
+    }
+
     [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {

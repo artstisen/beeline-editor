@@ -528,7 +528,7 @@ internal static class Shell
     /// <param name="window">The window (AsciiCanvas), split: what the commands show above, the line typed at the bottom</param>
     /// <param name="directory">The directory it starts in</param>
     /// <param name="note">Told when the shell starts (the start directory is not there ...)</param>
-    internal static void Run(SplitWindow window, string directory, string? note = null)
+    internal static void Run(SplitWindow window, string directory, string? note = null, StartFiles.Start? start = null)
     {
         var canvas = window.Output.Canvas;
         // The close button (Alt+F4, Cmd+Q) is held, and taken where nothing is done halfway: while a key is awaited (at
@@ -548,6 +548,7 @@ internal static class Shell
         {
             AroundCommand = run => WithCloseHeld(canvas, run),
             StartNote = note,
+            Started = start,
             Clipboard = true,
             ClearScreen = window.Clear,
             // (read for each page: the window can be made larger or smaller meanwhile, and the pages are the upper part)

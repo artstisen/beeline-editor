@@ -137,6 +137,11 @@ internal sealed partial class ShellSession
     internal string? StartNote { get; init; }
 
     /// <summary>
+    /// The files Beeline was started with ("Beeline notes.md +12"): opened when the shell starts (null: none)
+    /// </summary>
+    internal StartFiles.Start? Started { get; init; }
+
+    /// <summary>
     /// Where the prompt and the line typed are written, when it is not where the commands write (the window of Beeline:
     /// its last row). Null: the output of the commands
     /// </summary>
@@ -303,6 +308,7 @@ internal sealed partial class ShellSession
             StartBuffer();
         }
 
+        if (Started is { Files.Count: > 0 } started) Guarded("open", () => OpenStarted(started));
 
         // The commands typed in the shells before, for Up, Down and again (only at a terminal: typed)
         if (Terminal) ShellHistory.Load();

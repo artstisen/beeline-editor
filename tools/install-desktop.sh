@@ -1,0 +1,64 @@
+#!/bin/sh
+# Beeline as a program of the desktop of Linux, for the user who runs it (no root): in the menu of programs with its
+# icon, in "Open with" of the file manager for text and Markdown files, and "beeline notes.md" in a terminal (a link in
+# ~/.local/bin). Run it in the folder of Beeline, next to the program, once, and again after the folder is moved:
+#
+#   ./install-desktop.sh            add Beeline
+#   ./install-desktop.sh --remove   take it away again (the folder of Beeline stays)
+#
+# It writes ~/.local/share/applications/beeline.desktop with the path of this folder, and the link
+# ~/.local/bin/beeline. Nothing else is changed: the file manager opens files with the program chosen for them, until
+# Beeline is chosen there
+set -eu
+
+folder=$(cd "$(dirname "$0")" && pwd)
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+bin="$HOME/.local/bin"
+desktop="$apps/beeline.desktop"
+
+case "${1:-}" in
+    --remove)
+        rm -f "$desktop"
+        # (only a link: a file of that name made otherwise is left)
+        if [ -L "$bin/beeline" ]; then rm -f "$bin/beeline"; fi
+        update-desktop-database "$apps" 2>/dev/null || true
+        echo "Beeline is taken out of the menu, Open with and ~/.local/bin"
+        exit 0
+        ;;
+    "")
+        ;;
+    *)
+        echo "Usage: ./install-desktop.sh (add Beeline), ./install-desktop.sh --remove (take it away)" >&2
+        exit 2
+        ;;
+esac
+
+if [ ! -x "$folder/Beeline" ]; then
+    echo "Run it in the folder of Beeline: the program Beeline is not next to it ($folder)" >&2
+    exit 1
+fi
+
+mkdir -p "$apps" "$bin"
+# The path in Exec, in quotes: a blank in it stays, and ", \`, $, \ and % are written as the desktop file wants them
+program=$(printf '%s' "$folder/Beeline" | sed -e 's/[\\"`$]/\\\\&/g' -e 's/%/%%/g')
+cat > "$desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Beeline
+GenericName=Text Editor
+Comment=A line editor in a window
+Exec="$program" %F
+Icon=$folder/beeline.png
+Terminal=false
+MimeType=text/plain;text/markdown;text/x-markdown;
+Categories=Utility;TextEditor;
+StartupWMClass=Beeline
+EOF
+ln -sf "$folder/Beeline" "$bin/beeline"
+update-desktop-database "$apps" 2>/dev/null || true
+
+echo "Beeline is in the menu of programs, and in Open with for text and Markdown files"
+case ":$PATH:" in
+    *":$bin:"*) echo "In a terminal: beeline notes.md" ;;
+    *) echo "In a terminal: ~/.local/bin/beeline notes.md (or add ~/.local/bin to your PATH)" ;;
+esac

@@ -5,7 +5,7 @@ Beeline is a line editor in a window: you type a command at the prompt, at the b
 
 As in `ed`, Beeline keeps a file and a line you are at (`$file` and `$line`, together `@`), and commands work on lines and words by number. They put lines in (`insert`, and `input` for as many lines as you type), change and move them (`change`, `lines`, `shift`), and change single words (`word`). See [Typing lines in](#typing-lines-in) and [Working on one line](#working-on-one-line).
 
-Start `Beeline` (`Beeline.exe` on Windows): the window of Beeline opens, with the prompt at the bottom. Beeline takes nothing from the command line: everything is typed at the prompt, and `exit` (or the close button of the window) leaves it.
+Start `Beeline` (`Beeline.exe` on Windows): the window of Beeline opens, with the prompt at the bottom. Everything is typed at the prompt, and `exit` (or the close button of the window) leaves it. Started with a file (`Beeline notes.md`, or "Open with" in the file manager), Beeline opens it (see [Open files with Beeline](Guide-to-installation.md#open-files-with-beeline)).
 A first session: list the files, show one, change a line, and take the change back:
 
 ```

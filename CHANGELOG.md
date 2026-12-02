@@ -2,6 +2,7 @@
 
 ## v0.4.4 (not released)
 
+- **Open files with Beeline**: Beeline opens the files it is started with, as other editors do: `Beeline notes.md`, `Beeline notes.md +12`, or "Open with" in the file manager. The installer for Windows adds Beeline to the `PATH` and to "Open with" for text and Markdown files, and on Linux `install-desktop.sh` puts Beeline in the menu of programs and in "Open With". See [Open files with Beeline](Guide-to-installation.md#open-files-with-beeline)
 - **No portable version**: `Beeline-x-portable.zip`, which needed .NET installed and was started with `dotnet Beeline.dll`, is no longer made. The builds for Windows, Linux and macOS need nothing installed, and run from any folder. On other platforms, build Beeline from source (see [Building from source](Guide-to-installation.md#building-from-source))
 - **`recent` lists the latest peeks** after the files: one row for each file, the newest first, and `open 10` (or `peek 10`) shows the window of row 10 again. `recent -p` lists the peeks alone, from row 1. They are kept for the next start, and written only when you peek another file or leave Beeline. See [Recent peeks](Guide-to-shell.md#recent-peeks)
 - **`open` near the end of a file** fills the window: lines above the line are shown too, where only the last few lines were shown. `$line` stays the line

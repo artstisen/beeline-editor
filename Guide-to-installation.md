@@ -28,6 +28,7 @@ On Linux and macOS, unpack the archive with ```tar -xzf Beeline-0.4.4-linux-x64.
 Run `Beeline-0.4.4-win-x64-setup.exe` (`win-arm64` on Windows on ARM). It installs Beeline for you, without administrator rights, or for all users, if you choose that in the first dialog. It adds Beeline to the start menu, and to the desktop if you want, and Beeline can be uninstalled in the settings of Windows (Apps).
 
 - Started from the start menu or the desktop, Beeline starts in your Documents folder (unless the setting `startdir` names another)
+- Two choices, both ticked: _Add Beeline to the PATH_, so `Beeline notes.md` works in a terminal opened after the installation, and _Add Beeline to "Open with"_ for text and Markdown files (`.txt`, `.md`, `.markdown`), so a right-click on a file in Explorer offers Beeline. The files still open with the program they had, until you choose Beeline there (see [Open files with Beeline](#open-files-with-beeline)). Uninstalling takes both away
 - Installed for you, Beeline keeps its data in the folder `data` next to the program; installed for all users, in "Beeline/data" in your application data (see [Good to know](#good-to-know)). Uninstalling leaves the data, your settings and lists
 - The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose _More info_, then _Run anyway_. To check that the file is the one released, compare the checksum (see [Check the download](#check-the-download))
 
@@ -37,7 +38,7 @@ Start the program in the folder _Beeline_:
 - **Windows**: double-click `Beeline.exe`, or type ```.\Beeline``` in a terminal in that folder
 - **Linux and macOS**: type ```./Beeline``` in a terminal in that folder, or open it from your file manager. If you unpacked it with something other than `tar` (some programs drop the permission to run it), make it executable once with ```chmod +x Beeline```. On macOS the program is not signed: if macOS refuses to open it, type ```xattr -dr com.apple.quarantine .``` once in the folder (the libraries next to the program need it too)
 
-The window of Beeline opens, and everything is typed at the prompt there. To start it from anywhere, make a shortcut to the program, or put the folder on your `PATH`.
+The window of Beeline opens, and everything is typed at the prompt there. To start it from anywhere, make a shortcut to the program, or put the folder on your `PATH` (the installer for Windows does it for you, and on Linux `install-desktop.sh` does: see [Open files with Beeline](#open-files-with-beeline)).
 
 ### Check the download
 The releases page also has `Beeline-0.4.4-checksums.txt`: the SHA256 checksum of each file in the release. With it you can check that a file arrived whole and unchanged. Put it in the folder with your download, and:
@@ -77,7 +78,7 @@ To test Beeline, or to change Beeline's files with the commands, type `protect o
 The languages other than English are files in the folder "lang" next to the program (see [Language files](#language-files)).
 
 ## Starting Beeline
-Beeline takes nothing from the command line: start it, and the window of Beeline opens with the prompt at the bottom. Everything is typed there, and `exit` (or the close button of the window) leaves it.
+Start Beeline, and the window opens with the prompt at the bottom. Everything is typed there, and `exit` (or the close button of the window) leaves it.
 
 - Beeline starts in the directory it was started in (started with a double-click, usually the folder of the program; a shortcut can set another), unless the setting `startdir` names another: `set startdir ~/projects`, or `set startdir last` to go on where you left it (see [Start directory](Guide-to-shell.md#start-directory))
 - `cd`, `open` and `peek` take you to the directory and the file you want, and `open` alone shows the file you worked on last; `recent` and `hot` list the files and directories you used last
@@ -85,6 +86,32 @@ Beeline takes nothing from the command line: start it, and the window of Beeline
 - `Alt+Enter` or `F11` switches the window to full screen and back (on macOS `Ctrl+Cmd+F`)
 
 The [guide to the line editor](Guide-to-shell.md) describes the commands, and the [tutorial](Guide-to-shell-tutorial.md) shows how to work with Beeline.
+
+### Open files with Beeline
+Beeline opens the files it is started with, as other editors do: from "Open with" in the file manager, a file dropped on the program, or a terminal:
+
+```
+Beeline notes.md            open notes.md, as "open notes.md" at the prompt
+Beeline notes.md +12        at line 12 (also Beeline +12 notes.md)
+Beeline a.md b.md c.md      open a.md: the three are the last list, so "open 2" opens b.md
+```
+
+- The file is `$file`, shown as `open` shows it, and Beeline is in the folder of the file, so `ls` and `peek other.md` work at once. `pr` goes back to the place it opened at
+- A relative path is taken from the directory Beeline is started in. A file that is not there is told (`new` makes it), and a directory is gone to
+- Beeline takes files alone from the command line: a word that starts with `-` is a file too. `+12` is a line, unless a file of that name is there
+- Each file opened from the file manager starts a new window of Beeline. Two Beelines at once share the buffer and the lists safely
+
+**Windows.** The installer adds Beeline to the `PATH` and to "Open with" (see [Installer for Windows](#installer-for-windows)). Right-click a `.md` or `.txt` file, choose _Open with_, then Beeline; _Choose another app_ there, with _Always_, makes Beeline the program for those files. With the zip, choose _Open with_ → _Choose another app_ → _Choose an app on your PC_, and pick `Beeline.exe` in the folder of Beeline. To type `Beeline` in any terminal, add that folder to your `PATH`: search for _environment variables_ in the start menu, open _Edit environment variables for your account_, and add the folder to `Path`.
+
+**Linux.** Run `install-desktop.sh` once in the folder of Beeline (`./install-desktop.sh`). It needs no root, and makes Beeline a program of your desktop:
+
+- Beeline is in the menu of programs, with its icon, and starts there with a click, without a terminal
+- The file manager offers it for text and Markdown files: right-click a file, then _Open With_. There you can also make Beeline the program for such files, so a double-click opens them in Beeline
+- `beeline notes.md` works in a terminal: the script makes a link in `~/.local/bin` (most systems have it on the `PATH`; the script tells when yours does not)
+
+It writes `~/.local/share/applications/beeline.desktop` with the path of the folder of Beeline. After moving the folder, run it again there. `./install-desktop.sh --remove` takes both away, and the folder of Beeline stays as it is.
+
+**macOS.** In a terminal, in the folder of Beeline: `./Beeline notes.md`. Opening files from the Finder is not supported yet.
 
 ## Language files
 English is built into Beeline. The other languages are text files in a folder named `lang` next to the Beeline program: `de.txt` (German), `da.txt` (Danish), `nb.txt` (Norwegian), `sv.txt` (Swedish), `es.txt` (Spanish), `fr.txt` (French), `it.txt` (Italian), `pl.txt` (Polish), `nl.txt` (Dutch) and `fi.txt` (Finnish). `set language de` uses one, and `set language en` goes back to English.
