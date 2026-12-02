@@ -35,7 +35,7 @@ SETTINGS = {
     # What the commands show
     'splash': 'true', 'peekbar': 'true', 'peeklines': '15',
     # The size: the rows must hold the whole logo and all that the commands write
-    'columns': '92', 'rows': '33', 'fontsize': '18',
+    'columns': '92', 'rows': '34', 'fontsize': '18',
 }
 
 # The folder of the prompt, and the file in it
