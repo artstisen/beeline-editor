@@ -24,7 +24,7 @@ namespace Beeline;
 /// peek+=2      peek += 2       peek +=, -= and = with a number
 /// words%+3     words % +3      $file, then a line
 /// change%2-4   change % 2-4    after a file (%, @, $name), a line or lines without +
-/// c+12         c +12           a line of $file, to type lines in place of (c as in ed)
+/// c+12         c +12           a line of $file, to type lines in place of (c)
 /// change%+4-6 change % +4-6   the lines 4 to 6, with + (one part, never "+4", "-" and "6")
 /// open$notes+3 open $notes +3  a register, then a line
 /// g+12/some text  g +12 /some text  a text to start at, after the line

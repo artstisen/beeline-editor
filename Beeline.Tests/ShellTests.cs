@@ -9515,7 +9515,7 @@ public class ShellTests : IDisposable
         Assert.Contains("(match 1 of 1", output);
     }
 
-    // ---- 1.6.2: input, lines typed into a file as in ed
+    // ---- 1.6.2: input, lines typed into a file
 
     [Fact]
     public void Input_PutsTheLinesInAfterLine_AsTyped_UntilALineWithADot()
@@ -9951,7 +9951,7 @@ public class ShellTests : IDisposable
         Assert.Equal(DateTime.MinValue, read);
     }
 
-    // ---- 1.6.2: a and i, input after and before $line, as in ed
+    // ---- 1.6.2: a and i, input after and before $line
 
     [Fact]
     public void A_IsInput_AndI_PutsTheLinesInBeforeLine()

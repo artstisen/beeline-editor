@@ -100,7 +100,7 @@ internal sealed partial class ShellSession
         ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
         ("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
-        ("c [file|n] [+line|from-to]", Lang.T("As c in ed: type lines in place of the lines (alone: $line)")),
+        ("c [file|n] [+line|from-to]", Lang.T("Type lines in place of the lines (alone: $line)")),
         ("c ... text", Lang.T("With a text after the lines: as change")),
         ("c: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
@@ -455,7 +455,7 @@ internal sealed partial class ShellSession
         return going;
     }
 
-    // "$ed $file": a register of one line that starts with a command ("reg ed open") as the start of the command, the rest
+    // "$op $file": a register of one line that starts with a command ("reg op open") as the start of the command, the rest
     // after it. First, so "$a" with "again 3" is again; the registers read again before. Another line as it is; null (and
     // told) when the register cannot be run so
     private string? WithRegister(string line)
@@ -979,7 +979,7 @@ internal sealed partial class ShellSession
         Line(Lang.F("$line: {0} ({1})", line, Path.GetFileName(_file)));
     }
 
-    // "p": the line of $file you are at ($line), its number and its text, as ed prints it; "p 12", "p 4-6", "p 4,7", "p @":
+    // "p": the line of $file you are at ($line), its number and its text; "p 12", "p 4-6", "p 4,7", "p @":
     // those lines of $file. Not a peek: the last peek, $peek, the last list and $line stay as they were. In the window the
     // text is in the colors of its kind of file, as a peek has them (setting syntaxcolors)
     private void PrintLines(string argument)
@@ -1517,7 +1517,7 @@ internal sealed partial class ShellSession
             case "q":
                 // (with changes not written in the buffer: asked first at a terminal)
                 return !MayLeave();
-            // The buffer (see Buffers): e and w as in ed
+            // The buffer (see Buffers): e and w for short
             case "buffer":
             case "e":
                 BufferCommand(argument);
@@ -2502,7 +2502,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (what the shell is: a line editor, as ed is)
+        // (what the shell is: a line editor)
         WrappedLine(Lang.T("A line editor: @ is the file and line you are at; input adds lines below it"));
         Line();
         MostUsed();

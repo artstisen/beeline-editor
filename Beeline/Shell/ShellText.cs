@@ -195,8 +195,8 @@ internal sealed partial class ShellSession
     }
 
     // "input", "input @", "input +12" (in $file), "input notes.md bottom", "input notes.md +12": the lines typed put
-    // in the file one after another, as in the line editor ed: alone (or "@"; "a" as in ed), after $line, as insert @
-    // puts a line; "input before" ("i" as in ed) before $line, which goes down; "+12" as line 12 (see WithAt). A line
+    // in the file one after another: alone (or "@"; "a" for short), after $line, as insert @
+    // puts a line; "input before" ("i" for short) before $line, which goes down; "+12" as line 12 (see WithAt). A line
     // with only "." ends it, and so does the end of the input (Ctrl+D). Each line is written when it is typed, so none is lost; all are one
     // step of undo. The file is $file from the start, and the prompt is "$file" and the number the next line gets
     // ("$file:14> ": short, whatever the name of the file; "echo $file" tells the path). The lines are put in as
@@ -967,7 +967,7 @@ internal sealed partial class ShellSession
         }
     }
 
-    // "c" as the c of the line editor ed: the lines typed, up to ".", take the place of lines. "c" alone and "c @" are
+    // "c": the lines typed, up to ".", take the place of lines. "c" alone and "c @" are
     // $line, "c +12" and "c 4-6" lines of $file (see WithAt), "c notes.md 4-6" lines of a file. The lines are shown,
     // then each line typed goes in before them, written at once, as input writes it; the old lines are taken out only
     // when input ends, so a stop halfway (the terminal closed) loses nothing. "." at once leaves the file as it was:

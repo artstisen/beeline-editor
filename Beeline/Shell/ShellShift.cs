@@ -268,12 +268,12 @@ internal sealed partial class ShellSession
         "open", "edit"
     ];
 
-    // The names of input: "input", and "a" and "i" as in the line editor ed (after and before the line)
+    // The names of input: "input", and "a" and "i" (after and before the line)
     private static bool IsInput(string name) => name is "input" or "a" or "i";
 
     /// <summary>
     /// The commands that read lines of text after them, up to the line with only ".": input, a and i, and c without a
-    /// text after the lines (as the c of ed: the lines typed take the place of the lines). In a script, a file of
+    /// text after the lines (the lines typed take the place of the lines). In a script, a file of
     /// commands or a pipe, those lines are text, not commands
     /// </summary>
     private static bool ReadsLines(string name, string argument) =>
@@ -301,7 +301,7 @@ internal sealed partial class ShellSession
     internal string? WithAt(string name, string argument)
     {
         // ("input" and "a" alone: after $line, as "input @"; "i" alone or "i @", "input before" and "input @ before":
-        // before $line, as the i of ed)
+        // before $line)
         var input = IsInput(name);
         // ("input -e", "input -e @": $line itself, to edit; "input -e +12": line 12 of $file; "a -e" the same)
         var editing = name is "input" or "a" && HasEditOption(argument);
@@ -323,8 +323,8 @@ internal sealed partial class ShellSession
 
         if (editing && Words(afterOption) is []) argument = "-e @";
 
-        // ("c" alone: $line, as "c @"; "c +12", "c 4-6" and with a text after them: those lines of $file, as the c of
-        // ed takes the lines of the buffer, unless a file of that name is there)
+        // ("c" alone: $line, as "c @"; "c +12", "c 4-6" and with a text after them: those lines of $file, unless a
+        // file of that name is there)
         // ("get" and "g" alone: $line, and lines alone: of $file, as c takes them)
         if (name is "c" or "get" or "g")
         {

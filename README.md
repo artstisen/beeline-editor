@@ -1,5 +1,5 @@
 # Beeline
-Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, as in `ed` and other line editors. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
+Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, in a way of working inspired by line editors such as `ed`. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
 
 The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture (see [Window](Guide-to-settings-file.md#window)).
 
@@ -26,8 +26,8 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `get 20-37` brings lines to the prompt one by one, to change in place, and `g+12/text` brings line 12 with the cursor on the text. `Shift+Enter` breaks the line at the cursor, also while you type; `get $out` brings the lines a command wrote, to take a part of one
 - Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading) and `trim`; `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `j`, `k`, `gg`, `G` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at, as in `ed`
-- `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, as in `ed`, and `&` repeats the last change with a new text
-- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, as in `ed`
+- `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
+- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
@@ -70,7 +70,7 @@ The screenshots are from a made-up writing project.
 | | |
 |---|---|
 | ![A todo list kept with insert and shift!](docs/screenshots/shell-todo.png) | ![Lines typed in with input](docs/screenshots/shell-input.png) |
-| A task added with `insert`, and ticked and moved to _Done_ with `shift!` | `input`: lines typed in after `@`, as in `ed` |
+| A task added with `insert`, and ticked and moved to _Done_ with `shift!` | `input`: lines typed in after `@` |
 | ![The words of a line, numbered](docs/screenshots/shell-words.png) | ![Peeks kept to come back to](docs/screenshots/shell-peeks.png) |
 | `words` and `word`: the words of a line numbered, and changed by number | `peek save` and `peek back`: windows of files kept to come back to |
 | ![The outline changed in the buffer](docs/screenshots/shell-buffer.png) | ![Tasks put in with insert and &](docs/screenshots/shell-repeat.png) |

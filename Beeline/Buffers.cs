@@ -3,7 +3,7 @@
 namespace Beeline;
 
 /// <summary>
-/// The buffers: text worked on in Beeline and written to a file only when asked ("write"), as in the line editor ed.
+/// The buffers: text worked on in Beeline and written to a file only when asked ("write").
 /// A buffer is kept as a file of its own in the folder "buffers" of the data directory ("$buffer.md": the extension
 /// of the file it was read from), so every command that works on the lines of a file works on it as it is, written
 /// safely after each change: nothing typed is lost when Beeline is stopped, and the file it was read from is not

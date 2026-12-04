@@ -1,7 +1,7 @@
 ﻿namespace Beeline;
 
 /// <summary>
-/// The buffer ($buffer, see Buffers): "buffer" (e, as in ed) reads a file into it or makes an empty one, "write" (w)
+/// The buffer ($buffer, see Buffers): "buffer" (e) reads a file into it or makes an empty one, "write" (w)
 /// writes it to a file, and "drop" throws it away. While a buffer is worked on it is $file, so "%", "@", a, i, c, &amp;
 /// and the other line commands work on it; its file is in the data directory, and Beeline names it "$buffer"
 /// </summary>
@@ -74,7 +74,7 @@ internal sealed partial class ShellSession
 
         // (the changes of the buffer before are not undone any more)
         ForgetBufferSteps();
-        // ($file is the buffer, at its last line, as ed is after e: "a" goes on at the end, "c" takes the last line)
+        // ($file is the buffer, at its last line: "a" goes on at the end, "c" takes the last line)
         _file = buffer.Path;
         _line = count;
         LastList = [new(buffer.Path, false)];

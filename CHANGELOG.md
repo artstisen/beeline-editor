@@ -5,7 +5,7 @@
 ## v0.4.4 (2026-12-02)
 
 - **`cursorbar`**: the cursor of Insert mode as a thin bar (as before), a thick bar, or a line along the bottom of the character: `set cursorbar thick`. See [Window](Guide-to-settings-file.md#window)
-- **`p` shows the line you are at**, with its number, as in ed: `p`, and `p 12`, `p 4-6` or `p @` for lines of `$file`. It is not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](Guide-to-shell.md#working-on-one-line)
+- **`p` shows the line you are at**, with its number: `p`, and `p 12`, `p 4-6` or `p @` for lines of `$file`. It is not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](Guide-to-shell.md#working-on-one-line)
 - **`frametitle`**: `set frametitle false` leaves the title and the directory out of the frame drawn in the cells (`frame` canvas), which then has the lines and the buttons alone. The frame of the system shows `Beeline` alone, without the directory
 - **The icon of the window** comes back in the title bar after `set frame system`, when the frame was drawn in the cells (`frame` canvas) before
 - **Settings in groups**: the settings file has its settings under headings (General, Clipboard and paste bin, Prompt and lists, Typing, Peek, Window, Texture, Kept by Beeline), and `set` lists them under the same headings, with the values in colors, as a peek of the file shows them. The guide to the settings file follows the same groups, and the splash screen tells about `set`. See [Settings file](Guide-to-settings-file.md)
@@ -99,7 +99,7 @@
 
 ## v0.4.0 (2026-11-28)
 
-The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, as in `ed`, and Beeline writes lines of text above it.
+The first version of Beeline: a line editor in a window. You change files by typing commands at the prompt, and Beeline writes lines of text above it.
 
 **Window**
 - **A split window**: what the commands show scrolls in the upper part, and the line you type stays on the last row, in green. Between them are a line across the window (the setting `separator`), the info line (the setting `infoline`) and, if you want it, the path line (`pathline`), in gray. They stay in place when you scroll back and when the window is made larger or smaller. Each command typed is shown in the upper part after Enter, in green, so you can read back what you typed; so is the answer to a question. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists)

@@ -1,7 +1,7 @@
 # Tutorial
 Beeline is a line editor: you type a command at the prompt, at the bottom of the window, and Beeline writes the answer above it. It finds files, looks into them, copies and moves them, adds lines and ticks off tasks, without leaving the line you type on, and runs scripts of commands kept in registers or files.
 
-As in `ed`, Beeline keeps the file and the line you are at (`@`), and you change lines and words by number, and type lines into a file with `input`.
+Beeline keeps the file and the line you are at (`@`), and you change lines and words by number, and type lines into a file with `input`.
 
 New to Beeline? Begin with [First steps](#first-steps): create a file, write in it, change it, and delete it. After that, this tutorial goes through a day of work on a small novel project, one task at a time. Each part shows what you type after the prompt, and what Beeline writes back. The last part, [Practice](#practice), has fourteen short steps to try on two new files, ending with editing in a window and `undo`. The [guide to the line editor](Guide-to-shell.md) describes all the commands in detail.
 
@@ -292,7 +292,7 @@ Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alon
 
 Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
 
-After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, as in `ed`, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was.
+After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was.
 
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.
@@ -395,11 +395,11 @@ $file:7> .
 
 - Each line is written when you press `Enter`, and `undo` takes them all back in one step
 - `input plot.md` puts the lines at the end of that file instead, after the last line (`input plot.md top` and `input plot.md +12` put them at the top or as line 12)
-- `a` is short for `input`, as in `ed`, and `i` puts the lines in before the line you are at
+- `a` is short for `input`, and `i` puts the lines in before the line you are at
 - A text after the place is the first line, at the prompt to change: `a +5 The ferryman knows.`
 - `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it. With a text, the cursor starts there: `a-e+4/letter` is `input -e +4 /letter`
-- `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines, as `c` in `ed`: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
+- `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
 - The commands that start with a line, from [First steps](#first-steps), work on any line of `$file`. `+.` is the line you are at: `+.> Again.` adds to the end of that line. `+4#` numbers the words of line 4, and `+4` shows the file from there (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
 - `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
 - The line commands can also be typed without blanks: `a+4` is `a +4`, and `peek%` is `peek %`
@@ -493,7 +493,7 @@ $buffer written to /home/anna/novel/plot.md (7 lines)
 - `undo` after `write` takes back the typing in the buffer first, and then the write: the file is as it was
 - `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file
 - When Beeline starts and there is no buffer, it makes an empty one, as a scratchpad for a quick note: `a $buffer` types lines into it, and `write notes.md` writes them to a file
-- `e` and `w` are short for `buffer` and `write`, as in `ed`
+- `e` and `w` are short for `buffer` and `write`
 
 ## Todo list
 ![A task added with insert, and ticked and moved under Done with shift!](docs/screenshots/shell-todo.png)

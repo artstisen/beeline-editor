@@ -3,7 +3,7 @@
 
 Beeline is a line editor in a window: you type a command at the prompt, at the bottom of the window, and Beeline writes the answer as lines of text above it.
 
-As in `ed`, Beeline keeps a file and a line you are at (`$file` and `$line`, together `@`), and commands work on lines and words by number. They put lines in (`insert`, and `input` for as many lines as you type), change and move them (`change`, `lines`, `shift`), and change single words (`word`). See [Typing lines in](#typing-lines-in) and [Working on one line](#working-on-one-line).
+Beeline keeps a file and a line you are at (`$file` and `$line`, together `@`), and commands work on lines and words by number. They put lines in (`insert`, and `input` for as many lines as you type), change and move them (`change`, `lines`, `shift`), and change single words (`word`). See [Typing lines in](#typing-lines-in) and [Working on one line](#working-on-one-line).
 
 Start `Beeline` (`Beeline.exe` on Windows): the window of Beeline opens, with the prompt at the bottom. Everything is typed at the prompt, and `exit` (or the close button of the window) leaves it. Started with a file (`Beeline notes.md`, or "Open with" in the file manager), Beeline opens it (see [Open files with Beeline](Guide-to-installation.md#open-files-with-beeline)).
 
@@ -132,7 +132,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`help`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`change`, as the `c` of `ed`: see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`help`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`change`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
 
 | Command | What it does |
 |---|---|
@@ -168,7 +168,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `find [-l\|-f\|-b\|-d]`, `find -r` | `find` alone shows the last search again, as it was found, from wherever you are (`find -b`: with the names only); `find -r` searches again for the same, in the directory where it was searched |
 | `find\|recent\|hist ... > $name` | Show the list, and keep the full paths of the rows shown (of `recent` those of the files) in a register, one per line (`find -t TODO > $open`); `>> $name` adds them. See [Results in a register](#results-in-a-register) |
 | `new name` | Make a new, empty file here (`new ideas` makes `ideas.md`: without an extension, the kind of new files is used). It is added to the latest files at once: `recent` lists it, and `Tab` with nothing typed offers it first |
-| `buffer [file\|n\|new]` | Read a file into the buffer, to change it there and write it when you are done, or make an empty one (`e`, as in `ed`). It is then `$file`. See [Buffer](#buffer) |
+| `buffer [file\|n\|new]` | Read a file into the buffer, to change it there and write it when you are done, or make an empty one (`e` for short). It is then `$file`. See [Buffer](#buffer) |
 | `write [file]` | Write the buffer to the file it came from, or to another (`w`). See [Buffer](#buffer) |
 | `drop` | Throw the buffer away (asks first when it has changes not written). See [Buffer](#buffer) |
 | `mkdir name` | Make a new directory here |
@@ -179,9 +179,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
 | `convert file\|n [utf8\|bom on\|bom off\|lf\|crlf]` | Show how a file is stored (`convert notes.md`: the encoding, any byte order mark and the line endings), or change it on purpose: `utf8` converts a file in UTF-16, UTF-32 or Windows-1252 to UTF-8, `bom on` and `bom off` add or remove a byte order mark, and `lf` and `crlf` make all the line endings one kind. Asks first. See [Encodings and line endings](#encodings-and-line-endings) |
-| `input [+line\|top\|bottom [text]]` | Type lines into a file, as in the line editor `ed`: alone, after `$line` (as `insert @` puts a line); each line you type goes in after the one before, and a line with only `.` ends the input. `input +12`: as line 12 of `$file`, and `input top` and `input bottom` at the top or the bottom of `$file`. A text after the place is the first line, at the prompt to change: `a +12 The ferry was late.` `a` for short, as in `ed`. `Shift+Enter` breaks the line at the cursor. See [Typing lines in](#typing-lines-in) |
+| `input [+line\|top\|bottom [text]]` | Type lines into a file: alone, after `$line` (as `insert @` puts a line); each line you type goes in after the one before, and a line with only `.` ends the input. `input +12`: as line 12 of `$file`, and `input top` and `input bottom` at the top or the bottom of `$file`. A text after the place is the first line, at the prompt to change: `a +12 The ferry was late.` `a` for short. `Shift+Enter` breaks the line at the cursor. See [Typing lines in](#typing-lines-in) |
 | `input file\|n [top\|bottom\|+line [text]]` | Type lines into a file at a place: after the last line (a file alone: `input notes.md`), before the first line, or as line 12 (`+12`) |
-| `input before` | Type lines into a file before `$line`: the line you are at moves down. `i` for short, as in `ed`. See [Typing lines in](#typing-lines-in) |
+| `input before` | Type lines into a file before `$line`: the line you are at moves down. `i` for short. See [Typing lines in](#typing-lines-in) |
 | `input -e [+line\|file\|n [top\|bottom\|+line]]` | Edit a line at the prompt first, then type lines after it: `input -e` takes `$line`, `input -e +12` line 12 of `$file`, and `input -e notes.md` the last line of that file. At the prompt only, not in a script for `run`. See [Editing a line, then typing on](#editing-a-line-then-typing-on) |
 | `..` | While you type lines with `input`: end as `.` does, and show the lines typed as a peek, with those lines in the middle. See [Typing lines in](#typing-lines-in) |
 | `.u`, `.e`, `.d`, `.p`, `.?` | While you type lines with `input`: bring the last line back without the last word (`.u`) or whole (`.e`), delete it (`.d`), show the lines typed (`.p`), or list these commands (`.?`). See [Fixing a line while you type](#fixing-a-line-while-you-type) |
@@ -197,7 +197,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
-| `c [file\|n] [+line\|from-to] [text]` | As the `c` of `ed`: type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
+| `c [file\|n] [+line\|from-to] [text]` | Type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. `Shift+Enter` breaks the line at the cursor. See [Editing lines in place](#editing-lines-in-place) |
 | `get [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. A line of another file: `get notes.md +12 /text`. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
 | `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` puts the line at the prompt, to change and run. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
@@ -376,7 +376,7 @@ replace notes.md "say ""hi""" "say hello"   say "hi" made say hello
 - A path with a `"` in the name (Linux and macOS allow it) is written in quotes with the `"` doubled, and Beeline does so itself where it puts in a path: `Tab`, `$file` and `@`
 
 ### Commands typed without blanks
-The commands that work on the lines of a file can also be typed without blanks between the parts after the name, as in `ed`: `a%+6` is `a % +6`. Beeline puts in the blanks before it runs the command, so `Up` and `again` show the command with them.
+The commands that work on the lines of a file can also be typed without blanks between the parts after the name: `a%+6` is `a % +6`. Beeline puts in the blanks before it runs the command, so `Up` and `again` show the command with them.
 
 | Typed | Read as | What it is |
 |---|---|---|
@@ -1212,7 +1212,7 @@ words -p numbered line 4, and without -p the numbers differ: give -p to word too
 ## Typing lines in
 ![The outline peeked, two lines typed in at the end with input and a line with a dot, and the outline peeked again](docs/screenshots/shell-input.png)
 
-`input` puts in the lines you type, one after another, as the `a` command of the line editor `ed` does. The prompt shows `$file` (the file the lines go in) and the number the next line gets. A line with only `.` ends `input`:
+`input` puts in the lines you type, one after another. The prompt shows `$file` (the file the lines go in) and the number the next line gets. A line with only `.` ends `input`:
 
 ```
 ~/novel> peek notes.md +12 1
@@ -1231,8 +1231,8 @@ $file:16> .
 - A peek of the file you work on leaves `$line` where it was. To go on after line 12 in any case, use `line 12` first, or `input notes.md +13`
 - A file can be given, with a place: `input notes.md top`, `input notes.md +12`, `input notes.md bottom`. Without a place, the lines go at the bottom: `input notes.md`
 - `input top` and `input bottom` are the top and the bottom of `$file` (unless a file of that name is in the directory)
-- `input +12` starts at line 12 of `$file`, the file you are working on: the lines go in as line 12, 13 ..., and the line that was 12 goes down below them. Past the end of the file they go at the bottom. `a +12` and `i +12` do the same. Unlike `12a` in `ed`, `+12` makes the first line typed line 12, for `a` and `i` alike: to go on after line 12, use `a +13`, or `line 12` and then `a`
-- `a` is short for `input`, and `i` is short for `input before`, as the `a` and `i` commands of `ed`: `i` puts the lines in before `$line`, and the line you are at moves down below them. `a` and `i` also take a file and a place, as `input` does (`i notes.md +12`). With a file and no place, `a` puts the lines at the bottom, as `input` does, and `i` at the top, before the first line (`i notes.md`)
+- `input +12` starts at line 12 of `$file`, the file you are working on: the lines go in as line 12, 13 ..., and the line that was 12 goes down below them. Past the end of the file they go at the bottom. `a +12` and `i +12` do the same. `+12` makes the first line typed line 12, for `a` and `i` alike: to go on after line 12, use `a +13`, or `line 12` and then `a`
+- `a` is short for `input`, and `i` is short for `input before`: `i` puts the lines in before `$line`, and the line you are at moves down below them. `a` and `i` also take a file and a place, as `input` does (`i notes.md +12`). With a file and no place, `a` puts the lines at the bottom, as `input` does, and `i` at the top, before the first line (`i notes.md`)
 - A text after the place is the first line, put at the prompt to change before `Enter` puts it in: `a +12 The ferry was late.` starts with `$file:12> The ferry was late.`, and `Ctrl+C` clears it. `a @ text`, `i @ text`, `a bottom text` and `input notes.md +12 text` work the same way
 - Give the place before the text: without one, the first word is read as a file. The values of any `$name` in the text are put in, as in `insert`
 - In a script for `run`, and when the command is pasted, the text is put in as the first line, and the lines after the command follow, up to the `.`
@@ -1243,7 +1243,7 @@ $file:16> .
 - A line with only `..` ends `input` as `.` does, and shows the lines you typed, as a peek with those lines in the middle. Near the top or the end of the file the window stops there, and when the lines do not all fit, the last ones are shown
 - After `..` the window is the last peek, so `.`, `+`, `Enter` (down) and `Shift+Enter` (up) go on from it, also in a file you had not peeked before. `$line` is the last line typed (after `get`, the first line edited)
 - `..` works in `c`, `get` and `input -e` too. Only typed: in a script for `run`, and in text you paste, `..` is a line of text. To type a line of only `..`, use `insert @ ..`
-- A line with only `.` ends `input` (blanks after it too; a line that starts with a blank, ` .`, is put in), and so does `Ctrl+D` on an empty line. `Ctrl+C` drops the line you are typing, and you go on with the next one. As in `ed`, a line of only `.` cannot be put in this way: use `insert` for it
+- A line with only `.` ends `input` (blanks after it too; a line that starts with a blank, ` .`, is put in), and so does `Ctrl+D` on an empty line. `Ctrl+C` drops the line you are typing, and you go on with the next one. A line of only `.` cannot be put in this way: use `insert` for it
 - `Up` does nothing while you type a line, as the lines are text, not commands. In Normal mode (`Esc`), `k` and `j` go up and down the lines you typed instead: see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)
 - `Tab` puts in a tab, shown up to the next tab stop, 4 columns apart (the setting `tabspaces`, 1 to 8: `set tabspaces 2`). When you press `Enter`, the tabs you typed or pasted are made blanks up to those tab stops, so the file gets the line as you saw it, with blanks, not tab characters. A line taken back to edit (`input -e`, `.e`) keeps the tabs it had: only the part you changed gets blanks, so a file indented with tabs (a Makefile) keeps them. Lines of a script for `run` are put in as they are, tabs too
 - A tab typed or pasted at the prompt always becomes blanks. To put a tab character in a new line, give the line in a script for `run`
@@ -1344,7 +1344,7 @@ $file:21> Maren waited.
 - With `set completion false`, and for the lines of `get $out`, `Shift+Enter` is the same as `Enter`
 
 ### Typing lines in place of lines
-`c` (as the `c` of `ed`) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
+`c` shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
 
 ```
 ~/novel> c notes.md 12-13
@@ -1496,7 +1496,7 @@ shift @ up                                   ... and up again
 - `@` is checked against the file as it is now: a line past the end (the file got shorter in another program) is refused, not taken as the end
 - `$file` and `$line` are the two parts: `echo $file $line` shows where `@` is
 - With `line 3` you set the line: `file test1.html`, `line 3`, then `insert @ <p>&nbsp;</p>` puts the text in after line 3. `line top` and `line bottom` are the first and the last line, and `file test1.html 3` sets both at once. `line` alone shows the line. Nothing is written, and a line that is not in the file is refused
-- `p` shows the line you are at, with the line number, as `p` prints a line in ed: `p 12`, `p 4-6` and `p 4,7` show those lines of `$file` (for `p` a number alone is a line, not a row of the last list), and `p @` is the same as `p`. It is not a peek: the last peek (`.`), `$peek`, the last list and `$line` stay as they were, so it is a quick look at where you are before `insert @` or `c`:
+- `p` shows the line you are at, with the line number: `p 12`, `p 4-6` and `p 4,7` show those lines of `$file` (for `p` a number alone is a line, not a row of the last list), and `p @` is the same as `p`. It is not a peek: the last peek (`.`), `$peek`, the last list and `$line` stay as they were, so it is a quick look at where you are before `insert @` or `c`:
 
 ```
 ~/novel> p
@@ -1630,7 +1630,7 @@ Undone: change $file +12 Anna closed the shutters.
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)
 
-Beeline writes each change to the file at once. To work on a text before it goes into a file, or to change a file and write it only when you are done, use the buffer, as in `ed`:
+Beeline writes each change to the file at once. To work on a text before it goes into a file, or to change a file and write it only when you are done, use the buffer:
 
 ```
 buffer notes.md                notes.md read into the buffer, not changed
@@ -1648,7 +1648,7 @@ a                                 $buffer:1> The first line
 write chapter-4                   written to a new file, chapter-4.md
 ```
 
-- `buffer notes.md` (`e notes.md`, as in `ed`) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
+- `buffer notes.md` (`e notes.md` for short) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
 - The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))
 - `write` (`w`) writes the buffer to the file it came from, once, safely. Without changes, nothing is written (the time of the file stays). A file deleted meanwhile is made again, and Beeline tells you
@@ -2273,8 +2273,8 @@ A register of one line can also be the start of a command, like a short name you
 ```
 reg w words
 $w $file 12                             runs: words <the file> 12
-reg ed open
-$ed plot.md                             runs: open plot.md
+reg op open
+$op plot.md                             runs: open plot.md
 ```
 
 The register is put in front of the rest of the line, when it starts with a command: a register that holds a path (`file x > $r`) or a text is put in a command instead (`open $r`), and a register of several lines is run with `run`. A register with `+12!` can be the start of a command too (`reg w = +12!`, then `$w New text`). One that already has the text (`+1 for the plan`) is not run when the name is typed alone, as it can be a note: `run $r` runs it. A name set by Beeline (`$file`, `$clip` ...) is not a command. The words given to a script are put in once: a `$` in them stays a `$`, and a word with blanks and quotes in it cannot be given (it would be split).
