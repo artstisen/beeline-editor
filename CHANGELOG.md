@@ -1,5 +1,7 @@
 # Changes
 
+## v0.4.5 (not released)
+
 ## v0.4.4 (2026-12-02)
 
 - **`cursorbar`**: the cursor of Insert mode as a thin bar (as before), a thick bar, or a line along the bottom of the character: `set cursorbar thick`. See [Window](Guide-to-settings-file.md#window)
