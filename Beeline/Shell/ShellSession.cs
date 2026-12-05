@@ -832,6 +832,16 @@ internal sealed partial class ShellSession
         if (rows is { } most && WindowSize?.Invoke() is { Width: > 0 } window) line = line.CutTo(most, window.Width, WrapsAtBlanks);
         if (ShowStyledLine is null)
         {
+            // (a row of help at a terminal of a known width: broken as the window breaks it; to a file, $out and clip,
+            // the row is one line)
+            if (line.AlwaysWraps && WindowColumns(0) is > 0 and var columns)
+            {
+                var indent = new string(' ', line.Indent(columns));
+                ShowText(string.Join("\n", line.Rows(columns).Select((row, i) =>
+                    ((i == 0 ? line.Text[..line.TextStart] : indent) + line.Text[row.Start..row.End]).TrimEnd())));
+                return;
+            }
+
             ShowText(line.Text);
             return;
         }

@@ -186,6 +186,13 @@ internal static class CommandLanguage
         Letters.TryGetValue(letter, out var found) ? found.Command.Split(' ')[0] : null;
 
     /// <summary>
+    /// The verbose command a letter of the language runs, in full ("clip lines %" for x, "peek back" for b), or null for
+    /// a char that is no letter of it
+    /// </summary>
+    internal static string? LetterCommand(char letter) =>
+        Letters.TryGetValue(letter, out var found) ? found.Command : null;
+
+    /// <summary>
     /// The letters of the language, as help and the tests list them
     /// </summary>
     internal static IReadOnlyCollection<char> LetterNames => Letters.Keys;

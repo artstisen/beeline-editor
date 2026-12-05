@@ -2153,28 +2153,34 @@ public class ShellTests : IDisposable
 
         Shell.Run(session);
 
-        var heading = styled.First(line => line.Text == "The commands used the most:");
+        var heading = styled.First(line => line.Text == Lang.T("Short forms:"));
         Assert.NotNull(heading.Styles);
         Assert.All(heading.Styles, style => Assert.Equal(SyntaxStyle.Heading4, style));
-        // (a row: the command in the style of the commands, what it does without a style)
-        var row = styled.First(line => line.Text.StartsWith("  ls, cd 2, up", StringComparison.Ordinal));
+        // (a row: the short form and the verbose command it runs in the style of the commands, the rest without a style,
+        // and what it tells in a column the window breaks it under)
+        var row = styled.First(line => line.Text.StartsWith("  h, hist ", StringComparison.Ordinal));
         Assert.Equal(2, row.TextStart);
-        Assert.Equal(SyntaxStyle.Code, row.Styles![0]);
+        var column = row.Hanging!.Value;
+        Assert.Equal("history: ", row.Text[column..(column + 9)]);
+        Assert.All(row.Styles![..7], style => Assert.Equal(SyntaxStyle.Code, style));
+        Assert.Equal(SyntaxStyle.None, row.Styles[7]);
+        Assert.All(row.Styles[(column - 2)..(column - 2 + 7)], style => Assert.Equal(SyntaxStyle.Code, style));
         Assert.Equal(SyntaxStyle.None, row.Styles[^1]);
-        // Without the window, the same rows are written as lines
-        Assert.Contains("  ls, cd 2, up", Run("help\n").Output);
+        // (a row of the commands: what it does without a style)
+        var command = styled.First(line => line.Text.StartsWith("  pwd ", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Code, command.Styles![0]);
+        Assert.Equal(SyntaxStyle.None, command.Styles[command.Hanging!.Value - 2]);
+        // Without the window, the same rows are written as lines, whole
+        Assert.Contains(row.Text + "\n", Run("help\n").Output);
     }
 
     [Fact]
     public void Help_TellsTheVimKeys()
     {
-        Assert.Contains("Normal mode accepts keys of Vim", Run("help\n").Output);
-        Assert.Contains("set editmode plain", Run("help set\n").Output);
-        // get among the commands used the most, below input, and o and O with it
         var help = Run("help\n").Output;
-        Assert.True(help.IndexOf("  get, g", StringComparison.Ordinal) > help.IndexOf("  input, a", StringComparison.Ordinal));
-        // (the row is broken between words at the width of the window, 79 columns in a script)
-        Assert.Contains("While editing lines: o, O put in", help);
+        Assert.Contains(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"), help);
+        Assert.Contains("set editmode plain", Run("help set\n").Output);
+        Assert.Contains(Lang.T("While editing lines: o, O put in a blank line below or above"), help);
         Assert.Contains("get: Esc, o, O", Run("help get\n").Output);
         Assert.Contains("input: Esc, k, j", Run("help input\n").Output);
     }
@@ -3273,34 +3279,13 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Help_StartsWithTheCommandsUsedTheMost_AndHelpTFindsEachRowOnce()
+    public void HelpT_FindsEachRowOnce_TheShortFormsToo()
     {
-        var (output, errors, _, _) = Run("help\n");
+        var (output, errors, _, _) = Run("help -t hotlist\n");
         Assert.Equal(string.Empty, errors);
-        var most = output.IndexOf(Lang.T("The commands used the most:"), StringComparison.Ordinal);
-        var all = output.IndexOf(Lang.T("All the commands:"), StringComparison.Ordinal);
-        Assert.True(most > 0 && all > most, output);
-        Assert.Contains("  help [command]  ", output[most..all]);
-        Assert.Contains("  set language de  ", output[most..all]);
-        Assert.Contains("  /, ?  ", output[most..all]);
-        // (the keys that move a peek only further down, with peek: Enter, /text and get are more used)
-        Assert.DoesNotContain("  +, ++, -, --", output[most..all]);
-        Assert.DoesNotContain("  peek -w [file|n] [lines]", output[most..all]);
-        Assert.Contains("  peek -w [file|n] [lines]", output[all..]);
-        // (Enter below peek, ps, which saves a peek, and pr, which goes back to where the file was opened)
-        Assert.Matches(@"\n  p, p 4-6[^\n]*\n  peek 3, find text[^\n]*\n  ps text[^\n]*\n[^\n]*\n  pr +[^\n]*\n  Enter +", output[most..all]);
-        // (below them: +12 is always a line)
-        Assert.Matches(@"\n  exit\s+[^\n]+\n" + System.Text.RegularExpressions.Regex.Escape(
-            Lang.T("+12 is always line 12: open notes.md +12, a +12, peek +12")) + "\n" + System.Text.RegularExpressions.Regex.Escape(
-            Lang.T("A number is a row of the last list shown: open 3, cd 2")) + "\n" + System.Text.RegularExpressions.Regex.Escape(
-            Lang.T("A range is several lines or words: 16-24")) + "\n" + System.Text.RegularExpressions.Regex.Escape(
-            Lang.T("Line commands also work without blanks: a%+6 is a % +6")) + "\n\n", output[most..all]);
-        // (the steps of peek with peek, in all the commands)
-        Assert.Contains("  peek [file|n] +|++|-|--  ", output[all..]);
-        // The search takes the rows of help only, not the short list again
-        (output, _, _, _) = Run("help -t hotlist\n");
-        Assert.DoesNotContain("recent, hot", output);
-        Assert.DoesNotContain(Lang.T("The commands used the most:"), output);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"  hot +hotlist: "));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"  hotlist filter text "));
+        Assert.DoesNotContain(Lang.T("Short forms:"), output);
     }
 
     [Theory]
@@ -3824,12 +3809,44 @@ public class ShellTests : IDisposable
         Assert.Contains("  $clip " + Lang.F("{0}  (the last clip)", "Draft"), output);
     }
 
+    // What help shows at a terminal "width" columns wide, tall enough for all of it on one page: the rows broken as the
+    // window breaks them
+    private string HelpAt(int width, string typed = "help")
+    {
+        var keys = new Queue<ConsoleKeyInfo>(LineKeys(typed + "<CR>exit<CR>"));
+        var output = new StringWriter();
+        var session = new ShellSession(new StringReader(string.Empty), output, new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => (width, 10000)
+        };
+        session.ReadLinesWith(() => keys.Dequeue(), () => width);
+        Shell.Run(session);
+        return output.ToString().Replace("\r\n", "\n");
+    }
+
     [Fact]
     public void Help_FitsTheScreen_TheTextsBrokenUnderTheirColumn()
     {
-        var (output, _, _, _) = Run("help\nhelp fav\nhelp lines\n");
-        Assert.All(output.TrimEnd('\n').Split('\n'), line => Assert.True(TextMetrics.WidthOf(line) <= 79, line));
-        Assert.Contains("lines [file|n] lines > file|n place", output);
+        foreach (var width in new[] { 80, 60 })
+        {
+            foreach (var typed in new[] { "help", "help lines", "help -t start" })
+            {
+                var shown = HelpAt(width, typed);
+                // (the lines of the prompt left out: the line editor scrolls the line typed sideways)
+                Assert.All(shown.Split('\n').Where(line => !line.Contains('\r')), line => Assert.True(TextMetrics.WidthOf(line) < width, line));
+            }
+        }
+
+        Assert.Contains("lines [file|n] lines > file|n place", HelpAt(80, "help lines"));
+        // A text that goes on, under its column
+        var lines = HelpAt(80).Split('\n');
+        var at = Array.FindIndex(lines, line => line.StartsWith("  print [lines|@] ", StringComparison.Ordinal));
+        var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
+        Assert.True(column > 20, lines[at]);
+        Assert.Equal(new string(' ', column), lines[at + 1][..column]);
+        Assert.NotEqual(' ', lines[at + 1][column]);
+        // To a file, $out and clip a row is one line, however long
+        Assert.Contains(Run("help\n").Output.Split('\n'), line => TextMetrics.WidthOf(line) > 79);
     }
 
     // Two files whose names differ only in letter case, where the file system tells them apart (Linux); false
@@ -8248,18 +8265,36 @@ public class ShellTests : IDisposable
     // ---- 1.6.0: short forms in help, rec and res
 
     [Fact]
-    public void Help_EndsWithTheShortForms_AndRecIsRecent()
+    public void Help_StartsWithTheShortForms_ThenTheCommandsTheKeysAndTheNames_AndRecIsRecent()
     {
         var output = Run("help\n").Output;
-        Assert.Contains(Lang.T("Short forms:"), output);
-        foreach (var form in new[] { "hist, h (history)", "rec, r (recent)", "hot (hotlist)", "del (delete)", "cls (clear)",
-                     "q, quit (exit)" })
+        Assert.StartsWith(Lang.T("Short forms:") + "\n", output);
+        Assert.DoesNotContain("A line editor", output);
+        // Each short name and letter, with the verbose command it runs and what that does
+        foreach (var row in new[] { "h, hist", "r, rec", "hot", "del", "cls", "q, quit", "exp", "b, pb", "U", "u", "x" })
         {
-            Assert.Contains(form, output);
+            Assert.Matches(@"\n  " + System.Text.RegularExpressions.Regex.Escape(row) + " +[a-z]+[a-z .]*: ", output);
         }
 
-        // (no line wider than the screen)
-        Assert.All(output.TrimEnd('\n').Split('\n'), line => Assert.True(TextMetrics.WidthOf(line) <= 79, line));
+        Assert.Matches(@"\n  h, hist +history: ", output);
+        Assert.Matches(@"\n  q, quit +exit: ", output);
+        Assert.Matches(@"\n  x +clip lines \.\.\. cut: ", output);
+        // The places and the signs too: @, %, a row, a line, the commands that start with a line, the signs of peek and
+        // again, and the short program
+        foreach (var row in new[] { "@", "%", "n", "+12, 16-24", "a%+6", "+12 text", "+, ++, -, --", ".", "^, _", "/text", "!!, !n", "o10p1l20", "l" })
+        {
+            Assert.Matches(@"\n  " + System.Text.RegularExpressions.Regex.Escape(row) + "  ", output);
+        }
+
+        // Then the commands, the keys of the line and the names: a short form is not among the commands again, and % is
+        // with the short forms
+        var commands = output.IndexOf("\n" + Lang.T("Commands:") + "\n", StringComparison.Ordinal);
+        var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"), StringComparison.Ordinal);
+        var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"), StringComparison.Ordinal);
+        Assert.True(commands > 0 && keys > commands && names > keys, output);
+        Assert.Contains("\n  pwd ", output[commands..keys]);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\n  \+12 text "));
+        Assert.DoesNotContain("\n  %", output[names..]);
         // rec lists what recent lists
         FileHistory.Parse(string.Empty);
         FileRules.AddToHistory(In("work", "plot.md"));
@@ -8358,7 +8393,7 @@ public class ShellTests : IDisposable
         (output, _, _, _) = Run("help -t START\nhelp -t peek*top\nhelp -t hist\n");
         Assert.Contains("lines [file|n] lines start|end text", output);
         Assert.Contains("peek [f] top|middle|bottom|n%", output);
-        Assert.Contains(Lang.T("Short forms:") + "  hist, h (history)", output);
+        Assert.Matches(@"  h, hist +history: ", output);
         (output, errors, _, _) = Run("help -t xyzzy\nhelp -t\n");
         Assert.Contains(Lang.F("Nothing in help has {0}", "xyzzy"), output);
         Assert.Contains(Lang.T("Give a text after -t: help -t start"), errors);
@@ -9714,7 +9749,6 @@ public class ShellTests : IDisposable
         // (and "%", which is $file in the place of a file)
         Assert.Equal(ShellRegisters.Reserved.Length + 1, ShellSession.NameRows().Count);
         Assert.Contains("  %  ", output);
-        Assert.All(output.TrimEnd('\n').Split('\n'), line => Assert.True(TextMetrics.WidthOf(line) <= 79, line));
         (output, _, _, _) = Run("help $line\nhelp $CLIP\nhelp -t time\n");
         Assert.Contains("$line  " + Lang.T("The line of $file worked on last; with $file it is @"), output);
         // ($clip, $peek and $calc with their commands too)
@@ -9978,8 +10012,8 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.Equal("# Title $2\none\nCost $1\n", Text("n.md"));
         Assert.Contains("input before", output);
-        Assert.Contains("a (input)", output);
-        Assert.Contains("i (input before)", output);
+        Assert.Matches(@"\n  a +input: ", output);
+        Assert.Matches(@"\n  i +input before: ", output);
         Assert.Equal("i n.md top", Tab(Completion(), "i n.md t"));
     }
 
@@ -10284,12 +10318,13 @@ public class ShellTests : IDisposable
         session.ReadLinesWith(() => keys.Dequeue(), () => 30);
         Shell.Run(session);
         var shown = output.ToString().Replace("\r\n", "\n");
-        Assert.Contains("A line editor: @ is the file\nand line you are at; input\n", shown);
         Assert.Contains("  help [command]\n    List the commands, or\n    tell what one does\n", shown);
         // (every line of the greeting and of help: the prompts are the line editor, which scrolls the line sideways)
         Assert.Contains(DialogText.ApplicationName + " " + DialogText.ApplicationVersion + ": help lists\nthe commands, exit leaves\n", shown);
-        var help = shown[shown.IndexOf("A line editor", StringComparison.Ordinal)..shown.IndexOf("Short forms", StringComparison.Ordinal)];
-        Assert.All(help.Split('\n'), line => Assert.True(TextMetrics.WidthOf(line) <= 29, line));
+        // (a command wider than the window broken too)
+        Assert.Contains("  input -e [+line|file|n\n    [top|bottom|+line]]\n", shown);
+        var help = shown[shown.IndexOf(Lang.T("Short forms:"), StringComparison.Ordinal)..shown.LastIndexOf('\n')];
+        Assert.All(help.Split('\n').Where(line => !line.Contains('\r')), line => Assert.True(TextMetrics.WidthOf(line) <= 29, line));
     }
 
     // Keys typed at the line editor (a session reading keys, as at a terminal): the file n.md after them
@@ -17323,7 +17358,7 @@ public class ShellTests : IDisposable
         Assert.Contains("print [lines|@]", help);
         Assert.Contains("retype [file|n] [+line|from-to]", help);
         Assert.Contains("repeat text", help);
-        Assert.Contains("c (retype)", help);
+        Assert.Matches(@"\n  c +retype: ", help);
         Assert.Equal(Run("help retype\n").Output, Run("help c\n").Output);
         Assert.Equal(Run("help print\n").Output, Run("help p\n").Output);
         Assert.Equal(Run("help repeat\n").Output, Run("help &\n").Output);

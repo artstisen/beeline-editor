@@ -47,6 +47,33 @@ public class StyledLineTests
     }
 
     [Fact]
+    public void ARowOfHelp_IsBrokenUnderWhatTheCommandDoes_AlwaysWrapped()
+    {
+        // ("  undo [n]" and the blanks up to the column, then what it does)
+        var line = new StyledLine("  undo [n]   Undo the last change of a file", 2, null) { Hanging = 13 };
+
+        Assert.True(line.AlwaysWraps);
+        Assert.Equal(["  undo [n]   Undo the last change of a ", "             file"], Shown(line, 40));
+        Assert.Equal(2, line.RowCount(40, false));
+        Assert.Equal(["  undo [n]   Undo the last change of a file"], Shown(line, 80));
+    }
+
+    [Fact]
+    public void ARowOfHelp_InANarrowWindow_HasTheCommandAlone_AndWhatItDoesBelow()
+    {
+        // (less than 20 cells beside the command: what it does goes on below it, 2 blanks further in)
+        var line = new StyledLine("  undo [n]   Undo the last change of a file", 2, null) { Hanging = 13 };
+
+        Assert.Equal(["  undo [n]", "    Undo the last change of a ", "    file"], Shown(line, 30));
+        // (a command wider than the window: broken at a blank too)
+        var wide = new StyledLine("  input -e [+line|file|n [top|bottom|+line]]  Edit a line", 2, null) { Hanging = 46 };
+        Assert.Equal(["  input -e [+line|file|n ", "    [top|bottom|+line]]", "    Edit a line"], Shown(wide, 29));
+        // (a row without a command: what it does alone)
+        var alone = new StyledLine("             of a file, then more", 2, null) { Hanging = 13 };
+        Assert.Equal(["  of a file, then more"], Shown(alone, 24).Select(row => row.TrimEnd()).ToList()[..1]);
+    }
+
+    [Fact]
     public void WideCharacters_TakeTwoCellsOfTheRow()
     {
         var line = new StyledLine("  1  日本語の文", 5, null);

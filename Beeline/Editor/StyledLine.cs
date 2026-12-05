@@ -4,8 +4,8 @@
 /// A line written with the styles of its chars: a line of a file as a peek shows it ("  12  text", the margin and the
 /// text of the file), or a row of help. The text written, where the styled text starts in it (after the margin), and
 /// the style of each char from there (null: none). The window of Beeline colors the text by the styles (for a peek:
-/// setting "syntaxcolors") and wraps a long line at a blank (setting "peekwrap"), with the rows after the first lined
-/// up under the text; the text written is the same with or without the window
+/// setting "syntaxcolors") and wraps a long line at a blank (setting "peekwrap"; a row of help always), with the rows
+/// after the first lined up under the text; the text written is the same with or without the window
 /// </summary>
 internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Styles)
 {
@@ -22,6 +22,24 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal bool Match { get; init; }
 
     /// <summary>
+    /// A row of help: the char where what the command does starts, after the command and the blanks that line it up.
+    /// The row is always broken at a blank when it is wider than the window, and the rows after the first are lined up
+    /// under that char. In a window with less than HangingRoom cells for it, the command has the first row alone, and
+    /// what it does goes on below it, 2 blanks further in. Null: a line of a peek
+    /// </summary>
+    internal int? Hanging { get; init; }
+
+    /// <summary>
+    /// The fewest cells beside the command for what a row of help tells (see Hanging)
+    /// </summary>
+    internal const int HangingRoom = 20;
+
+    /// <summary>
+    /// Broken at blanks whatever the setting: a row of help
+    /// </summary>
+    internal bool AlwaysWraps => Hanging is not null;
+
+    /// <summary>
     /// The rows of the line in a window "width" cells wide: the start and end (chars of Text) of each, from TextStart
     /// on (the first row also has the margin before it). Rows after the first start with as many blanks as the margin
     /// is wide (Indent), so the text is lined up; a line is broken after the last blank that fits, or else where the
@@ -30,14 +48,30 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal IReadOnlyList<(int Start, int End)> Rows(int width)
     {
         var margin = Indent(width);
+        var first = Math.Max(1, width - TextMetrics.WidthOfRange(Text, 0, TextStart));
+        // (a row of help in a narrow window: the command alone, then what it does below it)
+        if (Hanging is { } hanging && !HangsBeside(width))
+        {
+            var command = Text[..hanging].TrimEnd().Length;
+            var room = Math.Max(1, width - margin);
+            if (command <= TextStart) return Broken(hanging, room, room, Text.Length);
+            // (a command wider than the window too: broken at a blank)
+            return [.. Broken(TextStart, first, room, command), .. Broken(hanging, room, room, Text.Length)];
+        }
+
+        return Broken(TextStart, first, Math.Max(1, width - margin), Text.Length);
+    }
+
+    // The text from "start" up to "stop" broken into rows: "first" cells in the first, "rest" in the others
+    private List<(int Start, int End)> Broken(int start, int first, int rest, int stop)
+    {
         List<(int, int)> rows = [];
-        var start = TextStart;
-        var room = Math.Max(1, width - TextMetrics.WidthOfRange(Text, 0, TextStart));
+        var room = first;
         while (true)
         {
             // The chars that fit in the room of the row, and the end of the last blank among them
             var (end, used, afterBlank) = (start, 0, -1);
-            while (end < Text.Length)
+            while (end < stop)
             {
                 var length = TextMetrics.ElementLength(Text, end);
                 var cells = TextMetrics.Width(Text, end, length);
@@ -47,9 +81,9 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
                 if (Text[end - 1] == ' ') afterBlank = end;
             }
 
-            if (end >= Text.Length)
+            if (end >= stop)
             {
-                rows.Add((start, Text.Length));
+                rows.Add((start, stop));
                 return rows;
             }
 
@@ -59,21 +93,26 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
             else if (afterBlank > start) end = afterBlank;
             rows.Add((start, end));
             start = end;
-            room = Math.Max(1, width - margin);
+            room = rest;
         }
     }
+
+    // A row of help with room enough beside the command for what it tells
+    private bool HangsBeside(int width) =>
+        Hanging is { } hanging && width - TextMetrics.WidthOfRange(Text, 0, hanging) >= HangingRoom;
 
     /// <summary>
     /// How many rows the line takes in a window "width" cells wide: broken at blanks (wrap), or where a row is full
     /// </summary>
     internal int RowCount(int width, bool wrap) =>
-        wrap ? Rows(width).Count : TextMetrics.RowsOf(Text, width);
+        wrap || AlwaysWraps ? Rows(width).Count : TextMetrics.RowsOf(Text, width);
 
     /// <summary>
     /// The line cut to a number of rows, with "…" at the end of the last of them (the line as it is when it fits)
     /// </summary>
     internal StyledLine CutTo(int rows, int width, bool wrap)
     {
+        wrap |= AlwaysWraps;
         if (RowCount(width, wrap) <= rows) return this;
         // The places it can be cut at, between the chars as they are shown (a char of several stays whole): from the
         // end of what fits, back to where there is room for the "…"
@@ -99,17 +138,19 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
 
         StyledLine Cut(int end) => new(Text[..end] + "…", TextStart,
             Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment])
-        { Bar = Bar, Match = Match };
+        { Bar = Bar, Match = Match, Hanging = Hanging };
     }
 
     /// <summary>
     /// The blanks before the rows after the first: as wide as the margin, but none in a window too narrow for that
-    /// (where the margin would take half the row or more)
+    /// (where the margin would take half the row or more). A row of help: up to what the command does, or, in a narrow
+    /// window, 2 blanks further in than the command (see Hanging)
     /// </summary>
     internal int Indent(int width)
     {
-        var margin = TextMetrics.WidthOfRange(Text, 0, TextStart);
-        return margin * 2 < width ? margin : 0;
+        var margin = TextMetrics.WidthOfRange(Text, 0, Hanging is { } hanging && HangsBeside(width) ? hanging : TextStart);
+        if (Hanging is not null && !HangsBeside(width)) margin += 2;
+        return margin * 2 < width || (Hanging is not null && HangsBeside(width)) ? margin : 0;
     }
 
     /// <summary>

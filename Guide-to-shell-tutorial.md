@@ -37,7 +37,7 @@ exit             Leave Beeline
 
 `set splash false` leaves the splash screen out.
 
-The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows only the mode of the line typed (`[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the ones used the most, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
+The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows only the mode of the line typed (`[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
@@ -731,7 +731,7 @@ Peeks:
 Added to the hotlist: /home/anna/novel
 ```
 
-- `hist` lists the files you have made or changed (newest first), and `recent` (or `rec`) the latest nine. `help` lists all the short forms at the end. `open 1`, `peek 1` and `cd 1` work in each list
+- `hist` lists the files you have made or changed (newest first), and `recent` (or `rec`) the latest nine. `help` lists all the short forms first. `open 1`, `peek 1` and `cd 1` work in each list
 - `recent -t storm` shows only the latest files with _storm_ in a line, and the line, as `find -t` does; `recent -t *` shows the first line of each file, a quick look at what the files hold. `hist` takes `-t` too
 - `recent -s` adds the size of each file, `recent -f` shows the folder before the name (`novel/plot.md`), and `recent -n` sorts the list by name. They work together (`recent -n -f -s`), and with `hist` too
 - The lists show names only. `info 1` tells where the file of row 1 is and shows the size and dates, and the list stays, so `info 2` and `open 2` work after it. `hist -l` shows the full paths

@@ -51,7 +51,7 @@ internal sealed partial class ShellSession
         ("peek [file|n] /text", Lang.T("Show the first line with the text")),
         ("peek -x [file|n] /pattern", Lang.T("Show the first line a regular expression matches")),
         ("/, ?", Lang.T("Next match (/), or the one before (?)")),
-        ("/text", Lang.T("Search the file peeked last (as peek /text)")),
+        ("/text", Lang.T("Search the file peeked last (peek / text)")),
         ("find [-l|-f|-b|-d] [name] [-t text]", Lang.T("Find files here and below, by name (*.md) and by text")),
         ("find -f, find -b", Lang.T("Show the folder and name, or the name only")),
         ("find -d", Lang.T("Show when each file was last changed")),
@@ -2383,45 +2383,6 @@ internal sealed partial class ShellSession
         return styles;
     }
 
-    // The commands used the most, at the top of "help": a short list to begin with
-    private void MostUsed()
-    {
-        HeadingLine(Lang.T("The commands used the most:"));
-        var rows = new[]
-        {
-            ("help [command]", Lang.T("List all commands, or find a specific one")),
-            ("help -t text", Lang.T("Search all help text")),
-            ("ls, cd 2, up", Lang.T("List a directory, go into row 2 of a list, or up")),
-            ("open 3", Lang.T("Open a file from a list (will set $file and peek into it)")),
-            ("Esc, i", Lang.T("Normal and Insert mode in the prompt")),
-            ("", Lang.T("Normal mode accepts keys of Vim (w, b, ciw, dd, v, u ...)")),
-            ("input, a", Lang.T("Write text into a file or buffer; end with a . on a new line")),
-            // (a row without a command: the text goes on, on a line of its own)
-            ("", Lang.T("Break line with Shift+Enter. End and peek with ..")),
-            ("", Lang.T("While typing, .? lists line input commands in Insert mode")),
-            ("get, g", Lang.T("Edit lines at the prompt: g +12 or 20-37")),
-            ("", Lang.T("While editing lines: o, O put in a blank line below or above")),
-            ("+12 text", Lang.T("Put text in $file as line 12")),
-            ("+12! text", Lang.T("Put text in place of line 12 (+.! text: where you are)")),
-            ("+12= old new", Lang.T("Replace text in line 12 (more options: help +12)")),
-            ("p, p 4-6", Lang.T("Print the line you are at, or lines (plain, not a peek)")),
-            ("peek 3, find text", Lang.T("Show lines of a file; find files by name (-t: by text)")),
-            ("ps text", Lang.T("Save the current peek for easy recall")),
-            ("", Lang.T("Recall with pb text and Tab completion")),
-            ("pr", Lang.T("Back to the peek the file was opened with (pr again: back)")),
-            // (Enter after a peek: as the row of help, setting peekenter)
-            ("Enter", Lang.T("Scroll down through a peek (Shift+Enter: up)")),
-            // (the texts of the rows of help)
-            ("/text", Lang.T("Search the file peeked last (as peek /text)")),
-            ("/, ?", Lang.T("Next match (/), or the match before (?)")),
-            ("tag, tags", Lang.T("List tagged files and tags")),
-            ("recent, hot", Lang.T("The latest files, the directory hotlist")),
-            ("set language de", Lang.T("Language: en, de, da, nb, sv, es, fr, it, pl, nl or fi")),
-            ("exit", Lang.T("Leave Beeline (also quit, q)"))
-        };
-        CommandRows(rows, "  ");
-    }
-
     // What +, ++, - and -- do to the window of the last peek, with the steps set (peekstep, peekbigstep)
     private static string PeekStepText() => Shell.PeekStep == 1
         ? Lang.F("Show 1 line further down (++: {0}), or up (-, --)", Shell.PeekBigStep)
@@ -2429,37 +2390,24 @@ internal sealed partial class ShellSession
 
     // The keys of Vim for the same
 
-    // Rows of a command and what it does: the texts in a column, a text wider than the window (79 columns when it is
-    // not known, as to a file) broken between words under its column. In a window too narrow for the column (less than
-    // 20 columns of text beside the commands), the command on a line, and what it does below it, broken between words
-    // too, so the terminal never breaks a word in the middle
-    private void CommandRows(IReadOnlyList<(string Command, string Text)> rows, string indent)
+    // Rows of a command and what it does, what it does in a column after the widest command, and the command in the color
+    // of the commands. A row is written whole: the window breaks a row wider than it at a blank, and lines up the rest
+    // under the column, or, in a window with too little room beside the commands, puts what it does below the command
+    // (StyledLine.Hanging). To a file, $out and clip a row is one line
+    private void CommandRows(IReadOnlyList<(string Command, string Text)> rows, string indent) =>
+        CommandRows(Plain(rows).ToList(), indent);
+
+    // The same, with the first "Code" chars of what a row tells in the color of the commands too (the verbose command a
+    // short form runs: "history: ...")
+    private void CommandRows(IReadOnlyList<(string Command, string Text, int Code)> rows, string indent)
     {
-        var width = WindowColumns(DefaultColumns);
         var widest = rows.Max(row => row.Command.Length) + 2;
-        var room = width - widest - indent.Length;
-        foreach (var (command, text) in rows)
+        foreach (var (command, text, code) in rows)
         {
-            if (room < 20)
-            {
-                // (a row without a command, a text going on: under the text before it)
-                if (command.Length > 0)
-                {
-                    foreach (var part in Tools.Wrap(command, width - indent.Length))
-                    {
-                        StyledTextLine(new StyledLine(indent + part, indent.Length, Styled(part.Length, part.Length, SyntaxStyle.Code)));
-                    }
-                }
-
-                foreach (var part in Tools.Wrap(text, width - indent.Length - 2)) Line(indent + "  " + part);
-                continue;
-            }
-
-            var parts = Tools.Wrap(text, room);
-            // (the command in the color of the commands, in the window)
-            var row = indent + command.PadRight(widest) + parts[0];
-            StyledTextLine(new StyledLine(row, indent.Length, Styled(row.Length - indent.Length, command.Length, SyntaxStyle.Code)));
-            foreach (var part in parts.Skip(1)) Line(new string(' ', indent.Length + widest) + part);
+            var row = indent + command.PadRight(widest) + text;
+            var styles = Styled(row.Length - indent.Length, command.Length, SyntaxStyle.Code);
+            Array.Fill(styles, SyntaxStyle.Code, widest, Math.Min(code, text.Length));
+            StyledTextLine(new StyledLine(row, indent.Length, styles) { Hanging = indent.Length + widest });
         }
     }
 
@@ -2469,7 +2417,8 @@ internal sealed partial class ShellSession
         // "help -t start": the rows with the text in the command or in what it does (the names set by Beeline too)
         if (TextOption(argument) is { Text: { } search } option)
         {
-            HelpSearch([.. rows, .. NameRows(), .. KeyRows()], option.Before, search);
+            HelpSearch([.. ShortFormRows(rows), .. Plain(rows.Where(row => !IsShortFormRow(row.Command))), .. Plain(NameRows()),
+                .. Plain(KeyRows())], option.Before, search);
             return;
         }
 
@@ -2533,28 +2482,72 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (what the shell is: a line editor)
-        WrappedLine(Lang.T("A line editor: @ is the file and line you are at; input adds lines below it"));
+        // The short forms first, then the verbose commands, the keys of the line typed, and the names set by Beeline
+        HeadingLine(Lang.T("Short forms:"));
+        CommandRows(ShortFormRows(rows), "  ");
         Line();
-        MostUsed();
-        // (a plain number can be a row of a list, a count or a heading: +12 is a line in every command)
-        WrappedLine(Lang.T("+12 is always line 12: open notes.md +12, a +12, peek +12"));
-        WrappedLine(Lang.T("A number is a row of the last list shown: open 3, cd 2"));
-        // (the lines of change, lines, shift and peek, the words of word and clip words)
-        WrappedLine(Lang.T("A range is several lines or words: 16-24"));
-        // (JoinedCommand: the commands of the lines of a file, with the parts after the name joined)
-        WrappedLine(Lang.T("Line commands also work without blanks: a%+6 is a % +6"));
-        Line();
-        HeadingLine(Lang.T("All the commands:"));
-        CommandRows(rows, "  ");
+        HeadingLine(Lang.T("Commands:"));
+        CommandRows(rows.Where(row => !IsShortFormRow(row.Command)).ToList(), "  ");
         Line();
         KeysOfTheLine();
         Line();
         HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"));
-        CommandRows(NameRows(), "  ");
-        Line();
-        ShortForms();
+        // (% is with the short forms)
+        CommandRows(NameRows().Where(row => row.Command != "%").ToList(), "  ");
     }
+
+    // A row of help that is a short form, shown with the short forms: a command that starts with a line or a sign of
+    // peek ("+12 text", "+ n", "/text"), and the short program
+    private static bool IsShortFormRow(string command) => command[0] is '+' or '/' || command == "o10p1l20";
+
+    // Rows of help with no part of what they tell in the color of the commands
+    private static IEnumerable<(string Command, string Text, int Code)> Plain(IEnumerable<(string Command, string Text)> rows) =>
+        rows.Select(row => (row.Command, row.Text, 0));
+
+    // The short forms, as help lists them first: the places (@, %, a row, a line), the commands that start with a line,
+    // the signs of peek and of again, the short names and the letters of short programs by the verbose command they
+    // run ("h, hist  history: ..."), and the short program. The verbose command is in the color of the commands
+    private static List<(string Command, string Text, int Code)> ShortFormRows(List<(string Command, string Text)> rows) =>
+    [
+        ("@", Lang.T("File and line you are at: $file at $line (word @ 3 delete)"), 0),
+        ("%", NameRows().First(row => row.Command == "%").Text, 0),
+        ("n", Lang.T("A row of the last list shown: open 3, cd 2"), 0),
+        ("+12, 16-24", Lang.T("Line 12, or lines 16 to 24, in any command: open notes.md +12"), 0),
+        ("a%+6", Lang.T("Line commands also work without blanks: a%+6 is input % +6"), 0),
+        .. Plain(rows.Where(row => row.Command.Length > 1 && row.Command[0] == '+' && (char.IsAsciiDigit(row.Command[1]) || row.Command[1] == '.'))),
+        Verbose("+, ++, -, --", "peek +|++|-|--", PeekStepText()),
+        .. Plain(rows.Where(row => row.Command.StartsWith("+ ", StringComparison.Ordinal))),
+        Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
+        Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
+        .. Plain(rows.Where(row => row.Command[0] == '/')),
+        Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
+        .. ShortNameRows(rows),
+        .. Plain(rows.Where(row => row.Command == "o10p1l20")),
+        ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0)
+    ];
+
+    // A short form, the verbose command it runs and what that does: "+, ++, -, --  peek +|++|-|--: Show ..."
+    private static (string Command, string Text, int Code) Verbose(string forms, string command, string text) =>
+        (forms, command + ": " + text, command.Length);
+
+    // The short names and the letters of short programs, a row for each verbose command they run ("h, hist  history:"),
+    // with the first row of help of that command, in the order of the short forms (a letter before its capital)
+    private static IEnumerable<(string Command, string Text, int Code)> ShortNameRows(List<(string Command, string Text)> rows) =>
+        ShortFormsOf
+            .Concat(CommandLanguage.LetterNames.Where(char.IsLetter).Select(letter => (Short: letter.ToString(), Command: LetterRuns(letter))))
+            .GroupBy(form => form.Command)
+            .Select(group => (Forms: group.Select(form => form.Short).Distinct().OrderBy(form => form.Length).ThenBy(form => form, StringComparer.Ordinal).ToList(),
+                Command: group.Key))
+            .OrderBy(group => group.Forms[0].ToLowerInvariant(), StringComparer.Ordinal).ThenBy(group => group.Forms[0], StringComparer.Ordinal)
+            .Select(group => Verbose(string.Join(", ", group.Forms), group.Command,
+                rows.First(row => row.Command == group.Command || row.Command.StartsWith(group.Command + " ", StringComparison.Ordinal)).Text));
+
+    // The verbose command a letter of a short program runs, as help names it: without the % of $file ("replace" for s),
+    // and x as the command that cuts lines
+    private static string LetterRuns(char letter) =>
+        CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal) is "clip lines"
+            ? "clip lines ... cut"
+            : CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal);
 
     // The keys that edit the line typed, with their heading (help, and "help keys")
     private void KeysOfTheLine()
@@ -2612,8 +2605,8 @@ internal sealed partial class ShellSession
     ];
 
     // "help -t text": the rows of help with the text in the command or in what it does (letter case alike, "*" and
-    // "?" as in the other searches), as help shows them, and the short forms with it
-    private void HelpSearch(List<(string Command, string Text)> rows, string before, string text)
+    // "?" as in the other searches), as help shows them, the short forms too
+    private void HelpSearch(List<(string Command, string Text, int Code)> rows, string before, string text)
     {
         if (text.Length == 0 || before.Trim().Length > 0)
         {
@@ -2624,26 +2617,21 @@ internal sealed partial class ShellSession
         var pattern = FileSearch.WildcardText(text);
         var found = rows.Where(row => FileSearch.Matches(pattern, row.Command) || FileSearch.Matches(pattern, row.Text))
             .ToList();
-        var forms = ShortFormsShown.Where(form => FileSearch.Matches(pattern, form)).ToList();
-        if (found.Count == 0 && forms.Count == 0)
+        if (found.Count == 0)
         {
             Line(Lang.F("Nothing in help has {0}", text));
             return;
         }
 
-        if (found.Count > 0) CommandRows(found, "  ");
-        if (forms.Count > 0) ShortForms(forms);
+        CommandRows(found, "  ");
     }
 
     /// <summary>
     /// The short forms of the commands, and the commands they stand for (English: the same in all languages, as the
-    /// commands are). "help hist" tells history, and help ends with them; each is in the second list of the table of
+    /// commands are). "help hist" tells history, and help lists them first; each is in the second list of the table of
     /// the shell in Commands.cs
     /// </summary>
     internal static IReadOnlyList<(string Short, string Command)> ShortFormsOf => CommandLanguage.ShortForms;
-
-    // The short forms as help shows them, after the commands, in rows as wide as the window: "hist (history)"
-    private static readonly string[] ShortFormsShown = [.. ShortFormsOf.GroupBy(form => form.Command).Select(forms => string.Join(", ", forms.Select(form => form.Short)) + " (" + forms.Key + ")")];
 
     // The columns of the window, less the last (Beeline does not write there); "unknown" when it is not a terminal or
     // does not tell its size
@@ -2652,42 +2640,6 @@ internal sealed partial class ShellSession
 
     // The columns taken when the window does not tell its size: a window of 80
     private const int DefaultColumns = 79;
-
-    private void ShortForms(IReadOnlyList<string>? forms = null)
-    {
-        var width = WindowColumns(DefaultColumns);
-        var heading = Lang.T("Short forms:");
-        var row = heading;
-        // (in the window: the heading in the color of a heading, the short forms in the color of the commands)
-        void Show(string text)
-        {
-            var styles = Styled(text.Length, text.StartsWith(heading, StringComparison.Ordinal) ? heading.Length : 0, SyntaxStyle.Heading4);
-            for (var i = 0; i < text.Length; i++)
-            {
-                // (a short form: from after two blanks up to " (")
-                if (styles[i] == SyntaxStyle.None && text[i] != ' ' && (i == 0 || text[i - 1] == ' ') && i > 1 && text[i - 2] == ' ')
-                {
-                    var end = text.IndexOf(" (", i, StringComparison.Ordinal);
-                    Array.Fill(styles, SyntaxStyle.Code, i, (end < 0 ? text.Length : end) - i);
-                }
-            }
-
-            StyledTextLine(new StyledLine(text, 0, styles));
-        }
-
-        foreach (var form in forms ?? ShortFormsShown)
-        {
-            if (TextMetrics.WidthOf(row) + 2 + form.Length > width)
-            {
-                Show(row);
-                row = " ";
-            }
-
-            row += "  " + form;
-        }
-
-        Show(row);
-    }
 
     // "open notes.md", "open 3", "open notes.md +12": the file is $file (at the line given, else the line of the row,
     // else $line when it is $file already), and its lines are shown there, as peek shows them. A directory: gone to.

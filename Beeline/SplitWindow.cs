@@ -319,12 +319,13 @@ internal sealed class SplitWindow : IDisposable
     /// <summary>
     /// A line of a file that a peek shows, in the upper part: its text colored by the styles (setting "syntaxcolors";
     /// the margin with the number stays plain), and a line wider than the window broken at a blank, with the rows after
-    /// the first lined up under the text (setting "peekwrap")
+    /// the first lined up under the text (setting "peekwrap"). A row of help is always broken so, under what the command
+    /// does (StyledLine.Hanging)
     /// </summary>
     internal void ShowStyledLine(StyledLine line)
     {
         var columns = OutputColumns;
-        IReadOnlyList<(int Start, int End)> rows = Shell.PeekWrap ? line.Rows(columns) : [(line.TextStart, line.Text.Length)];
+        IReadOnlyList<(int Start, int End)> rows = Shell.PeekWrap || line.AlwaysWraps ? line.Rows(columns) : [(line.TextStart, line.Text.Length)];
         var indent = new string(' ', line.Indent(columns));
         for (var r = 0; r < rows.Count; r++)
         {
