@@ -1,6 +1,6 @@
 # Beeline command language (draft)
 
-**Status: a draft for discussion. Nothing of it is built yet.** It describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into its verbose commands before it runs them.
+**Status: a draft. The choices made so far are in [Decisions](#decisions); nothing of it is built yet.** It describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into its verbose commands before it runs them.
 
 ## Why a short language
 Beeline has verbose commands for everything it does: `open 10`, `p 1-20`, `recent`, `input +12`. They are easy to read and to remember, but slow to type when you work on a text for hours. The short language gives the commands used the most one letter each, so that a whole step of work is a few keys: `o10p1l20` opens row 10 of the last list and shows lines 1 to 20.
@@ -10,13 +10,13 @@ Beeline is inspired by line editors such as `ed`, but the short language is desi
 ## Principles
 1. **Verbose commands are the base.** Every feature is a verbose command first, with a fixed form for its arguments (its signature). The short language only gives a short way to type a verbose command, and never does anything a verbose command cannot do.
 2. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `p 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
-3. **One letter is one command.** A letter is easy to type and to remember; a few letters change the command before them (see [Modifiers](#modifiers)).
+3. **One letter is one command.** A letter is easy to type and to remember; a few letters change the command before them (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
 4. **A letter never changes meaning once released**, so typing habits and scripts keep working. Letters are added; they are not moved.
 5. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
-6. **You can see what a program does.** `explain o10p1l20` shows the verbose commands without running them.
+6. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
 
 ## How a line is read
-1. When the first word is a verbose command (or one of the short forms of today, as `a`, `pb`, `hist`), the line runs as now.
+1. When the first word is a verbose command (or one of the short forms that stay, as `pb`, `hist`), the line runs as now.
 2. Otherwise, when the first word reads as a short program from start to end, the program runs.
 3. Otherwise Beeline says where reading stopped, and runs nothing: `o10x3: x is not a command letter (at 4)`.
 
@@ -27,7 +27,7 @@ Verbose names come first, so `cd`, `ls` or `help` are never read as letters. The
 line      = program [ " " text ]
 program   = step { step }
 step      = verb [ address ] { modifier }
-verb      = a letter or sign of the verb table
+verb      = a letter (a to z, A to Z) or sign of the verb table
 address   = number [ "-" number ] { "," number [ "-" number ] }
           | "+" number                (a line, after a row: o10+5)
           | "@" | "%" | "$" name
@@ -47,11 +47,13 @@ text      = everything after the first blank: the text of the last step
 | `p` | `p` | a line of `$file` | `p`, `p12`, `p1l20` | `p`, `p 12`, `p 1-20` |
 | `r` | `recent` | (none) | `r` | `recent` |
 | `d` | `ls`, or `cd` with a row | a row of the last list | `d`, `d2` | `ls`, `cd 2` |
+| `h` | `history` | (none) | `h` | `history` |
 | `f` | `find` | (none: the name after a blank) | `f *.md` | `find *.md` |
 | `a` | `input` | a line of `$file` | `a12 text` | `input +12 text` |
 | `i` | `input before` | a line of `$file` | `i12` | `i +12` |
 | `c` | `c` | a line or lines of `$file` | `c4-6` | `c 4-6` |
 | `g` | `get` | a line or lines of `$file` | `g20-37` | `get 20-37` |
+| `x` | `clip lines ... cut` (new) | a line or lines of `$file` | `x4-6` | `clip lines % 4-6 cut` |
 | `s` | `replace` | (none: old and new after a blank) | `s teh the` | `replace % teh the` |
 | `e` | `buffer` | a row of the last list | `e3` | `buffer 3` |
 | `w` | `write` | (none) | `w` | `write` |
@@ -59,7 +61,14 @@ text      = everything after the first blank: the text of the last step
 | `U` | `redo` | how many steps | `U` | `redo` |
 | `b` | `peek back` | a row of the saved windows | `b`, `b2` | `peek back`, `peek back 2` |
 
-The signs of today stay as they are: `.` shows the window again, `+` and `-` move it, `/text` searches the file peeked, and `&` repeats the last change.
+The signs of today stay as they are: `.` shows the window again, `+`, `++`, `-` and `--` move it, `/text` searches the file peeked, and `&` repeats the last change. Two signs are new:
+
+| Sign | What it does | Example | Runs |
+|---|---|---|---|
+| `^` | the top of the file peeked, alone or after `v` | `^`, `v3^` | `peek top`, `peek 3`, then `peek top` |
+| `_` | the bottom of the file peeked, alone or after `v` | `_`, `v3_` | `peek bottom`, `peek 3`, then `peek bottom` |
+
+`x` cuts: the lines are copied to the clipboard (`$clip`) and taken out of the file, as `clip words ... cut` does with words. It needs the verbose command `clip lines ... cut` first, which takes lines out the same way.
 
 ## Modifiers
 A modifier changes the step before it:
@@ -72,7 +81,7 @@ A modifier changes the step before it:
 - The steps run from left to right, as the verbose commands they are turned into.
 - The program stops at the first step that fails, and says which one.
 - A step that asks (deleting, writing over a file) asks as the verbose command does. A no stops the program.
-- Each step is a step of `undo`, as each verbose command is. (Open question: one step for the whole program.)
+- Each step is a step of `undo`, as each verbose command is: `u` after `o3x4-6` puts the lines back, and `u2` would undo the step before too.
 - `Up` and `again` bring back the program as typed. The log names the verbose commands, by name only.
 
 ## Safe by design
@@ -86,19 +95,38 @@ A modifier changes the step before it:
 4. Never give a letter that is in the table another meaning.
 
 ## Preparing Beeline for it
-1. **Signatures**: `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
-2. **Translator**: reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
-3. **At the prompt**: the reading of a line as above.
-4. **Short forms of today**: `JoinedCommand` (`a%+6` read as `a % +6`), `pb`, `ps`, `pr`, `hist`, `rec` and the others become part of the language over time. What works now goes on working.
+1. **Verbose commands the table needs**: `clip lines ... cut` (for `x`).
+2. **Signatures**: `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
+3. **Translator**: reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
+4. **At the prompt**: the reading of a line as above, and the changes to the commands of today.
+5. **Short forms of today**: `JoinedCommand` (`a%+6` read as `a % +6`), `pb`, `ps`, `pr`, `hist`, `rec` and the others become part of the language over time. Apart from the [changes to the commands of today](#changes-to-the-commands-of-today), what works now goes on working.
+
+## Decisions
+1. **`d` is the directory**: `d` lists it (`ls`), and `d2` goes into row 2 of the last list (`cd 2`). So `l` is free for the number of lines.
+2. **Lowercase and uppercase letters** are different commands, which doubles the letters there are.
+3. **`h` is history** (`history`). Help is the verbose `help` alone: it gets no letter.
+4. **`x` cuts lines**: `x4-6` copies lines 4 to 6 to the clipboard and takes them out of the file. The verbose command comes first: `clip lines ... cut`.
+5. **Undo takes back one step of a program at a time**, as each step is a verbose command.
+6. **`explain`**, with the short form `exp`, shows what a program runs, without running it.
+7. **`^` and `_` are the top and the bottom of a peek**, alone or after `v` (`v3_` peeks row 3 at the bottom).
+8. **The keys of the peek that come from Vim go**: `j`, `jj`, `k`, `kk`, `gg` and `G`. Each does what a verbose command or a sign does already, so the letters are free for the language:
+
+| Today | Instead |
+|---|---|
+| `j`, `jj` | `+`, `++` (down: a step, a big step) |
+| `k`, `kk` | `-`, `--` (up) |
+| `gg` | `^` in the language, or `peek top` |
+| `G` | `_` in the language, or `peek bottom` |
+
+## Changes to the commands of today
+When the language is built, some short forms of today change, so that they fit it. Each is told in the changelog of that version:
+- `h` is `history`, no longer `help`
+- `j`, `jj`, `k`, `kk`, `gg` and `G` are no commands of their own: the letters are read as the language reads them
+- `a`, `i`, `c`, `g`, `p`, `e` and `w` stay, and do the same in the language as at the prompt
+- `pb`, `ps`, `pr`, `hist`, `rec`, `hot`, `del`, `cls` and `q` stay as verbose short forms
 
 ## Open questions
-1. **`l` as a modifier**: listing files then needs another letter (`d` above). Is `d` right, and should `d2` go into row 2 (`cd 2`)?
-2. **Uppercase letters**: as the reverse of a command (`u` and `U`), or for other commands? `G` is already the bottom of a peek (from Vim).
-3. **`h`**: help (as now), or history?
-4. **Taking lines out**: no verbose command takes lines out of a file now (`lines ... > place cut` moves them). It needs a verbose command first (for example `lines file 4-6 delete`), and then a letter (`x4-6`).
-5. **Undo**: one step for each step of a program, or one for the whole program?
-6. **`explain`**: a command, or a setting that shows the verbose commands of each program before it runs?
-7. **Today's peek keys** (`j`, `k`, `jj`, `kk`, `gg`, `G`): keep them as they are, or give the letters other meanings in the language?
+1. **Order of the work**: the signatures and `clip lines ... cut` can come first, without changing anything at the prompt; the short forms of today change only when the language is built.
 
 ## Examples
 | Typed | Runs |
@@ -111,5 +139,8 @@ A modifier changes the step before it:
 | `a12 The ferry was late.` | `input +12 The ferry was late.` |
 | `c4-6` | `c 4-6` |
 | `e3g10-12` | `buffer 3`, then `get 10-12` |
+| `o3x4-6` | `open 3`, then `clip lines % 4-6 cut` |
+| `h` | `history` |
+| `v3_` | `peek 3`, then `peek bottom` |
 | `u3` | `undo 3` |
 | `s teh the` | `replace % teh the` |
