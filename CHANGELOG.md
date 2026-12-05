@@ -4,6 +4,7 @@
 
 - **`clip lines ... cut`** copies lines to the clipboard and takes them out of the file, as `clip words ... cut` does with words: `clip lines notes.md 4-6 cut`. `undo` puts them back. See [Clipboard](Guide-to-shell.md#clipboard)
 - **`print`, `retype` and `repeat`** are the full names of `p`, `c` and `&`, so every short form is the short way to type a command with a name: `help print`, `retype 4-6`, `repeat new text`. `c` is the short form of `retype` (types lines in place of lines), no longer of `change`
+- **`explain`** (`exp`) shows the verbose commands a short program stands for, without running them: `explain o10p1l20` shows `open 10` and `print 1-20`. It reads the letters of the short command language that is being built (see [docs/command-language.md](docs/command-language.md)); typing a program at the prompt comes later
 - **The commands have signatures**: the table of commands (`Commands.cs`) tells the forms each command takes, by the kind of each argument, and whether it can change files or ask. It is the base for a short command language, described in [docs/command-language.md](docs/command-language.md)
 
 ## v0.4.4 (2026-12-02)

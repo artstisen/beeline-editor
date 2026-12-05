@@ -1,0 +1,272 @@
+﻿using System.Globalization;
+
+namespace Beeline;
+
+/// <summary>
+/// The short command language of Beeline (docs/command-language.md): a program of one-letter steps typed as one word,
+/// "o10p1l20", read into the verbose commands it stands for ("open 10", "print 1-20"). Each step is a letter or a sign,
+/// with what it takes right after it (a row, a line, lines or a number, by the letter), and a text after the first
+/// blank belongs to the last step ("a12 The ferry was late."). A word that is a command of its own ("cd", "hist") is
+/// never read as letters. Nothing is guessed: a program that cannot be read from start to end gives no commands, and
+/// tells where reading stopped
+/// <code>
+/// Letter   Runs                         Takes
+/// o        open                         a row (o10), and +line after it (o10+5)
+/// v        peek                         a row (v3), and +line after it
+/// p        print                        a line, lines (4-6, 4,7) or @; l and a number: so many lines (p1l20)
+/// r        recent
+/// d        ls, or cd with a row         a row (d2)
+/// h        history
+/// f        find                         a text (f *.md)
+/// a        input                        a line (a12): input +12
+/// i        input before, or input +line a line (i12)
+/// c        retype                       a line or lines (c4-6)
+/// g        get                          a line or lines (g20-37)
+/// x        clip lines % ... cut         a line or lines (x4-6)
+/// s        replace %                    the old and the new text (s teh the)
+/// e        buffer                       a row (e3)
+/// w        write
+/// u, U     undo, redo                   how many (u3)
+/// b        peek back                    a row of the saved windows (b2)
+/// . + ++ - -- ^ _   peek, peek +, peek ++, peek -, peek --, peek top, peek bottom
+/// / ?      peek /text, peek ?text       the rest of the line
+/// &amp;        repeat                       a text
+/// </code>
+/// A text after the first blank goes with o, v, d, e and b (a file, a directory or a name: "o notes.md"), f, a, i, c,
+/// s and &amp;
+/// </summary>
+internal static class CommandLanguage
+{
+    // What a letter takes right after it
+    private enum Takes
+    {
+        Nothing,
+        Row, // a row of the last list (o10)
+        Line, // one line (a12)
+        Range, // a line, or lines from-to (c4-6)
+        Lines, // a line, lines from-to, lines with commas, or @ (p4,7)
+        Count // how many (u3)
+    }
+
+    // A letter of the language: the command it runs, what it takes after it, whether a text after the first blank can
+    // go with it, and whether it must have one
+    private readonly record struct Letter(string Command, Takes Takes, bool Text = false, bool NeedsText = false);
+
+    private static readonly Dictionary<char, Letter> Letters = new()
+    {
+        ['o'] = new("open", Takes.Row, Text: true),
+        ['v'] = new("peek", Takes.Row, Text: true),
+        ['p'] = new("print", Takes.Lines),
+        ['r'] = new("recent", Takes.Nothing),
+        ['d'] = new("ls", Takes.Row, Text: true),
+        ['h'] = new("history", Takes.Nothing),
+        ['f'] = new("find", Takes.Nothing, Text: true, NeedsText: true),
+        ['a'] = new("input", Takes.Line, Text: true),
+        ['i'] = new("input before", Takes.Line, Text: true),
+        ['c'] = new("retype", Takes.Range, Text: true),
+        ['g'] = new("get", Takes.Range),
+        ['x'] = new("clip lines %", Takes.Lines),
+        ['s'] = new("replace %", Takes.Nothing, Text: true, NeedsText: true),
+        ['e'] = new("buffer", Takes.Row, Text: true),
+        ['w'] = new("write", Takes.Nothing),
+        ['u'] = new("undo", Takes.Count),
+        ['U'] = new("redo", Takes.Count),
+        ['b'] = new("peek back", Takes.Row, Text: true),
+        ['&'] = new("repeat", Takes.Nothing, Text: true, NeedsText: true)
+    };
+
+    // The signs that move the window of peek: a step of their own, which takes nothing (the longest first)
+    private static readonly (string Sign, string Command)[] Signs =
+    [
+        ("++", "peek ++"), ("--", "peek --"), ("+", "peek +"), ("-", "peek -"), (".", "peek"), ("^", "peek top"),
+        ("_", "peek bottom")
+    ];
+
+    /// <summary>
+    /// What a line is read as: the verbose commands of a program (Commands), or why it is not one (Problem). A line
+    /// whose first word is a command of its own (also a short form of today, "hist") is no program: IsCommand, and it
+    /// runs as typed
+    /// </summary>
+    internal sealed record Reading(IReadOnlyList<string> Commands, string? Problem, bool IsCommand);
+
+    /// <summary>
+    /// The letters of the language, as help and the tests list them
+    /// </summary>
+    internal static IReadOnlyCollection<char> LetterNames => Letters.Keys;
+
+    /// <summary>
+    /// Read a line as a program of the language: the verbose commands it stands for, in order, or where reading stopped.
+    /// A command of its own, or a short form of today, comes first: it is no program
+    /// </summary>
+    internal static Reading Read(string line)
+    {
+        var first = line.Trim().Split([' ', '\t'], 2)[0];
+        return first.Length > 0 && Commands.IsKnown(first) ? new Reading([line.Trim()], null, true) : ReadProgram(line);
+    }
+
+    /// <summary>
+    /// Read a line as a program of the language, also when its first word is a command of today ("a12", "p"): the
+    /// verbose commands it stands for, in order, or where reading stopped
+    /// </summary>
+    internal static Reading ReadProgram(string line)
+    {
+        line = line.Trim();
+        var blank = line.IndexOfAny([' ', '\t']);
+        var program = blank < 0 ? line : line[..blank];
+        var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
+        if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
+
+        List<string> commands = [];
+        var at = 0;
+        while (at < program.Length)
+        {
+            var start = at;
+            // "/text", "?text": the rest of the line is the text to find
+            if (program[at] is '/' or '?')
+            {
+                commands.Add("peek " + program[at] + (program[(at + 1)..] + (text.Length > 0 ? " " + text : string.Empty)).Trim());
+                return new Reading(commands, null, false);
+            }
+
+            if (Signs.FirstOrDefault(sign => program.AsSpan(at).StartsWith(sign.Sign, StringComparison.Ordinal)) is { Sign: not null } found)
+            {
+                // ("+12" is a line command, not a step of the window: not read here)
+                if (found.Sign is "+" or "-" && at + 1 < program.Length && char.IsAsciiDigit(program[at + 1]))
+                {
+                    return Stopped(Lang.F("{0} is no step here: a step of the window takes no number (at {1})", found.Sign, at + 1));
+                }
+
+                commands.Add(found.Command);
+                at += found.Sign.Length;
+                continue;
+            }
+
+            if (!Letters.TryGetValue(program[at], out var letter))
+            {
+                return Stopped(Lang.F("{0} is not a command letter (at {1})", program[at], at + 1));
+            }
+
+            at++;
+            var address = AddressAt(program, ref at);
+            // ("o10+5": a line of the file of the row)
+            var plusLine = string.Empty;
+            if (letter.Takes == Takes.Row && at < program.Length && program[at] == '+' && at + 1 < program.Length &&
+                char.IsAsciiDigit(program[at + 1]))
+            {
+                at++;
+                plusLine = "+" + NumberAt(program, ref at);
+            }
+
+            // ("p1l20": so many lines from the line given)
+            int? count = null;
+            if (at < program.Length && program[at] == 'l' && letter.Command == "print")
+            {
+                var l = at;
+                at++;
+                if (!int.TryParse(NumberAt(program, ref at), NumberStyles.None, CultureInfo.InvariantCulture, out var lines) || lines < 1)
+                {
+                    return Stopped(Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", l + 1));
+                }
+
+                count = lines;
+            }
+
+            if (Problem(program[start], letter, address, count, start) is { } problem) return Stopped(problem);
+            var last = at >= program.Length;
+            if (last && text.Length > 0 && !letter.Text)
+            {
+                return Stopped(Lang.F("{0} takes no text after it: {1}", program[start], text));
+            }
+
+            if (letter.NeedsText && (!last || text.Length == 0))
+            {
+                return Stopped(Lang.F("{0} needs a text after a blank, and comes last (at {1})", program[start], start + 1));
+            }
+
+            commands.Add(CommandOf(program[start], letter, address, count, plusLine, last ? text : string.Empty));
+        }
+
+        return new Reading(commands, null, false);
+
+        Reading Stopped(string problem) => new([], problem, false);
+    }
+
+    // The number, the lines (4-6, 4,7,9-10) or @ right after a letter, from "at" on ("" when there is none)
+    private static string AddressAt(string program, ref int at)
+    {
+        if (at < program.Length && program[at] == '@') return program[at++].ToString();
+        var start = at;
+        while (at < program.Length && (char.IsAsciiDigit(program[at]) ||
+                                       (program[at] is '-' or ',' && at > start && at + 1 < program.Length && char.IsAsciiDigit(program[at + 1]))))
+        {
+            at++;
+        }
+
+        return program[start..at];
+    }
+
+    // The digits from "at" on
+    private static string NumberAt(string program, ref int at)
+    {
+        var start = at;
+        while (at < program.Length && char.IsAsciiDigit(program[at])) at++;
+        return program[start..at];
+    }
+
+    // What is wrong with what follows a letter, or null: an address of another kind than the letter takes
+    private static string? Problem(char name, Letter letter, string address, int? count, int start)
+    {
+        if (address.Length == 0)
+        {
+            if (count is not null) return Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
+            return name == 'x' ? Lang.F("x takes the lines to cut: x4-6 (at {0})", start + 1) : null;
+        }
+
+        var fits = letter.Takes switch
+        {
+            Takes.Row or Takes.Line or Takes.Count => address.All(char.IsAsciiDigit),
+            Takes.Range => !address.Contains(',') && address != "@",
+            // (x takes the lines of $file: not @, which is a file and a line)
+            Takes.Lines => !(name == 'x' && address == "@"),
+            _ => false
+        };
+        if (!fits) return Lang.F("{0} does not take {1} (at {2})", name, address, start + 2);
+        if (count is not null && (address.Contains(',') || address.Contains('-') || address == "@"))
+        {
+            return Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
+        }
+
+        return address.Split(',', '-').Any(part => part != "@" && (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1))
+            ? Lang.F("Not a number of a line or a row: {0} (at {1})", address, start + 2)
+            : null;
+    }
+
+    // The verbose command of a step
+    private static string CommandOf(char name, Letter letter, string address, int? count, string plusLine, string text)
+    {
+        var lines = count is { } many && int.TryParse(address, NumberStyles.None, CultureInfo.InvariantCulture, out var first)
+            ? many == 1 ? address : first.ToString(CultureInfo.InvariantCulture) + "-" + (first + many - 1).ToString(CultureInfo.InvariantCulture)
+            : address;
+        var command = name switch
+        {
+            // ("d2" goes into row 2; "d notes" into a directory; "d" alone lists)
+            'd' when address.Length > 0 || text.Length > 0 => "cd",
+            // ("i12" is a line, as "input +12"; "i" alone is before $line)
+            'i' when address.Length > 0 => "input",
+            _ => letter.Command
+        };
+        List<string> parts = [command];
+        if (lines.Length > 0)
+        {
+            // (a line of retype, get and input is written with + : "retype 4" would be row 4 of the last list)
+            parts.Add(letter.Takes is Takes.Line || (letter.Takes is Takes.Range && !lines.Contains('-')) ? "+" + lines : lines);
+        }
+
+        if (plusLine.Length > 0) parts.Add(plusLine);
+        // ("a The ferry": the text at the line you are at, never a file named "The")
+        if (lines.Length == 0 && text.Length > 0 && name is 'a' or 'i' or 'c') parts.Add("@");
+        if (name == 'x') parts.Add("cut");
+        if (text.Length > 0) parts.Add(text);
+        return string.Join(' ', parts);
+    }
+}

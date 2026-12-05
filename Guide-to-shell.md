@@ -291,6 +291,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
 | `help [command]` (`h`) | List the commands, or explain one: `help peek`, `help $line`, `help +12` (the commands that start with a line), `help keys` (the keys that edit the line you type). The list has the commands used the most first, then all the commands, the keys, the names set by Beeline (`$file`, `$line`, `$date` ...) and the short forms. In a window too narrow for two columns, what a command does is shown under the command |
 | `help -t text` | Show the rows of `help` with the text in the command or in what it does (the names set by Beeline too: `help -t time`), and the short forms with it: `help -t start` finds the commands that take `start`. Letter case does not matter, and `*` and `?` work as in the other searches (`help -t peek*top`); the descriptions are searched in the language Beeline uses |
+| `explain program` (`exp`) | Show the verbose commands a short program stands for, one on each line, without running them: `explain o10p1l20` shows `open 10` and `print 1-20`. A command of its own (`explain cd 2`) is told so, and a program that cannot be read tells where reading stopped. The letters are described in [docs/command-language.md](docs/command-language.md) |
 | `exit` (`quit`, `q`) | Leave Beeline |
 
 ### Typing a command

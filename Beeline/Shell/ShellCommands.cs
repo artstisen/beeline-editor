@@ -225,6 +225,7 @@ internal sealed partial class ShellSession
         ("$name words", Lang.T("A register of one line as the start of a command")),
         ("help [command]", Lang.T("List the commands, or tell what one does")),
         ("help -t text", Lang.T("The rows of help with a text in them (help -t start)")),
+        ("explain program", Lang.T("Show the commands a short program runs, without running them (exp o10p1l20)")),
         ("exit", Lang.T("Leave Beeline (also quit, q)"))
     ];
 
@@ -365,7 +366,8 @@ internal sealed partial class ShellSession
         // Put in after the line is split into the command and what follows it, so a value is not trimmed: the blank
         // lines and blanks at the end of $clip stay. ("clip $note" alone copies the value as it is: not put in first,
         // where it would be taken as a path)
-        if (!help && !getOut && !IsClipOfRegister(line))
+        // (a program of the short language is explained as typed: a $name in it is put in when it runs)
+        if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "exp"))
         {
             argument = ShellRegisters.Expand(argument, name switch
             {
@@ -491,6 +493,27 @@ internal sealed partial class ShellSession
         NewPage();
         Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
         return null;
+    }
+
+    // "explain o10p1l20" (exp): the verbose commands a program of the short language runs (CommandLanguage), one on
+    // each line, without running them. A command typed as it is ("explain cd 2") is told so
+    private void Explain(string argument)
+    {
+        var reading = CommandLanguage.Read(argument);
+        if (reading.IsCommand)
+        {
+            Line(Lang.F("{0} is a command: it runs as it is typed", CommandLine.Name(argument.Trim())));
+            return;
+        }
+
+        if (reading.Problem is { } problem)
+        {
+            Error(problem);
+            return;
+        }
+
+        Line(Lang.F("{0} runs:", argument.Trim().Split(' ', 2)[0]));
+        foreach (var command in reading.Commands) TextLine("  " + command);
     }
 
     // The row of help the commands on a line of $file are found by
@@ -1807,6 +1830,10 @@ internal sealed partial class ShellSession
             case "h":
                 Help(argument);
                 break;
+            case "explain":
+            case "exp":
+                Explain(argument);
+                break;
             default:
                 Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
                 break;
@@ -2614,7 +2641,7 @@ internal sealed partial class ShellSession
     internal static readonly (string Short, string Command)[] ShortFormsOf =
     [
         ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
-        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"),
+        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"), ("exp", "explain"),
         ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"), ("w", "write"), ("g", "get")
     ];
 

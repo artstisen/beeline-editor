@@ -16425,6 +16425,48 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void TheCommandsOfAShortProgram_DoWhatTheLettersSay()
+    {
+        // (the verbose commands a program becomes, run as typed: % and @ are $file and the line you are at)
+        string Ran(string program, string before = "", string after = "") =>
+            Run(before + string.Join("\n", CommandLanguage.ReadProgram(program).Commands) + "\n" + after).Errors;
+        File.WriteAllText(In("work", "s.md"), "one\ntwo\nthree\nfour\n");
+        Assert.Equal(string.Empty, Ran("x2-3", "open s.md\n"));
+        Assert.Equal("one\nfour\n", Text("s.md"));
+        Assert.Equal(string.Empty, Ran("s four FOUR", "open s.md\n"));
+        Assert.Equal("one\nFOUR\n", Text("s.md"));
+        Assert.Equal(string.Empty, Ran("c2 Four", "open s.md\n"));
+        Assert.Equal("one\nFour\n", Text("s.md"));
+        Assert.Equal(string.Empty, Ran("a The ferry", "open s.md +1\n", ".\n"));
+        Assert.Equal("one\nThe ferry\nFour\n", Text("s.md"));
+        Assert.Equal(string.Empty, Ran("i1 Zero", "open s.md\n", ".\n"));
+        Assert.Equal("Zero\none\nThe ferry\nFour\n", Text("s.md"));
+        Assert.Equal(string.Empty, Ran("u"));
+    }
+
+    [Fact]
+    public void Explain_ShowsTheCommandsOfAProgram_WithoutRunningThem()
+    {
+        File.WriteAllText(In("work", "s.md"), "one\ntwo\n");
+        var (output, errors, _, _) = Run("ls\nexplain o1x1-2\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("{0} runs:", "o1x1-2"), output);
+        Assert.Contains("  open 1\n  clip lines % 1-2 cut\n", output);
+        Assert.Equal("one\ntwo\n", Text("s.md"));
+        // A command of its own is no program; a program that cannot be read tells where
+        (output, _, _, _) = Run("explain cd 2\n");
+        Assert.Contains(Lang.F("{0} is a command: it runs as it is typed", "cd"), output);
+        (_, errors, _, _) = Run("exp o1y\nexplain\n");
+        Assert.Contains(Lang.F("{0} is not a command letter (at {1})", 'y', 3), errors);
+        Assert.Contains(Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), errors);
+        // (the text of a program as typed: a $name in it is not put in first)
+        Run("reg x storm\n");
+        (output, _, _, _) = Run("explain f $x\n");
+        Assert.Contains("  find $x\n", output);
+        Assert.Equal(Run("help explain\n").Output, Run("help exp\n").Output);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");
