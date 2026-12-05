@@ -104,7 +104,10 @@ internal static class Macros
     /// </summary>
     internal static void Set(int key, string? command)
     {
-        if (key is >= 1 and <= Count) Kept[key - 1] = command is { Length: > 0 } ? command : null;
+        if (key is < 1 or > Count) return;
+        Kept[key - 1] = command is { Length: > 0 } ? command : null;
+        // (a second line of the key, edited by hand, goes too: else it would come back as the key when read again)
+        Other.RemoveAll(line => line.Length > 1 && line[0] == (char)('0' + key) && char.IsWhiteSpace(line[1]));
     }
 
     /// <summary>

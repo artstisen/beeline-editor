@@ -102,12 +102,13 @@ internal sealed partial class ShellSession
         var nextBefore = _runNext;
         _typed = false;
         _inMacro = true;
-        // (in a script, the lines after the macro are commands of the script: input in the macro does not take them)
-        _runNext = null;
+        // (in a script, the lines after the macro are commands of the script: input in the macro does not take them, and
+        // the macro still runs in a script, where get and input -e are refused)
+        _runNext = nextBefore is null ? null : () => null;
         try
         {
-            // ("exit" in a macro ends nothing, and says so: Beeline is left by exit typed)
-            if (!RunLine(command)) Error(Lang.T("exit in a macro does not leave Beeline: type exit"));
+            // ("exit" in a macro ends nothing: told by exit, as Beeline is left by exit typed)
+            RunLine(command);
         }
         finally
         {

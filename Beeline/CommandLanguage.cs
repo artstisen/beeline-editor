@@ -226,7 +226,7 @@ internal static class CommandLanguage
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
         // ("dir", "head", "gg": a word of letters alone is a command of another program or a typo most likely, and some
         // letters edit lines: never run. A program has a number or a sign in it)
-        if (program.Length > 1 && program.All(char.IsAsciiLetter))
+        if (program.Length > 1 && program.All(char.IsLetter))
         {
             return new Reading([], Lang.F("{0} is not run as a program: a program has a number or a sign in it (o10p1l20, v3_)", program), false);
         }
@@ -270,11 +270,13 @@ internal static class CommandLanguage
 
             at++;
             var address = AddressAt(program, ref at);
-            // ("p1-", "a12+": lines not typed whole, not a step of peek after them)
+            // ("p1-", "a12+", "p1-p2": lines not typed whole, not a step of peek after them. "p4--" and "p4++" are steps,
+            // and "p4+5" is told as a line below)
             if (address.Length > 0 && letter.Takes is Takes.Line or Takes.Lines or Takes.Range && at < program.Length && program[at] is '+' or '-' &&
-                (at + 1 >= program.Length || !char.IsAsciiDigit(program[at + 1]) || letter.Command is not ("open" or "peek")))
+                (at + 1 >= program.Length || (program[at + 1] != program[at] && !char.IsAsciiDigit(program[at + 1]))))
             {
-                return Stopped(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", program[at], program[start], at + 1));
+                var example = program[start] + (letter.Takes == Takes.Line ? "12" : "4-6");
+                return Stopped(Lang.F("{0} needs a number after it here: {1} (at {2})", program[at], example, at + 1));
             }
 
             // ("o10+5": a line of the file of the row, after o and v alone)
@@ -315,7 +317,7 @@ internal static class CommandLanguage
             }
 
             // ("s a": replace takes the old text and the new, else the first word would be taken for the file)
-            if (letter.Command.StartsWith("replace", StringComparison.Ordinal) && text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2)
+            if (letter.Command.StartsWith("replace", StringComparison.Ordinal) && ShellSession.Words(text).Count != 2)
             {
                 return Stopped(Lang.F("{0} takes the old text and the new one: s teh the", program[start]));
             }
@@ -377,8 +379,15 @@ internal static class CommandLanguage
             return Lang.F("l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
         }
 
-        return address.Split(',', '-').Any(part => part != "@" && (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1))
-            ? Lang.F("Not a number of a line or a row: {0} (at {1})", address, start + 2)
+        if (address.Split(',', '-').Any(part => part != "@" && (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1)))
+        {
+            return Lang.F("Not a number of a line or a row: {0} (at {1})", address, start + 2);
+        }
+
+        // ("1-2-3", "3-1": no lines, as running them tells)
+        return address.Split(',').Select(part => part.Split('-')).Any(ends => ends.Length > 2 ||
+                (ends.Length == 2 && int.Parse(ends[0], CultureInfo.InvariantCulture) > int.Parse(ends[1], CultureInfo.InvariantCulture)))
+            ? Lang.F("Not lines: {0} (4-6 is lines 4 to 6, the first line first) (at {1})", address, start + 2)
             : null;
     }
 

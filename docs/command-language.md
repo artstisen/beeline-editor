@@ -155,6 +155,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+. ...` | the same, with `$line` in the place of the number |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
+| `1` ... `9` | `macro 1` ... `macro 9` |
 
 ## Examples
 | Typed | Runs |

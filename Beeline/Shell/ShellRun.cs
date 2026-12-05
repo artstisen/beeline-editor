@@ -191,6 +191,11 @@ internal sealed partial class ShellSession
         }
     }
 
+    // How many words a script takes, and how many were given: "takes 1 word" alone, without "$1 to $1"
+    private static string WordsTaken(int taken, int given) => taken == 1
+        ? Lang.F("The script takes 1 word ($1): {0} given", given)
+        : Lang.F("The script takes {0} words ($1 to ${0}): {1} given", taken, given);
+
     // $1 to $9 and $* in the commands of a script ("$$1" is "$1" as it is)
     [System.Text.RegularExpressions.GeneratedRegex(@"\$\$|\$([1-9*])")]
     private static partial System.Text.RegularExpressions.Regex ArgumentPattern();
@@ -216,7 +221,7 @@ internal sealed partial class ShellSession
                 !CommandLine.Name(command).Equals("reg", StringComparison.OrdinalIgnoreCase)));
             if (needed > 0)
             {
-                Error(Lang.F("The script takes {0} words ($1 to ${0}): {1} given", needed, 0));
+                Error(WordsTaken(needed, 0));
                 return null;
             }
 
@@ -251,7 +256,7 @@ internal sealed partial class ShellSession
         {
             Error(all
                 ? Lang.F("The script takes at least {0} words ($1 to ${0}): {1} given", highest, words.Count)
-                : Lang.F("The script takes {0} words ($1 to ${0}): {1} given", highest, words.Count));
+                : WordsTaken(highest, words.Count));
             return null;
         }
 

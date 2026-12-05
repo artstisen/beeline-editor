@@ -121,7 +121,17 @@ internal sealed class ShellCompletion
 
         // ("+12= " and Tab: as after "lines $file 12 replace ")
         if (words[0] is ['+', .., '='] && PlusCommand.Is(words[0])) words = ["lines", "$file", words[0][1..^1], "replace", .. words.Skip(1)];
-        var command = words[0].ToLowerInvariant();
+        // (a letter alone as typed, a capital is another letter; a short form completes as the verbose command it runs: "h -"
+        // as "history -", "pb storm" as "peek back storm", "i " as "input before ")
+        var command = words[0].Length == 1 ? words[0] : words[0].ToLowerInvariant();
+        List<string> leading = [];
+        if (ShellSession.ShortFormsOf.FirstOrDefault(form => form.Short == command).Command is { } verbose)
+        {
+            var parts = verbose.Split(' ');
+            command = parts[0];
+            leading = [.. parts.Skip(1)];
+        }
+
         // (the words as typed: the file of shift is read by its name, in its letter case)
         _words = [.. words.Skip(1)];
         // ("word @ 2 " and Tab: "@" is the file and the line, so it counts as two words, as "word notes.md +12 2 ")
@@ -135,17 +145,7 @@ internal sealed class ShellCompletion
         // as after "lines $file +20 ")
         if (FileLeftOutAt(command, _words) is { } leftOut) _words.Insert(leftOut, "$file");
 
-        List<string> lowered = [.. _words.Select(w => w.ToLowerInvariant())];
-        // ("pb storm" and "ps -d storm": as "peek back storm" and "peek save -d storm")
-        if (command is "pb" or "ps")
-        {
-            lowered.Insert(0, command == "pb" ? "back" : "save");
-            command = "peek";
-        }
-
-        // ("e" and "w" as "buffer" and "write")
-        command = command switch { "e" => "buffer", "w" => "write", _ => command };
-
+        List<string> lowered = [.. leading, .. _words.Select(w => w.ToLowerInvariant())];
         var (kind, choices) = After(command, lowered);
         _matches = kind switch
         {
@@ -228,7 +228,6 @@ internal sealed class ShellCompletion
                 return (position == 0 ? Kind.Path : Kind.None, none);
             // ("p @": the line you are at; numbers are typed)
             case "print":
-            case "p":
                 return (position == 0 ? Kind.Words : Kind.None, ["@"]);
             case "peek":
                 // ("peek bottom": the file peeked last; "peek plot.md middle"; the files first, as with nothing typed
@@ -290,15 +289,12 @@ internal sealed class ShellCompletion
             case "name":
             case "info":
             case "delete":
-            case "del":
             case "format":
             case "trim":
             case "trim!":
             case "change":
             case "retype":
-            case "c":
             case "get":
-            case "g":
                 return (position == 0 ? Kind.Path : Kind.None, none);
             case "rename":
                 // The new name: the name it has now, to change ("rename file1.md " and Tab: "file1.md")
@@ -364,8 +360,16 @@ internal sealed class ShellCompletion
                         return (Kind.Names, new[] { "top", "bottom" }.Concat(HeadingsOf(_words[arrow + 1])));
                     return (position == arrow + 3 ? Kind.Words : Kind.None, ["copy", "cut"]);
                 }
+            // ("input before notes.md top", also "i notes.md top": as input, one word on)
+            case "input" when after is ["before", ..]:
+                return position switch
+                {
+                    1 => (Kind.Path, none),
+                    2 => (Kind.Words, ["top", "bottom"]),
+                    _ => (Kind.None, none)
+                };
             // ("a -e" as "input -e": a is input)
-            case "input" or "a" when _words.Count > 0 && _words[0] == "-e" && position > 0:
+            case "input" when _words.Count > 0 && _words[0] == "-e" && position > 0:
                 return position switch
                 {
                     1 => (Kind.Path, none),
@@ -373,13 +377,11 @@ internal sealed class ShellCompletion
                     2 when !ShellSession.IsLine(_words[1]) => (Kind.Words, ["top", "bottom"]),
                     _ => (Kind.None, none)
                 };
-            case "input" or "a" when position == 0:
-                return (Kind.PathOrOptions, ["-e"]);
+            case "input" when position == 0:
+                return (Kind.PathThenWords, _words.Count == 0 ? ["before", "-e"] : ["-e"]);
             case "insert":
             case "blank":
             case "input":
-            case "a":
-            case "i":
                 return position switch
                 {
                     0 => (Kind.Path, none),
@@ -387,14 +389,12 @@ internal sealed class ShellCompletion
                     _ => (Kind.None, none)
                 };
             case "history":
-            case "hist":
             case "recent":
-            case "rec":
                 {
                     // The options not given yet, after the options only ("recent -s -n", "hist -l filter draft")
                     if (after.Take(position).Any(word => !word.StartsWith('-'))) return (Kind.None, none);
                     var options = new[] { "-l", "-s", "-f", "-n" }.Except(after.Take(position));
-                    if (command is not ("recent" or "rec")) return (Kind.Words, options.Append("filter"));
+                    if (command != "recent") return (Kind.Words, options.Append("filter"));
                     // (the peeks alone have no sizes)
                     if (after.Take(position).Contains("-p")) return (Kind.Words, options.Where(option => option != "-s"));
                     return (Kind.Words, after.Take(position).Contains("-s") ? options : options.Append("-p"));
@@ -431,7 +431,6 @@ internal sealed class ShellCompletion
             case "tags":
                 return (position == 0 ? Kind.Words : Kind.None, ["-f", "clear", "filter", "-t"]);
             case "hotlist":
-            case "hot":
                 if (position == 0) return (Kind.Words, ["add", "remove", "filter"]);
                 return (position == 1 && after[0] is "add" or "remove" ? Kind.Directory : Kind.None, none);
             case "set":
@@ -459,7 +458,9 @@ internal sealed class ShellCompletion
                         return (Kind.Words, ["cut"]);
                 }
                 // ("clip lines notes.md 4-6 cut", "clip lines notes.md +100 20 cut": the lines taken out too)
-                if (after[0] == "lines" && position is 3 or 4 && !after[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
+                // (not where the number of lines goes: after "+100", "clip lines notes.md +100 20 cut")
+                if (after[0] == "lines" && (position == 4 || (position == 3 && !(after[2].StartsWith('+') && !after[2].Contains('-')))) &&
+                    !after[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
                     return (Kind.Words, ["cut"]);
                 return (position == 1 && ClipKinds.Contains(after[0]) ? Kind.Path : Kind.None, none);
             case "reg":
@@ -492,7 +493,8 @@ internal sealed class ShellCompletion
                         {
                             given.Add("-y");
                         }
-                        else if (_words[i] == "-r" && i + 1 < _words.Count && _words[i + 1].Length > 0 && _words[i + 1].All(char.IsAsciiDigit))
+                        else if (_words[i] == "-r" && i + 1 < _words.Count && _words[i + 1].Length > 0 &&
+                                 (_words[i + 1].All(char.IsAsciiDigit) || _words[i + 1].StartsWith('$')))
                         {
                             given.Add("-r");
                             i++;

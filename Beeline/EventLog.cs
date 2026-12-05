@@ -149,6 +149,8 @@ internal static class EventLog
         // ("/storm": a search in the shell, never the text searched)
         if (first.Length > 1 && first[0] == '/' && Commands.IsKnown("/")) return "/";
         if (first is "+" or "++" or "-" or "--" or "." or "/" or "?" && Commands.IsKnown(first)) return first;
+        // ("^" and "_": the top and the end of a peek, short programs)
+        if (first is "^" or "_") return first;
         // ("+12 text", "+12! text" ...: a line of $file, never the text. "+5", "+12text" and "+. text" too)
         if (first.Length > 1 && first[0] == '+' && first != "++" && !char.IsLetter(first[1])) return "+";
         // The lines a command works on come first ("%", "2,5", "'<,'>")

@@ -6611,7 +6611,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("The script takes {0} words ($1 to ${0}): {1} given", 2, 3), errors);
         // Without words: a script with $1 is refused ($* alone is nothing)
         (_, errors, _, _) = Run("reg some echo $1 $*\nrun $some\n");
-        Assert.Contains(Lang.F("The script takes {0} words ($1 to ${0}): {1} given", 1, 0), errors);
+        Assert.Contains(Lang.F("The script takes 1 word ($1): {0} given", 0), errors);
         (_, errors, _, _) = Run("reg every echo [$*]\nrun $every\n");
         Assert.Equal(string.Empty, errors);
         (_, errors, _, _) = Run("reg two = pwd\nreg two += pwd\nrun $two x\n");
@@ -16818,8 +16818,8 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} takes the old text and the new one: s teh the", 's'), errors);
         Assert.Equal("50% off\n", Text("pct.md"));
         // Lines not typed whole are not a step of peek after them; a row and a step are
-        Assert.Equal(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", '-', 'p', 3), CommandLanguage.ReadProgram("p1-").Problem);
-        Assert.Equal(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", '+', 'a', 4), CommandLanguage.ReadProgram("a12+").Problem);
+        Assert.Equal(Lang.F("{0} needs a number after it here: {1} (at {2})", '-', "p4-6", 3), CommandLanguage.ReadProgram("p1-").Problem);
+        Assert.Equal(Lang.F("{0} needs a number after it here: {1} (at {2})", '+', "a12", 4), CommandLanguage.ReadProgram("a12+").Problem);
         Assert.Equal(["peek 3", "peek +"], CommandLanguage.ReadProgram("v3+").Commands);
         // again in a macro would run the macro: refused; exit in a macro is told
         errors = Run("open pct.md\nmacro 1 = !!\n1\n", terminal: true).Errors;
@@ -16845,6 +16845,73 @@ public class ShellTests : IDisposable
         Assert.Equal(["ls"], CommandLanguage.ReadProgram("d").Commands);
         Assert.Equal(["peek 3", "peek bottom"], CommandLanguage.ReadProgram("v3_").Commands);
         Assert.Equal(["cd 2", "ls"], CommandLanguage.ReadProgram("d2d").Commands);
+    }
+
+    [Fact]
+    public void Tab_CompletesAShortForm_AsTheVerboseCommandItRuns()
+    {
+        // (i is input before, h history, r recent: completed as those; a capital is no command)
+        Assert.Equal("input before", Tab(Completion(), "input bef"));
+        Assert.Equal("input before plot.md", Tab(Completion(), "input before plo"));
+        Assert.Equal("i plot.md", Tab(Completion(), "i plo"));
+        Assert.Equal("i plot.md top", Tab(Completion(), "i plot.md to"));
+        Assert.Equal("h filter", Tab(Completion(), "h fil"));
+        Assert.Equal("r -p", Tab(Completion(), "r -p"));
+        Assert.Equal("C plo", Tab(Completion(), "C plo"));
+        Assert.Equal("c plot.md", Tab(Completion(), "c plo"));
+        // (clip lines: no cut where the number of lines goes)
+        Assert.Equal("clip lines plot.md +100 c", Tab(Completion(), "clip lines plot.md +100 c"));
+        Assert.Equal("clip lines plot.md 4-6 cut", Tab(Completion(), "clip lines plot.md 4-6 c"));
+        // (run -r with a register for the number, then the options left)
+        Assert.Equal("run -r $n -y", Tab(Completion(), "run -r $n -"));
+    }
+
+    [Fact]
+    public void Round2_AMacroInAScript_IsStillInTheScript_AndMacroDTakesASecondLineToo()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        // (get in a macro run by a script is refused, as get in the script is: it is not edited at the prompt)
+        File.WriteAllText(In("work", "s.txt"), "3\n");
+        Assert.Contains(Lang.T("get edits lines at the prompt only: in a script, use change"),
+            Run("open n.md\nmacro 3 = get +1\nrun s.txt\n", terminal: true).Errors);
+        // A second line of a key, edited by hand, goes with macro -d
+        File.WriteAllText(Macros.FilePath, "3\tpeek a.md\n3\tpeek b.md\n");
+        Run("macro -d 3\n");
+        Assert.Contains(Lang.F("Macro {0} holds no command: macro {0} = peek notes.md", 3), Run("3\n").Errors);
+    }
+
+    [Fact]
+    public void Round2_StepsAfterLines_AJoinedRegister_STabs_AndExitInAMacro()
+    {
+        // ++ and -- after lines are steps of peek; a single sign without a number is refused, with a line as the example
+        Assert.Equal(["print 4", "peek --"], CommandLanguage.ReadProgram("p4--").Commands);
+        Assert.Equal(Lang.F("{0} needs a number after it here: {1} (at {2})", '+', "a12", 4), CommandLanguage.ReadProgram("a12+").Problem);
+        Assert.Equal(Lang.F("{0} with a number is a line: only o and v take one (o10+5) (at {1})", "+", 3), CommandLanguage.ReadProgram("p4+5").Problem);
+        // (s with a tab between the texts, and only two texts)
+        Assert.Equal(["replace % teh\tthe"], CommandLanguage.ReadProgram("s teh\tthe").Commands);
+        Assert.Equal(Lang.F("{0} takes the old text and the new one: s teh the", 's'), CommandLanguage.ReadProgram("s a b c").Problem);
+        // A register that holds a command typed without blanks runs as typed
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        var (_, errors, _, _) = Run("open n.md +1\nreg q a%+3\n$q\nthree\n.\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\ntwo\nthree\n", Text("n.md").ReplaceLineEndings("\n"));
+        // exit in a macro is told, and nothing is asked
+        File.WriteAllText(In("work", "b.md"), "x\n");
+        var asked = Run("buffer b.md\n+1 changed\nmacro 2 = exit\n2\n", terminal: true);
+        Assert.Contains(Lang.T("exit in a macro does not leave Beeline: type exit"), asked.Errors);
+        // (asked once at most, when the session ends: not by the exit of the macro)
+        Assert.True(asked.Output.Split(Lang.T("$buffer has changes not written: leave all the same?")).Length <= 2, asked.Output);
+    }
+
+    [Fact]
+    public void Round2_ExplainRefusesLinesThatRunningRefuses_AndNamesAJoinedCommandSpaced()
+    {
+        foreach (var program in new[] { "p1-2-3", "x1-2-3", "p3-1", "x3-1" })
+        {
+            Assert.NotNull(CommandLanguage.ReadProgram(program).Problem);
+        }
+
+        Assert.Contains(Lang.F("{0} is a command: it runs as it is typed", "peek"), Run("explain peek%+3\n").Output);
     }
 
     [Fact]

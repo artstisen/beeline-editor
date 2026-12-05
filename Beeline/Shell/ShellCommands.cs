@@ -248,7 +248,8 @@ internal sealed partial class ShellSession
         line = JoinedCommand.Spaced(line);
         var typedLine = line;
         if (WithRegister(line) is not { } withRegister) return true;
-        line = withRegister;
+        // (a register that holds a command typed without blanks, "g/storm": read with them, as typed)
+        line = JoinedCommand.Spaced(withRegister);
 
         // "!!", "!3", "again 3": a command typed before, written out and run again (as typed then)
         var again = AgainNumber(line);
@@ -522,7 +523,8 @@ internal sealed partial class ShellSession
         // a text that starts as "+1 for the plan")
         // (a program, or a command typed without blanks, "p2", "o3p1l20", "a%+6": with more than letters in its first word, so
         // a note of words, "do it", is never run; "+1 a note" is told above)
-        if (Commands.IsKnown(first.ToLowerInvariant()) || first.StartsWith('!') ||
+        // (a letter alone as typed: "P 4" is no command)
+        if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
             (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))) ||
             (!first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
         {
@@ -599,7 +601,8 @@ internal sealed partial class ShellSession
         var reading = CommandLanguage.Interpret(argument);
         if (reading.IsCommand)
         {
-            Line(Lang.F("{0} is a command: it runs as it is typed", CommandLine.Name(argument.Trim())));
+            // (the name as it runs: "peek%+3" is peek)
+            Line(Lang.F("{0} is a command: it runs as it is typed", CommandLine.Name(reading.Commands.Count > 0 ? reading.Commands[0] : argument.Trim())));
             return;
         }
 
@@ -614,10 +617,10 @@ internal sealed partial class ShellSession
         {
             TextLine("  " + command);
             // (a macro: the command it holds, below it)
-            if (CommandLine.Name(command) == "macro" && Macros.IsKey(CommandLine.Argument(command).Trim(), out var key))
+            if (CommandLine.Name(command) == "macro" && Macros.IsKey(CommandLine.Argument(command).Trim(), out var key) && MacrosRead() &&
+                Macros.Get(key) is { } held)
             {
-                Macros.Load();
-                if (Macros.Get(key) is { } held) TextLine("    " + ControlsAsMarks(held));
+                TextLine("    " + ControlsAsMarks(held));
             }
         }
     }
@@ -1650,7 +1653,13 @@ internal sealed partial class ShellSession
         switch (name)
         {
             case "exit":
-                // (with changes not written in the buffer: asked first at a terminal)
+                // (in a macro: told, and nothing asked; with changes not written in the buffer: asked first at a terminal)
+                if (_inMacro)
+                {
+                    Error(Lang.T("exit in a macro does not leave Beeline: type exit"));
+                    return true;
+                }
+
                 return !MayLeave();
             // The buffer (see Buffers)
             case "buffer":
