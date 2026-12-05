@@ -313,8 +313,23 @@ internal sealed partial class ShellSession
             line = plus.Value.Command;
         }
 
+        // A short form ("hist -n", "a", "pb", "+ 20", "/storm"): the verbose command it is short for, which runs as if
+        // typed (CommandLanguage.ShortForm). Then RunCommand knows only verbose names. Undo names the step as typed
+        var stepName = line;
+        if (plus is null && CommandLanguage.ShortForm(line) is { } shortForm)
+        {
+            if (shortForm.Problem is { } refused)
+            {
+                NewPage();
+                Error(refused);
+                return true;
+            }
+
+            line = shortForm.Command!;
+        }
+
         // "o10p1l20": a program of the short language, its verbose commands run one after another (CommandLanguage). A
-        // command, or a short form of it, runs as typed
+        // command runs as typed
         if (plus is null && ProgramOf(line) is { } program) return RunProgram(program);
 
         // (the file of the registers edited by hand since: read again, so $name and reg use what is in it)
@@ -329,6 +344,10 @@ internal sealed partial class ShellSession
         // ("G+12" is not the g+12 it is not read as: a capital is another letter in the short language. Told as typed)
         if (typed.StartsWith('G') && JoinedCommand.Spaced(name) != name) name = typed;
         var argument = CommandLine.Argument(line);
+        // ("input before ...", the short form i: before $line, or at the top of a file given without a place. The word
+        // read off, and kept as a flag for WithAt and input)
+        _inputBefore = name == "input" && Words(argument) is ["before", ..];
+        if (_inputBefore) argument = AfterWords(argument, 1).Trim();
         // (an input from a file of commands or a pipe: until it reads its lines of text, they are skipped if it is
         // refused; in a run the script stops)
         _inputExpected = !Terminal && _runNext is null && ReadsLines(name, argument);
@@ -438,7 +457,7 @@ internal sealed partial class ShellSession
             _command = outerCommand;
             if (_commandsTouched) (_file, _line) = was;
             _commandsTouched = outerTouched;
-            EndStep(line, outer, was);
+            EndStep(stepName, outer, was);
             // ($tag follows the file worked on, when it has tags)
             TagFollowsFile(was._file, name);
             if (!_directoryFollowed && !FileOperations.SamePath(directoryBefore, Directory)) _previousDirectory = directoryBefore;
@@ -553,7 +572,7 @@ internal sealed partial class ShellSession
     // each line, without running them. A command typed as it is ("explain cd 2") is told so
     private void Explain(string argument)
     {
-        var reading = CommandLanguage.Read(argument);
+        var reading = CommandLanguage.Interpret(argument);
         if (reading.IsCommand)
         {
             Line(Lang.F("{0} is a command: it runs as it is typed", CommandLine.Name(argument.Trim())));
@@ -1591,17 +1610,13 @@ internal sealed partial class ShellSession
         switch (name)
         {
             case "exit":
-            case "quit":
-            case "q":
                 // (with changes not written in the buffer: asked first at a terminal)
                 return !MayLeave();
-            // The buffer (see Buffers): e and w for short
+            // The buffer (see Buffers)
             case "buffer":
-            case "e":
                 BufferCommand(argument);
                 break;
             case "write":
-            case "w":
                 WriteCommand(argument);
                 break;
             case "drop":
@@ -1642,65 +1657,17 @@ internal sealed partial class ShellSession
                 TagsCommand(argument);
                 break;
             case "history":
-            case "hist":
-            case "h":
                 ListInto(argument, rest => ListHistory(int.MaxValue, rest));
                 break;
             case "recent":
-            case "rec":
                 ListInto(argument, rest => ListHistory(RecentFiles, rest));
                 break;
             case "hotlist":
-            case "hot":
                 if (Change(argument) is { } addHot) ChangeHotlist(Rest(argument), addHot);
                 else ListHotlist(argument);
                 break;
             case "peek":
                 Peek(argument);
-                break;
-            // "pb", "pb storm": peek back; "ps", "ps storm", "ps -d storm": peek save (short forms)
-            case "pb":
-                Peek(("back " + argument).Trim());
-                break;
-            case "ps":
-                Peek(("save " + argument).Trim());
-                break;
-            case "pr":
-                Peek(("recall " + argument).Trim());
-                break;
-            // "+", "++", "-", "--" alone: "peek +" ... (the window of the last peek moved; nothing else they could be).
-            // With a number, as many steps: "+ 20" 20 lines (as set), "++ 3" 3 big steps
-            case "+":
-            case "++":
-            case "-":
-            case "--":
-                {
-                    var steps = 1;
-                    if (argument.Trim().Length > 0 && !(IsNumber(argument.Trim(), out steps) && steps >= 1))
-                    {
-                        Error(Lang.F("{0} takes a number of steps, or nothing: {0} 20", name));
-                    }
-                    else
-                    {
-                        Peek(name, steps);
-                    }
-
-                    break;
-                }
-            // "/" and "?" alone: the next line with the text peek searched last, or the one before
-            case "/":
-            case "?":
-                if (argument.Trim().Length > 0) Error(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
-                else SearchAgain(name == "/" ? 1 : -1);
-                break;
-            // "/storm" (a word starting with "/"): a search in the file peeked last, as "peek /storm"
-            case var _ when name.Length > 1 && name[0] == '/':
-                SearchLastPeek((name + " " + argument).Trim()[1..]);
-                break;
-            // "." alone: the last peek again ("peek" alone), as the file is now
-            case ".":
-                if (argument.Trim().Length > 0) Error(Lang.T(". takes nothing after it: . alone shows the last peek again"));
-                else PeekAgain();
                 break;
             case "find":
                 ListInto(argument, Find);
@@ -1721,7 +1688,6 @@ internal sealed partial class ShellSession
                 CopyOrMove(argument, true);
                 break;
             case "delete":
-            case "del":
                 Delete(argument);
                 break;
             case "info":
@@ -1737,8 +1703,6 @@ internal sealed partial class ShellSession
                 Blank(argument);
                 break;
             case "input":
-            case "a":
-            case "i":
                 Input(argument, name);
                 break;
             case "shift":
@@ -1754,15 +1718,12 @@ internal sealed partial class ShellSession
                 ChangeLines(argument);
                 break;
             case "retype":
-            case "c":
                 ChangeTyped(argument);
                 break;
             case "get":
-            case "g":
                 Get(argument);
                 break;
             case "repeat":
-            case "&":
                 Repeat(argument);
                 break;
             case "trim":
@@ -1796,7 +1757,6 @@ internal sealed partial class ShellSession
                 LineCommand(argument);
                 break;
             case "print":
-            case "p":
                 PrintLines(argument);
                 break;
             // The path or name of $file, or of a file or row given
@@ -1814,7 +1774,6 @@ internal sealed partial class ShellSession
                 About(argument);
                 break;
             case "clear":
-            case "cls":
                 // (in a terminal: else there is no screen, and nothing is done)
                 ClearScreen?.Invoke();
                 break;
@@ -1856,7 +1815,6 @@ internal sealed partial class ShellSession
                 Help(argument);
                 break;
             case "explain":
-            case "exp":
                 Explain(argument);
                 break;
             default:
@@ -2662,12 +2620,7 @@ internal sealed partial class ShellSession
     /// commands are). "help hist" tells history, and help ends with them; each is in the second list of the table of
     /// the shell in Commands.cs
     /// </summary>
-    internal static readonly (string Short, string Command)[] ShortFormsOf =
-    [
-        ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
-        ("h", "history"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"), ("exp", "explain"),
-        ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"), ("w", "write"), ("g", "get")
-    ];
+    internal static IReadOnlyList<(string Short, string Command)> ShortFormsOf => CommandLanguage.ShortForms;
 
     // The short forms as help shows them, after the commands, in rows as wide as the window: "hist (history)"
     private static readonly string[] ShortFormsShown = [.. ShortFormsOf.GroupBy(form => form.Command).Select(forms => string.Join(", ", forms.Select(form => form.Short)) + " (" + forms.Key + ")")];

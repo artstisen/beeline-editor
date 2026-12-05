@@ -312,7 +312,8 @@ internal sealed partial class ShellSession
         // before $line)
         var input = IsInput(name);
         // ("input -e", "input -e @": $line itself, to edit; "input -e +12": line 12 of $file; "a -e" the same)
-        var editing = name is "input" or "a" && HasEditOption(argument);
+        // (not input before, i: refused by input, which tells why)
+        var editing = name is "input" or "a" && !_inputBefore && HasEditOption(argument);
         var afterOption = editing ? AfterWords(argument, 1) : argument;
         // ("input +12", "a +12", "i +12", "input -e +12": $file, the lines as line 12, as "input $file +12" puts them;
         // "input top", "input bottom", "input -e top" and "input -e bottom" too, unless a file of that name is there;
@@ -364,7 +365,7 @@ internal sealed partial class ShellSession
         }
 
         // ("i @ some text": before $line too, with the text as the first line)
-        var before = name == "i" ? Words(argument) is [] or ["@", ..] : name == "input" && Words(argument) is ["before"] or ["@", "before"];
+        var before = _inputBefore ? Words(argument) is [] or ["@", ..] : name == "input" && Words(argument) is ["@", "before"];
         if ((before && Words(argument) is not ["@", _, ..]) || (input && argument.Trim().Length == 0)) argument = "@";
         // ("blank" alone, and "blank 3": after $line, as "blank @" and "blank @ 3")
         if (name == "blank" && Words(argument) is var given && (given is [] || (given is [var many] && IsNumber(many, out _))))

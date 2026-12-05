@@ -35,7 +35,8 @@ public class CommandLanguageTests
     [InlineData("v.++--+-", "peek|peek|peek ++|peek --|peek +|peek -")]
     [InlineData("/storm night", "peek /storm night")]
     [InlineData("v3/storm", "peek 3|peek /storm")]
-    [InlineData("?storm", "peek ?storm")]
+    [InlineData("/", "peek /")]
+    [InlineData("?", "peek ?")]
     [InlineData("& New text", "repeat New text")]
     [InlineData("f *.md", "find *.md")]
     [InlineData("b", "peek back")]
@@ -73,6 +74,7 @@ public class CommandLanguageTests
     [InlineData("o3+12", null, null, null)]
     [InlineData("+12", "{0} is no step here: a step of the window takes no number (at {1})", "+", 1)]
     [InlineData("v3-2", "{0} does not take {1} (at {2})", "v", "3-2")]
+    [InlineData("?storm", "{0} takes nothing after it: peek notes.md /storm, then {0}", "?", null)]
     public void AProgramThatCannotBeRead_RunsNothing_AndTellsWhere(string program, string? text, object? first, object? second)
     {
         var reading = CommandLanguage.ReadProgram(program);

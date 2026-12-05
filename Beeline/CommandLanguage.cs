@@ -90,6 +90,84 @@ internal static class CommandLanguage
     internal sealed record Reading(IReadOnlyList<string> Commands, string? Problem, bool IsCommand);
 
     /// <summary>
+    /// The short forms of the commands, each the short way to type a verbose command: the interpreter turns the short
+    /// form into the command, and the rest of the line follows it ("hist -n" is "history -n"). Help lists them
+    /// </summary>
+    internal static readonly (string Short, string Command)[] ShortForms =
+    [
+        ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
+        ("h", "history"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"),
+        ("&", "repeat"), ("exp", "explain"), ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"),
+        ("w", "write"), ("g", "get")
+    ];
+
+    /// <summary>
+    /// The verbose command of a line that starts with a short form, or a sign that moves or searches the window of
+    /// peek: "hist -n" is "history -n", "+ 20" is "peek + 20", "/storm" is "peek /storm". Null for any other line. A
+    /// short form with what it does not take is a Problem ("+ x", ". notes.md"). A name of more letters is read in any
+    /// letter case ("HIST"); a letter alone as typed
+    /// </summary>
+    internal static (string? Command, string? Problem)? ShortForm(string line)
+    {
+        line = line.Trim();
+        var typed = CommandLine.Name(line);
+        var argument = CommandLine.Argument(line).Trim();
+        var name = typed.Length > 1 ? typed.ToLowerInvariant() : typed;
+        string With(string command) => argument.Length > 0 ? command + " " + argument : command;
+        switch (name)
+        {
+            // ("+ 20", "-- 3": so many steps)
+            case "+" or "++" or "-" or "--":
+                return argument.Length == 0 || (int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var steps) && steps >= 1)
+                    ? (With("peek " + name), null)
+                    : (null, Lang.F("{0} takes a number of steps, or nothing: {0} 20", name));
+            case ".":
+                return argument.Length == 0 ? ("peek", null) : (null, Lang.T(". takes nothing after it: . alone shows the last peek again"));
+            case "/" or "?":
+                return argument.Length == 0 ? ("peek " + name, null) : (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
+            case ['/', ..]:
+                return ("peek " + line, null);
+        }
+
+        // ("a before": before is for input alone, and i is short for it)
+        if (name == "a" && CommandLine.Name(argument).Equals("before", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, Lang.T("Give a file and where, or nothing: input, input notes.md, input notes.md +12"));
+        }
+
+        return ShortForms.FirstOrDefault(form => form.Short == name) is { Command: { } verbose } ? (With(verbose), null) : null;
+    }
+
+    /// <summary>
+    /// What a line runs, as explain shows it: the verbose commands of any short way to type them. A command typed
+    /// without blanks ("a%+6") is read with them, a command typed before ("!3", "!!") is "again", a command on a line of
+    /// $file ("+12 text") the command it stands for, a short form its command, and a program its commands. A verbose
+    /// command is IsCommand: it runs as typed
+    /// </summary>
+    internal static Reading Interpret(string line)
+    {
+        var spaced = JoinedCommand.Spaced(line.Trim());
+        if (ShellSession.AgainNumber(spaced) is { } again && !CommandLine.Name(spaced).Equals("again", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Reading(["again " + again.ToString(CultureInfo.InvariantCulture)], null, false);
+        }
+
+        if (PlusCommand.Is(spaced) && PlusCommand.Of(spaced) is { } plus) return new Reading([plus.Command], null, false);
+        if (ShortForm(spaced) is { } shortForm)
+        {
+            return shortForm.Problem is { } problem ? new Reading([], problem, false) : new Reading([shortForm.Command!], null, false);
+        }
+
+        var name = CommandLine.Name(spaced);
+        if (Commands.SignatureOf(name) is not null || (name.Length > 1 && Commands.SignatureOf(name.ToLowerInvariant()) is not null))
+        {
+            return new Reading([spaced], null, true);
+        }
+
+        return spaced != line.Trim() ? new Reading([spaced], null, false) : ReadProgram(spaced);
+    }
+
+    /// <summary>
     /// True when a word that starts with this char can be a program: a letter of the language, or a sign that moves the
     /// window ("/" and "?" alone or with a text are the searches of peek, and are read by the shell as before)
     /// </summary>
@@ -135,10 +213,12 @@ internal static class CommandLanguage
         while (at < program.Length)
         {
             var start = at;
-            // "/text", "?text": the rest of the line is the text to find
+            // "/text": the rest of the line is the text to find; "/" and "?" alone: the next match, or the one before
             if (program[at] is '/' or '?')
             {
-                commands.Add("peek " + program[at] + (program[(at + 1)..] + (text.Length > 0 ? " " + text : string.Empty)).Trim());
+                var find = (program[(at + 1)..] + (text.Length > 0 ? " " + text : string.Empty)).Trim();
+                if (program[at] == '?' && find.Length > 0) return Stopped(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"));
+                commands.Add(("peek " + program[at] + find).TrimEnd());
                 return new Reading(commands, null, false);
             }
 

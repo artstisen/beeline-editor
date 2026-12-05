@@ -462,6 +462,20 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // "peek + 20", "peek -- 3" (+ 20): so many steps of the window of the last peek; "peek /" and "peek ?" (/ and ?):
+        // the next line with the text searched last, or the one before
+        if (words is [var sign, var many] && PeekStep(sign) != 0 && IsNumber(many, out var steps) && steps >= 1)
+        {
+            Peek(sign, steps);
+            return;
+        }
+
+        if (words is ["/" or "?"])
+        {
+            SearchAgain(words[0] == "/" ? 1 : -1);
+            return;
+        }
+
         // "peek" alone (and "."): the window of the last peek again, as the file is now
         if (words.Count == 0)
         {

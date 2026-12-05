@@ -441,7 +441,7 @@ o3x6-7 runs:
 | `b` | `peek back` | a row of the saved windows (`b2`) |
 | `.`, `+`, `++`, `-`, `--` | `peek`, and the window moved | |
 | `^`, `_` | `peek top`, `peek bottom` | |
-| `/text`, `?text` | `peek /text`, `peek ?text` | (the rest of the line) |
+| `/text`, `/`, `?` | `peek /text`, and the next match or the one before (`peek /`, `peek ?`) | (the rest of the line) |
 | `&` | `repeat` | (the text after a blank) |
 
 - A number ends at the next letter, and is what the letter takes: in `o10p1l20` the 10 is a row, the 1 a line and the 20 how many lines
@@ -450,7 +450,7 @@ o3x6-7 runs:
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
 - Each command of a program is a step of `undo`, and the first that fails stops the program: the rest is not run, and Beeline tells which. `Up` and `again` bring back the program as typed
 - A program that cannot be read runs nothing, and Beeline tells where reading stopped: `o10y3` is `y is not a command letter (at 4)`
-- `explain` (`exp`) shows the commands of a program without running them, and `help` with a letter tells the command it runs (`help x`)
+- `explain` (`exp`) shows the commands of a program without running them, and also of the other short ways to type a command: `explain hist -n` shows `history -n`, `explain +12 text` shows `insert $file +12 text`, `explain !!` shows `again 1`. `help` with a letter tells the command it runs (`help x`)
 
 ## Line numbers
 The commands that work on the lines of a file take line numbers in a few ways. A plain number is a line to work on; a `+` before it is a place in the file, or the first line of a range counted from there:
@@ -688,7 +688,7 @@ To find a place, search: the window goes to the first line with the text, with t
 ```
 
 - The text is part of a line, ignoring letter case, as for `find -t`: `*` and `?` work as there (`peek chapter-3.md /storm*night`), and the text is everything after the `/` (`peek notes.md /the storm came`). Without a file, `peek /storm` searches the file peeked last
-- `/` and `?` alone go to the next and the previous line with the last text searched, in the file peeked last. At the end they wrap around and say so: `(from the top again)`, `(from the end again)`
+- `/` and `?` alone (`peek /` and `peek ?` in full) go to the next and the previous line with the last text searched, in the file peeked last. At the end they wrap around and say so: `(from the top again)`, `(from the end again)`
 - The line found is `$line` (and the file `$file`, so together `@`): `c`, `words` or `insert @ text` work on the line found at once, and `g /` brings the line to the prompt with the cursor on the text (see [Editing a part of a long line](#editing-a-part-of-a-long-line)). `/` and `?` go on from `$line`: after `line 2`, or after work on another line, the next match is the one after that line
 - In the window the line found has a bright `>`, and the other lines with the text a gray one, so you see what `/` goes to. The gray marks stay when you move the window (`+`, `j`, `.`, `autopeek`), and follow the text as it is now. They end when you search for something else, peek the file again (`peek chapter-3.md`) or peek another file. With `peeknumbers` false there is no room for them. The gray marks are drawn by the window only: `$out` and scripts get the `>` of the line found alone
 - The window has the size of the last one in that file (as high as `peeklines` makes it for another file; a window of 1 or 2 lines starts at the line found). `open 1` opens the file at the line found, and `.`, `+` and `-` go on from the window. `/storm` alone, typed as a command, searches the file peeked last too

@@ -381,6 +381,9 @@ internal sealed partial class ShellSession
     // The line run now was typed at the prompt (in a terminal): it is kept for Up and Down, and for "again"
     private bool _typed;
 
+    // The command run is "input before" (or i): before $line, or at the top of a file without a place
+    private bool _inputBefore;
+
     // The most lines $out keeps: the last of them, as the scrollback of the window keeps its last rows
     internal const int OutLines = 10000;
 

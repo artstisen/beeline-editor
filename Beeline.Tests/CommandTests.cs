@@ -61,11 +61,28 @@ public class CommandTests
     }
 
     [Fact]
-    public void TheTables_HaveTheCommandsOfTheShell()
+    public void TheCodeThatRunsTheCommands_KnowsTheVerboseCommandsAlone()
     {
-        // ("+", "++", "-", "--", "." and "&" are not names of letters: not found in the code by Compared)
-        AssertSame(Compared(Method("Shell/ShellCommands.cs", "RunCommand")), "+", "++", "-", "--",
-            ".", "/", "?", "&");
+        // (the short forms are turned into the verbose commands before, by the interpreter: CommandLanguage.ShortForm)
+        var inCode = Compared(Method("Shell/ShellCommands.cs", "RunCommand"));
+        var names = new SortedSet<string>(Commands.Names(), StringComparer.Ordinal);
+        Assert.True(names.SetEquals(inCode),
+            "RunCommand and the verbose commands of the table differ. Only in the table: " + string.Join(" ", names.Except(inCode)) +
+            ". Only in the code: " + string.Join(" ", inCode.Except(names)));
+    }
+
+    [Fact]
+    public void EveryShortForm_IsTurnedIntoAVerboseCommand_ThatHasASignature()
+    {
+        foreach (var form in Commands.All().Except(Commands.Names()))
+        {
+            var reading = CommandLanguage.ShortForm(form);
+            Assert.NotNull(reading);
+            Assert.Null(reading.Value.Problem);
+            Assert.NotNull(Commands.SignatureOf(CommandLine.Name(reading.Value.Command!)));
+            // (and explain shows it)
+            Assert.Equal([reading.Value.Command], CommandLanguage.Interpret(form).Commands);
+        }
     }
 
     [Fact]

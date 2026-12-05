@@ -116,8 +116,7 @@ internal static class Commands
         new("about", ["[license]"]),
         new("help", ["[<command>]", "-t <text>"]),
         new("explain", ["<text>"]),
-        new("exit", [], Asks: true),
-        new("quit", [], Asks: true)
+        new("exit", [], Asks: true)
     ];
 
     // The signatures by name
@@ -128,7 +127,7 @@ internal static class Commands
 
     // With the short forms that are not offered
     private static readonly HashSet<string> Known =
-        new(Offered.Concat("hist rec hot h q del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
+        new(Offered.Concat("hist rec hot h q quit del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
 
     /// <summary>
     /// The commands that Tab completes to, in alphabetical order (without the short forms)

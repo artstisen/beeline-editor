@@ -16498,6 +16498,29 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void TheShortFormsOfToday_RunTheirVerboseCommands_AndExplainShowsThem()
+    {
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "line " + n + "\n")));
+        // + 3 is peek + 3; / and ? are peek / and peek ?
+        Assert.Equal(Windows(Run("peek long.md +10 5\n+ 3\n").Output), Windows(Run("peek long.md +10 5\npeek + 3\n").Output));
+        Assert.Equal(Run("peek long.md /line 2\n/\n?\n").Output, Run("peek long.md /line 2\npeek /\npeek ?\n").Output);
+        // explain: the verbose commands of the short forms, of a line command, of a command typed before, and joined
+        var (output, errors, _, _) = Run("explain hist -n\nexplain +12 text\nexplain !!\nexplain a%+6\nexplain i notes.md\nexplain + 20\n");
+        Assert.Equal(string.Empty, errors);
+        foreach (var command in new[] { "history -n", "insert $file +12 text", "again 1", "input % +6", "input before notes.md", "peek + 20" })
+        {
+            Assert.Contains("  " + command + "\n", output);
+        }
+
+        // (as typed, they are refused as before)
+        Assert.Contains(Lang.F("{0} takes a number of steps, or nothing: {0} 20", "+"), Run("+ x\n").Errors);
+        Assert.Contains(Lang.T(". takes nothing after it: . alone shows the last peek again"), Run(". x\n").Errors);
+        Assert.Contains(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"), Run("? x\n").Errors);
+        // (i -e is refused by input, also with no file yet, as before i was input before)
+        Assert.Contains(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "input before"), Run("i -e\n").Errors);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");
@@ -17472,7 +17495,7 @@ public class ShellTests : IDisposable
         var (_, errors, _, _) = Run("peek n.md 1\na -e n.md +1\nONE\n.\ni -e\ninput -e n.md +99999999999\n", terminal: true);
         Assert.Equal("ONE\ntwo\n", Text("n.md"));
         Assert.DoesNotContain(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "a"), errors);
-        Assert.Contains(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "i"), errors);
+        Assert.Contains(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "input before"), errors);
         Assert.Contains(Lang.F("{0} has no line {1} to edit: it has {2} lines", In("work", "n.md"), "99999999999", 2), errors);
         // "bottom" is the last line; "input -e @" is $line
         // (line 1 sets $line: a peek of the file worked on is a look, and leaves it)

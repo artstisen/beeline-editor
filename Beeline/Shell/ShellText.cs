@@ -245,9 +245,9 @@ internal sealed partial class ShellSession
         // "a -e" is the same ("a" is input, after the line); not "i", which is "input before": a line edited goes on
         // after it
         var edit = HasEditOption(argument);
-        if (edit && name == "i")
+        if (edit && _inputBefore)
         {
-            Error(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", name));
+            Error(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "input before"));
             return null;
         }
 
@@ -268,7 +268,7 @@ internal sealed partial class ShellSession
         if (words is [var fileOnly] && !fileOnly.StartsWith('+') &&
             !fileOnly.Equals("before", StringComparison.OrdinalIgnoreCase))
         {
-            words.Add(name == "i" ? "top" : "bottom");
+            words.Add(_inputBefore ? "top" : "bottom");
         }
 
         // "a +45 some text", "input notes.md +12 some text": a text after the place is the first line, put at the prompt
