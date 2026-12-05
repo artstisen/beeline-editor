@@ -29,10 +29,13 @@ When Beeline starts, it shows the splash screen, a bee seen from above (as on th
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
 Line Editor v0.4.5
-help lists the commands, exit leaves
-set lists the settings, set prompt mode changes one
+help             List commands
+set              List settings
+set prompt mode  Change a setting
+exit             Leave Beeline
 ```
 
+- The commands are in a column, in the color `help` gives commands, and what they do is beside them
 - `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.5: help lists the commands, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
@@ -276,7 +279,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
 | `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
-| `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, how to find the commands (`help`, `help -t`), and that the guides tell more; `about license` shows the license |
+| `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
 | `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `c`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `write`, and `cut` of `clip words`), or the last `n`. See [Undo](#undo) |
 | `redo [n]` | Do again what `undo` put back |
 | `changes` | List the changes `undo` goes back through, the newest first, and those `redo` does again |

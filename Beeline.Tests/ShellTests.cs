@@ -3253,8 +3253,12 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         var version = DialogText.ApplicationName + " " + DialogText.ApplicationVersion + " " + DialogText.ApplicationBy;
         Assert.StartsWith(@" ._\ /_.   ___ ___ ___ _    ___ _  _ ___" + "\n", output);
-        Assert.Contains("|___/___|___|____|___|_|\\_|___|\n" + version + "\n" + Lang.T("help lists the commands, exit leaves") +
-                        "\n" + Lang.T("help -t text: search help text") + "\n" + Lang.T("about license shows the license") +
+        // (the commands in a column, as help shows them)
+        Assert.Contains("|___/___|___|____|___|_|\\_|___|\n" + version + "\n" +
+                        "help           " + Lang.T("List commands") + "\n" +
+                        "help -t text   " + Lang.T("Search all help text") + "\n" +
+                        "about license  " + Lang.T("Show license") + "\n" +
+                        "exit           " + Lang.T("Leave Beeline") +
                         "\nSee all features, tutorials, and specifications in\nthe accompanying Markdown and PDF guides.\n", output);
         Assert.EndsWith("Markdown and PDF guides.\n", output);
         // (the commands used the most are at the top of help now)
@@ -7820,7 +7824,10 @@ public class ShellTests : IDisposable
         Assert.StartsWith(" ._\\ /_.   ___ ___ ___ _    ___ _  _ ___\n \\_|\"|_/  | _ ) __| __| |  |_ _| \\| | __|\n" +
                           " /_|=|_\\  | _ \\ _|| _|| |__ | || .` | _|\n   \\_/    |___/___|___|____|___|_|\\_|___|\n" +
                           Lang.F("Line Editor {0}", DialogText.ApplicationVersion) + "\n" +
-                          Lang.T("help lists the commands, exit leaves") + "\n", output);
+                          "help             " + Lang.T("List commands") + "\n" +
+                          "set              " + Lang.T("List settings") + "\n" +
+                          "set prompt mode  " + Lang.T("Change a setting") + "\n" +
+                          "exit             " + Lang.T("Leave Beeline") + "\n", output);
         Assert.DoesNotContain("\n\n", output);
         // A window of an unknown width: shown too
         Assert.Contains("|___/___|", StartedAt(null));
@@ -15940,13 +15947,28 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Splash_TellsAboutHelpAndSet()
+    public void Splash_TellsAboutHelpAndSet_WithTheCommandsInAColumn_InTheirColorInTheWindow()
     {
         Shell.Logo = true;
         try
         {
             var output = Run("exit\n", terminal: true).Output;
-            Assert.Contains(Lang.T("help lists the commands, exit leaves") + "\n" + Lang.T("set lists the settings, set prompt mode changes one") + "\n", output);
+            Assert.Contains("help             " + Lang.T("List commands") + "\nset              " + Lang.T("List settings") + "\n", output);
+            // In the window: the command in the style of the commands, what it does without one (as in help), and the
+            // same in about
+            foreach (var script in new[] { "exit\n", "about\nexit\n" })
+            {
+                List<StyledLine> styled = [];
+                var session = new ShellSession(new StringReader(script), new StringWriter(), new StringWriter(), In("work"), true)
+                {
+                    ShowStyledLine = styled.Add
+                };
+                Shell.Run(session);
+                var row = styled.First(line => line.Text.StartsWith("help ", StringComparison.Ordinal));
+                Assert.Equal(0, row.TextStart);
+                Assert.All(row.Styles!.Take(4), style => Assert.Equal(SyntaxStyle.Code, style));
+                Assert.Equal(SyntaxStyle.None, row.Styles![^1]);
+            }
         }
         finally
         {
@@ -16373,8 +16395,9 @@ public class ShellTests : IDisposable
         Shell.Logo = true;
         var lines = StartedAt((50, 24)).Split('\n');
         Assert.Contains("|___/___|", lines[3]);
-        Assert.Contains(Lang.T("set lists the settings, set prompt mode changes one"), string.Join(" ", lines.Skip(4).Take(4)));
-        Assert.All(lines.Skip(4).Take(4), line => Assert.True(line.Length < 50, line));
+        // (the commands in a column, and what they do beside them, broken between words under the column)
+        Assert.Contains("set prompt mode  " + Lang.T("Change a setting"), lines.Skip(4).Take(5));
+        Assert.All(lines.Skip(4).Take(5), line => Assert.True(line.Length < 50, line));
     }
 
     [Fact]

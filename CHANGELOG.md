@@ -2,6 +2,7 @@
 
 ## v0.4.5 (not released)
 
+- **The splash screen and `about` show the commands in a column**, in the color `help` gives commands, with what they do beside them (`set prompt mode  Change a setting`), so they are easy to tell from the text
 - **`recent` lists the file you are peeking** as the first of the peeks, at the window shown now, so it can be brought back from the list after other commands. `recent -p`, then `open 2`, goes back to the file before. See [Recent peeks](Guide-to-shell.md#recent-peeks)
 - **`clip lines ... cut`** copies lines to the clipboard and takes them out of the file, as `clip words ... cut` does with words: `clip lines notes.md 4-6 cut`. `undo` puts them back. See [Clipboard](Guide-to-shell.md#clipboard)
 - **`print`, `retype` and `repeat`** are the full names of `p`, `c` and `&`, so every short form is the short way to type a command with a name: `help print`, `retype 4-6`, `repeat new text`. `c` is the short form of `retype` (types lines in place of lines), no longer of `change`

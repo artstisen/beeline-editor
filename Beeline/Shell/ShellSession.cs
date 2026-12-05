@@ -291,8 +291,14 @@ internal sealed partial class ShellSession
                 ShowLogo();
                 // (broken between words in a narrow window)
                 WrappedLine(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
-                WrappedLine(Lang.T("help lists the commands, exit leaves"));
-                WrappedLine(Lang.T("set lists the settings, set prompt mode changes one"));
+                // (the commands in a column, in the color of the commands, as help shows them)
+                CommandRows(
+                [
+                    ("help", Lang.T("List commands")),
+                    ("set", Lang.T("List settings")),
+                    ("set prompt mode", Lang.T("Change a setting")),
+                    ("exit", Lang.T("Leave Beeline"))
+                ], string.Empty);
             }
             else
             {

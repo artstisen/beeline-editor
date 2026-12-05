@@ -2343,9 +2343,14 @@ internal sealed partial class ShellSession
         ShowLogo();
         var version = DialogText.ApplicationName + " " + DialogText.ApplicationVersion + " " + DialogText.ApplicationBy;
         Line(version);
-        Line(Lang.T("help lists the commands, exit leaves"));
-        Line(Lang.T("help -t text: search help text"));
-        Line(Lang.T("about license shows the license"));
+        // (the commands in a column, in the color of the commands, as help shows them)
+        CommandRows(
+        [
+            ("help", Lang.T("List commands")),
+            ("help -t text", Lang.T("Search all help text")),
+            ("about license", Lang.T("Show license")),
+            ("exit", Lang.T("Leave Beeline"))
+        ], string.Empty);
         // (broken between words as wide as the line of the version, or the window when it is narrower)
         var room = Math.Min(TextMetrics.WidthOf(version), WindowColumns(DefaultColumns));
         foreach (var part in Tools.Wrap(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), room))
