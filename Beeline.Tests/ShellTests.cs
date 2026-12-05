@@ -8281,7 +8281,7 @@ public class ShellTests : IDisposable
         Assert.Matches(@"\n  x +clip lines \.\.\. cut: ", output);
         // The places and the signs too: @, %, a row, a line, the commands that start with a line, the signs of peek and
         // again, and the short program
-        foreach (var row in new[] { "@", "%", "n", "+12, 16-24", "a%+6", "+12 text", "+, ++, -, --", ".", "^, _", "/text", "!!, !n", "o10p1l20", "l" })
+        foreach (var row in new[] { "@", "%", "+12, 16-24", "a%+6", "+12 text", "+, ++, -, --", ".", "^, _", "/text", "!!, !n", "o10p1l20", "l" })
         {
             Assert.Matches(@"\n  " + System.Text.RegularExpressions.Regex.Escape(row) + "  ", output);
         }
@@ -8293,6 +8293,12 @@ public class ShellTests : IDisposable
         var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"), StringComparison.Ordinal);
         Assert.True(commands > 0 && keys > commands && names > keys, output);
         Assert.Contains("\n  pwd ", output[commands..keys]);
+        // (n is no short form: how the rows of the commands are written, above them)
+        Assert.DoesNotContain("\n  n  ", output);
+        // (broken between words, as wide as the window: 79 columns in a script)
+        var notation = output[(commands + 1)..output.IndexOf("\n  pwd ", commands, StringComparison.Ordinal)];
+        Assert.Equal(Lang.T("Commands:") + " " + Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"),
+            notation.Replace('\n', ' '));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\n  \+12 text "));
         Assert.DoesNotContain("\n  %", output[names..]);
         // rec lists what recent lists

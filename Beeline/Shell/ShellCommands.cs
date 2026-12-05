@@ -2487,6 +2487,8 @@ internal sealed partial class ShellSession
         CommandRows(ShortFormRows(rows), "  ");
         Line();
         HeadingLine(Lang.T("Commands:"));
+        // (how the rows are written: n is no short form, but a row of a list in the place of a file)
+        WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
         CommandRows(rows.Where(row => !IsShortFormRow(row.Command)).ToList(), "  ");
         Line();
         KeysOfTheLine();
@@ -2504,14 +2506,13 @@ internal sealed partial class ShellSession
     private static IEnumerable<(string Command, string Text, int Code)> Plain(IEnumerable<(string Command, string Text)> rows) =>
         rows.Select(row => (row.Command, row.Text, 0));
 
-    // The short forms, as help lists them first: the places (@, %, a row, a line), the commands that start with a line,
+    // The short forms, as help lists them first: the places (@, %, a line), the commands that start with a line,
     // the signs of peek and of again, the short names and the letters of short programs by the verbose command they
     // run ("h, hist  history: ..."), and the short program. The verbose command is in the color of the commands
     private static List<(string Command, string Text, int Code)> ShortFormRows(List<(string Command, string Text)> rows) =>
     [
         ("@", Lang.T("File and line you are at: $file at $line (word @ 3 delete)"), 0),
         ("%", NameRows().First(row => row.Command == "%").Text, 0),
-        ("n", Lang.T("A row of the last list shown: open 3, cd 2"), 0),
         ("+12, 16-24", Lang.T("Line 12, or lines 16 to 24, in any command: open notes.md +12"), 0),
         ("a%+6", Lang.T("Line commands also work without blanks: a%+6 is input % +6"), 0),
         .. Plain(rows.Where(row => row.Command.Length > 1 && row.Command[0] == '+' && (char.IsAsciiDigit(row.Command[1]) || row.Command[1] == '.'))),
