@@ -46,10 +46,11 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown, and `move 1-5 drafts` moves rows 1 to 5 (after asking)
 - The files made or changed last and the places you were reading (`recent`), all files changed (`history`), a directory hotlist (`hotlist`) and tags on files (`tag`)
 
-**Scripts and registers**
+**Scripts, macros and registers**
 - Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
 - `run` takes commands from a register or a file, with words for `$1`, `$2` ...; `again edit` puts a command in a file to fix it before it runs
-- `status` shows everything Beeline keeps for you: registers, tags, saved peeks and the hotlist
+- Make your own commands with macros: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt runs it. The keys 1 to 9 can each hold a command, a short program, or `run $tidy` for a whole script
+- `status` shows everything Beeline keeps for you: registers, tags, saved peeks, macros and the hotlist
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
 **Window**
