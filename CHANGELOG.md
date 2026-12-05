@@ -2,6 +2,7 @@
 
 ## v0.4.5 (not released)
 
+- **`run -r 3 $tidy`** runs a script 3 times in a row (1 to 1000), with the same words for `$1`, `$2` ... each time. A command that fails stops all the rounds, told with the line and the round, and a question answered no stops the rounds after it. See [Running commands](Guide-to-shell.md#running-commands)
 - **`help` starts with the short forms**: `@`, `%`, the commands that start with a line (`+12 text`), the signs of `peek` and `again`, the short names and the letters of short programs, each with the command it runs (`h, hist  history: ...`). Then come all the commands, after a line that tells how they are written (`[...]`, `|` and `n`), the keys of the line typed, and the names set by Beeline. What a command does is in a column, and the window breaks a long text under that column, at any width; to `$out` and `clip` a row is one line. `help` with a short form shows its row first, then the rows of the command it runs (`help c`, `help @`, `help ^`). See [Commands](Guide-to-shell.md#commands)
 - **The splash screen and `about` show the commands in a column**, in the color `help` gives commands, with what they do beside them (`set prompt mode  Change a setting`), so they are easy to tell from the text
 - **`recent` lists the file you are peeking** as the first of the peeks, at the window shown now, so it can be brought back from the list after other commands. `recent -p`, then `open 2`, goes back to the file before. See [Recent peeks](Guide-to-shell.md#recent-peeks)

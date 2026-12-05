@@ -288,6 +288,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `again edit [n\|n-m]` | Put the command typed last, or those with the numbers, in a file, `$cmd`, to change with the commands of Beeline, and run it with `run $cmd`; `$file` stays the file you work on. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `again n\|n-m > $name` | Keep commands you typed in a register, as typed and the oldest first, for `run` (`again 3-5 > $tidy`); `>> $name` adds them. See [Running commands](#running-commands) |
 | `run $name\|file` | Run the commands of a register or of a file, one per line, each written out first; it stops at the first that fails. See [Running commands](#running-commands) |
+| `run -r n $name\|file` | Run it n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
@@ -2262,6 +2263,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `run file` takes a path as other commands do: `run weekly.txt`, `run $pwd/weekly.txt`, `run $file` (the file the last command worked on) or a register that holds a path (`run $docs/weekly.txt`). `run $tidy` runs the lines of the register `tidy` itself
 - `exit` in a run ends the run, not Beeline. `again 3`, `!3` and `!!` are not run in a run (`!!` would run the run again): Beeline says so, and the run stops there. `again` alone lists the commands there too
 - `again` keeps `run $tidy`, not the commands it ran, so `!!` runs them all again
+- `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
 
 ### Fix a command and run it
 A long command with a mistake at the start is easier to fix as a line in a file than on the prompt. `again edit` puts the command you typed last in a file, `$cmd`, and shows it. Fix it with the commands that change lines and words, and run it with `run $cmd`. `$file`, `$line`, `@` and the last list stay the file you work on, so you can go on with it after the command has run:

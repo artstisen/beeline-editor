@@ -8556,7 +8556,8 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.DoesNotContain(Lang.T("Run these commands?"), output);
         Assert.Contains("run [-y] $cmd", Run("help run\n").Output);
-        Assert.Equal("run -y", Tab(Completion(), "run -"));
+        Assert.Equal("run -y -r", Tab(Completion(), "run -y -"));
+        Assert.Equal("run -r 3 -y", Tab(Completion(), "run -r 3 -"));
     }
 
     // ---- 1.6.0: the findings of the review before the release
@@ -16671,6 +16672,31 @@ public class ShellTests : IDisposable
         Assert.Contains("three", output);
         // (a register with a note of words is not run)
         Assert.Contains(Lang.F("{0} does not start with a command: put it in one (open {0})", "$note"), Run("reg note = do it\n$note\n").Errors);
+    }
+
+    [Fact]
+    public void RunR_RunsTheScriptSoManyTimes_AndStopsAtACommandThatFails_OrANo()
+    {
+        File.WriteAllText(In("work", "r.md"), string.Empty);
+        var (_, errors, _, _) = Run("reg t = insert r.md bottom line\nrun -r 3 $t\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("line\nline\nline\n", Text("r.md").ReplaceLineEndings("\n"));
+        // With words for $1, and the options in any order
+        Run("reg w = insert r.md bottom $1\nrun -r 2 -y $w word\n");
+        Assert.EndsWith("line\nword\nword\n", Text("r.md").ReplaceLineEndings("\n"));
+        // A command that fails stops all the rounds, told with the round
+        errors = Run("reg bad = peek nothere.md\nrun -r 3 $bad\n").Errors;
+        Assert.Contains(Lang.F("run stopped at line {0} of {1}, round {2} of {3}: {4}", 1, "$bad", 1, 3, "peek nothere.md"), errors);
+        // A question answered no stops the rounds after it
+        // (delete always asks first: the file stays, and it is not asked about again)
+        var asked = Run("reg q = delete r.md\nrun -r 2 $q\nno\n", terminal: true);
+        Assert.Contains(Lang.F("run stopped after round {0} of {1}: a question was answered no", 1, 2), asked.Errors);
+        Assert.True(File.Exists(In("work", "r.md")));
+        // How many: 1 to 1000
+        foreach (var wrong in new[] { "run -r 0 $t", "run -r $t", "run -r 1001 $t", "run -r x $t" })
+        {
+            Assert.Contains(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", 1000), Run("reg t = echo x\n" + wrong + "\n").Errors);
+        }
     }
 
     [Fact]

@@ -14,6 +14,9 @@ internal sealed partial class ShellSession
     // How many runs can be in one another: a register that runs itself is stopped
     private const int MaxRunDepth = 10;
 
+    // How many times "run -r" runs a script at most: a script that runs cannot be stopped from the keyboard
+    private const int MaxRunTimes = 1000;
+
     private int _runDepth;
 
 
@@ -22,13 +25,30 @@ internal sealed partial class ShellSession
     private void RunCommands(string argument)
     {
         var typed = (_typedArgument ?? argument).Trim();
-        // "-y": $cmd runs without asking first
+        // The options first, in any order: "-y", $cmd runs without asking first; "-r 3", the script runs 3 times in a row
+        // (the number as given, also from a register: run -r $times $tidy)
         var yes = false;
-        if (Words(typed) is ["-y", ..])
+        var times = 1;
+        while (Words(typed) is [var option, ..] && option is "-y" or "-r")
         {
-            yes = true;
-            typed = AfterWords(typed, 1).Trim();
-            argument = AfterWords(argument.Trim(), 1).Trim();
+            var skipped = 1;
+            if (option == "-y")
+            {
+                yes = true;
+            }
+            else
+            {
+                if (Words(argument.Trim()) is not [_, var count, ..] || !IsNumber(count, out times) || times < 1 || times > MaxRunTimes)
+                {
+                    Error(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", MaxRunTimes));
+                    return;
+                }
+
+                skipped = 2;
+            }
+
+            typed = AfterWords(typed, skipped).Trim();
+            argument = AfterWords(argument.Trim(), skipped).Trim();
         }
 
         if (typed.Length == 0)
@@ -107,7 +127,7 @@ internal sealed partial class ShellSession
         // The file of "again edit" (run $cmd): asked first, at a terminal
         if (commandsFile && !yes && !RunCommandsAsked(what, lines)) return;
         // English: the log (the register or the file, never its commands: each is logged by its name as it runs)
-        EventLog.Add(DialogText.LogShell + ": run " + (what.StartsWith('$') ? what : "file " + what));
+        EventLog.Add(DialogText.LogShell + ": run " + (times > 1 ? "-r " + times + " " : string.Empty) + (what.StartsWith('$') ? what : "file " + what));
         var typedBefore = _typed;
         var nextBefore = _runNext;
         _runDepth++;
@@ -118,17 +138,30 @@ internal sealed partial class ShellSession
             var i = 0;
             // (input in the script reads the lines after it, as they are, up to the ".")
             _runNext = () => i + 1 < lines.Count ? lines[++i] : null;
-            for (; i < lines.Count; i++)
+            // ("-r 3": the script again from the top, until a command fails, or a question is answered no)
+            for (var time = 1; time <= times; time++)
             {
-                var command = lines[i].Trim();
-                if (command.Length == 0 || command.StartsWith('#')) continue;
-                Line(ControlsAsMarks(command));
-                var failed = Failures;
-                // ("exit" in a run ends the run, not Beeline; "screen" is refused in a run)
-                if (!RunLine(command)) return;
-                if (Failures > failed)
+                var declined = Declined;
+                for (i = 0; i < lines.Count; i++)
                 {
-                    Error(Lang.F("run stopped at line {0} of {1}: {2}", i + 1, what, command));
+                    var command = lines[i].Trim();
+                    if (command.Length == 0 || command.StartsWith('#')) continue;
+                    Line(ControlsAsMarks(command));
+                    var failed = Failures;
+                    // ("exit" in a run ends the run, not Beeline; "screen" is refused in a run)
+                    if (!RunLine(command)) return;
+                    if (Failures > failed)
+                    {
+                        Error(times > 1
+                            ? Lang.F("run stopped at line {0} of {1}, round {2} of {3}: {4}", i + 1, what, time, times, command)
+                            : Lang.F("run stopped at line {0} of {1}: {2}", i + 1, what, command));
+                        return;
+                    }
+                }
+
+                if (Declined > declined && time < times)
+                {
+                    Error(Lang.F("run stopped after round {0} of {1}: a question was answered no", time, times));
                     return;
                 }
             }

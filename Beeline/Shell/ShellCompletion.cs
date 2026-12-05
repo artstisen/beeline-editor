@@ -482,10 +482,29 @@ internal sealed class ShellCompletion
                     return (Kind.Words, options);
                 }
             case "run":
-                // (a file of commands, after -y; $ and Tab the registers; "run -" and Tab: -y)
-                return _words.All(word => word == "-y")
-                    ? (Kind.PathOrOptions, new[] { "-y" }.Except(_words))
-                    : (Kind.None, none);
+                {
+                    // (a file of commands, after the options -y and -r n; $ and Tab the registers; "run -" and Tab: -y,
+                    // -r. After -r a number: nothing to complete)
+                    List<string> given = [];
+                    for (var i = 0; i < _words.Count; i++)
+                    {
+                        if (_words[i] == "-y")
+                        {
+                            given.Add("-y");
+                        }
+                        else if (_words[i] == "-r" && i + 1 < _words.Count && _words[i + 1].Length > 0 && _words[i + 1].All(char.IsAsciiDigit))
+                        {
+                            given.Add("-r");
+                            i++;
+                        }
+                        else
+                        {
+                            return (Kind.None, none);
+                        }
+                    }
+
+                    return (Kind.PathOrOptions, new[] { "-y", "-r" }.Except(given));
+                }
             case "about":
                 return (position == 0 ? Kind.Words : Kind.None, ["license"]);
             case "help":

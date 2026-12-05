@@ -220,6 +220,7 @@ internal sealed partial class ShellSession
         ("changes", Lang.T("List the changes undo goes back through")),
         ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
         ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
+        ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails", MaxRunTimes)),
         ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
         ("$name words", Lang.T("A register of one line as the start of a command")),
         ("help [command]", Lang.T("List the commands, or tell what one does")),
