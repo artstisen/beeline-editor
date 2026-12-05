@@ -10,16 +10,17 @@ Beeline is inspired by line editors such as `ed`, but the short language is desi
 ## Principles
 1. **Verbose commands are the base.** Every feature is a verbose command first, with a fixed form for its arguments (its signature). The short language only gives a short way to type a verbose command, and never does anything a verbose command cannot do.
 2. **Every short form has a verbose form.** A letter, a sign or a short name (`p`, `&`, `hist`) is always the short way to type a verbose command that has a name of its own (`print`, `repeat`, `history`), so it can be looked up in `help`, written out in a script and shown by `explain`.
-3. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `p 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
-4. **One letter is one command.** A letter is easy to type and to remember; a few letters change the command before them (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
-5. **A letter never changes meaning once released**, so typing habits and scripts keep working. Letters are added; they are not moved.
-6. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
-7. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
+3. **All short forms go one way: through the interpreter.** The short forms of today (`a`, `hist`, `pb`, `&`, `+12 text`, `!3`, `a%+6` ...) and the language of this draft are read by the same interpreter, which turns them into verbose commands. The code that runs commands knows only verbose names, so no short form can skip the interpreter, and `explain` can show every one of them.
+4. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `p 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
+5. **One letter is one command.** A letter is easy to type and to remember; a few letters change the command before them (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
+6. **A letter never changes meaning once released**, so typing habits and scripts keep working. Letters are added; they are not moved.
+7. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
+8. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
 
 ## How a line is read
-1. When the first word is a verbose command (or one of the short forms that stay, as `pb`, `hist`), the line runs as now.
-2. Otherwise, when the first word reads as a short program from start to end, the program runs.
-3. Otherwise Beeline says where reading stopped, and runs nothing: `o10x3: x is not a command letter (at 4)`.
+1. When the first word is a verbose command, the line runs as typed.
+2. Anything else goes to the interpreter: a short name (`hist`, `pb`), a letter or a sign (`a`, `&`, `+`), a line command (`+12 text`), a command typed again (`!3`), a command typed without blanks (`a%+6`), or a short program (`o10p1l20`). The interpreter turns it into verbose command lines, which run as in 1.
+3. When the interpreter cannot read it from start to end, Beeline says where reading stopped, and runs nothing: `o10x3: x is not a command letter (at 4)`.
 
 Verbose names come first, so `cd`, `ls` or `help` are never read as letters. There is no separate input mode: a short program is typed at the same prompt as any command.
 
@@ -92,7 +93,7 @@ A modifier changes the step before it:
 ## Adding a feature
 1. Make the verbose command, with a signature: the name, the arguments by kind (a row, a line or lines, a file, a register, a text, a number, options), whether it changes files, and whether it asks.
 2. Give it help rows, completion, the guide and the changelog, as every command has now.
-3. Only when it is used often enough: give it a letter in the verb table, with tests that the letter becomes the right verbose command.
+3. Only when it is used often enough: give it a letter in the verb table, with tests that the letter becomes the right verbose command. Every short form, a letter, a sign or a short name, goes in the table of the interpreter, never in the code that runs commands.
 4. Never give a letter that is in the table another meaning.
 
 ## Preparing Beeline for it
@@ -100,7 +101,7 @@ A modifier changes the step before it:
 2. **Signatures**: `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
 3. **Translator**: reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
 4. **At the prompt**: the reading of a line as above, and the changes to the commands of today.
-5. **Short forms of today**: `JoinedCommand` (`a%+6` read as `a % +6`), `pb`, `ps`, `pr`, `hist`, `rec` and the others become part of the language over time. Apart from the [changes to the commands of today](#changes-to-the-commands-of-today), what works now goes on working.
+5. **All short forms of today through the interpreter**: every short form in [Short forms of today](#short-forms-of-today) moves into the table of the interpreter, and the code that runs commands (`RunCommand`) keeps only verbose names: no `case "a":` beside `case "input":`. `ShortFormsOf`, `PlusCommand` (`+12 text`), `JoinedCommand` (`a%+6`) and the numbers of `again` (`!3`, `!!`) become parts of the interpreter. The list of short forms that `help` shows comes from the same table. Tests check that `RunCommand` has no short form, that every short form of the table becomes a verbose command, and that `explain` shows it. Apart from the [changes to the commands of today](#changes-to-the-commands-of-today), what works now goes on working.
 
 ## Decisions
 1. **`d` is the directory**: `d` lists it (`ls`), and `d2` goes into row 2 of the last list (`cd 2`). So `l` is free for the number of lines.
@@ -121,12 +122,46 @@ A modifier changes the step before it:
 
 9. **Every short form has a verbose form**: `p` is `print`, `c` is `retype` (type new lines in place of lines; `change` without a text deletes lines, so it is not the same command), and `&` is `repeat`.
 
+## Short forms of today
+Every short form Beeline has now, and the verbose command the interpreter turns it into. All of them go through the interpreter:
+
+| Short form | Verbose command |
+|---|---|
+| `hist` | `history` |
+| `rec` | `recent` |
+| `hot` | `hotlist` |
+| `del` | `delete` |
+| `cls` | `clear` |
+| `q`, `quit` | `exit` |
+| `a` | `input` |
+| `i` | `input before` |
+| `c` | `retype` (with a text after the lines: `change`) |
+| `g` | `get` |
+| `p` | `print` |
+| `e` | `buffer` |
+| `w` | `write` |
+| `pb`, `ps`, `pr` | `peek back`, `peek save`, `peek recall` |
+| `&` | `repeat` |
+| `+`, `++`, `-`, `--` | `peek +`, `peek ++`, `peek -`, `peek --` |
+| `.` | `peek` (the last window again) |
+| `/text`, `?text`, `/`, `?` | `peek /text`, `peek ?text`, and the next or the one before |
+| `+12`, `+4-6` | `open % +12`, `peek % 4-6` |
+| `+12 text` | `insert % +12 text` |
+| `+12! text` | `change % +12 text` |
+| `+12= old new`, `+12> text`, `+12< text` | `lines % 12 replace old new`, `lines % 12 end text`, `lines % 12 start text` |
+| `+12/text`, `+12#` | `words % +12 /text`, `words % +12` |
+| `+. ...` | the same, with `$line` in the place of the number |
+| `!!`, `!3` | `again`, `again 3` |
+| `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
+| `h` | `help` today; `history` in the language |
+| `j`, `jj`, `k`, `kk`, `gg`, `G` | `peek +`, `peek ++`, `peek -`, `peek --`, `peek top`, `peek bottom` today; they go (see [Decisions](#decisions)) |
+
 ## Changes to the commands of today
 When the language is built, some short forms of today change, so that they fit it. Each is told in the changelog of that version:
 - `h` is `history`, no longer `help`
 - `j`, `jj`, `k`, `kk`, `gg` and `G` are no commands of their own: the letters are read as the language reads them
 - `a`, `i`, `c`, `g`, `p`, `e` and `w` stay, and do the same in the language as at the prompt. `p` becomes the short form of `print`, `c` of `retype`, and `&` of `repeat`
-- `pb`, `ps`, `pr`, `hist`, `rec`, `hot`, `del`, `cls` and `q` stay as verbose short forms
+- `pb`, `ps`, `pr`, `hist`, `rec`, `hot`, `del`, `cls` and `q` stay, as short names the interpreter reads
 
 ## Open questions
 1. **Order of the work**: the signatures and `clip lines ... cut` can come first, without changing anything at the prompt; the short forms of today change only when the language is built.
