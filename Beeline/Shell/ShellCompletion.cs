@@ -21,6 +21,8 @@ internal sealed class ShellCompletion
     private bool _active;
     private List<string> _words = []; // The words after the command, as typed
 
+    private bool _inputTyped; // The command was typed as "input" (not "a" or "i"): "before" can follow it
+
     /// <summary>
     /// The file a word typed stands for, as the commands take it (a row of the last list, $file ...): for the headings
     /// of "shift" and "lines". Without it, the word is a path
@@ -125,15 +127,24 @@ internal sealed class ShellCompletion
         // as "history -", "pb storm" as "peek back storm", "i " as "input before ")
         var command = words[0].Length == 1 ? words[0] : words[0].ToLowerInvariant();
         List<string> leading = [];
-        if (ShellSession.ShortFormsOf.FirstOrDefault(form => form.Short == command).Command is { } verbose)
+        // (a letter of the short language too: "o plo" as "open plo", "s " as "replace % ")
+        if ((ShellSession.ShortFormsOf.FirstOrDefault(form => form.Short == command).Command ??
+             (command.Length == 1 ? CommandLanguage.LetterCommand(command[0]) : null)) is { } verbose)
         {
             var parts = verbose.Split(' ');
             command = parts[0];
             leading = [.. parts.Skip(1)];
         }
 
-        // (the words as typed: the file of shift is read by its name, in its letter case)
+        // (the words as typed: the file of shift is read by its name, in its letter case. "input before notes.md" as "i
+        // notes.md": before is read off, as the short form puts it)
         _words = [.. words.Skip(1)];
+        _inputTyped = words[0].Equals("input", StringComparison.OrdinalIgnoreCase);
+        if (_inputTyped && _words is [var first, ..] && first.Equals("before", StringComparison.OrdinalIgnoreCase))
+        {
+            leading = ["before"];
+            _words.RemoveAt(0);
+        }
         // ("word @ 2 " and Tab: "@" is the file and the line, so it counts as two words, as "word notes.md +12 2 ")
         if (ShellSession.TakesAt.Contains(command))
         {
@@ -151,9 +162,10 @@ internal sealed class ShellCompletion
         {
             Kind.Path => PathsFitting(word, false),
             Kind.Directory => PathsFitting(word, true),
+            // (a word that is no option after the paths: "input bef" is before)
             Kind.PathOrOptions => word.StartsWith('-')
                 ? [.. Fitting(choices, word), .. PathsFitting(word, false)]
-                : PathsFitting(word, false),
+                : [.. PathsFitting(word, false), .. Fitting(choices.Where(choice => !choice.StartsWith('-')), word)],
             Kind.DirectoryOrOptions => word.StartsWith('-')
                 ? [.. Fitting(choices, word), .. PathsFitting(word, true)]
                 : PathsFitting(word, true),
@@ -187,10 +199,10 @@ internal sealed class ShellCompletion
         var blanks = words.Count > 0 && words[0] == "-p" ? 1 : 0;
         return command switch
         {
-            "lines" or "change" or "shift" or "shift!" or "c" or "retype" or "get" or "g" when LinesAt(0) => 0,
-            "insert" or "blank" or "i" when PlaceAt(0) => 0,
-            "input" or "a" when words.Count > 0 && words[0] == "-e" => PlaceAt(1) ? 1 : null,
-            "input" or "a" when PlaceAt(0) => 0,
+            "lines" or "change" or "shift" or "shift!" or "retype" or "get" when LinesAt(0) => 0,
+            "insert" or "blank" when PlaceAt(0) => 0,
+            "input" when words.Count > 0 && words[0] == "-e" => PlaceAt(1) ? 1 : null,
+            "input" when PlaceAt(0) => 0,
             "word" when words.Count >= blanks + 2 && LineAt(blanks) &&
                 !ShellSession.WordActions.Contains(words[blanks + 1].ToLowerInvariant()) => blanks,
             "clip" when words.Count > 0 && words[0].ToLowerInvariant() == "lines" && LinesAt(1) => 1,
@@ -378,7 +390,7 @@ internal sealed class ShellCompletion
                     _ => (Kind.None, none)
                 };
             case "input" when position == 0:
-                return (Kind.PathThenWords, _words.Count == 0 ? ["before", "-e"] : ["-e"]);
+                return (Kind.PathOrOptions, _inputTyped ? ["-e", "before"] : ["-e"]);
             case "insert":
             case "blank":
             case "input":
@@ -458,9 +470,8 @@ internal sealed class ShellCompletion
                         return (Kind.Words, ["cut"]);
                 }
                 // ("clip lines notes.md 4-6 cut", "clip lines notes.md +100 20 cut": the lines taken out too)
-                // (not where the number of lines goes: after "+100", "clip lines notes.md +100 20 cut")
-                if (after[0] == "lines" && (position == 4 || (position == 3 && !(after[2].StartsWith('+') && !after[2].Contains('-')))) &&
-                    !after[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
+                // (also after "+100", one line, where a number of lines can follow too: a number is no word to complete)
+                if (after[0] == "lines" && position is 3 or 4 && !after[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
                     return (Kind.Words, ["cut"]);
                 return (position == 1 && ClipKinds.Contains(after[0]) ? Kind.Path : Kind.None, none);
             case "reg":

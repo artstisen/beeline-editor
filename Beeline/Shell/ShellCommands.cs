@@ -292,7 +292,8 @@ internal sealed partial class ShellSession
                 return true;
             }
 
-            line = keptLine;
+            // (a command kept typed without blanks, from a register: read with them, as when it was typed)
+            line = JoinedCommand.Spaced(keptLine);
         }
 
         // Typed at the prompt: kept for Up and Down and for "again" (the command an "again" ran, not the "again";
@@ -525,6 +526,8 @@ internal sealed partial class ShellSession
         // a note of words, "do it", is never run; "+1 a note" is told above)
         // (a letter alone as typed: "P 4" is no command)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
+            // (a letter of the short language with what follows it: "s teh the", "u", "o 1")
+            (first.Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }) ||
             (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))) ||
             (!first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
         {
@@ -1654,7 +1657,8 @@ internal sealed partial class ShellSession
         {
             case "exit":
                 // (in a macro: told, and nothing asked; with changes not written in the buffer: asked first at a terminal)
-                if (_inMacro)
+                // (exit in a script that the macro runs ends that run, as in any run)
+                if (_inMacro && _runDepth == _macroRunDepth)
                 {
                     Error(Lang.T("exit in a macro does not leave Beeline: type exit"));
                     return true;

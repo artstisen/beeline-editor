@@ -11,6 +11,9 @@ internal sealed partial class ShellSession
     // A macro runs now: a macro in it is refused, as it could run itself
     private bool _inMacro;
 
+    // How deep in runs the macro that runs now started: exit at that depth is the exit of the macro itself
+    private int _macroRunDepth;
+
     // "macro": the keys and their commands; "macro 3 = peek notes.md +40": a command kept for the key 3, as typed (a
     // $name in it is put in each time it runs); "macro 3": the command of the key 3 run; "macro -d 3": taken off
     private void Macro(string argument)
@@ -102,6 +105,7 @@ internal sealed partial class ShellSession
         var nextBefore = _runNext;
         _typed = false;
         _inMacro = true;
+        _macroRunDepth = _runDepth;
         // (in a script, the lines after the macro are commands of the script: input in the macro does not take them, and
         // the macro still runs in a script, where get and input -e are refused)
         _runNext = nextBefore is null ? null : () => null;

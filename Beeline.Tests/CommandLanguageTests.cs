@@ -1,5 +1,7 @@
 ﻿namespace Beeline.Tests;
 
+// (the texts compared are of the language set: other classes of the collection change it)
+[Collection("Static state")]
 public class CommandLanguageTests
 {
     [Theory]

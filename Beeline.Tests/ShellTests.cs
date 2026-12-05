@@ -16046,10 +16046,14 @@ public class ShellTests : IDisposable
                     ShowStyledLine = styled.Add
                 };
                 Shell.Run(session);
-                var row = styled.First(line => line.Text.StartsWith("help ", StringComparison.Ordinal));
+                // (the last: about writes its rows after those of the splash screen)
+                var row = styled.Last(line => line.Text.StartsWith("help ", StringComparison.Ordinal));
                 Assert.Equal(0, row.TextStart);
                 Assert.All(row.Styles!.Take(4), style => Assert.Equal(SyntaxStyle.Code, style));
                 Assert.Equal(SyntaxStyle.None, row.Styles![^1]);
+                // (the rows of help in the color of the commands: one on the splash screen, and two more of about)
+                Assert.Equal(script == "exit\n" ? 1 : 3,
+                    styled.Count(line => line.Text.StartsWith("help", StringComparison.Ordinal) && line.Styles is [SyntaxStyle.Code, ..]));
             }
         }
         finally
@@ -16795,7 +16799,9 @@ public class ShellTests : IDisposable
         // (a register that is empty is no number: the script is not taken for it)
         Assert.Contains(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", 1000),
             Run("reg n =\nreg t = echo x\nrun -r $n $t\n").Errors);
-        Assert.Equal(string.Empty, Run("reg n = 2\nreg t = echo x\nrun -r $n $t\n").Errors);
+        var (twice, none, _, _) = Run("reg n = 2\nreg t = echo x\nrun -r $n $t\n");
+        Assert.Equal(string.Empty, none);
+        Assert.Equal(2, twice.Split('\n').Count(line => line == "x"));
     }
 
     [Fact]
@@ -16860,7 +16866,7 @@ public class ShellTests : IDisposable
         Assert.Equal("C plo", Tab(Completion(), "C plo"));
         Assert.Equal("c plot.md", Tab(Completion(), "c plo"));
         // (clip lines: no cut where the number of lines goes)
-        Assert.Equal("clip lines plot.md +100 c", Tab(Completion(), "clip lines plot.md +100 c"));
+        Assert.Equal("clip lines plot.md +100 cut", Tab(Completion(), "clip lines plot.md +100 c"));
         Assert.Equal("clip lines plot.md 4-6 cut", Tab(Completion(), "clip lines plot.md 4-6 c"));
         // (run -r with a register for the number, then the options left)
         Assert.Equal("run -r $n -y", Tab(Completion(), "run -r $n -"));
@@ -16912,6 +16918,88 @@ public class ShellTests : IDisposable
         }
 
         Assert.Contains(Lang.F("{0} is a command: it runs as it is typed", "peek"), Run("explain peek%+3\n").Output);
+    }
+
+    [Fact]
+    public void Round3_TabAfterInputBeforeAndALine_OffersNoPlace()
+    {
+        Assert.Equal("input before +12 to", Tab(Completion(), "input before +12 to"));
+        Assert.Equal("i +12 to", Tab(Completion(), "i +12 to"));
+        Assert.Equal("input before plot.md top", Tab(Completion(), "input before plot.md to"));
+    }
+
+    [Fact]
+    public void Round3_RunR_OfAFile_StopsInALaterRound_AndTakes1000()
+    {
+        File.WriteAllText(In("work", "count.md"), "one\n");
+        // (the second round fails: the file was renamed by the first)
+        File.WriteAllText(In("work", "t.txt"), "rename count.md moved.md\n");
+        var errors = Run("run -r 3 t.txt\n").Errors;
+        Assert.Contains(Lang.F("run stopped at line {0} of {1}, round {2} of {3}: {4}", 1, In("work", "t.txt"), 2, 3, "rename count.md moved.md"), errors);
+        // (1000 is taken, and the log names the script, never its commands)
+        EventLog.Clear();
+        Assert.Equal(string.Empty, Run("reg t = echo secret\nrun -r 1000 $t\n").Errors);
+        Assert.DoesNotContain(EventLog.All, line => line.Contains("secret"));
+    }
+
+    [Fact]
+    public void Round3_Macros_ANeverLoggedCommand_AndExplainOfAKeyWithNone()
+    {
+        EventLog.Clear();
+        Run("macro 3 = peek secret-file.md\n");
+        Assert.DoesNotContain(EventLog.All, line => line.Contains("secret"));
+        // (explain of a key with no command: the macro, and nothing below it)
+        Assert.EndsWith("  macro 4\n", Run("explain 4\n").Output);
+    }
+
+    [WindowsFact]
+    public void Round3_MacrosThatCannotBeRead_AreNotWrittenOver_Windows()
+    {
+        File.WriteAllText(Macros.FilePath, "3\tpwd\n");
+        string errors;
+        using (new FileStream(Macros.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            errors = Run("macro 5 = ls\n").Errors;
+        }
+
+        Assert.Contains(Macros.FileName, errors);
+        Assert.Equal("3\tpwd\n", File.ReadAllText(Macros.FilePath));
+    }
+
+    [Fact]
+    public void Round3_ExitInAScriptOfAMacro_EndsTheRun_AndAgainOfAJoinedRegister_AndABefore()
+    {
+        // exit in a script that a macro runs ends the run, as in any run: not told as the exit of the macro
+        File.WriteAllText(In("work", "x.txt"), "echo one\nexit\necho two\n");
+        var (output, errors, _, _) = Run("macro 1 = run x.txt\n1\n");
+        Assert.DoesNotContain(Lang.T("exit in a macro does not leave Beeline: type exit"), errors);
+        Assert.Contains("\none\n", output);
+        Assert.DoesNotContain("\ntwo\n", output);
+        // again of a register that holds a command typed without blanks runs it as typed
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        var again = Run("open n.md +1\nreg q a%+3\n$q\nthree\n.\n!!\nfour\n.\n", terminal: true);
+        Assert.DoesNotContain(Lang.F("{0} is not a command letter (at {1})", '%', 2), again.Errors);
+        // a is input, which takes no before: Tab does not offer it
+        Assert.Equal("a b", Tab(Completion(), "a b"));
+        Assert.Equal("input before", Tab(Completion(), "input bef"));
+        Assert.Equal("input -e", Tab(Completion(), "input -"));
+    }
+
+    [Fact]
+    public void Round3_ALetterWithABlank_TabAfterALetter_AndALetterInARegister()
+    {
+        // A letter with the number after a blank is the letter with the number
+        Assert.Equal(["undo 2"], CommandLanguage.ReadProgram("u 2").Commands);
+        Assert.Equal(["clip lines % 3-4 cut"], CommandLanguage.ReadProgram("x 3-4").Commands);
+        Assert.Equal(["redo 1"], CommandLanguage.ReadProgram("U 1").Commands);
+        // Tab after a letter of the short language completes as the command it runs
+        Assert.Equal("o plot.md", Tab(Completion(), "o plo"));
+        Assert.Equal("v plot.md", Tab(Completion(), "v plo"));
+        // A register that holds a letter with what follows it runs, as typed
+        File.WriteAllText(In("work", "n.md"), "one two\n");
+        var (_, errors, _, _) = Run("open n.md\nreg q = s two 2\n$q\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one 2\n", Text("n.md").ReplaceLineEndings("\n"));
     }
 
     [Fact]

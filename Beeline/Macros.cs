@@ -8,8 +8,9 @@ namespace Beeline;
 /// alone at the prompt ("3"). The command is kept as typed, so a $name in it is put in each time it runs.
 ///
 /// The macros are kept in the file "macros.txt" in the data directory, one on each line: the number, a tab character,
-/// and the command (so they can be edited by hand; blanks after the number are taken as the tab). Other lines, and a
-/// second line of a key, are not used, but kept in the file as they are when it is written again.
+/// and the command (so they can be edited by hand; blanks after the number are taken as the tab). Other lines are not
+/// used, but kept in the file as they are when it is written again; a second line of a key too, until that key is set
+/// or taken off.
 ///
 /// This class does not touch the console: the macros are listed and run by the shell (macro).
 /// </summary>

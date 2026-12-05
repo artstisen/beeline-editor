@@ -224,6 +224,13 @@ internal static class CommandLanguage
         var program = blank < 0 ? line : line[..blank];
         var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
+        // ("u 2", "x 3-4": a letter with the number after a blank is the letter with the number, as "u2" and "x3-4")
+        if (program.Length == 1 && Letters.TryGetValue(program[0], out var alone) && alone.Takes != Takes.Nothing && text.Length > 0 &&
+            (text == "@" || (char.IsAsciiDigit(text[0]) && text.All(c => char.IsAsciiDigit(c) || c is '-' or ','))))
+        {
+            program += text;
+            text = string.Empty;
+        }
         // ("dir", "head", "gg": a word of letters alone is a command of another program or a typo most likely, and some
         // letters edit lines: never run. A program has a number or a sign in it)
         if (program.Length > 1 && program.All(char.IsLetter))
