@@ -2,6 +2,7 @@
 
 ## v0.4.5 (not released)
 
+- **`recent` lists the file you are peeking** as the first of the peeks, at the window shown now, so it can be brought back from the list after other commands. `recent -p`, then `open 2`, goes back to the file before. See [Recent peeks](Guide-to-shell.md#recent-peeks)
 - **`clip lines ... cut`** copies lines to the clipboard and takes them out of the file, as `clip words ... cut` does with words: `clip lines notes.md 4-6 cut`. `undo` puts them back. See [Clipboard](Guide-to-shell.md#clipboard)
 - **`print`, `retype` and `repeat`** are the full names of `p`, `c` and `&`, so every short form is the short way to type a command with a name: `help print`, `retype 4-6`, `repeat new text`. `c` is the short form of `retype` (types lines in place of lines), no longer of `change`
 - **Short programs**: the commands used the most have a letter, and letters typed together in one word run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `c4 New text` retypes line 4, `x4-6` cuts lines 4 to 6, `u` undoes and `U` redoes. Each command is a step of `undo`, the first that fails or is answered no stops the program, and `Up` brings back the program as typed. A register can hold a program: `$op` runs it. See [Short programs](Guide-to-shell.md#short-programs)

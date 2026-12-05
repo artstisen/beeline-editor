@@ -98,13 +98,22 @@ internal sealed partial class ShellSession
     internal IReadOnlyList<PeekMarks.Window> PeeksToKeep =>
         PeekMarks.Latest(PeekListed is { } window ? [window] : [], _peeksLeft);
 
-    // The rows "recent" has for peeks: the latest of each file, the newest first. Not the one of the file peeked now, as
-    // "." brings it back
+    // The rows "recent" has for peeks: the latest of each file, the newest first, the file peeked now at the top, at the
+    // window shown now (so it can be brought back from the list after other commands)
     private List<PeekMarks.Window> RecentPeeks()
     {
         PeekMarks.Load();
-        return [.. PeekMarks.Latest(_peeksLeft, PeekMarks.Recent)
-            .Where(window => _lastPeek is not { } now || !FileOperations.SamePath(now.Path, window.Path)).Take(RecentFiles)];
+        List<PeekMarks.Window> now = PeekShownNow() is { } shown ? [shown] : [];
+        return [.. PeekMarks.Latest(now, PeekMarks.Latest(_peeksLeft, PeekMarks.Recent)).Take(RecentFiles)];
+    }
+
+    // The last peek as "recent" lists it, with the last line it showed: also one of the shell before, not shown here yet
+    // (the lines it would show). Null as for PeekListed: none, the buffer, or a file no longer there
+    private PeekMarks.Window? PeekShownNow()
+    {
+        if (PeekListed is { } listed) return listed;
+        if (LastPeekKept is not { } kept || Buffers.IsBufferPath(kept.Path) || !File.Exists(kept.Path) || ShownWindow() is not { } shown) return null;
+        return kept with { LastShown = (int)Math.Min((long)shown.First + shown.Count - 1, int.MaxValue) };
     }
 
     // The windows of the files left follow a file renamed or moved

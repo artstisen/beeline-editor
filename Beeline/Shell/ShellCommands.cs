@@ -2193,7 +2193,7 @@ internal sealed partial class ShellSession
 
         if (windows.Count == 0)
         {
-            if (peeks) List([], Lang.T("No recent peeks yet: peek a file, then another"), RecentPeeksCommand);
+            if (peeks) List([], Lang.T("No recent peeks yet: peek a file"), RecentPeeksCommand);
             else List(rows, Lang.T("No files changed yet"), name);
             return;
         }
