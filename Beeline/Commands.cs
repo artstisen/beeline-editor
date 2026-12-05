@@ -128,7 +128,7 @@ internal static class Commands
 
     // With the short forms that are not offered
     private static readonly HashSet<string> Known =
-        new(Offered.Concat("hist rec hot h q del cls a i c g p pb ps pr e w exp & + ++ - -- . / ? j jj k kk gg G".Split(' ')), StringComparer.Ordinal);
+        new(Offered.Concat("hist rec hot h q del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
 
     /// <summary>
     /// The commands that Tab completes to, in alphabetical order (without the short forms)

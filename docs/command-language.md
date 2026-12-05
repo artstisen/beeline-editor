@@ -1,6 +1,6 @@
 # Beeline command language (draft)
 
-**Status: a draft. The choices made so far are in [Decisions](#decisions). Built so far: the verbose commands and the signatures, and the translator with `explain` (Beeline 0.4.5); a program is not run from the prompt yet.** It describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into its verbose commands before it runs them.
+**Status: a draft. The choices made so far are in [Decisions](#decisions). Built in Beeline 0.4.5: the verbose commands and the signatures, the translator with `explain`, and programs typed at the prompt, with the changes to the short forms of today. Still to come: the short forms of today read by the interpreter too (step 5).** It describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into its verbose commands before it runs them.
 
 ## Why a short language
 Beeline has verbose commands for everything it does: `open 10`, `p 1-20`, `recent`, `input +12`. They are easy to read and to remember, but slow to type when you work on a text for hours. The short language gives the commands used the most one letter each, so that a whole step of work is a few keys: `o10p1l20` opens row 10 of the last list and shows lines 1 to 20.
@@ -100,7 +100,7 @@ A modifier changes the step before it:
 1. **Verbose commands the table needs** (done in 0.4.5): `clip lines ... cut` (for `x`), and names for the short forms that have none: `print` (`p`), `retype` (`c`) and `repeat` (`&`). `c` with a text after the lines (`c +12 New text`) is `change`, and stays so.
 2. **Signatures** (done in 0.4.5): `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
 3. **Translator** (done in 0.4.5, `CommandLanguage`): reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
-4. **At the prompt**: the reading of a line as above, and the changes to the commands of today.
+4. **At the prompt** (done in 0.4.5): the reading of a line as above, and the changes to the commands of today.
 5. **All short forms of today through the interpreter**: every short form in [Short forms of today](#short-forms-of-today) moves into the table of the interpreter, and the code that runs commands (`RunCommand`) keeps only verbose names: no `case "a":` beside `case "input":`. `ShortFormsOf`, `PlusCommand` (`+12 text`), `JoinedCommand` (`a%+6`) and the numbers of `again` (`!3`, `!!`) become parts of the interpreter. The list of short forms that `help` shows comes from the same table. Tests check that `RunCommand` has no short form, that every short form of the table becomes a verbose command, and that `explain` shows it. Apart from the [changes to the commands of today](#changes-to-the-commands-of-today), what works now goes on working.
 
 ## Decisions

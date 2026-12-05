@@ -277,7 +277,15 @@ internal sealed partial class ShellSession
     /// commands or a pipe, those lines are text, not commands
     /// </summary>
     private static bool ReadsLines(string name, string argument) =>
-        IsInput(name) || (name is "c" or "retype" && !ChangeHasText(argument));
+        IsInput(name) || (name is "c" or "retype" && !ChangeHasText(argument)) || ProgramReadsLines(name, argument);
+
+    // A program of the short language whose last command reads lines ("a12", "o3c4-6"): the lines after it are its text
+    private static bool ProgramReadsLines(string name, string argument)
+    {
+        if (name.Length == 0 || Commands.IsKnown(name) || !CommandLanguage.StartsProgram(name[0])) return false;
+        var commands = CommandLanguage.Read(name + " " + argument).Commands;
+        return commands is [.., var last] && ReadsLines(CommandLine.Name(last).ToLowerInvariant(), CommandLine.Argument(last));
+    }
 
     // "c" with a text after the lines, which makes it change: "c notes.md +12 New text", "c +12 New text", "c @ New
     // text" ("@" and lines alone are in $file: one word less)

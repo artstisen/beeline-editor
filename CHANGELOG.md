@@ -4,7 +4,12 @@
 
 - **`clip lines ... cut`** copies lines to the clipboard and takes them out of the file, as `clip words ... cut` does with words: `clip lines notes.md 4-6 cut`. `undo` puts them back. See [Clipboard](Guide-to-shell.md#clipboard)
 - **`print`, `retype` and `repeat`** are the full names of `p`, `c` and `&`, so every short form is the short way to type a command with a name: `help print`, `retype 4-6`, `repeat new text`. `c` is the short form of `retype` (types lines in place of lines), no longer of `change`
-- **`explain`** (`exp`) shows the verbose commands a short program stands for, without running them: `explain o10p1l20` shows `open 10` and `print 1-20`. It reads the letters of the short command language that is being built (see [docs/command-language.md](docs/command-language.md)); typing a program at the prompt comes later
+- **Short programs**: the commands used the most have a letter, and letters typed together in one word run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `c4 New text` retypes line 4, `x4-6` cuts lines 4 to 6, `u` undoes and `U` redoes. Each command is a step of `undo`, the first that fails stops the program, and `Up` brings back the program as typed. See [Short programs](Guide-to-shell.md#short-programs)
+- **`explain`** (`exp`) shows the commands a short program runs, without running them: `explain o10p1l20` shows `open 10` and `print 1-20`. `help x` tells the command a letter runs
+- **`h` is `history`**, no longer `help`, as in the short programs
+- **The keys of Vim that moved a peek are no commands**: `j`, `jj`, `k`, `kk`, `gg` and `G`. `+`, `++`, `-` and `--` move the window, and `^` and `_` go to the top and the end (`peek top`, `peek bottom`). The letters are free for the short programs (`gg` is `g` twice)
+- **A place alone after `peek`** (`peek bottom`, `peek all`, `peek +`) is always a place in the file peeked last, also with a file of that name in the directory: that file is `peek ./bottom`
+- **A letter alone is read as typed**: a capital is another letter (`U` is `redo`, `G` is no command). A command of more letters is read in any letter case, as before (`HELP`)
 - **The commands have signatures**: the table of commands (`Commands.cs`) tells the forms each command takes, by the kind of each argument, and whether it can change files or ask. It is the base for a short command language, described in [docs/command-language.md](docs/command-language.md)
 
 ## v0.4.4 (2026-12-02)

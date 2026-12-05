@@ -50,7 +50,7 @@ namespace Beeline;
 /// "g +12 /some text", and "a-e/some text" is "a -e @ /some text". Not right after a $name, where "/" goes on with a
 /// path:
 /// "open$d/notes.md".</item>
-/// <item>"G" is the key of Vim (the bottom of the file), so "G+12" is not "g +12".</item>
+/// <item>A capital is another letter in the short language (docs/command-language.md), so "G+12" is not "g +12".</item>
 /// </list>
 /// </summary>
 internal static partial class JoinedCommand

@@ -47,7 +47,6 @@ internal sealed partial class ShellSession
         ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
         ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
         ("+ n, - n, ++ n, -- n", Lang.T("Move the window n steps (+ 20)")),
-        ("j, jj, k, kk, gg, G", PeekKeysText()),
         ("peek, .", Lang.T("Show the last peek again, as the file is now")),
         ("peek [file|n] /text", Lang.T("Show the first line with the text")),
         ("peek -x [file|n] /pattern", Lang.T("Show the first line a regular expression matches")),
@@ -190,7 +189,7 @@ internal sealed partial class ShellSession
         ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
         ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
-        ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist), options as for recent")),
+        ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
         ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
         ("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
@@ -226,6 +225,7 @@ internal sealed partial class ShellSession
         ("help [command]", Lang.T("List the commands, or tell what one does")),
         ("help -t text", Lang.T("The rows of help with a text in them (help -t start)")),
         ("explain program", Lang.T("Show the commands a short program runs, without running them (exp o10p1l20)")),
+        ("o10p1l20", Lang.T("A short program: letters typed together, here open 10 and print 1-20")),
         ("exit", Lang.T("Leave Beeline (also quit, q)"))
     ];
 
@@ -313,17 +313,21 @@ internal sealed partial class ShellSession
             line = plus.Value.Command;
         }
 
+        // "o10p1l20": a program of the short language, its verbose commands run one after another (CommandLanguage). A
+        // command, or a short form of it, runs as typed
+        if (plus is null && ProgramOf(line) is { } program) return RunProgram(program);
+
         // (the file of the registers edited by hand since: read again, so $name and reg use what is in it)
         ShellRegisters.Refresh();
         // $name: the value of the register, or of a name set by Beeline ($clip, $peek, $pwd, $file, $date ...): in the
         // paths a value with blanks is one word; the text of insert, change, reg and set, and what find and
         // run take, as it is. ("help $clip" tells of it: nothing is put in after help)
-        // (the keys of Vim that move a peek are case-exact: "G" is the bottom, and "J" or "GG" is no command)
         var typed = CommandLine.Name(line);
-        var name = typed == "G" ? typed : typed.ToLowerInvariant();
-        if (name is "j" or "jj" or "k" or "kk" or "gg" && typed != name) name = typed;
-        // (nor is "G+12" the g+12 it is not read as: told as it is typed)
-        else if (typed.StartsWith('G') && JoinedCommand.Spaced(name) != name) name = typed;
+        // (a command in any letter case, "HELP"; a letter alone as typed: a capital is another letter in the short
+        // language, so "G" is not g)
+        var name = typed.Length == 1 ? typed : typed.ToLowerInvariant();
+        // ("G+12" is not the g+12 it is not read as: a capital is another letter in the short language. Told as typed)
+        if (typed.StartsWith('G') && JoinedCommand.Spaced(name) != name) name = typed;
         var argument = CommandLine.Argument(line);
         // (an input from a file of commands or a pipe: until it reads its lines of text, they are skipped if it is
         // refused; in a run the script stops)
@@ -344,7 +348,7 @@ internal sealed partial class ShellSession
         _typedArgument = _phrase is null ? argument : argument + " " + _phrase;
         // (a "> $name" at the end as typed: one in a value put in, or "> $$name", is text)
         _typedTarget = TakesTarget.Contains(name) && TypedTarget().IsMatch(argument);
-        var help = name is "help" or "h";
+        var help = name is "help";
         // ("lines a.md 4-6 > $notes": the register the lines go to, not its value: kept as the name)
         if (name == "lines") argument = ProtectRegisterTarget(argument);
         // ("file plot.md > $other", "calc 2 * 3 > $x", "again 3 > $tidy", "find -t TODO >> $open": the register the
@@ -493,6 +497,56 @@ internal sealed partial class ShellSession
         NewPage();
         Error(Lang.F("${0} does not start with a command: put it in one (open ${0})", start));
         return null;
+    }
+
+    // The verbose commands of a line that is a program of the short language, or null: a command (or a short form of
+    // one, in any letter case, as "HELP"; a letter alone as typed), or a word that does not start with a letter of the language, which is run
+    // and told as before. A program that cannot be read is told as an unknown command, and where reading stopped when
+    // the word has more than letters in it ("o10y3": a typo of a command, "pek", is told as before), and is an empty
+    // list: nothing runs
+    private IReadOnlyList<string>? ProgramOf(string line)
+    {
+        var name = CommandLine.Name(line);
+        if (name.Length == 0 || Commands.IsKnown(name) || (name.Length > 1 && Commands.IsKnown(name.ToLowerInvariant())) ||
+            !CommandLanguage.StartsProgram(name[0]))
+        {
+            return null;
+        }
+
+        var reading = CommandLanguage.Read(line);
+        if (reading.Problem is not { } problem) return reading.Commands;
+        NewPage();
+        Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+        if (!name.All(char.IsLetter)) Error(Lang.F("Read as a short program: {0}", problem));
+        return [];
+    }
+
+    // The commands of a program, each run as if typed, one after another. Not kept for Up and again (the program is,
+    // as typed), and each is a step of undo. The first that fails stops the program, and the rest is not run (told when
+    // there are more). False when the shell is to be left
+    private bool RunProgram(IReadOnlyList<string> commands)
+    {
+        var typedBefore = _typed;
+        _typed = false;
+        try
+        {
+            for (var i = 0; i < commands.Count; i++)
+            {
+                var failures = Failures;
+                if (!RunLine(commands[i])) return false;
+                if (Failures > failures && i + 1 < commands.Count)
+                {
+                    Error(Lang.F("The program stopped at {0}: {1} not run", commands[i], string.Join(", ", commands.Skip(i + 1))));
+                    return true;
+                }
+            }
+        }
+        finally
+        {
+            _typed = typedBefore;
+        }
+
+        return true;
     }
 
     // "explain o10p1l20" (exp): the verbose commands a program of the short language runs (CommandLanguage), one on
@@ -1589,6 +1643,7 @@ internal sealed partial class ShellSession
                 break;
             case "history":
             case "hist":
+            case "h":
                 ListInto(argument, rest => ListHistory(int.MaxValue, rest));
                 break;
             case "recent":
@@ -1614,16 +1669,11 @@ internal sealed partial class ShellSession
                 Peek(("recall " + argument).Trim());
                 break;
             // "+", "++", "-", "--" alone: "peek +" ... (the window of the last peek moved; nothing else they could be).
-            // With a number, as many steps: "+ 20" 20 lines (as set), "++ 3" 3 big steps. "j", "jj", "k" and "kk" are
-            // the same, as the keys of Vim ("j 20")
+            // With a number, as many steps: "+ 20" 20 lines (as set), "++ 3" 3 big steps
             case "+":
             case "++":
             case "-":
             case "--":
-            case "j":
-            case "jj":
-            case "k":
-            case "kk":
                 {
                     var steps = 1;
                     if (argument.Trim().Length > 0 && !(IsNumber(argument.Trim(), out steps) && steps >= 1))
@@ -1632,31 +1682,7 @@ internal sealed partial class ShellSession
                     }
                     else
                     {
-                        // (as "+" ...: a file named "j" here is not taken for it)
-                        Peek(name switch { "j" => "+", "jj" => "++", "k" => "-", "kk" => "--", _ => name }, steps);
-                    }
-
-                    break;
-                }
-            // "gg" and "G": the window of the last peek at the top and at the end of the file, as "peek top" and
-            // "peek bottom" ("G notes.md": that file)
-            case "gg":
-            case "G":
-                {
-                    var place = name == "gg" ? (PeekPlace.Top, 0) : (PeekPlace.Bottom, 0);
-                    if (argument.Trim().Length > 0)
-                    {
-                        Peek(argument.Trim() + (name == "gg" ? " top" : " bottom"));
-                    }
-                    else if (_lastPeek is not { } last)
-                    {
-                        Error(Lang.T("No file peeked yet: peek a file first (peek plot.md)"));
-                    }
-                    else
-                    {
-                        // (the file peeked last, given by its path, and the place: a file here named as the place is not
-                        // taken)
-                        PeekWindow([last.Path], place, 1, false, false);
+                        Peek(name, steps);
                     }
 
                     break;
@@ -1827,7 +1853,6 @@ internal sealed partial class ShellSession
                 else ListChanges();
                 break;
             case "help":
-            case "h":
                 Help(argument);
                 break;
             case "explain":
@@ -2425,7 +2450,6 @@ internal sealed partial class ShellSession
         : Lang.F("Show {0} lines further down (++: {1}), or up (-, --)", Shell.PeekStep, Shell.PeekBigStep);
 
     // The keys of Vim for the same
-    private static string PeekKeysText() => Lang.T("As +, ++, -, --, peek top and peek bottom");
 
     // Rows of a command and what it does: the texts in a column, a text wider than the window (79 columns when it is
     // not known, as to a file) broken between words under its column. In a window too narrow for the column (less than
@@ -2489,24 +2513,24 @@ internal sealed partial class ShellSession
         if (name.Length > 0)
         {
             // The command, or the long name of a short one ("hist": history)
-            // ("help G": the key that goes to the bottom of a peek, typed as it is; "help g" is get)
-            var full = argument.Trim() == "G" ? "peek" : ShortFormsOf.FirstOrDefault(form => form.Short == name).Command ?? name switch
-            {
-                // (one row tells both)
-                "name" => "path",
-                "+" or "++" or "-" or "--" or "." or "/" or "?" or "$peek" => "peek",
-                // ("help G": the keys of Vim that move a peek, in any letter case here)
-                "j" or "jj" or "k" or "kk" or "gg" => "peek",
-                _ when name.Length > 1 && name[0] == '/' => "peek",
-                ".." => "input",
-                "$clip" => "clip",
-                "$calc" => "calc",
-                "$out" => "get",
-                _ when name.StartsWith('!') => "again",
-                // ("+12", "+12!": the commands on a line of $file)
-                _ when PlusCommand.Is(name) => PlusHelp,
-                _ => name
-            };
+            // (a letter of the short language: the command it runs, "help x" is clip, "help U" redo, typed as it is)
+            var letter = argument.Trim();
+            var full = ShortFormsOf.FirstOrDefault(form => form.Short == name).Command ??
+                       (letter.Length == 1 && CommandLanguage.CommandOf(letter[0]) is { } runs ? runs : null) ?? name switch
+                       {
+                           // (one row tells both)
+                           "name" => "path",
+                           "+" or "++" or "-" or "--" or "." or "/" or "?" or "$peek" => "peek",
+                           _ when name.Length > 1 && name[0] == '/' => "peek",
+                           ".." => "input",
+                           "$clip" => "clip",
+                           "$calc" => "calc",
+                           "$out" => "get",
+                           _ when name.StartsWith('!') => "again",
+                           // ("+12", "+12!": the commands on a line of $file)
+                           _ when PlusCommand.Is(name) => PlusHelp,
+                           _ => name
+                       };
             // ("i": input before, told with input)
             full = full.Split(' ')[0];
             // (all the rows of the command: "help clip" tells each of its forms)
@@ -2520,7 +2544,7 @@ internal sealed partial class ShellSession
                 : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "enter" && r.Command == "Shift+Enter") ||
                                         (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
-                                        (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
+                                        (full == "peek" && !PlusCommand.Is(r.Command) && r.Command[0] is '+' or '/'))];
             if (found.Count == 0)
             {
                 Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
@@ -2641,7 +2665,7 @@ internal sealed partial class ShellSession
     internal static readonly (string Short, string Command)[] ShortFormsOf =
     [
         ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
-        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"), ("exp", "explain"),
+        ("h", "history"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"), ("exp", "explain"),
         ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"), ("w", "write"), ("g", "get")
     ];
 

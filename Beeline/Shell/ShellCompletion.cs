@@ -489,7 +489,6 @@ internal sealed class ShellCompletion
             case "about":
                 return (position == 0 ? Kind.Words : Kind.None, ["license"]);
             case "help":
-            case "h":
                 // ("help -" and Tab: -t, to search the rows of help)
                 return (position == 0 ? Kind.Words : Kind.None, Commands.Names().Prepend("-t"));
             default:

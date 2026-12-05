@@ -132,7 +132,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`help`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
 
 | Command | What it does |
 |---|---|
@@ -160,7 +160,6 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `peek save [name]`, `peek back [name\|n]`, `peek saved` | Keep the window of the last peek, show it again later, and list the windows kept (`peek save -d name` deletes one). `peek saved filter storm` lists those with the text in the name or the path, and `peek saved -t harbour` those with the text in the lines of the window. See [Come back to a peek](#come-back-to-a-peek) |
 | `peek recall` (`pr`) | Go back to the window you opened the file with (`open`, `peek` with a file), after moving around in it; `pr` again goes back to where you were. See [Come back to a peek](#come-back-to-a-peek) |
 | `peek [file\|n] +\|++\|-\|--` | Move the window of the last peek: `+` 1 line further down, `++` 5, `-` and `--` up again (the settings `peekstep` and `peekbigstep`: `set peekstep 2`; 1 to 1000, and `reset` puts back 1 and 5), with the same number of lines (`peek plot.md +`, then `peek +`: the file peeked last; `+`, `++`, `-` or `--` alone on the line do the same, also after other commands; a number after them is a count of steps: `+ 20`). The lines shown are `$peek`. A file other than the one peeked last starts from the top (`peek other.md +`: from line 2); at the end the last lines are shown |
-| `j`, `jj`, `k`, `kk`, `gg`, `G` | The keys of Vim: `j` and `jj` are `+` and `++`, `k` and `kk` are `-` and `--` (`j 20` too), `gg` is `peek top` and `G` is `peek bottom` (`G notes.md`: the end of that file). Typed as they are: `J` and `GG` are not commands |
 | `Shift+Enter` | While you type lines with `input` (`a`, `i`, `c`) or edit lines with `get`: break the line in two at the cursor. See [Breaking a line](#breaking-a-line) |
 | `Enter`, `Shift+Enter` | On an empty line right after a peek: move the window down or up, 2 lines (the setting `enterstep`; `set peekenter false` turns it off). See [Peeking into a file](#peeking-into-a-file) |
 | `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
@@ -257,7 +256,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `path [file\|n]`, `name [file\|n]` | Copy the full path, or the name, of the file you worked on last (`$file`), or of a given file or row: `path 3`, `name plot.md`. See [Clipboard](#clipboard) |
 | `$clip` | The text `clip` copied last, used in a command like a register (`insert plan.md bottom $clip`: the lines copied) |
 | `$out` | The lines the last command wrote, as text (`$out[3]` is line 3). See [Editing lines in place](#editing-lines-in-place) |
-| `history [-l] [-s] [-f] [-n]` (`hist`) | List the files made or changed by a command, by name, newest first, with the time each was changed. A file only looked at (`open`, `peek`) is not added. The options are those of `recent` |
+| `history [-l] [-s] [-f] [-n]` (`hist`, `h`) | List the files made or changed by a command, by name, newest first, with the time each was changed. A file only looked at (`open`, `peek`) is not added. The options are those of `recent` |
 | `history [-l] filter text` | Show the files of the history with a text in the path (`hist filter chapter`), or whose name fits a pattern (`hist filter *.typ`), numbered as in the whole history, so `open 7` is row 7 of `hist`. The options of `recent` go before `filter` (`hist -n -f filter chapter`) |
 | `recent [-l] [-s] [-f] [-n]` (`rec`) | List the latest files (the first nine of the history), by name. `-l` shows the full paths, `-s` the size of each file (`-` for a file that is gone), `-f` the folder and the name (`Book/chapter-3.md`; two rows alike get the folder above it: `Book/a.md (novel)`), and `-n` sorts the rows by name, A to Z, numbered as shown, so `open 3` opens row 3. The options go in any order: `recent -n -f -s`. After the files come the latest peeks, at most nine: `open 10` shows the one of row 10 again. See [Recent peeks](#recent-peeks) |
 | `recent -p [-l] [-f] [-n]` | List the latest peeks alone, numbered from 1 (`recent -p`, then `open 1`). See [Recent peeks](#recent-peeks) |
@@ -289,7 +288,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
-| `help [command]` (`h`) | List the commands, or explain one: `help peek`, `help $line`, `help +12` (the commands that start with a line), `help keys` (the keys that edit the line you type). The list has the commands used the most first, then all the commands, the keys, the names set by Beeline (`$file`, `$line`, `$date` ...) and the short forms. In a window too narrow for two columns, what a command does is shown under the command |
+| `help [command]` | List the commands, or explain one: `help peek`, `help $line`, `help +12` (the commands that start with a line), `help keys` (the keys that edit the line you type). The list has the commands used the most first, then all the commands, the keys, the names set by Beeline (`$file`, `$line`, `$date` ...) and the short forms. In a window too narrow for two columns, what a command does is shown under the command |
 | `help -t text` | Show the rows of `help` with the text in the command or in what it does (the names set by Beeline too: `help -t time`), and the short forms with it: `help -t start` finds the commands that take `start`. Letter case does not matter, and `*` and `?` work as in the other searches (`help -t peek*top`); the descriptions are searched in the language Beeline uses |
 | `explain program` (`exp`) | Show the verbose commands a short program stands for, one on each line, without running them: `explain o10p1l20` shows `open 10` and `print 1-20`. A command of its own (`explain cd 2`) is told so, and a program that cannot be read tells where reading stopped. The letters are described in [docs/command-language.md](docs/command-language.md) |
 | `exit` (`quit`, `q`) | Leave Beeline |
@@ -406,6 +405,52 @@ The commands that work on the lines of a file can also be typed without blanks b
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
 - A number without `+` right after the command is not read apart: in `a6` the `6` would be a row of the last list, not line 6, so write `a+6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
 - The blanks make no difference to what is done: `a%+6` and `a % +6` do the same
+
+### Short programs
+The commands used the most also have a letter, and letters can be typed together in one word, a short program: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20. Beeline turns a program into the commands it stands for, and runs them one after another, as if they were typed:
+
+```
+~/novel> ls
+~/novel> o3p1l2                          open 3, then print 1-2
+~/novel> c4 The ferry was late.          retype +4 The ferry was late.
+~/novel> x6-7                            clip lines % 6-7 cut
+~/novel> u                               undo
+~/novel> explain o3x6-7                  shows what it runs, without running it
+o3x6-7 runs:
+  open 3
+  clip lines % 6-7 cut
+```
+
+| Letter | Command | A number after it is |
+|---|---|---|
+| `o` | `open` | a row of the last list (`o10`, and `o10+5` at line 5) |
+| `v` | `peek` | a row of the last list (`v3`) |
+| `p` | `print` | a line or lines (`p12`, `p4-6`, `p4,7`, `p@`); `l` and a number: so many lines (`p1l20`) |
+| `r` | `recent` | |
+| `d` | `ls`, and `cd` with a row (`d2`) or a directory (`d notes`) | a row |
+| `h` | `history` | |
+| `f` | `find` | (the name after a blank: `f *.md`) |
+| `a`, `i` | `input` as that line, `input before` alone | a line (`a12 The ferry`) |
+| `c` | `retype` | a line or lines (`c4-6`) |
+| `g` | `get` | a line or lines (`g20-37`) |
+| `x` | `clip lines % ... cut` | a line or lines (`x4-6`) |
+| `s` | `replace %` | (the old and the new text after a blank: `s teh the`) |
+| `e` | `buffer` | a row (`e3`) |
+| `w` | `write` | |
+| `u`, `U` | `undo`, `redo` | how many (`u3`) |
+| `b` | `peek back` | a row of the saved windows (`b2`) |
+| `.`, `+`, `++`, `-`, `--` | `peek`, and the window moved | |
+| `^`, `_` | `peek top`, `peek bottom` | |
+| `/text`, `?text` | `peek /text`, `peek ?text` | (the rest of the line) |
+| `&` | `repeat` | (the text after a blank) |
+
+- A number ends at the next letter, and is what the letter takes: in `o10p1l20` the 10 is a row, the 1 a line and the 20 how many lines
+- A text after the first blank goes with the last letter: `a12 The ferry was late.`. With `a`, `i` and `c` without a line, the text goes at the line you are at (`@`)
+- A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `G` is no command
+- A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
+- Each command of a program is a step of `undo`, and the first that fails stops the program: the rest is not run, and Beeline tells which. `Up` and `again` bring back the program as typed
+- A program that cannot be read runs nothing, and Beeline tells where reading stopped: `o10y3` is `y is not a command letter (at 4)`
+- `explain` (`exp`) shows the commands of a program without running them, and `help` with a letter tells the command it runs (`help x`)
 
 ## Line numbers
 The commands that work on the lines of a file take line numbers in a few ways. A plain number is a line to work on; a `+` before it is a place in the file, or the first line of a range counted from there:
@@ -538,8 +583,7 @@ peek chapter-3.md +                      the window 1 line further down
 ++                                       5 lines further down
 -                                        1 line up (-- 5 lines up)
 + 20                                     20 lines down (- 20 up; ++ 3: 3 steps)
-j, jj, k, kk                             the same as +, ++, - and -- (j 20 too)
-gg, G                                    the top and the end of the file
+^, _                                     the top and the end of the file (a short program)
 peek top                                 the window at the top of the file
 peek middle                              around the middle
 peek bottom                              at the end: the last lines
@@ -607,7 +651,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - A plain number is how many lines to show, from the top (`peek chapter-3.md 40`), since `peek` only shows lines. With a `+` it is the line to start at (see [Line numbers](#line-numbers))
 - `+`, `++`, `-` and `--` move the window of the last peek, with the same number of lines: 1 or 5 lines (the settings `peekstep` and `peekbigstep`), or as many steps as the number after the sign (`+ 20`). At the top and the end of the file the window stops
 - Alone on the line, they go on in the file peeked last, also after other commands, so you can read, edit and read on. A file other than the one peeked last starts from the top (`peek other.md +` shows it from line 2)
-- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `+`, `j`, `G`, `pb`, `/text`, `open`, `+12`, `..` after lines typed, `Enter` itself, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
+- Enter on an empty line, right after a command that shows lines of a file (`peek`, `.`, `+`, `_`, `pb`, `/text`, `open`, `+12`, `..` after lines typed, `Enter` itself, or the peek of `autopeek` after a change), moves the window on, 2 lines (the setting `enterstep`), so you can read on in the file, and at the end says `The end of notes.md`. After any other command, Enter does nothing. `set peekenter false` turns it off. At the prompt only, not in a script for `run`
 - `Shift+Enter` there moves the window up again, also 2 lines (`enterstep`), and at the top says `The top of notes.md`. With a command on the line, or with the setting `completion` off, `Shift+Enter` is the same as `Enter`. While you type or edit lines it breaks the line (see [Breaking a line](#breaking-a-line))
 - `peek -w notes.md` shows the blank space of the lines: a space as `.`, a tab as `>` (with blanks up to the tab stop), other blank space (a no-break space) as `·`, and the end of a line as `$`. `Some text..$` has two blanks at the end, and `>   Indented` starts with a tab. A last line without a line break has no `$`
 - Each mark takes the place of one character, so nothing moves. In the window the marks are gray, so a `.` of the text is told apart from a space
@@ -616,7 +660,7 @@ Use it as a window into the part of the file you are working on: peek, change, a
 - `peek += 1` makes the window of the last peek one line taller, `peek -= 5` five lines shorter, `peek = 20` makes it 20 lines high, and `peek =` as high as the setting `peeklines`. The first line stays, but at the end of the file the window starts earlier. A window has 1 to 1000 lines
 - `+`, `-`, `/text` and `.` keep the height. It is for this window alone, while Beeline runs: the next file has the height of `peeklines`
 - To come back later to a window with that height, keep it: `peek notes.md 43-57`, then `peek save intro`, and later `peek back intro` (see [Come back to a peek](#come-back-to-a-peek))
-- `j`, `jj`, `k` and `kk` do the same as `+`, `++`, `-` and `--`, and `gg` and `G` go to the top and the end, as in Vim. They are typed in small letters, but for `G`: `J` and `GG` are not commands, so a key typed in the wrong case never moves the window. `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`Enter` or `Ctrl+C` leaves the line as it was, and nothing is written; a `.` typed after the text becomes part of the line). After a file they work as `+` does (`peek notes.md jj`, `peek notes.md G`)
+- `^` and `_` go to the top and the end, as short programs (see [Short programs](#short-programs)). `g` alone is `get`, which brings `$line` to the prompt to edit and leaves the window where it is (`Enter` or `Ctrl+C` leaves the line as it was, and nothing is written; a `.` typed after the text becomes part of the line). A place alone after `peek` (`top`, `middle`, `bottom`, `all`, `50%`, `+`, `-`) is always a place in the file peeked last: a file with such a name is peeked as `peek ./bottom`
 - `top`, `middle`, `bottom` and a percentage (`50%`, `0%` to `100%`) put the window of the last peek there, with the same number of lines (3 after `peek chapter-3.md 10-12`). After a file (`peek chapter-3.md bottom`) they put a window there in that file: the size of the last peek if it was of that file, otherwise as many as fit (the setting `peeklines`). `peek +120` alone goes to line 120 in the file peeked last; `+ 20` and `- 20` move the window 20 steps from where it is, and `++ 3` and `-- 3` 3 big steps. At the ends the window stops, as it does for `+` and `-`. `Tab` after `peek` completes `top`, `middle`, `bottom` and `all`
 - `all` shows the whole file (`peek chapter-3.md all`, or `peek all` for the file peeked last), in pages when it is longer than the window. It is a look at the whole file, and the window stays as it was: after `peek chapter-3.md 40-42` and `peek all`, `.` shows lines 40 to 42 again, and `+` goes on to 41-43. In a file not peeked before, the window starts at the top, as high as `peeklines` makes it, so `+` goes on from line 2. `$peek` holds the whole file, and `open 1` opens it at the top. `autopeek` shows the window after a change, not the whole file
 
@@ -675,7 +719,7 @@ Beeline shows the lines of a peek in colors by the kind of file: the headings, c
 ### Come back to a peek
 ![A window of chapter 1 kept with peek save, a window of chapter 2 kept as causeway, the end of chapter 1 peeked, and peek back showing the first window again; peek saved lists both](docs/screenshots/shell-peeks.png)
 
-While you move around a file with `+`, `-` and `G`, `peek save` keeps the window you are at, and `peek back` brings you back to it:
+While you move around a file with `+`, `-` and `_`, `peek save` keeps the window you are at, and `peek back` brings you back to it:
 
 ```
 peek chapter-3.md +40 10                    lines 40 to 49
@@ -692,7 +736,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 ```
 
 - A window kept is the file, the first line and how many lines, never the text: `peek back` shows the lines as the file is now. Lines put in above the window move the text down, so `peek back` shows the same line numbers, not the same text
-- After `peek back` the window is the last peek, so `+`, `.` and `G` go on from it
+- After `peek back` the window is the last peek, so `+`, `.` and `_` go on from it
 - `ps` is short for `peek save` and `pb` for `peek back`: `ps storm`, then `pb storm`; `pb` alone, `pb 2` and `ps -d storm` work as the long forms do, and `Tab` offers the names after `pb`
 - The info line above the prompt shows the window saved or brought back last: `pb storm`, or `pb (default)` for the window saved without a name
 - `pb` alone brings back the window saved without a name, also while the info line shows another window: type the name to go to that window (`pb storm`)
@@ -703,7 +747,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 ~/novel> ps                              @ plot.md:3 | pb (default) | & --
 ~/novel> peek plot.md +6 2
 ~/novel> ps storm                        @ plot.md:3 | pb storm | & --
-~/novel> gg                              the top of the file
+~/novel> ^                               the top of the file
 ~/novel> pb                              lines 3-4: the window without a name
 ~/novel> pb storm                        lines 6-7 again
 ```
@@ -727,7 +771,7 @@ pr                                          back to the line found
 ```
 
 - `pr` goes back to the window shown by the command that brought you to the file: `open`, `peek` with a file or a row (`peek 3`, `G notes.md`, `peek notes.md /storm`), `peek back`, and a row of `recent` or `find -t`. `open` in the same file with a line (`open +80`) starts again from there
-- Moving the window keeps it: `+`, `-`, `G`, `gg`, `/text`, `Enter`, `peek = 20`, `peek bottom`, and a peek shown again by `autopeek`
+- Moving the window keeps it: `+`, `-`, `_`, `^`, `/text`, `Enter`, `peek = 20`, `peek bottom`, and a peek shown again by `autopeek`
 - `pr` again goes back to the window you left, so you can go between the two
 - Beeline keeps one such window, for the file you are peeking. When you peek another file, `pr` goes back in that file, and the place you left in the file before is a row of `recent`. It is kept as lines, not as the text: in a file that got shorter the window is at the end. It follows a file renamed, and is not kept when Beeline ends
 - `pr` is a look: `$line` stays where it was, as with `peek`
@@ -746,7 +790,7 @@ Peeks:
 ```
 
 - `open 4` shows the window of row 4, and `$line` is the first line of the window. `peek 4` shows the window too, and keeps `$line` when the file is `$file` already. `open 4 +12` opens the file at line 12, and the other commands take the file of the row (`info 4`, `tag add 4 draft`)
-- Each file has one row: the latest peek. Moving the window (`+`, `-`, `G`, `/text`) changes that row, so the list stays short however much you move around
+- Each file has one row: the latest peek. Moving the window (`+`, `-`, `_`, `/text`) changes that row, so the list stays short however much you move around
 - The file you are peeking has no row among the peeks: `.` shows that window again. The row of that peek comes when you peek another file. `$buffer` and `$cmd` are never in the list
 - A file can be in both parts: the row of the file opens the file, and the row of the peek shows the place you were reading
 - `recent -p` lists the peeks alone, numbered from 1: `recent -p`, then `open 1`, goes back to the file before this one. It takes `-l`, `-f` and `-n` too

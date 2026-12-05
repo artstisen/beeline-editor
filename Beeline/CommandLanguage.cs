@@ -90,6 +90,20 @@ internal static class CommandLanguage
     internal sealed record Reading(IReadOnlyList<string> Commands, string? Problem, bool IsCommand);
 
     /// <summary>
+    /// True when a word that starts with this char can be a program: a letter of the language, or a sign that moves the
+    /// window ("/" and "?" alone or with a text are the searches of peek, and are read by the shell as before)
+    /// </summary>
+    internal static bool StartsProgram(char first) =>
+        Letters.ContainsKey(first) || Signs.Any(sign => sign.Sign[0] == first);
+
+    /// <summary>
+    /// The verbose command a letter of the language runs, by its name alone ("clip" for x, "ls" for d), or null for a
+    /// char that is no letter of it. Help tells a letter by this command
+    /// </summary>
+    internal static string? CommandOf(char letter) =>
+        Letters.TryGetValue(letter, out var found) ? found.Command.Split(' ')[0] : null;
+
+    /// <summary>
     /// The letters of the language, as help and the tests list them
     /// </summary>
     internal static IReadOnlyCollection<char> LetterNames => Letters.Keys;

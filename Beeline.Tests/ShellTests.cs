@@ -1412,7 +1412,7 @@ public class ShellTests : IDisposable
     public void Peek_MovedOnLineByLine_ReachesTheEnd_AndEnterSkipsNoLine()
     {
         WrappingFile();
-        foreach (var step in new[] { "j", "" })
+        foreach (var step in new[] { "+", "" })
         {
             var (shown, _, output) = InWindow("peek wrap.md\n" + string.Concat(Enumerable.Repeat(step + "\n", 30)), (30, 12));
             var whole = shown.Where(line => line.Text.Contains("Line ", StringComparison.Ordinal) && !line.Text.EndsWith('…'))
@@ -3281,8 +3281,8 @@ public class ShellTests : IDisposable
         Assert.Contains("  /, ?  ", output[most..all]);
         // (the keys that move a peek only further down, with peek: Enter, /text and get are more used)
         Assert.DoesNotContain("  +, ++, -, --", output[most..all]);
-        Assert.DoesNotContain("  j, jj, k, kk, gg, G", output[most..all]);
-        Assert.Contains("  j, jj, k, kk, gg, G", output[all..]);
+        Assert.DoesNotContain("  peek -w [file|n] [lines]", output[most..all]);
+        Assert.Contains("  peek -w [file|n] [lines]", output[all..]);
         // (Enter below peek, ps, which saves a peek, and pr, which goes back to where the file was opened)
         Assert.Matches(@"\n  p, p 4-6[^\n]*\n  peek 3, find text[^\n]*\n  ps text[^\n]*\n[^\n]*\n  pr +[^\n]*\n  Enter +", output[most..all]);
         // (below them: +12 is always a line)
@@ -4733,7 +4733,7 @@ public class ShellTests : IDisposable
     {
         File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 100).Select(i => "line " + i + "\n")));
         // A window of 3 lines at 40: all shows the whole file, then "." and "+" go on from the window at 40
-        var (output, errors, _, _) = Run("peek long.md 40-42\npeek all\n.\n+\npeek long.md all\njj\n");
+        var (output, errors, _, _) = Run("peek long.md 40-42\npeek all\n.\n+\npeek long.md all\n++\n");
         Assert.Equal(string.Empty, errors);
         var windows = output.Split('\n').Where(l => l.StartsWith('(')).ToList();
         Assert.Equal(new[] { (40, 42), (1, 100), (40, 42), (41, 43), (1, 100), (46, 48) }
@@ -4764,7 +4764,9 @@ public class ShellTests : IDisposable
         // Alone before any peek: told; a file named "all" alone is that file
         Assert.Contains(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), Run("peek all\n").Errors);
         File.WriteAllText(In("work", "all"), "the file\n");
-        Assert.Contains("  1  the file\n", Run("peek b.md\npeek all\n").Output);
+        // (a place alone is a place in the file peeked last: the file named so, with a path)
+        Assert.DoesNotContain("the file", Run("peek b.md\npeek all\n").Output);
+        Assert.Contains("  1  the file\n", Run("peek b.md\npeek ./all\n").Output);
         Assert.Equal("peek plot.md all", Tab(Completion(), "peek plot.md al"));
         Assert.Contains("peek [file|n] all", Run("help peek\n").Output);
     }
@@ -4890,11 +4892,14 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Peek_AWordAlone_ThatIsAFileHere_IsThatFile_AndAnEmptyFileIsAWindow()
+    public void Peek_APlaceAlone_IsAPlace_AFileNamedSoIsPeekedWithAPath_AndAnEmptyFileIsAWindow()
     {
         File.WriteAllText(In("work", "top"), "the file named top\n");
         File.WriteAllText(In("work", "empty.md"), "");
-        var (output, errors, _, _) = Run("peek top\npeek empty.md\npeek bottom\n");
+        // (a place alone is a place in the file peeked last, also with a file of that name here)
+        var (_, placeErrors, _, _) = Run("peek top\n");
+        Assert.Contains(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), placeErrors);
+        var (output, errors, _, _) = Run("peek ./top\npeek empty.md\npeek bottom\n");
         Assert.Contains("  1  the file named top\n", output);
         Assert.Equal(string.Empty, errors);
         Assert.Equal(2, output.Split('\n').Count(line => line == Lang.F("{0} has {1} lines", In("work", "empty.md"), 0)));
@@ -7842,50 +7847,6 @@ public class ShellTests : IDisposable
     private static List<string> Windows(string output) =>
         [.. output.Split('\n').Where(line => line.StartsWith("(lines "))];
 
-    [Fact]
-    public void VimKeys_MoveThePeek_AsPlusAndMinus_TopAndBottom()
-    {
-        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "line " + n + "\n")));
-        var (output, errors, _, _) = Run("peek long.md +10 5\nj\njj\nk\nkk\nj 3\njj 2\nG\ngg\n");
-        Assert.Equal(string.Empty, errors);
-        Assert.Equal(new[] { (10, 14), (11, 15), (16, 20), (15, 19), (10, 14), (13, 17), (23, 27), (56, 60), (1, 5) }
-            .Select(w => Lang.F("(lines {0}-{1} of {2})", w.Item1, w.Item2, 60)), Windows(output));
-        // After a file, as + and bottom are
-        (output, _, _, _) = Run("peek long.md +1 5\npeek long.md jj\npeek long.md G\n");
-        Assert.Equal(new[] { (1, 5), (6, 10), (56, 60) }.Select(w => Lang.F("(lines {0}-{1} of {2})", w.Item1, w.Item2, 60)),
-            Windows(output));
-        // "G notes.md": that file, at the bottom
-        (output, _, _, _) = Run("G long.md\n");
-        Assert.Contains(Lang.F("(lines {0}-{1} of {2})", 41, 60, 60), output);
-    }
-
-    [Fact]
-    public void VimKeys_AreCaseExact_AndAFileNamedJIsNotTakenForJ()
-    {
-        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "line " + n + "\n")));
-        foreach (var key in new[] { "J", "JJ", "K", "GG", "Gg" })
-        {
-            var (_, errors, _, _) = Run("peek long.md +10 5\n" + key + "\n");
-            Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", key), errors);
-        }
-
-        // ("g" alone is get, $line to edit, not a key that moves the window: the window stays where it was)
-        var (_, getErrors, _, _) = Run("peek long.md +10 5\ng\n.\n");
-        Assert.Contains(Lang.T("get edits lines at the prompt only: in a script, use change"), getErrors);
-
-        File.WriteAllText(In("work", "j"), "not this\n");
-        var (output, _, _, _) = Run("peek long.md +10 5\nj\n");
-        Assert.Contains(Lang.F("(lines {0}-{1} of {2})", 11, 15, 60), output);
-        Assert.DoesNotContain("not this", output);
-        var (_, wrong, _, _) = Run("peek long.md\nj x\n");
-        Assert.Contains(Lang.F("{0} takes a number of steps, or nothing: {0} 20", "j"), wrong);
-        Assert.Equal("G", EventLog.CommandName("G"));
-        Assert.Equal("jj ...", EventLog.CommandName("jj 3"));
-        Assert.Contains("j, jj, k, kk, gg, G", Run("help peek\n").Output);
-        Assert.Contains("j, jj, k, kk, gg, G", Run("help G\n").Output);
-        Assert.Contains("get [file|n] [+line|from-to]", Run("help g\n").Output);
-    }
-
     // ---- 1.5.9: tags
 
     [Fact]
@@ -8222,17 +8183,24 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void GAndGg_TakeTheFilePeekedLast_NotAFileNamedBottomOrTop()
+    public void TheTopAndTheBottomOfAPeek_AreOfTheFilePeekedLast_NotAFileNamedBottomOrTop()
     {
         File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Range(1, 60).Select(n => "line " + n + "\n")));
         File.WriteAllText(In("work", "bottom"), "not this\n");
         File.WriteAllText(In("work", "top"), "nor this\n");
-        var (output, errors, _, _) = Run("G\npeek long.md +10 5\nG\ngg\n");
+        var (output, errors, _, _) = Run("_\npeek long.md +10 5\n_\n^\npeek bottom\npeek top\n");
         Assert.Contains(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), errors);
-        Assert.Contains(Lang.F("(lines {0}-{1} of {2})", 56, 60, 60), output);
-        Assert.Contains(Lang.F("(lines {0}-{1} of {2})", 1, 5, 60), output);
+        Assert.Equal(new[] { (10, 14), (56, 60), (1, 5), (56, 60), (1, 5) }.Select(w => Lang.F("(lines {0}-{1} of {2})", w.Item1, w.Item2, 60)),
+            Windows(output));
         Assert.DoesNotContain("not this", output);
         Assert.DoesNotContain("nor this", output);
+        // (the file named so: with a path)
+        Assert.Contains("not this", Run("peek ./bottom\n").Output);
+        // The keys of Vim are no commands: the letters are free for the short language ("gg" is g twice, get)
+        foreach (var key in new[] { "j", "jj", "k", "kk", "G" })
+        {
+            Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", key), Run("peek long.md\n" + key + "\n").Errors);
+        }
     }
 
     [Fact]
@@ -8277,8 +8245,8 @@ public class ShellTests : IDisposable
     {
         var output = Run("help\n").Output;
         Assert.Contains(Lang.T("Short forms:"), output);
-        foreach (var form in new[] { "hist (history)", "rec (recent)", "hot (hotlist)", "del (delete)", "cls (clear)",
-                     "h (help)", "q, quit (exit)" })
+        foreach (var form in new[] { "hist, h (history)", "rec (recent)", "hot (hotlist)", "del (delete)", "cls (clear)",
+                     "q, quit (exit)" })
         {
             Assert.Contains(form, output);
         }
@@ -8383,7 +8351,7 @@ public class ShellTests : IDisposable
         (output, _, _, _) = Run("help -t START\nhelp -t peek*top\nhelp -t hist\n");
         Assert.Contains("lines [file|n] lines start|end text", output);
         Assert.Contains("peek [f] top|middle|bottom|n%", output);
-        Assert.Contains(Lang.T("Short forms:") + "  hist (history)", output);
+        Assert.Contains(Lang.T("Short forms:") + "  hist, h (history)", output);
         (output, errors, _, _) = Run("help -t xyzzy\nhelp -t\n");
         Assert.Contains(Lang.F("Nothing in help has {0}", "xyzzy"), output);
         Assert.Contains(Lang.T("Give a text after -t: help -t start"), errors);
@@ -15554,28 +15522,28 @@ public class ShellTests : IDisposable
         LinesFile();
         LinesFile("other.md");
         Shell.Markers = false;
-        Assert.Equal("80-89", LastWindow("open long.md +40\nG\nopen +80\nG\npr\n"));
-        Assert.Equal("80-89", LastWindow("open long.md +40\nG\nopen long.md +80\n+\npr\n"));
-        Assert.Equal("80-89", LastWindow("peek long.md +40\nG\npeek long.md +80\n+\npr\n"));
-        Assert.Equal("5-14", LastWindow("peek long.md +40\npeek other.md +5\nG\npr\n"));
-        Assert.Equal("1-10", LastWindow("peek long.md +40\npeek other.md\nG\npr\n"));
+        Assert.Equal("80-89", LastWindow("open long.md +40\n_\nopen +80\n_\npr\n"));
+        Assert.Equal("80-89", LastWindow("open long.md +40\n_\nopen long.md +80\n+\npr\n"));
+        Assert.Equal("80-89", LastWindow("peek long.md +40\n_\npeek long.md +80\n+\npr\n"));
+        Assert.Equal("5-14", LastWindow("peek long.md +40\npeek other.md +5\n_\npr\n"));
+        Assert.Equal("1-10", LastWindow("peek long.md +40\npeek other.md\n_\npr\n"));
         // A search in a file named starts a look; one in the file peeked starts none
-        Assert.Equal("98-107", LastWindow("peek long.md +40\nG\npeek long.md /l100\nG\npr\n"));
-        Assert.Equal("98-107", LastWindow("peek long.md +40\nG\nfind -t l100\npeek 1\nG\npr\n"));
+        Assert.Equal("98-107", LastWindow("peek long.md +40\n_\npeek long.md /l100\n_\npr\n"));
+        Assert.Equal("98-107", LastWindow("peek long.md +40\n_\nfind -t l100\npeek 1\n_\npr\n"));
         // (a peek of another file by a command that starts none: that window)
-        var typed = LastWindow("peek long.md +40\nG\na other.md +100\nmore\n..\n");
+        var typed = LastWindow("peek long.md +40\n_\na other.md +100\nmore\n..\n");
         LinesFile("other.md");
-        Assert.Equal(typed, LastWindow("peek long.md +40\nG\na other.md +100\nmore\n..\nG\npr\n"));
+        Assert.Equal(typed, LastWindow("peek long.md +40\n_\na other.md +100\nmore\n..\n_\npr\n"));
         LinesFile("other.md");
         // (a peek that failed starts nothing after it)
-        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek nothere.md\nG\npr\n"));
-        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek /l100\nG\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek nothere.md\n_\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40\npeek /l100\n_\npr\n"));
         // A row of a list (here, the file of a peek: the last list), and peek back
-        Assert.Equal("1-10", LastWindow("peek long.md +40\nG\npeek other.md\nls\npeek long.md\nG\npr\n"));
-        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek other.md\npb\nG\npr\n"));
-        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek long.md +80\npb\nG\npr\n"));
-        // (and "G notes.md", a file named)
-        Assert.Contains("200", LastWindow("peek long.md +40\nG other.md\ngg\npr\n"));
+        Assert.Equal("1-10", LastWindow("peek long.md +40\n_\npeek other.md\nls\npeek long.md\n_\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek other.md\npb\n_\npr\n"));
+        Assert.Equal("40-49", LastWindow("peek long.md +40 10\nps\npeek long.md +80\npb\n_\npr\n"));
+        // (and "peek notes.md bottom", a file named)
+        Assert.Contains("200", LastWindow("peek long.md +40\npeek other.md bottom\n^\npr\n"));
     }
 
     [Fact]
@@ -16464,6 +16432,69 @@ public class ShellTests : IDisposable
         (output, _, _, _) = Run("explain f $x\n");
         Assert.Contains("  find $x\n", output);
         Assert.Equal(Run("help explain\n").Output, Run("help exp\n").Output);
+    }
+
+    [Fact]
+    public void AProgram_TypedAtThePrompt_RunsItsCommands_AndIsKeptAsTyped()
+    {
+        File.WriteAllText(In("work", "p.md"), "one\ntwo\nthree\nfour\n");
+        // (o and the row of p.md in ls opens it, p1l2 prints lines 1 and 2)
+        var row = Run("ls\n").Output.Split('\n').First(line => line.EndsWith("  p.md", StringComparison.Ordinal)).Trim().Split(' ')[0];
+        var program = "o" + row + "p1l2";
+        CommandHistory.Clear();
+        var (output, errors, _, session) = Run("ls\n" + program + "\n", terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(In("work", "p.md"), session.WorkedFile);
+        // (open shows the file, and print the two lines after it)
+        Assert.Contains("  4  four\n  1  one\n  2  two\n", output);
+        // (kept for Up and again as typed: the program, not its commands)
+        // (the newest first)
+        Assert.Equal([program, "ls"], CommandHistory.Of());
+        // !! runs the program again (o and a row would take the row of the last list as it is then: p.md alone)
+        (output, _, _, _) = Run("open p.md\np1p2\n!!\n", terminal: true);
+        // (the window of open, and line 2 printed twice)
+        Assert.Equal(3, output.Split('\n').Count(line => line.EndsWith("  2  two", StringComparison.Ordinal)));
+        // Each step is a step of undo: u takes back one cut, U (a capital) does it again
+        (_, errors, _, _) = Run("open p.md\nx1x1\nu\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("two\nthree\nfour\n", Text("p.md"));
+        Run("open p.md\nx1\nu\nU\n");
+        Assert.Equal("three\nfour\n", Text("p.md"));
+        // h is history; help of a letter tells the command it runs
+        Assert.Equal(Run("history\n").Output, Run("h\n").Output);
+        Assert.Equal(Run("help clip\n").Output, Run("help x\n").Output);
+        Assert.Equal(Run("help redo\n").Output, Run("help U\n").Output);
+    }
+
+    [Fact]
+    public void AProgram_StopsAtTheFirstCommandThatFails_AndAWordThatIsNoProgramIsTold()
+    {
+        File.WriteAllText(In("work", "p.md"), "one\ntwo\n");
+        var (output, errors, _, _) = Run("ls\no99p1\n");
+        Assert.Contains(Lang.F("The program stopped at {0}: {1} not run", "open 99", "print 1"), errors);
+        Assert.DoesNotContain("   1  one", output);
+        // A typo of a command is told as before; a word with more than letters also as a program
+        (_, errors, _, _) = Run("pek p.md\n");
+        Assert.Equal(Lang.F("Unknown command: {0} (help lists the commands)", "pek") + "\n", errors);
+        (_, errors, _, _) = Run("o10y3\n");
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "o10y3"), errors);
+        Assert.Contains(Lang.F("Read as a short program: {0}", Lang.F("{0} is not a command letter (at {1})", 'y', 4)), errors);
+        // A capital alone is another letter: G is no command, and H is not h
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("G\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "H"), Run("H\n").Errors);
+        // (a command in any letter case is still that command)
+        Assert.Equal(string.Empty, Run("PWD\n").Errors);
+    }
+
+    [Fact]
+    public void AProgram_InAScript_TakesTheLinesAfterIt_AsTheLinesItTypes()
+    {
+        File.WriteAllText(In("work", "p.md"), "one\n");
+        File.WriteAllText(In("work", "s.txt"), "open p.md\na1 First\nsecond $1\n.\n");
+        var (_, errors, _, _) = Run("run -y s.txt\n");
+        Assert.Equal(string.Empty, errors);
+        // (a1: the first line typed is line 1, as input +1)
+        Assert.Equal("First\nsecond $1\none\n", Text("p.md"));
     }
 
     [Fact]

@@ -525,7 +525,9 @@ internal sealed partial class ShellSession
         }
 
         var place = words.Count is 1 or 2 ? PlaceOf(words[^1]) : null;
-        var alone = words.Count == 1 && !File.Exists(PathOf(words[0])) && !System.IO.Directory.Exists(PathOf(words[0]));
+        // (a place alone, "peek bottom", "peek +", is always a place in the file peeked last, as the short language
+        // gives it ("_", "+"): a file named so here is peeked as "peek ./bottom")
+        var alone = words.Count == 1 && (place is not null || (!File.Exists(PathOf(words[0])) && !System.IO.Directory.Exists(PathOf(words[0]))));
         // "peek +120": the file peeked last, from line 120, its window as large
         var fromLine = alone && place is null && IsLine(words[0]);
         if (alone && (place is not null || fromLine))
@@ -544,8 +546,6 @@ internal sealed partial class ShellSession
         {
             // (a file named: a look at it starts)
             _lookStarts = true;
-            // (a file named "top", "+" ... here: that file)
-            if (place is not null && words.Count == 1) place = null;
         }
 
         if (place is null && (words.Count > 3 || (words.Count == 3 && !words[1].StartsWith('+'))))
@@ -1007,9 +1007,6 @@ internal sealed partial class ShellSession
     private static (PeekPlace Place, int Value)? PlaceOf(string word)
     {
         if (PeekStep(word) is var step && step != 0) return (PeekPlace.Step, step);
-        // ("gg" and "G": the top and the bottom, as the keys of Vim; case-exact)
-        if (word == "gg") return (PeekPlace.Top, 0);
-        if (word == "G") return (PeekPlace.Bottom, 0);
         switch (word.ToLowerInvariant())
         {
             case "top":
@@ -1267,13 +1264,13 @@ internal sealed partial class ShellSession
     }
 
     // How far "+", "++", "-" and "--" move the window of peek (settings peekstep and peekbigstep; 0:
-    // another word). "j", "jj", "k" and "kk" are the same, as the keys of Vim (case-exact)
+    // another word)
     private static int PeekStep(string word) => word switch
     {
-        "+" or "j" => Shell.PeekStep,
-        "++" or "jj" => Shell.PeekBigStep,
-        "-" or "k" => -Shell.PeekStep,
-        "--" or "kk" => -Shell.PeekBigStep,
+        "+" => Shell.PeekStep,
+        "++" => Shell.PeekBigStep,
+        "-" => -Shell.PeekStep,
+        "--" => -Shell.PeekBigStep,
         _ => 0
     };
 
