@@ -17068,6 +17068,16 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void ARegisterHoldingAPathFromTheRoot_IsNoCommand_OnEverySystem()
+    {
+        // (/docs/plan.md, as /home/anna/p.md on Linux and macOS, is a path: not the search /text)
+        var (output, errors, _, _) = Run("reg r = /docs/plan.md\n$r\n");
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "r"), errors);
+        Assert.DoesNotContain(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), errors);
+        Assert.DoesNotContain("match", output);
+    }
+
+    [Fact]
     public void Log_WithAPlus_ShowsThatManyLines()
     {
         var (output, _, _, _) = Run("log +3\n");

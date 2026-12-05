@@ -531,7 +531,8 @@ internal sealed partial class ShellSession
             (value.Trim().Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null &&
              CommandLanguage.Interpret((value + " " + rest).Trim()) is { Problem: null, Commands.Count: > 0 }) ||
             (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))) ||
-            (!first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
+            // (a program and a command typed without blanks start with a letter: a path, "/home/anna/p.md", is no search)
+            (char.IsLetter(first[0]) && !first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
         {
             return (value + (rest.Length > 0 ? " " + rest : string.Empty)).Trim();
         }
