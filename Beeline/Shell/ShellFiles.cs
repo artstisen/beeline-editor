@@ -476,6 +476,15 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // "peek / storm" ("/storm" in short): the text after "/" searched in the file peeked last, also one with "/" in it
+        // or that names a file or folder ("/and/or", "/Users"), which "peek /and/or" takes as a path
+        if (words is ["/", _, ..])
+        {
+            var typed = AfterWords(argument, 1).Trim();
+            SearchLastPeek(Unquoted(typed) ?? typed.Trim('"'));
+            return;
+        }
+
         // "peek" alone (and "."): the window of the last peek again, as the file is now
         if (words.Count == 0)
         {

@@ -3,7 +3,7 @@
 /// <summary>
 /// The commands of the shell, each with its signature: the forms it is typed in, and whether it can change files and
 /// ask (see CommandSignature). The table is what Tab completes from on the command line, what the log knows as
-/// commands, and what the short language turns its letters into (docs/command-language.md).
+/// commands, and what the short forms are turned into before they run (CommandLanguage, docs/command-language.md).
 /// A command that is added, renamed or removed where the commands are run must be changed here as well:
 /// the tests compare the table with the code that runs the commands (CommandTests).
 /// </summary>
@@ -16,7 +16,7 @@ internal static class Commands
     [
         // Directories
         new("pwd", []),
-        new("ls", ["[-a] [-l] [-d] [-s] [-x] [<dir>|<row>]"]),
+        new("ls", ["[-a] [-l] [-d] [-s] [<dir>|<row>]"]),
         new("cd", ["[<dir>|<file>|<row>]", "-"]),
         new("up", []),
         new("home", []),
@@ -27,10 +27,10 @@ internal static class Commands
         new("open", ["<file>|<row> [<line>]", "[<line>]"]),
         new("print", ["[<lines>|@]"]),
         new("peek", ["<file>|<row> [<lines>]", "[<file>|<row>] +|++|-|-- [<number>]", "-w|-n [<file>|<row>] [<lines>]",
-            "+=|-=|= [<number>]", "[<file>|<row>] top|middle|bottom|all", "[<file>|<row>] /<text>|?<text>",
+            "+=|-=|= [<number>]", "[<file>|<row>] top|middle|bottom|all|<number>%", "[<file>|<row>] /<text>", "/ [<text>]", "?",
             "-x [<file>|<row>] /<pattern>", "save [-d] [<name>]", "back [<name>|<row>]", "recall", "saved [filter|-t] [<text>]",
             "[<line>]"]),
-        new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>]", "-x [<pattern>] [-t <pattern>]"]),
+        new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>] [>|>> <register>]", "-x [<pattern>] [-t <pattern>] [>|>> <register>]"]),
         new("info", ["[<file>|<dir>|<row>]"]),
         new("words", ["[-p] [<file>|<row>|@] [<line>] [/<text>]"]),
         new("path", ["[<file>|<dir>|<row>]"]),
@@ -52,7 +52,8 @@ internal static class Commands
 
         // Changing lines
         new("insert", ["[<file>|<row>] top|bottom|<line> <text>", "@ <text>"], ChangesFiles: true),
-        new("input", ["[<line>|top|bottom [<text>]]", "<file>|<row> [top|bottom|<line> [<text>]]", "before",
+        new("input", ["[<line>|top|bottom [<text>]]", "<file>|<row> [top|bottom|<line> [<text>]]", "before [<line>|top|bottom [<text>]]",
+            "before <file>|<row> [top|bottom|<line> [<text>]]",
             "-e [<line>|<file>|<row> [top|bottom|<line>]]", "-e [<line>] /<text>"], ChangesFiles: true),
         new("blank", ["[<line>] [<number>]", "[<file>|<row>] top|bottom|<line> [<number>]"], ChangesFiles: true),
         new("change", ["[<file>|<row>|@] <lines> [<text>]"], ChangesFiles: true, Asks: true),
@@ -91,20 +92,20 @@ internal static class Commands
             "words [-p] [<file>|<row>|@] <line> <number> [cut]", "<register>", "lines|text <register> [<lines>]"],
             ChangesFiles: true),
         new("echo", ["<text>"]),
-        new("calc", ["<text> [> <register>]"]),
+        new("calc", ["<text> [>|>> <register>]"]),
         new("file", ["[<file>|<row> [<line>]]", "<file>|<row> > <register>"]),
         new("line", ["[<line>|top|bottom]"]),
 
         // Lists
-        new("history", ["[-l] [-s] [-f] [-n] [-t <text>]", "filter <text>"]),
-        new("recent", ["[-l] [-s] [-f] [-n] [-p] [-t <text>]"]),
+        new("history", ["[-l] [-s] [-f] [-n] [-t <text>] [>|>> <register>]", "filter <text>"]),
+        new("recent", ["[-l] [-s] [-f] [-n] [-p] [-t <text>] [>|>> <register>]"]),
         new("hotlist", ["", "filter <text>", "add|remove [<dir>|<row>]"]),
-        new("tag", ["<name>", "-l [<name>]", "[<name>] filter|-t <text>", "add <file>|<row>|<rows> <name>",
+        new("tag", ["[<name>]", "-l [<name>]", "[<name>] filter|-t <text>", "add <file>|<row>|<rows> <name>",
             "remove <file>|<row> [<name>]", "rename|clear <name>"], Asks: true),
         new("tags", ["[-f]", "clear", "filter|-t <text>"], Asks: true),
 
         // Commands typed before, and scripts
-        new("again", ["[<number>]", "filter <text>", "edit [<number>|<rows>]", "<rows> > <register>"], ChangesFiles: true, Asks: true),
+        new("again", ["[<number>]", "filter <text>", "edit [<number>|<rows>]", "<rows> >|>> <register>"], ChangesFiles: true, Asks: true),
         new("run", ["[-y] <register>|<file> [<text>]"], ChangesFiles: true, Asks: true),
         new("forget", [], Asks: true),
 
@@ -127,7 +128,7 @@ internal static class Commands
 
     // With the short forms that are not offered
     private static readonly HashSet<string> Known =
-        new(Offered.Concat("hist rec hot h q quit del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
+        new(Offered.Concat("hist rec hot h r q quit del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
 
     /// <summary>
     /// The commands that Tab completes to, in alphabetical order (without the short forms)

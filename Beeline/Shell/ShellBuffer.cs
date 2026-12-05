@@ -130,6 +130,8 @@ internal sealed partial class ShellSession
         var choice = picked < 0 ? "C" : keys[picked];
         if (choice == "W") return WriteBuffer(buffer, null);
         if (choice == "D") return true;
+        // (cancelled: a short program stops here, as at a no)
+        Declined++;
         Line(Lang.T("The buffer is as it was"));
         return false;
     }

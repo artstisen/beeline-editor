@@ -322,6 +322,10 @@ internal sealed partial class ShellSession
             {
                 NewPage();
                 Error(refused);
+                // (from a file of commands or a pipe, the lines of text of an input refused, "a before", are skipped)
+                var refusedName = CommandLine.Name(line);
+                _inputExpected = !Terminal && _runNext is null &&
+                                 ReadsLines(refusedName.Length == 1 ? refusedName : refusedName.ToLowerInvariant(), CommandLine.Argument(line));
                 return true;
             }
 
@@ -338,11 +342,11 @@ internal sealed partial class ShellSession
         // paths a value with blanks is one word; the text of insert, change, reg and set, and what find and
         // run take, as it is. ("help $clip" tells of it: nothing is put in after help)
         var typed = CommandLine.Name(line);
-        // (a command in any letter case, "HELP"; a letter alone as typed: a capital is another letter in the short
-        // language, so "G" is not g)
-        var name = typed.Length == 1 ? typed : typed.ToLowerInvariant();
-        // ("G+12" is not the g+12 it is not read as: a capital is another letter in the short language. Told as typed)
-        if (typed.StartsWith('G') && JoinedCommand.Spaced(name) != name) name = typed;
+        // (a command in any letter case, "HELP"; a letter alone, or a word with more than letters that is no command, as
+        // typed: a capital is another letter in the short language, so "G" is not g, and "A2" not the program a2)
+        var name = typed.Length == 1 || (!typed.All(char.IsLetter) && !Commands.IsKnown(typed.ToLowerInvariant()))
+            ? typed
+            : typed.ToLowerInvariant();
         var argument = CommandLine.Argument(line);
         // ("input before ...", the short form i: before $line, or at the top of a file given without a place. The word
         // read off, and kept as a flag for WithAt and input)
@@ -507,8 +511,11 @@ internal sealed partial class ShellSession
         var rest = CommandLine.Argument(line);
         // (a path or a text in a register is not a command: "$r" of "file x > $r" is not run, and neither is "$r" alone of
         // a text that starts as "+1 for the plan")
+        // (a program, or a command typed without blanks, "p2", "o3p1l20", "a%+6": with more than letters in its first word, so
+        // a note of words, "do it", is never run; "+1 a note" is told above)
         if (Commands.IsKnown(first.ToLowerInvariant()) || first.StartsWith('!') ||
-            (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))))
+            (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))) ||
+            (!first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
         {
             return (value + (rest.Length > 0 ? " " + rest : string.Empty)).Trim();
         }
@@ -535,14 +542,22 @@ internal sealed partial class ShellSession
         var reading = CommandLanguage.Read(line);
         if (reading.Problem is not { } problem) return reading.Commands;
         NewPage();
+        // (a letter of the language alone, "x": why it is not read; a word of letters, a typo of a command most likely, as an
+        // unknown command, and why when it has more than letters in it, "o10y3")
+        if (name.Length == 1)
+        {
+            Error(problem);
+            return [];
+        }
+
         Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
         if (!name.All(char.IsLetter)) Error(Lang.F("Read as a short program: {0}", problem));
         return [];
     }
 
     // The commands of a program, each run as if typed, one after another. Not kept for Up and again (the program is,
-    // as typed), and each is a step of undo. The first that fails stops the program, and the rest is not run (told when
-    // there are more). False when the shell is to be left
+    // as typed), and each is a step of undo. The first that fails, or is answered no, stops the program, and the rest is
+    // not run (told when there are more). False when the shell is to be left
     private bool RunProgram(IReadOnlyList<string> commands)
     {
         var typedBefore = _typed;
@@ -551,9 +566,9 @@ internal sealed partial class ShellSession
         {
             for (var i = 0; i < commands.Count; i++)
             {
-                var failures = Failures;
+                var (failures, declined) = (Failures, Declined);
                 if (!RunLine(commands[i])) return false;
-                if (Failures > failures && i + 1 < commands.Count)
+                if ((Failures > failures || Declined > declined) && i + 1 < commands.Count)
                 {
                     Error(Lang.F("The program stopped at {0}: {1} not run", commands[i], string.Join(", ", commands.Skip(i + 1))));
                     return true;
@@ -1084,7 +1099,7 @@ internal sealed partial class ShellSession
         var words = Words(argument);
         if (words.Count > 1)
         {
-            Error(Lang.T("p shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"));
+            Error(Lang.T("print shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"));
             return;
         }
 
@@ -2473,7 +2488,7 @@ internal sealed partial class ShellSession
             // The command, or the long name of a short one ("hist": history)
             // (a letter of the short language: the command it runs, "help x" is clip, "help U" redo, typed as it is)
             var letter = argument.Trim();
-            var full = ShortFormsOf.FirstOrDefault(form => form.Short == name).Command ??
+            var full = ShortFormsOf.FirstOrDefault(form => form.Short == (letter.Length == 1 ? letter : name)).Command ??
                        (letter.Length == 1 && CommandLanguage.CommandOf(letter[0]) is { } runs ? runs : null) ?? name switch
                        {
                            // (one row tells both)
@@ -2505,7 +2520,7 @@ internal sealed partial class ShellSession
                                         (full == "peek" && !PlusCommand.Is(r.Command) && r.Command[0] is '+' or '/'))];
             if (found.Count == 0)
             {
-                Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+                Error(Lang.F("Unknown command: {0} (help lists the commands)", letter.Length == 1 ? letter : name));
                 return;
             }
 

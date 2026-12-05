@@ -308,7 +308,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "o.md"), "other\n");
         // Nothing to repeat yet
         var (_, errors, _, _) = Run("& text\n");
-        Assert.Contains(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
         // insert: each text after the line put in last, also after a peek of another file ($file changed)
         (_, errors, _, _) = Run("file n.md\ninsert $file +2 A\npeek o.md\n& B\n& C\n");
         Assert.Equal(string.Empty, errors);
@@ -331,7 +331,7 @@ public class ShellTests : IDisposable
         Assert.StartsWith("- EINS\n", Text("n.md"));
         // forget forgets it
         (_, errors, _, _) = Run("insert n.md bottom Q\nforget\n& R\n", yes: true);
-        Assert.Contains(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
     }
 
     [Fact]
@@ -893,7 +893,7 @@ public class ShellTests : IDisposable
         Assert.Equal("1\n2\n3\nX\n7\n", Text("n.md"));
         // & after a change that was refused: nothing repeated (the insert before it is not)
         var (_, errors, _, _) = Run("insert n.md top A\nchange n.md +99 Y\n& Z\n");
-        Assert.Contains(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
         Assert.Equal("A\n1\n2\n3\nX\n7\n", Text("n.md"));
         // & after c with typed lines (no text): the command before stays
         Run("insert n.md bottom B\nc n.md +1\nAA\n.\n& C\n");
@@ -8245,7 +8245,7 @@ public class ShellTests : IDisposable
     {
         var output = Run("help\n").Output;
         Assert.Contains(Lang.T("Short forms:"), output);
-        foreach (var form in new[] { "hist, h (history)", "rec (recent)", "hot (hotlist)", "del (delete)", "cls (clear)",
+        foreach (var form in new[] { "hist, h (history)", "rec, r (recent)", "hot (hotlist)", "del (delete)", "cls (clear)",
                      "q, quit (exit)" })
         {
             Assert.Contains(form, output);
@@ -12581,7 +12581,7 @@ public class ShellTests : IDisposable
         foreach (var refused in (string[])["+0 x", "+1!", "+1=", "+1>", "+1!!", "+1! $e"])
         {
             var (_, errors, _, _) = Run("reg e = \"\"\nopen n.md\n+1! one\n" + refused + "\n& two\n");
-            Assert.Contains(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"), errors);
+            Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
             Assert.Equal("one\nb\n", Text("n.md"));
         }
     }
@@ -16022,7 +16022,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "t.md"), Run("file t.md\np\n").Errors);
         Assert.Contains(Lang.F("{0} has {1} lines", "t.md", 2), Run("words t.md 1\np 3\n").Errors);
         Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @)", "x"), Run("words t.md 1\np x\n").Errors);
-        Assert.Contains(Lang.T("p shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"), Run("words t.md 1\np t.md 2\n").Errors);
+        Assert.Contains(Lang.T("print shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"), Run("words t.md 1\np t.md 2\n").Errors);
         // (an empty file: no line)
         Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "e.md"), Run("new e.md\np\n").Errors);
         // The buffer, as it is named
@@ -16518,6 +16518,56 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"), Run("? x\n").Errors);
         // (i -e is refused by input, also with no file yet, as before i was input before)
         Assert.Contains(Lang.F("{0} -e is not taken: input -e edits a line, then goes on after it", "input before"), Run("i -e\n").Errors);
+    }
+
+    [Fact]
+    public void ASearchTypedShort_IsASearch_AlsoOfATextThatIsAPath()
+    {
+        File.WriteAllText(In("work", "s.md"), "one\nthis and/or that\nthe Users\n");
+        // ("/and/or" has a "/" in it, and "/Users" can be a folder at the root: peek / text searches them all the same)
+        var (output, errors, _, _) = Run("peek s.md 1\n/and/or\npeek s.md 1\n/Users\nexplain /and/or\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("> 2  this and/or that", output);
+        Assert.Contains("> 3  the Users", output);
+        Assert.Contains("  peek / and/or\n", output);
+        Assert.Contains("> 2  this and/or that", Run("peek s.md 1\npeek / and/or\n").Output);
+    }
+
+    [Fact]
+    public void AShortFormRefused_SkipsTheLinesOfTextAfterIt()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        var errors = Run("file n.md 1\na before\nnew evil.md\n.\n").Errors;
+        Assert.Contains(Lang.T("The lines of text after it are skipped, up to the line with only ."), errors);
+        Assert.False(File.Exists(In("work", "evil.md")));
+    }
+
+    [Fact]
+    public void ACapital_IsToldAsTyped_InHelpAndAsACommand()
+    {
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("help G\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "A2"), Run("A2\n").Errors);
+        // (a capital that is a letter, and a command in any letter case, as before)
+        Assert.Equal(string.Empty, Run("help U\nhelp HIST\n").Errors);
+    }
+
+    [Fact]
+    public void AProgram_StopsAtANo_AndARegisterCanHoldOne()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\nthree\n");
+        File.WriteAllText(In("work", "b.md"), "uno\n");
+        // (the buffer has changes, and the question before another file is read into it is answered Cancel: the program
+        // stops, and get is not run)
+        var row = Run("ls\n").Output.Split('\n').Select(line => line.Trim().Split("  ")).First(words => words[^1] == "b.md")[0];
+        var stopped = Run("buffer a.md\n+1 changed\nls\ne" + row + "g1\nC\n", terminal: true);
+        Assert.Contains(Lang.T("The buffer is as it was"), stopped.Output);
+        Assert.Contains(Lang.F("The program stopped at {0}: {1} not run", "buffer " + row, "get +1"), stopped.Errors);
+        // A register that holds a program runs it
+        var (output, errors, _, _) = Run("open a.md\nreg op = p1p3\n$op\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("three", output);
+        // (a register with a note of words is not run)
+        Assert.Contains(Lang.F("{0} does not start with a command: put it in one (open {0})", "$note"), Run("reg note = do it\n$note\n").Errors);
     }
 
     [Fact]

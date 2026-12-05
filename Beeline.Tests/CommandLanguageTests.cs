@@ -16,7 +16,9 @@ public class CommandLanguageTests
     [InlineData("a12 The ferry was late.", "input +12 The ferry was late.")]
     [InlineData("a The ferry", "input @ The ferry")]
     [InlineData("i", "input before")]
-    [InlineData("i12", "input +12")]
+    [InlineData("d -a", "ls -a")]
+    [InlineData("d -", "cd -")]
+    [InlineData("i12", "input before +12")]
     [InlineData("c4-6", "retype 4-6")]
     [InlineData("c4", "retype +4")]
     [InlineData("c4 New text", "retype +4 New text")]
@@ -33,8 +35,10 @@ public class CommandLanguageTests
     [InlineData("v3^", "peek 3|peek top")]
     [InlineData("^", "peek top")]
     [InlineData("v.++--+-", "peek|peek|peek ++|peek --|peek +|peek -")]
-    [InlineData("/storm night", "peek /storm night")]
-    [InlineData("v3/storm", "peek 3|peek /storm")]
+    [InlineData("/storm night", "peek / storm night")]
+    [InlineData("v3/storm", "peek 3|peek / storm")]
+    [InlineData("v3/and/or", "peek 3|peek / and/or")]
+    [InlineData("/Users", "peek / Users")]
     [InlineData("/", "peek /")]
     [InlineData("?", "peek ?")]
     [InlineData("& New text", "repeat New text")]
@@ -60,9 +64,9 @@ public class CommandLanguageTests
 
     [Theory]
     [InlineData("o10y3", "{0} is not a command letter (at {1})", "y", 4)]
-    [InlineData("pl20", "l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]
-    [InlineData("p1l", "l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", 3, null)]
-    [InlineData("p4-6l2", "l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]
+    [InlineData("pl20", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]
+    [InlineData("p1l", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 3, null)]
+    [InlineData("p4-6l2", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]
     [InlineData("x", "x takes the lines to cut: x4-6 (at {0})", 1, null)]
     [InlineData("s", "{0} needs a text after a blank, and comes last (at {1})", "s", 1)]
     [InlineData("so3 a b", "{0} needs a text after a blank, and comes last (at {1})", "s", 1)]
@@ -75,6 +79,9 @@ public class CommandLanguageTests
     [InlineData("+12", "{0} is no step here: a step of the window takes no number (at {1})", "+", 1)]
     [InlineData("v3-2", "{0} does not take {1} (at {2})", "v", "3-2")]
     [InlineData("?storm", "{0} takes nothing after it: peek notes.md /storm, then {0}", "?", null)]
+    [InlineData("p2147483647l2", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 12, null)]
+    [InlineData("d2+5", "{0} is no step here: a step of the window takes no number (at {1})", "+", 3)]
+    [InlineData("e3+5", "{0} is no step here: a step of the window takes no number (at {1})", "+", 3)]
     public void AProgramThatCannotBeRead_RunsNothing_AndTellsWhere(string program, string? text, object? first, object? second)
     {
         var reading = CommandLanguage.ReadProgram(program);
@@ -93,7 +100,7 @@ public class CommandLanguageTests
     [Fact]
     public void AText_GoesWithTheLastStep_AndOnlyWithLettersThatTakeOne()
     {
-        Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'r', "now"), CommandLanguage.Read("r now").Problem);
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'r', "now"), CommandLanguage.Read("o3r now").Problem);
         Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'p', "x"), CommandLanguage.Read("o3p2 x").Problem);
         Assert.Equal(["open 3", "input +2 text"], CommandLanguage.Read("o3a2 text").Commands);
         Assert.Equal(Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), CommandLanguage.Read(" ").Problem);

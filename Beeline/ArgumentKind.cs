@@ -35,7 +35,7 @@ internal enum ArgumentKind
     /// <summary>A pattern: a regular expression ("&lt;pattern&gt;")</summary>
     Pattern,
 
-    /// <summary>A register that is there ("&lt;register&gt;": $notes)</summary>
+    /// <summary>A register: one that is there, or one to make after "&gt;" or "&gt;&gt;" ("&lt;register&gt;": $notes)</summary>
     Register,
 
     /// <summary>A command of Beeline ("&lt;command&gt;": help peek)</summary>

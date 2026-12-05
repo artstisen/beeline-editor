@@ -16,8 +16,8 @@ internal static class ChoiceBox
     /// <returns>True for yes</returns>
     internal static bool Confirm(string caption, string question, string note, bool warning)
     {
-        return Pick(caption, question, note, [DialogText.ChoiceYes, DialogText.ChoiceNo],
-            ["Y", "N"], warning ? 1 : 0) == 0;
+        return Answered(Pick(caption, question, note, [DialogText.ChoiceYes, DialogText.ChoiceNo],
+            ["Y", "N"], warning ? 1 : 0) == 0);
     }
 
     /// <summary>
@@ -27,8 +27,15 @@ internal static class ChoiceBox
     /// <returns>True for yes</returns>
     internal static bool ConfirmGuarded(string caption, string question, string note)
     {
-        return Pick(caption, question, note, [DialogText.ChoiceYes, DialogText.ChoiceNo],
-            [string.Empty, string.Empty], 1, true) == 0;
+        return Answered(Pick(caption, question, note, [DialogText.ChoiceYes, DialogText.ChoiceNo],
+            [string.Empty, string.Empty], 1, true) == 0);
+    }
+
+    // A no is counted by the shell that asked, so a short program stops at it (Shell.Declined)
+    private static bool Answered(bool yes)
+    {
+        if (!yes && Shell.Current is { } shell) shell.Declined++;
+        return yes;
     }
 
     /// <summary>

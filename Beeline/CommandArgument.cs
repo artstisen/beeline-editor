@@ -45,6 +45,8 @@ internal sealed record CommandArgument(IReadOnlyList<string> Choices, bool Optio
         if (open < 0 && !choice.Contains('>', StringComparison.Ordinal)) return null;
         // (">" and ">>" alone are words: "lines ... > file", "lines ... >> $name")
         if (open < 0 && choice.Trim('>').Length == 0) return null;
+        // ("<number>%": a number with a sign after it, peek 50%)
+        if (choice.EndsWith(">%", StringComparison.Ordinal)) choice = choice[..^1];
         if (open < 0 || !choice.EndsWith('>') || !KindNames.TryGetValue(choice[(open + 1)..^1], out var kind))
         {
             throw new FormatException("Not a kind of argument: " + choice);

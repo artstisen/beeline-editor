@@ -19,7 +19,7 @@ namespace Beeline;
 /// h        history
 /// f        find                         a text (f *.md)
 /// a        input                        a line (a12): input +12
-/// i        input before, or input +line a line (i12)
+/// i        input before                 a line (i12), as input +line
 /// c        retype                       a line or lines (c4-6)
 /// g        get                          a line or lines (g20-37)
 /// x        clip lines % ... cut         a line or lines (x4-6)
@@ -96,7 +96,7 @@ internal static class CommandLanguage
     internal static readonly (string Short, string Command)[] ShortForms =
     [
         ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
-        ("h", "history"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"),
+        ("h", "history"), ("r", "recent"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"),
         ("&", "repeat"), ("exp", "explain"), ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"),
         ("w", "write"), ("g", "get")
     ];
@@ -125,8 +125,12 @@ internal static class CommandLanguage
                 return argument.Length == 0 ? ("peek", null) : (null, Lang.T(". takes nothing after it: . alone shows the last peek again"));
             case "/" or "?":
                 return argument.Length == 0 ? ("peek " + name, null) : (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
+            // ("?storm": ? takes nothing after it; only / takes a text)
+            case ['?', ..]:
+                return (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"));
+            // ("/and/or" and "/Users" too: "peek / text" is always a search, "peek /Users" can be a path)
             case ['/', ..]:
-                return ("peek " + line, null);
+                return ("peek / " + line[1..], null);
         }
 
         // ("a before": before is for input alone, and i is short for it)
@@ -218,7 +222,8 @@ internal static class CommandLanguage
             {
                 var find = (program[(at + 1)..] + (text.Length > 0 ? " " + text : string.Empty)).Trim();
                 if (program[at] == '?' && find.Length > 0) return Stopped(Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"));
-                commands.Add(("peek " + program[at] + find).TrimEnd());
+                // ("peek / text": always a search, also of a text that is a path, "v3/and/or")
+                commands.Add(find.Length > 0 ? "peek / " + find : "peek " + program[at]);
                 return new Reading(commands, null, false);
             }
 
@@ -242,9 +247,9 @@ internal static class CommandLanguage
 
             at++;
             var address = AddressAt(program, ref at);
-            // ("o10+5": a line of the file of the row)
+            // ("o10+5": a line of the file of the row, after o and v alone)
             var plusLine = string.Empty;
-            if (letter.Takes == Takes.Row && at < program.Length && program[at] == '+' && at + 1 < program.Length &&
+            if (letter.Command is "open" or "peek" && at < program.Length && program[at] == '+' && at + 1 < program.Length &&
                 char.IsAsciiDigit(program[at + 1]))
             {
                 at++;
@@ -257,9 +262,11 @@ internal static class CommandLanguage
             {
                 var l = at;
                 at++;
-                if (!int.TryParse(NumberAt(program, ref at), NumberStyles.None, CultureInfo.InvariantCulture, out var lines) || lines < 1)
+                // (and never past the largest number of a line: p2147483647l2)
+                if (!int.TryParse(NumberAt(program, ref at), NumberStyles.None, CultureInfo.InvariantCulture, out var lines) || lines < 1 ||
+                    (int.TryParse(address, NumberStyles.None, CultureInfo.InvariantCulture, out var from) && (long)from + lines - 1 > int.MaxValue))
                 {
-                    return Stopped(Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", l + 1));
+                    return Stopped(Lang.F("l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", l + 1));
                 }
 
                 count = lines;
@@ -312,7 +319,7 @@ internal static class CommandLanguage
     {
         if (address.Length == 0)
         {
-            if (count is not null) return Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
+            if (count is not null) return Lang.F("l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
             return name == 'x' ? Lang.F("x takes the lines to cut: x4-6 (at {0})", start + 1) : null;
         }
 
@@ -327,7 +334,7 @@ internal static class CommandLanguage
         if (!fits) return Lang.F("{0} does not take {1} (at {2})", name, address, start + 2);
         if (count is not null && (address.Contains(',') || address.Contains('-') || address == "@"))
         {
-            return Lang.F("l takes how many lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
+            return Lang.F("l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", start + 1);
         }
 
         return address.Split(',', '-').Any(part => part != "@" && (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1))
@@ -343,10 +350,8 @@ internal static class CommandLanguage
             : address;
         var command = name switch
         {
-            // ("d2" goes into row 2; "d notes" into a directory; "d" alone lists)
-            'd' when address.Length > 0 || text.Length > 0 => "cd",
-            // ("i12" is a line, as "input +12"; "i" alone is before $line)
-            'i' when address.Length > 0 => "input",
+            // ("d2" goes into row 2; "d notes" into a directory, "d -" back; "d" alone lists, and "d -a" with options)
+            'd' when address.Length > 0 || (text.Length > 0 && (text == "-" || !text.StartsWith('-'))) => "cd",
             _ => letter.Command
         };
         List<string> parts = [command];

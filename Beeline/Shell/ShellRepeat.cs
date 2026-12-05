@@ -103,7 +103,7 @@ internal sealed partial class ShellSession
     {
         if (_repeat is not { } last)
         {
-            Error(Lang.T("& repeats the last insert, change, c, word or lines with a text: none yet"));
+            Error(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"));
             return;
         }
 

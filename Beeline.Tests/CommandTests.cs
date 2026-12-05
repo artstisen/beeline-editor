@@ -81,7 +81,7 @@ public class CommandTests
             Assert.Null(reading.Value.Problem);
             Assert.NotNull(Commands.SignatureOf(CommandLine.Name(reading.Value.Command!)));
             // (and explain shows it)
-            Assert.Equal([reading.Value.Command], CommandLanguage.Interpret(form).Commands);
+            Assert.Equal([reading.Value.Command!], CommandLanguage.Interpret(form).Commands);
         }
     }
 
