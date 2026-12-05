@@ -225,8 +225,15 @@ internal static class CommandLanguage
         var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
         // ("u 2", "x 3-4": a letter with the number after a blank is the letter with the number, as "u2" and "x3-4")
-        if (program.Length == 1 && Letters.TryGetValue(program[0], out var alone) && alone.Takes != Takes.Nothing && text.Length > 0 &&
-            (text == "@" || (char.IsAsciiDigit(text[0]) && text.All(c => char.IsAsciiDigit(c) || c is '-' or ','))))
+        // (only a number of the kind the letter takes: "d 2024-05" is a folder, cd 2024-05)
+        if (program.Length == 1 && Letters.TryGetValue(program[0], out var alone) && text.Length > 0 && char.IsAsciiDigit(text[0]) &&
+            alone.Takes switch
+            {
+                Takes.Row or Takes.Line or Takes.Count => text.All(char.IsAsciiDigit),
+                Takes.Range => text.All(c => char.IsAsciiDigit(c) || c == '-'),
+                Takes.Lines => text.All(c => char.IsAsciiDigit(c) || c is '-' or ','),
+                _ => false
+            })
         {
             program += text;
             text = string.Empty;

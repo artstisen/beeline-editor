@@ -526,8 +526,10 @@ internal sealed partial class ShellSession
         // a note of words, "do it", is never run; "+1 a note" is told above)
         // (a letter alone as typed: "P 4" is no command)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
-            // (a letter of the short language with what follows it: "s teh the", "u", "o 1")
-            (first.Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }) ||
+            // (a letter of the short language alone, "u", "s" with "$r teh the" typed: never a letter with words, which can be
+            // a note, "x 2", "u turn")
+            (value.Trim().Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null &&
+             CommandLanguage.Interpret((value + " " + rest).Trim()) is { Problem: null, Commands.Count: > 0 }) ||
             (PlusCommand.Is(value) && (rest.Length > 0 || !PlusCommand.HasText(value))) ||
             (!first.All(char.IsLetter) && !PlusCommand.Is(value) && CommandLanguage.Interpret(value) is { Problem: null, Commands.Count: > 0 }))
         {

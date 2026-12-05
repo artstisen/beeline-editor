@@ -30,7 +30,7 @@ internal sealed class ShellLineReader
     private string _text = string.Empty;
     private int _cursor; // In _text (a char index)
     private int _scroll; // The first char shown, for a line wider than the window
-    private int _drawn; // The columns written after the prompt the last time (written over with blanks)
+    private int _drawn; // The columns of the row written the last time, the prompt too (written over with blanks)
     private bool _afterReturn; // The line before ended with a carriage return: a line feed right after it is its pair
     private bool _vimOn; // The setting editmode is vim, for the line read now
 
@@ -404,8 +404,10 @@ internal sealed class ShellLineReader
         }
 
         var shown = TextMetrics.TabsAsBlanks(_text, _scroll, end, tabs);
-        var columns = TextMetrics.WidthOf(shown);
-        _output.Write("\r" + prompt + shown + new string(' ', Math.Max(0, _drawn - columns)));
+        var columns = TextMetrics.WidthOf(prompt) + TextMetrics.WidthOf(shown);
+        // (blanks over the whole row written before, up to the last column: a prompt shortened when the window was made
+        // narrower leaves nothing of the longer one)
+        _output.Write("\r" + prompt + shown + new string(' ', Math.Max(0, Math.Min(_drawn, width) - columns)));
         _output.Write("\r" + prompt + TextMetrics.TabsAsBlanks(_text, _scroll, _cursor, tabs));
         _output.Flush();
         _drawn = columns;

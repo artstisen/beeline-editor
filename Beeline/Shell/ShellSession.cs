@@ -223,6 +223,9 @@ internal sealed partial class ShellSession
     /// </summary>
     internal int Failures { get; private set; }
 
+    // The splash screen is written now: not in pages
+    private bool _splash;
+
     /// <summary>
     /// The number of questions answered no (ChoiceBox.Confirm, and Cancel for the buffer): a short program stops at one, as
     /// at a command that failed
@@ -293,6 +296,8 @@ internal sealed partial class ShellSession
         {
             if (Shell.Logo)
             {
+                // (not in pages: the start never waits for a key, also in a low window, where the top is scrolled away)
+                _splash = true;
                 ShowLogo();
                 // (broken between words in a narrow window)
                 WrappedLine(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
@@ -304,6 +309,7 @@ internal sealed partial class ShellSession
                     ("set prompt mode", Lang.T("Change a setting")),
                     ("exit", Lang.T("Leave Beeline"))
                 ], string.Empty);
+                _splash = false;
             }
             else
             {
@@ -874,7 +880,7 @@ internal sealed partial class ShellSession
     // no pages (from a file or a pipe, paging off, or a terminal that does not tell its size)
     private (int Width, int Height)? PageSize()
     {
-        if (!Terminal || !Shell.Paging || ReadKey is null || WindowSize?.Invoke() is not { } size) return null;
+        if (_splash || !Terminal || !Shell.Paging || ReadKey is null || WindowSize?.Invoke() is not { } size) return null;
         return size is { Width: > 0, Height: > 2 } ? size : null;
     }
 

@@ -137,7 +137,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `9` (`macro 1` to `macro 9`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `9` (`macro 1` to `macro 9`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
 
 | Command | What it does |
 |---|---|
@@ -444,7 +444,7 @@ o3x6-7 runs:
 | `c` | `retype` | a line or lines (`c4-6`) |
 | `g` | `get` | a line or lines (`g20-37`) |
 | `x` | `clip lines % ... cut` | a line or lines of `$file` (`x4-6`; not `@`) |
-| `s` | `replace %` | (the old and the new text after a blank: `s teh the`) |
+| `s` | `replace %` | (the old and the new text after a blank, in quotes when a text has blanks: `s teh the`, `s "in to" into`) |
 | `e` | `buffer` | a row (`e3`) |
 | `w` | `write` | |
 | `u`, `U` | `undo`, `redo` | how many (`u3`) |
@@ -460,7 +460,9 @@ o3x6-7 runs:
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
-- `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused
+- `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused. `p4++` prints line 4, then moves the window
+- A letter that is no short form (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`, and `x 3-4` is `x3-4`. A short form keeps the blank: `a 6` is `input 6`, the file in row 6 of the last list, and `a6` is line 6
+- After a step that takes no text, a text is refused: `p4 extra` and `^ notes` run nothing, so a note typed at the prompt is never run. Lines are written first line first: `p3-1` and `p1-2-3` are refused
 - A program has a number or a sign in it: a word of two or more letters alone (`dir`, `head`, `grep`) is no program, and is told as an unknown command, so a command of another program typed by habit edits nothing
 - Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program: the rest is not run, and Beeline tells which. `Up` and `again` bring back the program as typed
 - A register can hold a program, and typing the name of the register runs the program: after `reg op = o3p1l20`, `$op` opens row 3 and prints lines 1 to 20
@@ -2275,7 +2277,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `run file` takes a path as other commands do: `run weekly.txt`, `run $pwd/weekly.txt`, `run $file` (the file the last command worked on) or a register that holds a path (`run $docs/weekly.txt`). `run $tidy` runs the lines of the register `tidy` itself
 - `exit` in a run ends the run, not Beeline. `again 3`, `!3` and `!!` are not run in a run (`!!` would run the run again): Beeline says so, and the run stops there. `again` alone lists the commands there too
 - `again` keeps `run $tidy`, not the commands it ran, so `!!` runs them all again
-- `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
+- `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number can be a register (`run -r $n $tidy`), and a `run -r` in a script that runs with `-r` is refused, as the rounds would multiply. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
 
 ### Macros
 `macro` keeps a command for each of the keys 1 to 9, and the number typed alone at the prompt runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
@@ -2296,7 +2298,8 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `explain 2` shows the command of the key 2, `macro` lists all the macros, and `status` shows them too
 - The number takes nothing after it: `2 notes.md` is refused. Put `$file` or another `$name` in the command kept, and it is put in when the macro runs
 - A macro cannot run another macro, so none runs itself, and `!!`, `!3` and `again` are refused in a macro (they would run the macro itself). `exit` in a macro does not leave Beeline, and says so. There is no macro `0` or `10`: the keys are 1 to 9
-- The macros are kept in `macros.txt` in the data directory, one on each line: the number, a tab and the command. `forget` leaves them
+- A macro run in a script stays in the script: `get` and `input -e` are refused there, and the lines after it are commands of the script, not text for `input`. `exit` in a script that a macro runs ends that script, as in any run
+- The macros are kept in `macros.txt` in the data directory, one on each line: the number, a tab and the command. `forget` leaves them. The file can be edited by hand: blanks after the number do as the tab, and lines that are no macro are kept as they are. When a key has two lines, the first is used, and `macro 3 = ...` or `macro -d 3` takes both
 
 ### Fix a command and run it
 A long command with a mistake at the start is easier to fix as a line in a file than on the prompt. `again edit` puts the command you typed last in a file, `$cmd`, and shows it. Fix it with the commands that change lines and words, and run it with `run $cmd`. `$file`, `$line`, `@` and the last list stay the file you work on, so you can go on with it after the command has run:
@@ -2364,4 +2367,4 @@ reg op open
 $op plot.md                             runs: open plot.md
 ```
 
-When the register starts with a command, the rest of the line is added after it. A register that holds a path (`file x > $r`) or a text is no command: put it in one (`open $r`). A register of several lines is run with `run`. A register with `+12!` can be the start of a command too (`reg w = +12!`, then `$w New text`). One that already has the text (`+1 for the plan`) is not run when the name is typed alone, as it can be a note: `run $r` runs it. A name set by Beeline (`$file`, `$clip` ...) is not a command. The words given to a script are put in once: a `$` in them stays a `$`, and a word with blanks and quotes in it cannot be given (it would be split).
+When the register starts with a command, the rest of the line is added after it. A command typed without blanks (`a%+6`), a short program (`o3p1l20`) and a letter of a short program alone (`u`) count as commands too, and `!!` runs them again; a letter with words after it (`x 2`, `u turn`) is a note, and is never run. A register that holds a path (`file x > $r`) or a text is no command: put it in one (`open $r`). A register of several lines is run with `run`. A register with `+12!` can be the start of a command too (`reg w = +12!`, then `$w New text`). One that already has the text (`+1 for the plan`) is not run when the name is typed alone, as it can be a note: `run $r` runs it. A name set by Beeline (`$file`, `$clip` ...) is not a command. The words given to a script are put in once: a `$` in them stays a `$`, and a word with blanks and quotes in it cannot be given (it would be split).

@@ -16979,6 +16979,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         var again = Run("open n.md +1\nreg q a%+3\n$q\nthree\n.\n!!\nfour\n.\n", terminal: true);
         Assert.DoesNotContain(Lang.F("{0} is not a command letter (at {1})", '%', 2), again.Errors);
+        Assert.Contains("four", Text("n.md"));
         // a is input, which takes no before: Tab does not offer it
         Assert.Equal("a b", Tab(Completion(), "a b"));
         Assert.Equal("input before", Tab(Completion(), "input bef"));
@@ -16995,11 +16996,75 @@ public class ShellTests : IDisposable
         // Tab after a letter of the short language completes as the command it runs
         Assert.Equal("o plot.md", Tab(Completion(), "o plo"));
         Assert.Equal("v plot.md", Tab(Completion(), "v plo"));
-        // A register that holds a letter with what follows it runs, as typed
-        File.WriteAllText(In("work", "n.md"), "one two\n");
-        var (_, errors, _, _) = Run("open n.md\nreg q = s two 2\n$q\n");
+        // A register that holds a letter alone runs, with what is typed after the name; a letter with words is a note
+        File.WriteAllText(In("work", "n.md"), "one two\nthree\n");
+        var (_, errors, _, _) = Run("open n.md\nreg q = s\n$q two 2\n");
         Assert.Equal(string.Empty, errors);
-        Assert.Equal("one 2\n", Text("n.md").ReplaceLineEndings("\n"));
+        Assert.Equal("one 2\nthree\n", Text("n.md").ReplaceLineEndings("\n"));
+        foreach (var note in new[] { "x 2", "u turn", "s ok then", "o well", "d day", "f yes", "b side" })
+        {
+            Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "q"), Run("open n.md\nreg q = " + note + "\n$q\n").Errors);
+            Assert.Equal("one 2\nthree\n", Text("n.md").ReplaceLineEndings("\n"));
+        }
+
+        // (a number of the kind the letter takes: d 2024-05 is a folder)
+        Assert.Equal(["cd 2024-05"], CommandLanguage.ReadProgram("d 2024-05").Commands);
+        // Tab after x and s offers nothing: they take lines and texts of $file
+        Assert.Equal("x 4-6 c", Tab(Completion(), "x 4-6 c"));
+        Assert.Equal("s plo", Tab(Completion(), "s plo"));
+    }
+
+    [Fact]
+    public void Round4_TheSplashScreen_NeverWaitsForAKey_InALowWindow()
+    {
+        Shell.Logo = true;
+        Shell.Paging = true;
+        try
+        {
+            // (a pause would read a key: there is none)
+            var output = new StringWriter();
+            var session = new ShellSession(new StringReader("exit\n"), output, new StringWriter(), In("work"), true)
+            {
+                WindowSize = () => (60, 6),
+                ReadKey = () => throw new InvalidOperationException("A pause")
+            };
+            Shell.Run(session);
+            Assert.DoesNotContain("-- More", output.ToString());
+            Assert.Contains(Lang.T("Leave Beeline"), output.ToString());
+        }
+        finally
+        {
+            Shell.Logo = false;
+        }
+    }
+
+    [Fact]
+    public void Round4_TheLineTyped_InAWindowMadeNarrower_LeavesNothingOfTheLongerRow()
+    {
+        var width = 80;
+        var queue = new Queue<ConsoleKeyInfo>(LineKeys("abc<CR>"));
+        var output = new StringWriter();
+        // (the window made narrower as c is typed)
+        var reader = new ShellLineReader(() =>
+        {
+            var key = queue.Dequeue();
+            if (key.KeyChar == 'c') width = 20;
+            return key;
+        }, output, () => width, (text, _) => text);
+        Shell.EditMode = Shell.PlainEditMode;
+        try
+        {
+            Assert.Equal("abc", reader.Read("~/a/very/long/path/of/a/folder> "));
+        }
+        finally
+        {
+            Shell.EditMode = Shell.DefaultEditMode;
+        }
+
+        // (the row with "abc" written over the longer one before it, with blanks up to the last column: 19 in all)
+        var rows = output.ToString().Split('\r');
+        var row = rows.First(part => part.TrimEnd().EndsWith("abc", StringComparison.Ordinal) && part.Length > part.TrimEnd().Length);
+        Assert.Equal(19, TextMetrics.WidthOf(row));
     }
 
     [Fact]

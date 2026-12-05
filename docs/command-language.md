@@ -39,7 +39,7 @@ text      = everything after the first blank: the text of the last step
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.
 - **A number is what the verb takes**: after `o` a row of the last list, after `p` a line of `$file`, after `u` how many steps. The interpreter has a table of the letters, with what each takes, and tests check that every letter becomes a verbose command of the table of commands (`Commands.cs`), with a signature.
-- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it.
+- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that is no short form takes the number after a blank too: `u 2` is `u2`.
 
 ## Verb table
 | Letter | Verbose command | A number is | Example | Runs |
@@ -56,7 +56,7 @@ text      = everything after the first blank: the text of the last step
 | `c` | `retype` | a line or lines of `$file` | `c4-6` | `retype 4-6` |
 | `g` | `get` | a line or lines of `$file` | `g20-37` | `get 20-37` |
 | `x` | `clip lines ... cut` | a line or lines of `$file` | `x4-6` | `clip lines % 4-6 cut` |
-| `s` | `replace` | (none: old and new after a blank) | `s teh the` | `replace % teh the` |
+| `s` | `replace` | (none: the old and the new text after a blank, exactly two) | `s teh the` | `replace % teh the` |
 | `e` | `buffer` | a row of the last list | `e3` | `buffer 3` |
 | `w` | `write` | (none) | `w` | `write` |
 | `u` | `undo` | how many steps | `u`, `u3` | `undo`, `undo 3` |
@@ -89,7 +89,7 @@ A modifier changes the step before it:
 ## Safe by design
 - Commands that change or remove whole files (`delete`, `rename`, `move`, `drop`) get no letter: they stay verbose. If one ever gets a letter, it still asks first, as the verbose command does.
 - A word of two or more letters alone (`dir`, `head`, `grep`) is no program: a program has a number or a sign in it. So a command of another program, typed by habit, never runs letters that edit lines (`dir` would be `ls`, `input before`, `recent`).
-- The short language reads only what it knows. A letter that is not in the table, a number where the verb takes none, or a text in the middle of a program stops reading, and nothing runs.
+- The short language reads only what it knows. A letter that is not in the table, a number where the verb takes none, a text in the middle of a program, or a text after a step that takes none (`v3_ notes`), stops reading, and nothing runs. So does a range that is no lines (`p3-1`, `p1-2-3`).
 
 ## Adding a feature
 1. Make the verbose command, with a signature: the name, the arguments by kind (a row, a line or lines, a file, a register, a text, a number, options), whether it changes files, and whether it asks.

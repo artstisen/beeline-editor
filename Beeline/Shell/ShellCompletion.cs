@@ -23,6 +23,8 @@ internal sealed class ShellCompletion
 
     private bool _inputTyped; // The command was typed as "input" (not "a" or "i"): "before" can follow it
 
+    private bool _letterTyped; // The command was typed as a letter of a short program ("x", "s"), not a short form
+
     /// <summary>
     /// The file a word typed stands for, as the commands take it (a row of the last list, $file ...): for the headings
     /// of "shift" and "lines". Without it, the word is a path
@@ -140,6 +142,8 @@ internal sealed class ShellCompletion
         // notes.md": before is read off, as the short form puts it)
         _words = [.. words.Skip(1)];
         _inputTyped = words[0].Equals("input", StringComparison.OrdinalIgnoreCase);
+        _letterTyped = words[0].Length == 1 && ShellSession.ShortFormsOf.All(form => form.Short != words[0]) &&
+                       CommandLanguage.LetterCommand(words[0][0]) is not null;
         if (_inputTyped && _words is [var first, ..] && first.Equals("before", StringComparison.OrdinalIgnoreCase))
         {
             leading = ["before"];
@@ -217,6 +221,8 @@ internal sealed class ShellCompletion
     {
         var none = Enumerable.Empty<string>();
         var position = after.Count;
+        // (x and s take lines or texts of $file, never a file or an option: "x 4-6 " offers no cut, x cuts)
+        if (_letterTyped && command is "clip" or "replace") return (Kind.None, none);
         switch (command)
         {
             case "cd":
