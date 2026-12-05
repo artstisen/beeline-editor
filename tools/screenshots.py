@@ -177,7 +177,13 @@ The clock drove the lens; it had to be wound every four hours.
     os.path.join('drafts', 'opening-lines.md'): "# Openings to try\n\n- The ferry was late.\n- The lamp keeps itself.\n",
 }
 
+# Code next to the book, for the colors of a peek: a tool that counts words, and the page of the book
+TOOLS = os.path.join(WRITING, 'Tools')
+SITE = os.path.join(WRITING, 'Website')
+
 OTHER_PROJECTS = {
+    os.path.join(TOOLS, 'WordCount.cs'): '// Counts the words of each chapter of a book, and the words of the whole book\nusing System.Text.RegularExpressions;\n\nnamespace HarbourLights.Tools;\n\ninternal static partial class WordCount\n{\n    // A word: letters and digits, with an apostrophe inside ("keeper\'s")\n    [GeneratedRegex(@"[\\p{L}\\p{N}]+(?:\'[\\p{L}]+)?")]\n    private static partial Regex Word();\n\n    private static int Main(string[] args)\n    {\n        var folder = args.Length > 0 ? args[0] : ".";\n        var total = 0;\n        foreach (var path in Directory.GetFiles(folder, "chapter-*.md").Order())\n        {\n            var count = Word().Count(File.ReadAllText(path));\n            total += count;\n            Console.WriteLine($"{Path.GetFileName(path),-16} {count,6:N0}");\n        }\n\n        Console.WriteLine($"{"Total",-16} {total,6:N0}");\n        return total > 0 ? 0 : 1;\n    }\n}\n',
+    os.path.join(SITE, 'index.html'): '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <title>Harbour Lights: a novel</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <!-- The page of the book: the cover, the first lines and the chapters -->\n  <header>\n    <h1>Harbour Lights</h1>\n    <p class="byline">A novel in five chapters</p>\n  </header>\n  <main>\n    <blockquote>\n      The ferry was late, as it always was in October.\n    </blockquote>\n    <ol class="chapters">\n      <li><a href="chapter-01.html">The Lamp Room</a></li>\n      <li><a href="chapter-02.html">Low Water</a></li>\n      <li><a href="chapter-03.html">The Logbook</a></li>\n      <li><a href="chapter-04.html" class="soon">The Teeth</a></li>\n    </ol>\n  </main>\n  <footer>&copy; 2026 Harbour Lights</footer>\n</body>\n</html>\n',
     os.path.join(WRITING, 'Short Stories', 'the-salt-road.md'):
         "# The Salt Road\n\nThey carried salt over the hills in the dry months, two donkeys and a boy.\n",
     os.path.join(WRITING, 'Short Stories', 'winter-orchard.md'):
@@ -554,6 +560,13 @@ SCENES = [
     ('shell-peek-enter', 'Beeline: a chapter read on with Enter after a peek',
      {'peeklines': '4'},
      [PROJECT], ['<wait>', 'peek chapter-01.md +3 4<Enter>', '<Enter>', '<Enter>', '<Enter>'], True),
+    # The colors of a peek for code: C# (a window without a texture) and HTML
+    ('shell-csharp', 'Beeline: a C# file peeked, in the colors of C#',
+     {'peeklines': '22'},
+     [PROJECT], ['<wait>', 'cd ../Tools<Enter>', 'peek WordCount.cs<Enter>'], True),
+    ('shell-html', 'Beeline: an HTML page peeked, in the colors of HTML',
+     {'peeklines': '22'},
+     [PROJECT], ['<wait>', 'cd ../Website<Enter>', 'peek index.html<Enter>'], True),
     # The dot commands further up: .k at the prompt brings the line above back, .k typed after it goes up again,
     # where a typo is fixed; the lines shown with .p
     ('shell-fix-lines', 'Beeline: a typo two lines up fixed with .k, and the lines shown with .p',
@@ -583,11 +596,12 @@ CURSORS = {
 }
 
 
-def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False):
+def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False, texture=True):
     """The settings of a look: the frame is 'system', or the style of a frame drawn in cells"""
     return {'font': str(font), 'fontsize': '16', 'frame': 'system' if frame == 'system' else 'canvas',
             'framestyle': 'box' if frame == 'system' else frame, 'colorscheme': scheme, 'cursornormal': 'blue',
-            'cursorinsert': CURSORS[scheme], 'texture': 'true', 'texturecolor': color, 'texturestrength': str(strength),
+            'cursorinsert': CURSORS[scheme], 'texture': 'true' if texture else 'false', 'texturecolor': color,
+            'texturestrength': str(strength),
             'texturefade': str(fade), 'texturedither': 'true' if dither else 'false', 'texturerows': 'all'}
 
 
@@ -617,6 +631,9 @@ LOOK_OF = {
     'shell-tags': look('dracula', 'box', 'sunset', font=2),
     'shell-calc': look('nord', 'line', 'teal'),
     'shell-again': look('monokai', 'system', 'red', dither=True),
+    # (the colors of code: C# without a texture, the window plain)
+    'shell-csharp': look('tokyonight', 'box', 'blue', texture=False),
+    'shell-html': look('ayu', 'line', 'sunset'),
 }
 
 

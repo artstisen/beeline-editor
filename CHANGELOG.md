@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.5 (not released)
+## v0.4.5 (2026-12-05)
 
 - **Macros**: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt runs it. The keys 1 to 9 each hold one command line, kept as typed, so a `$name` in it is put in when it runs. `macro` lists them, `macro -d 2` takes one off, `explain 2` shows what it runs, and `status` lists them. `!!` and `again` are refused in a macro, `exit` in it is told, and a macro in a script stays in the script. They are kept in `macros.txt` in the data directory, which can be edited by hand. See [Macros](Guide-to-shell.md#macros)
 - **`run -r 3 $tidy`** runs a script 3 times in a row (1 to 1000), with the same words for `$1`, `$2` ... each time. A command that fails stops all the rounds, told with the line and the round, and a question answered no stops the rounds after it. The number can be a register, and a `run -r` in another is refused. See [Running commands](Guide-to-shell.md#running-commands)

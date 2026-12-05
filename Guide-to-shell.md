@@ -733,6 +733,10 @@ Beeline shows the lines of a peek in colors by the kind of file: the headings, c
 - `set syntaxcolors false` shows the lines without colors, and `set peekwrap false` lets a long line go on at the start of the next row (see [Window](Guide-to-settings-file.md#window))
 - With `peek -w`, which shows the blank space, the marks (`.`, `>`, `·` and `$`) are gray and the text has no other colors, so a `.` of the text is told apart from a space
 
+![A C# tool that counts the words of the chapters, peeked in the colors of C#: the keywords, strings, comments and the regular expression, in a window without a texture](docs/screenshots/shell-csharp.png)
+
+![The HTML page of the book, peeked in the colors of HTML: the tags, the attributes and their values, and a comment](docs/screenshots/shell-html.png)
+
 ### Come back to a peek
 ![A window of chapter 1 kept with peek save, a window of chapter 2 kept as causeway, the end of chapter 1 peeked, and peek back showing the first window again; peek saved lists both](docs/screenshots/shell-peeks.png)
 
