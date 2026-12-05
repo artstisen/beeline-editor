@@ -34,7 +34,7 @@ internal static class ChoiceBox
     // A no is counted by the shell that asked, so a short program stops at it (Shell.Declined)
     private static bool Answered(bool yes)
     {
-        if (!yes && Shell.Current is { } shell) shell.Declined++;
+        if (!yes && Shell.Current is { } shell) shell.CountDeclined();
         return yes;
     }
 

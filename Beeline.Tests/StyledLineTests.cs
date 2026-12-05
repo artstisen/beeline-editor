@@ -74,6 +74,17 @@ public class StyledLineTests
     }
 
     [Fact]
+    public void ARowOfHelp_CutBeforeItsColumn_IsNoRowOfHelp()
+    {
+        var line = new StyledLine("  undo [n]   Undo the last change of a file", 2, null) { Hanging = 13 };
+
+        var cut = line.CutTo(1, 8, false);
+
+        Assert.Null(cut.Hanging);
+        Assert.NotEmpty(cut.Rows(8));
+    }
+
+    [Fact]
     public void WideCharacters_TakeTwoCellsOfTheRow()
     {
         var line = new StyledLine("  1  日本語の文", 5, null);

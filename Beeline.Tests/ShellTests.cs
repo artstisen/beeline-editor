@@ -8254,8 +8254,8 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("nor this", output);
         // (the file named so: with a path)
         Assert.Contains("not this", Run("peek ./bottom\n").Output);
-        // The keys of Vim are no commands: the letters are free for the short language ("gg" is g twice, get)
-        foreach (var key in new[] { "j", "jj", "k", "kk", "G" })
+        // The keys of Vim are no commands (a word of letters alone is no short program either)
+        foreach (var key in new[] { "j", "jj", "k", "kk", "G", "gg" })
         {
             Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", key), Run("peek long.md\n" + key + "\n").Errors);
         }
@@ -16732,7 +16732,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("Macro {0} taken off", 2), Run("macro -d 2\n").Output);
         Assert.Null(Macros.Get(2));
         Assert.Contains(Lang.F("Macro {0} holds no command: macro {0} = peek notes.md", 2), Run("2\n").Errors);
-        Assert.Contains(Lang.F("{0} takes nothing after it: {0} runs macro {0}", "1"), Run("1 x\n").Errors);
+        Assert.Contains(Lang.F("{0} takes nothing after it: {0} alone runs macro {0}", "1"), Run("1 x\n").Errors);
         Assert.Contains(Lang.T("Give = before the command: macro 3 = peek notes.md"), Run("macro 3 pwd\n").Errors);
         Assert.Contains(Lang.T("Give a command after =: macro 3 = peek notes.md"), Run("macro 3 =\n").Errors);
         foreach (var wrong in new[] { "macro 0 = pwd", "macro 10 = pwd", "macro -d", "macro -d x" })
@@ -16747,6 +16747,104 @@ public class ShellTests : IDisposable
         // No macros: told
         Run("macro -d 1\nmacro -d 5\n");
         Assert.Contains(Lang.T("No macros yet: macro 1 = pb intro keeps a command for the key 1"), Run("macro\n").Output);
+    }
+
+    [Fact]
+    public void Review_TextAfterASign_IsRefused_AndANoteIsNeverRunAsAProgram()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        // The text goes with the last step: a sign takes none
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", ".", "extra"), CommandLanguage.ReadProgram("p4. extra").Problem);
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", "^", "notes.md"), CommandLanguage.ReadProgram("^ notes.md").Problem);
+        // (so a note in a register, "i.e. the plan", is not run when its name is typed)
+        var (_, errors, _, _) = Run("file n.md 1\nreg n = i.e. the plan\n$n\n");
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "n"), errors);
+        Assert.Equal("one\ntwo\n", Text("n.md"));
+    }
+
+    [Fact]
+    public void Review_ExplainTellsWhatRunningTells_ForASlipAndACapital_AndGSlashIsGet()
+    {
+        // A command on a line refused as typed: told by explain as by running it
+        Assert.Contains(Lang.F("Not lines: {0} (as +12 or +4-6)", "+0"), Run("explain +0\n").Errors);
+        // A capital is another letter, also with a line after it
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "A+6"), Run("A+6\n").Errors);
+        Assert.Equal("A+6", JoinedCommand.Spaced("A+6"));
+        // A text right after g is the text to look for, as get /storm
+        Assert.Equal("g /storm", JoinedCommand.Spaced("g/storm"));
+        Assert.Contains("  get /storm\n", Run("explain g/storm\n").Output);
+    }
+
+    [Fact]
+    public void Review_MacrosEditedByHand_KeepBlanksAsTheTab_AndLinesThatAreNoMacro()
+    {
+        File.WriteAllText(Macros.FilePath, "3    peek notes.md +40\r\n# my keys\r\n3\tpwd\r\nx\ty\r\n");
+        Assert.Contains("  3  peek notes.md +40", Run("macro\n").Output);
+        // (written again: the macro with a tab, and the other lines as they were)
+        Run("macro 5 = ls\n");
+        Assert.Equal("3\tpeek notes.md +40\n5\tls\n# my keys\n3\tpwd\nx\ty\n", File.ReadAllText(Macros.FilePath));
+    }
+
+    [Fact]
+    public void Review_RunR_InARunR_IsRefused_AndTheNumberIsTheWordTyped()
+    {
+        File.WriteAllText(In("work", "r.md"), string.Empty);
+        var errors = Run("reg inner = insert r.md bottom x\nreg outer = run -r 2 $inner\nrun -r 3 $outer\n").Errors;
+        Assert.Contains(Lang.T("run -r is refused in a run -r: the rounds would multiply"), errors);
+        Assert.Equal(string.Empty, Text("r.md"));
+        // (a register that is empty is no number: the script is not taken for it)
+        Assert.Contains(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", 1000),
+            Run("reg n =\nreg t = echo x\nrun -r $n $t\n").Errors);
+        Assert.Equal(string.Empty, Run("reg n = 2\nreg t = echo x\nrun -r $n $t\n").Errors);
+    }
+
+    [Fact]
+    public void Review_AMacroInAScript_LeavesTheLinesOfTheScriptToTheScript()
+    {
+        File.WriteAllText(In("work", "s.md"), "one\n");
+        File.WriteAllText(In("work", "s.txt"), "3\necho after\n");
+        // (input in the macro does not take "echo after" as a line of text: the script runs it)
+        var (output, _, _, _) = Run("macro 3 = input s.md bottom\nrun s.txt\n");
+        Assert.Contains("\nafter\n", output);
+        Assert.DoesNotContain("echo after", Text("s.md"));
+    }
+
+    [Fact]
+    public void Review_SWithOneWord_LinesNotWhole_AndAgainOrExitInAMacro_AreTold()
+    {
+        File.WriteAllText(In("work", "pct.md"), "50% off\n");
+        // s takes the old text and the new: one word alone changes nothing
+        var (_, errors, _, _) = Run("open pct.md\ns a\n");
+        Assert.Contains(Lang.F("{0} takes the old text and the new one: s teh the", 's'), errors);
+        Assert.Equal("50% off\n", Text("pct.md"));
+        // Lines not typed whole are not a step of peek after them; a row and a step are
+        Assert.Equal(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", '-', 'p', 3), CommandLanguage.ReadProgram("p1-").Problem);
+        Assert.Equal(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", '+', 'a', 4), CommandLanguage.ReadProgram("a12+").Problem);
+        Assert.Equal(["peek 3", "peek +"], CommandLanguage.ReadProgram("v3+").Commands);
+        // again in a macro would run the macro: refused; exit in a macro is told
+        errors = Run("open pct.md\nmacro 1 = !!\n1\n", terminal: true).Errors;
+        Assert.Contains(Lang.T("again, !n and !! are refused in a macro: they would run the macro itself"), errors);
+        Assert.Contains(Lang.T("exit in a macro does not leave Beeline: type exit"), Run("macro 2 = exit\n2\npwd\n").Errors);
+    }
+
+    [Fact]
+    public void AWordOfLettersAlone_IsNoProgram_SoDirAndHeadEditNothing()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
+        // (dir would be ls, input before and recent: what was typed next would go into $file)
+        foreach (var word in new[] { "dir", "head", "grep", "gg", "uu", "where" })
+        {
+            Assert.Equal(Lang.F("{0} is not run as a program: a program has a number or a sign in it (o10p1l20, v3_)", word),
+                CommandLanguage.ReadProgram(word).Problem);
+            var (_, errors, _, _) = Run("file n.md 1\n" + word + "\nnew evil.md\n.\n");
+            Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", word), errors);
+            Assert.Equal("one\ntwo\n", Text("n.md"));
+        }
+
+        // A letter alone, and a program with a number or a sign, as before
+        Assert.Equal(["ls"], CommandLanguage.ReadProgram("d").Commands);
+        Assert.Equal(["peek 3", "peek bottom"], CommandLanguage.ReadProgram("v3_").Commands);
+        Assert.Equal(["cd 2", "ls"], CommandLanguage.ReadProgram("d2d").Commands);
     }
 
     [Fact]

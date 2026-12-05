@@ -76,12 +76,12 @@ public class CommandLanguageTests
     [InlineData("o@", "{0} does not take {1} (at {2})", "o", "@")]
     [InlineData("p0", "Not a number of a line or a row: {0} (at {1})", "0", 2)]
     [InlineData("o3+12", null, null, null)]
-    [InlineData("+12", "{0} is no step here: a step of the window takes no number (at {1})", "+", 1)]
+    [InlineData("+12", "{0} with a number is a line: only o and v take one (o10+5) (at {1})", "+", 1)]
     [InlineData("v3-2", "{0} does not take {1} (at {2})", "v", "3-2")]
     [InlineData("?storm", "{0} takes nothing after it: peek notes.md /storm, then {0}", "?", null)]
     [InlineData("p2147483647l2", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 12, null)]
-    [InlineData("d2+5", "{0} is no step here: a step of the window takes no number (at {1})", "+", 3)]
-    [InlineData("e3+5", "{0} is no step here: a step of the window takes no number (at {1})", "+", 3)]
+    [InlineData("d2+5", "{0} with a number is a line: only o and v take one (o10+5) (at {1})", "+", 3)]
+    [InlineData("e3+5", "{0} with a number is a line: only o and v take one (o10+5) (at {1})", "+", 3)]
     public void AProgramThatCannotBeRead_RunsNothing_AndTellsWhere(string program, string? text, object? first, object? second)
     {
         var reading = CommandLanguage.ReadProgram(program);
@@ -122,8 +122,8 @@ public class CommandLanguageTests
     {
         foreach (var letter in CommandLanguage.LetterNames)
         {
-            // (the letter alone, with a line, or with a text: the first that is read)
-            var reading = new[] { letter.ToString(), letter + "1", letter + " text" }.Select(CommandLanguage.ReadProgram)
+            // (the letter alone, with a line, or with a text, or two: the first that is read)
+            var reading = new[] { letter.ToString(), letter + "1", letter + " text", letter + " old new" }.Select(CommandLanguage.ReadProgram)
                 .First(read => read.Problem is null);
             Assert.All(reading.Commands, command => Assert.NotNull(Commands.SignatureOf(command.Split(' ')[0])));
         }

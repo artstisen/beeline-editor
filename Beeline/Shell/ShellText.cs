@@ -211,7 +211,7 @@ internal sealed partial class ShellSession
         _breaksLines = true;
         try
         {
-            shown = InputLines(argument, name, replacing, getting);
+            shown = InputLines(argument, replacing, getting);
         }
         finally
         {
@@ -235,7 +235,7 @@ internal sealed partial class ShellSession
     }
 
     // The lines of input, get and c: the file and the lines typed, when ".." ended them (null: not to be shown)
-    private (string Path, int First, int Last)? InputLines(string argument, string name, (int First, int Last)? replacing,
+    private (string Path, int First, int Last)? InputLines(string argument, (int First, int Last)? replacing,
         (int First, int Last)? getting)
     {
         // ("input" alone, "input @", "i" and "input +12" are "$file +line", put in before: see WithAt)

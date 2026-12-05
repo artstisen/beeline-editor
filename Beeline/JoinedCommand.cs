@@ -44,13 +44,14 @@ namespace Beeline;
 /// without + (2, 2-4, 2,5), and a text at the end (below). Anything else (a letter of a name or a text) and nothing is
 /// read apart: the line is
 /// run as typed, and refused as before.</item>
-/// <item>No number without + right after the command: in "a6", 6 would be a row of the last list, not line 6, so
-/// "a6" is not read apart. The + makes a line clear ("+12 is always line 12", as help says).</item>
+/// <item>No number without + right after the command: "a6" is not read apart here, but as a short program (input +6,
+/// CommandLanguage). The + makes a line clear ("+12 is always line 12").</item>
 /// <item>After the parts, a text to look for, with the commands that take one (TakesText): "g+12/some text" is
 /// "g +12 /some text", and "a-e/some text" is "a -e @ /some text". Not right after a $name, where "/" goes on with a
 /// path:
 /// "open$d/notes.md".</item>
-/// <item>A capital is another letter in the short language (docs/command-language.md), so "G+12" is not "g +12".</item>
+/// <item>A capital is another letter in the short language (docs/command-language.md), so "G+12" is not "g +12", and
+/// "A+6" not "a +6".</item>
 /// </list>
 /// </summary>
 internal static partial class JoinedCommand
@@ -84,15 +85,17 @@ internal static partial class JoinedCommand
         foreach (var (name, options) in Joinable)
         {
             if (first.Length <= name.Length || !first.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
-            // (the longest name that starts the word decides: "lines4" is not read as "line s4")
-            if (name == "g" && first[0] == 'G') return line;
+            // (the longest name that starts the word decides: "lines4" is not read as "line s4". A letter alone as typed:
+            // a capital is another letter in the short language, so "G+12" and "A+6" are not g +12 and a +6)
+            if (name.Length == 1 && first[0] != name[0]) return line;
             var joined = first[name.Length..];
+            // ("g/storm": a text right after the command, with no line, as get /storm)
             var slash = joined.IndexOf('/');
-            var text = slash > 0 ? joined[slash..] : string.Empty;
+            var text = slash >= 0 ? joined[slash..] : string.Empty;
             if (Parts(joined[..^text.Length], options) is not { } parts) return line;
             if (text.Length > 0)
             {
-                if (!TakesText(name, parts.Contains("-e")) || parts[^1].StartsWith('$')) return line;
+                if (!TakesText(name, parts.Contains("-e")) || (parts.Count > 0 && parts[^1].StartsWith('$'))) return line;
                 // (after a line or a file, the text is never taken for a path)
                 if (parts is ["-e"] or ["-p"]) parts.Add("@");
                 parts.Add(text);

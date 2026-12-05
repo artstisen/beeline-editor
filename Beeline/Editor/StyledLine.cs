@@ -32,7 +32,10 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     /// <summary>
     /// The fewest cells beside the command for what a row of help tells (see Hanging)
     /// </summary>
-    internal const int HangingRoom = 20;
+    private const int HangingRoom = 20;
+
+    // How much further in than the command what it does goes on, in a narrow window (see Hanging)
+    private const int HangingIndent = 2;
 
     /// <summary>
     /// Broken at blanks whatever the setting: a row of help
@@ -138,7 +141,8 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
 
         StyledLine Cut(int end) => new(Text[..end] + "…", TextStart,
             Styles is null ? null : [.. Styles[..(end - TextStart)], SyntaxStyle.Comment])
-        { Bar = Bar, Match = Match, Hanging = Hanging };
+        // (a row of help cut before the column of what the command does: no longer a row with one)
+        { Bar = Bar, Match = Match, Hanging = Hanging is { } hanging && hanging <= end ? Hanging : null };
     }
 
     /// <summary>
@@ -149,7 +153,7 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal int Indent(int width)
     {
         var margin = TextMetrics.WidthOfRange(Text, 0, Hanging is { } hanging && HangsBeside(width) ? hanging : TextStart);
-        if (Hanging is not null && !HangsBeside(width)) margin += 2;
+        if (Hanging is not null && !HangsBeside(width)) margin += HangingIndent;
         return margin * 2 < width || (Hanging is not null && HangsBeside(width)) ? margin : 0;
     }
 

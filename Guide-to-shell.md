@@ -279,10 +279,10 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take it off |
 | `log [n]` | Show the last lines of the log (20, or as many as you give): what Beeline did with files, and the commands by name, never the text of a file. It is also `log.txt` in the data directory |
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
-| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks and the hotlist. See [Values at a glance](#values-at-a-glance) |
+| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
-| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `c`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `write`, and `cut` of `clip words`), or the last `n`. See [Undo](#undo) |
+| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `c`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
 | `redo [n]` | Do again what `undo` put back |
 | `changes` | List the changes `undo` goes back through, the newest first, and those `redo` does again |
 | `again filter text` | Show the commands you typed that contain a text (`again filter lines`), or that match a pattern (`again filter peek*`), with the numbers: `!7` runs the one numbered 7 |
@@ -291,11 +291,12 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `again n\|n-m > $name` | Keep commands you typed in a register, as typed and the oldest first, for `run` (`again 3-5 > $tidy`); `>> $name` adds them. See [Running commands](#running-commands) |
 | `run $name\|file` | Run the commands of a register or of a file, one per line, each written out first; it stops at the first that fails. See [Running commands](#running-commands) |
 | `run -r n $name\|file` | Run it n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
-| `macro` | List the macros: the command kept for each of the keys 1 to 9. See [Macros](#macros) |
-| `macro n = command` | Keep a command for the key n (1 to 9): `macro 1 = pb intro`. The number typed alone runs it: `1` |
-| `macro -d n` | Take the command off the key n |
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
+| `macro` | List the macros: the command kept for each of the keys 1 to 9. See [Macros](#macros) |
+| `macro n = command` | Keep a command for the key n (1 to 9): `macro 1 = pb intro`. The number typed alone runs it: `1` |
+| `macro n` | Run the command of the key n: `3` alone does the same |
+| `macro -d n` | Take the command off the key n |
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
 | `help [command]` | List the commands, or explain one: `help peek`, `help $line`, `help +12` (the commands that start with a line), `help keys` (the keys that edit the line you type). A short form shows its row of the short forms, then the rows of the command it runs: `help c`, `help @`, `help ^`, `help !3`. The list starts with the short forms (`@`, `%`, `+12 text`, `/text`, `h`, `hist` ... and the letters of short programs), each with the command it runs, then all the commands, after a line that tells how they are written (`[...]` can be left out, `a|b` is a or b, `n` is a row of the last list), the keys, and the names set by Beeline (`$file`, `$line`, `$date` ...). What a command does is in a column beside it, and a text wider than the window goes on under that column. In a window too narrow for two columns, it is shown under the command |
 | `help -t text` | Show the rows of `help` with the text in the command or in what it does (the names set by Beeline too: `help -t time`), and the short forms with it: `help -t start` finds the commands that take `start`. Letter case does not matter, and `*` and `?` work as in the other searches (`help -t peek*top`); the descriptions are searched in the language Beeline uses |
@@ -366,7 +367,7 @@ The line you type has the modes of Vim (setting `editmode`, `vim` from the start
 - `Left`, `Right`, `Home`, `End`, `Backspace` and `Delete` work in Normal mode too (as `h`, `l`, `0`, `$`, `h` and `x`), and `Up` and `Down` as `k` and `j`. `Tab` completes in Insert mode only
 - `y` also puts what it copies in `$clip`, as `clip` does, so there is one text copied for the line and the commands: `clip lines notes.md 4` and then `p` puts that line on the line you type (line breaks become blanks, as the line has one row), and what `y` copied can go in a command as `$clip`. What `d`, `c`, `x` and `s` take is kept apart, as in Vim, so deleting a letter never replaces `$clip`; `p` puts it when it was taken after `$clip` was copied. `y` does not write the system clipboard: `clip` does that
 - `Ctrl+V` pastes the system clipboard in any mode: in Normal mode the text goes in after the cursor, as with `a`, and you are in Insert mode, so pasted text is never taken for the keys of Vim. A line break in it ends the line, as in Insert mode
-- It works at the prompt of `input`, `c` and `get` too, for the lines you type in, the lines `get` brings and the line `input -e` gives you to edit, and there `k` and `j` go up and down the lines (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). It edits a line, not a file as Vim does: there are no `:` commands, macros or marks, and `.` does not repeat a change
+- It works at the prompt of `input`, `c` and `get` too, for the lines you type in, the lines `get` brings and the line `input -e` gives you to edit, and there `k` and `j` go up and down the lines (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). It edits a line, not a file as Vim does: there are no `:` commands, Vim macros (`q`) or marks, and `.` does not repeat a change
 - `set editmode plain` turns the keys of Vim off: `Esc` empties the line, and there is no Normal mode
 
 ### Quotes in a text
@@ -412,7 +413,7 @@ The commands that work on the lines of a file can also be typed without blanks b
 - The parts that can be joined: `@`, `%`, a `$name`, a line with `+` (`+12`, or the lines `+4-6`), an option the command takes (`-e`, `-w`, `-x`, `-n`, `-p`, `-s`), the steps `+`, `++`, `-` and `--`, and `+=`, `-=` and `=` with a number. After a file (`%`, `@` or a `$name`) also lines without `+`: `change%2-4`, `lines%4,7 upper`
 - After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. `a-e/would` edits the line you are at (`a -e @ /would`). The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`. After a `$name` alone, `/` goes on with a path (`$dir/notes.md`), and nothing is read apart
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
-- A number without `+` right after the command is not read apart: in `a6` the `6` would be a row of the last list, not line 6, so write `a+6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
+- A number without `+` right after the command is not read apart: `a6` is a short program, `input +6` (see [Short programs](#short-programs)), and `a+6` is `a +6` (`+12` is always line 12). A letter after the command (`anotes.md`) or an option the command does not take (`open-x`) is not read apart either: the line is refused
 - The blanks make no difference to what is done: `a%+6` and `a % +6` do the same
 
 ### Short programs
@@ -454,9 +455,10 @@ o3x6-7 runs:
 | `&` | `repeat` | (the text after a blank) |
 
 - A number ends at the next letter, and is what the letter takes: in `o10p1l20` the 10 is a row, the 1 a line and the 20 how many lines
-- A text after the first blank goes with the last letter: `a12 The ferry was late.`. With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
+- A text after the first blank goes with the last letter: `a12 The ferry was late.` With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `G` is no command
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
+- A program has a number or a sign in it: a word of letters alone (`dir`, `head`, `gg`) is no program, and is told as an unknown command, so a command of another program typed by habit edits nothing
 - Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program: the rest is not run, and Beeline tells which. `Up` and `again` bring back the program as typed
 - A register can hold a program, and typing its name runs it as a command: after `reg op = o3p1l20`, `$op` opens row 3 and prints lines 1 to 20
 - A program that cannot be read runs nothing, and Beeline tells where reading stopped: `o10y3` is `y is not a command letter (at 4)`
@@ -1736,7 +1738,7 @@ $buffer written to /home/anna/novel/today.md (2 lines)
 - A file read into the buffer must be in UTF-8 with one kind of line endings, as for the other commands that change a file, and `write` keeps the line endings and byte order mark of that file. An empty buffer gets the line endings of the setting `newlineendings`
 
 ## Undo
-The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `c`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `clip words ... cut`, and `write` over a file) keep what the file was before, so `undo` puts it back:
+The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `c`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `clip lines ... cut`, `clip words ... cut`, and `write` over a file) keep what the file was before, so `undo` puts it back:
 
 ```
 ~/notes> change todo.md +3 Get pencils and paper
@@ -2156,6 +2158,8 @@ Tags:
   draft  /home/anna/novel/chapter-2.md, /home/anna/novel/chapter-4.md
 Saved peeks:
   storm  8-12  /home/anna/novel/chapter-3.md
+Macros:
+  1  pb storm
 Hotlist:
   -  /home/anna/novel/
 ```
@@ -2278,7 +2282,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 ~/novel> macro 1 = pb intro               the key 1 brings it back
 ~/novel> macro 2 = peek chapter-3.md +40
 ~/novel> macro 3 = run -r 3 $tidy
-~/novel> macro                            lists the keys and their commands
+~/novel> macro                            lists each key with its command
 ~/novel> 2                                runs macro 2: peek chapter-3.md +40
 ~/novel> macro -d 3                       takes the command off the key 3
 ```
@@ -2287,7 +2291,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - The command is kept as typed: a `$name` in it is put in each time it runs, so `macro 4 = peek $file +1` peeks the top of the file you work on
 - The command is written out, then runs as if you typed it: `undo` takes back what it changed, questions are asked, and `again` keeps the number you typed
 - `explain 2` shows the command of the key 2, `macro` lists all of them, and `status` shows them too
-- A macro cannot run another macro, so none runs itself. `0` and numbers from 10 are no macros
+- A macro cannot run another macro, so none runs itself, and `!!`, `!3` and `again` are refused in a macro (they would run the macro itself). `exit` in a macro does not leave Beeline, and says so. There is no macro `0` or `10`: the keys are 1 to 9
 - The macros are kept in `macros.txt` in the data directory, one on each line: the number, a tab and the command. `forget` leaves them
 
 ### Fix a command and run it

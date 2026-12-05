@@ -227,7 +227,12 @@ internal sealed partial class ShellSession
     /// The number of questions answered no (ChoiceBox.Confirm, and Cancel for the buffer): a short program stops at one, as
     /// at a command that failed
     /// </summary>
-    internal int Declined { get; set; }
+    internal int Declined { get; private set; }
+
+    /// <summary>
+    /// A question was answered no (or cancelled): counted for a short program, which stops at it
+    /// </summary>
+    internal void CountDeclined() => Declined++;
 
     internal ShellSession(TextReader input, TextWriter output, TextWriter errors, string directory, bool terminal,
         bool yes = false)

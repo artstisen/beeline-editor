@@ -31,15 +31,10 @@ internal sealed record CommandArgument(IReadOnlyList<string> Choices, bool Optio
     internal IReadOnlyList<ArgumentKind> Kinds => [.. Choices.Select(KindOf).OfType<ArgumentKind>()];
 
     /// <summary>
-    /// The words the argument takes as they are typed (the choices that are no kind)
-    /// </summary>
-    internal IReadOnlyList<string> Words => [.. Choices.Where(choice => KindOf(choice) is null)];
-
-    /// <summary>
     /// The kind of a choice ("&lt;file&gt;", "/&lt;text&gt;"), or null for a word typed as it is
     /// </summary>
     /// <exception cref="FormatException">An angle bracket that is not a known kind</exception>
-    internal static ArgumentKind? KindOf(string choice)
+    private static ArgumentKind? KindOf(string choice)
     {
         var open = choice.IndexOf('<');
         if (open < 0 && !choice.Contains('>', StringComparison.Ordinal)) return null;
@@ -70,7 +65,7 @@ internal sealed record CommandArgument(IReadOnlyList<string> Choices, bool Optio
             var closes = token.Reverse().TakeWhile(c => c == ']').Count();
             var word = token[opens..^closes];
             depth += opens;
-            string[] choices = word.Split('|');
+            var choices = word.Split('|');
             if (choices.Any(choice => choice.Length == 0)) throw new FormatException("An empty choice: " + form);
             foreach (var choice in choices) KindOf(choice);
             arguments.Add(new CommandArgument(choices, depth > 0));

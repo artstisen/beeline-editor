@@ -478,8 +478,8 @@ internal sealed partial class ShellSession
             if (kind == "lines")
             {
                 // ("clip lines 4-6 cut": the lines taken out too; "clip lines cut" is the lines with "cut" in them)
-                var words = given.Count - (given.Count >= 3 && given[^1].Equals("cut", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
-                return words == 2 || (words == 3 && IsLine(given[1]))
+                var counted = given.Count - (given.Count >= 3 && given[^1].Equals("cut", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+                return counted == 2 || (counted == 3 && IsLine(given[1]))
                     ? NotFile(given[1]) ? 1 : null
                     : null;
             }

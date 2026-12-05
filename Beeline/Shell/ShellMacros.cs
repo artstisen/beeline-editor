@@ -1,4 +1,6 @@
-﻿namespace Beeline;
+﻿using System.Globalization;
+
+namespace Beeline;
 
 /// <summary>
 /// "macro": a command kept for each of the keys 1 to 9 (Macros), set, listed, taken off and run. A number alone at the
@@ -97,17 +99,21 @@ internal sealed partial class ShellSession
 
         Line(ControlsAsMarks(command));
         var typedBefore = _typed;
+        var nextBefore = _runNext;
         _typed = false;
         _inMacro = true;
+        // (in a script, the lines after the macro are commands of the script: input in the macro does not take them)
+        _runNext = null;
         try
         {
-            // ("exit" in a macro ends nothing: Beeline is left by exit typed)
-            RunLine(command);
+            // ("exit" in a macro ends nothing, and says so: Beeline is left by exit typed)
+            if (!RunLine(command)) Error(Lang.T("exit in a macro does not leave Beeline: type exit"));
         }
         finally
         {
             _inMacro = false;
             _typed = typedBefore;
+            _runNext = nextBefore;
         }
     }
 
@@ -121,7 +127,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        CommandRows([.. Enumerable.Range(1, Macros.Count).Select(key => (key.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        CommandRows([.. Enumerable.Range(1, Macros.Count).Select(key => (key.ToString(CultureInfo.InvariantCulture),
             Macros.Get(key) is { } command ? ControlsAsMarks(command) : "-"))], "  ");
     }
 
@@ -129,7 +135,6 @@ internal sealed partial class ShellSession
     private bool MacrosRead()
     {
         Macros.Load();
-        if (Macros.IsUnreadable) Error(Lang.F("{0}: {1}", Macros.FileName, DialogText.ErrorReadingFile));
-        return !Macros.IsUnreadable;
+        return ListRead(Macros.IsUnreadable, Macros.FileName);
     }
 }

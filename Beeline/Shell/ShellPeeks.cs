@@ -355,8 +355,14 @@ internal sealed partial class ShellSession
     private bool PeeksRead()
     {
         PeekMarks.Load();
-        if (PeekMarks.IsUnreadable) Error(Lang.F("{0}: {1}", PeekMarks.FileName, DialogText.ErrorReadingFile));
-        return !PeekMarks.IsUnreadable;
+        return ListRead(PeekMarks.IsUnreadable, PeekMarks.FileName);
+    }
+
+    // A list of Beeline's own just read: false (and told) when its file was there but could not be read
+    private bool ListRead(bool unreadable, string fileName)
+    {
+        if (unreadable) Error(Lang.F("{0}: {1}", fileName, DialogText.ErrorReadingFile));
+        return !unreadable;
     }
 
     // "peek saved": the windows kept, numbered for "peek back 2": the name ("-" for the one without a name), the lines

@@ -16,7 +16,7 @@ The project began in 2022, with the application architecture and codebase writte
 Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
-- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and short programs, one letter for each command (`o10p1l20`), save typing, but none is needed.
+- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and short programs, a letter for each of the commands used the most (`o10p1l20`), save typing, but none is needed.
 - **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
 ## Key features

@@ -117,8 +117,8 @@ internal static class CommandLanguage
         switch (name)
         {
             // ("3": the command kept for the key 3)
-            case [>= '1' and <= '9']:
-                return argument.Length == 0 ? ("macro " + name, null) : (null, Lang.F("{0} takes nothing after it: {0} runs macro {0}", name));
+            case var key when Macros.IsKey(key, out _):
+                return argument.Length == 0 ? ("macro " + name, null) : (null, Lang.F("{0} takes nothing after it: {0} alone runs macro {0}", name));
             // ("+ 20", "-- 3": so many steps)
             case "+" or "++" or "-" or "--":
                 return argument.Length == 0 || (int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var steps) && steps >= 1)
@@ -159,7 +159,10 @@ internal static class CommandLanguage
             return new Reading(["again " + again.ToString(CultureInfo.InvariantCulture)], null, false);
         }
 
-        if (PlusCommand.Is(spaced) && PlusCommand.Of(spaced) is { } plus) return new Reading([plus.Command], null, false);
+        if (PlusCommand.Is(spaced) && PlusCommand.Of(spaced) is { } plus)
+        {
+            return ShellSession.SlipProblem(plus) is { } slip ? new Reading([], slip, false) : new Reading([plus.Command], null, false);
+        }
         if (ShortForm(spaced) is { } shortForm)
         {
             return shortForm.Problem is { } problem ? new Reading([], problem, false) : new Reading([shortForm.Command!], null, false);
@@ -221,9 +224,18 @@ internal static class CommandLanguage
         var program = blank < 0 ? line : line[..blank];
         var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
+        // ("dir", "head", "gg": a word of letters alone is a command of another program or a typo most likely, and some
+        // letters edit lines: never run. A program has a number or a sign in it)
+        if (program.Length > 1 && program.All(char.IsAsciiLetter))
+        {
+            return new Reading([], Lang.F("{0} is not run as a program: a program has a number or a sign in it (o10p1l20, v3_)", program), false);
+        }
 
         List<string> commands = [];
         var at = 0;
+        // (the text after the blank goes with the last step: one that takes none, a sign too, is told)
+        var lastStep = string.Empty;
+        var textTaken = false;
         while (at < program.Length)
         {
             var start = at;
@@ -242,10 +254,11 @@ internal static class CommandLanguage
                 // ("+12" is a line command, not a step of the window: not read here)
                 if (found.Sign is "+" or "-" && at + 1 < program.Length && char.IsAsciiDigit(program[at + 1]))
                 {
-                    return Stopped(Lang.F("{0} is no step here: a step of the window takes no number (at {1})", found.Sign, at + 1));
+                    return Stopped(Lang.F("{0} with a number is a line: only o and v take one (o10+5) (at {1})", found.Sign, at + 1));
                 }
 
                 commands.Add(found.Command);
+                lastStep = found.Sign;
                 at += found.Sign.Length;
                 continue;
             }
@@ -257,6 +270,13 @@ internal static class CommandLanguage
 
             at++;
             var address = AddressAt(program, ref at);
+            // ("p1-", "a12+": lines not typed whole, not a step of peek after them)
+            if (address.Length > 0 && letter.Takes is Takes.Line or Takes.Lines or Takes.Range && at < program.Length && program[at] is '+' or '-' &&
+                (at + 1 >= program.Length || !char.IsAsciiDigit(program[at + 1]) || letter.Command is not ("open" or "peek")))
+            {
+                return Stopped(Lang.F("{0} needs a number after it here: {1}4-6 (at {2})", program[at], program[start], at + 1));
+            }
+
             // ("o10+5": a line of the file of the row, after o and v alone)
             var plusLine = string.Empty;
             if (letter.Command is "open" or "peek" && at < program.Length && program[at] == '+' && at + 1 < program.Length &&
@@ -282,7 +302,7 @@ internal static class CommandLanguage
                 count = lines;
             }
 
-            if (Problem(program[start], letter, address, count, start) is { } problem) return Stopped(problem);
+            if (AddressProblem(program[start], letter, address, count, start) is { } problem) return Stopped(problem);
             var last = at >= program.Length;
             if (last && text.Length > 0 && !letter.Text)
             {
@@ -294,9 +314,19 @@ internal static class CommandLanguage
                 return Stopped(Lang.F("{0} needs a text after a blank, and comes last (at {1})", program[start], start + 1));
             }
 
+            // ("s a": replace takes the old text and the new, else the first word would be taken for the file)
+            if (letter.Command.StartsWith("replace", StringComparison.Ordinal) && text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2)
+            {
+                return Stopped(Lang.F("{0} takes the old text and the new one: s teh the", program[start]));
+            }
+
             commands.Add(CommandOf(program[start], letter, address, count, plusLine, last ? text : string.Empty));
+            lastStep = program[start].ToString();
+            textTaken = last && text.Length > 0;
         }
 
+        // ("p4. extra", "^ notes.md": the text is for no step)
+        if (text.Length > 0 && !textTaken) return Stopped(Lang.F("{0} takes no text after it: {1}", lastStep, text));
         return new Reading(commands, null, false);
 
         Reading Stopped(string problem) => new([], problem, false);
@@ -325,7 +355,7 @@ internal static class CommandLanguage
     }
 
     // What is wrong with what follows a letter, or null: an address of another kind than the letter takes
-    private static string? Problem(char name, Letter letter, string address, int? count, int start)
+    private static string? AddressProblem(char name, Letter letter, string address, int? count, int start)
     {
         if (address.Length == 0)
         {

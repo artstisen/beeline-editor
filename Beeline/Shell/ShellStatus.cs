@@ -1,8 +1,10 @@
-﻿namespace Beeline;
+﻿using System.Globalization;
+
+namespace Beeline;
 
 /// <summary>
 /// "status": the values Beeline keeps, at a glance: where you are (the directory, @, &amp;, pb and the buffer), the
-/// registers, the values set by Beeline, the tags and their files, the saved peeks and the hotlist
+/// registers, the values set by Beeline, the tags and their files, the saved peeks, the macros and the hotlist
 /// </summary>
 internal sealed partial class ShellSession
 {
@@ -53,12 +55,12 @@ internal sealed partial class ShellSession
         StatusRows([.. PeekMarks.Saved.Select(saved =>
             (saved.Name.Length > 0 ? saved.Name : "-", RangeText(saved.Window) + "  " + Shown(saved.Window.Path, false)))]);
 
-        // The directories of the hotlist, with any name
         // The macros: the command of each key
         HeadingLine(Lang.T("Macros:"));
         Macros.Load();
-        StatusRows([.. Macros.All().Select(macro => (macro.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))]);
+        StatusRows([.. Macros.All().Select(macro => (macro.Key.ToString(CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))]);
 
+        // The directories of the hotlist, with any name
         HeadingLine(Lang.T("Hotlist:"));
         DirectoryHotlist.Load();
         StatusRows([.. DirectoryHotlist.Items.Select(entry =>

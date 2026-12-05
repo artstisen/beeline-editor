@@ -51,15 +51,6 @@ public class CommandTests
         return names;
     }
 
-    private static void AssertSame(SortedSet<string> inCode, params string[] notCompared)
-    {
-        var table = new SortedSet<string>(Commands.All(), StringComparer.Ordinal);
-        inCode.UnionWith(notCompared);
-        Assert.True(table.SetEquals(inCode),
-            "The table of commands (Commands.cs) and the code that runs them differ. Only in the table: " +
-            string.Join(" ", table.Except(inCode)) + ". Only in the code: " + string.Join(" ", inCode.Except(table)));
-    }
-
     [Fact]
     public void TheCodeThatRunsTheCommands_KnowsTheVerboseCommandsAlone()
     {

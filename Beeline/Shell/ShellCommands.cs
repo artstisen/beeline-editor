@@ -208,7 +208,7 @@ internal sealed partial class ShellSession
         ("hotlist add|remove [dir|n]", Lang.T("Add a directory to the hotlist (this one), or take it off")),
         ("log [n]", Lang.T("Show the last lines of the log (20)")),
         ("clear", Lang.T("Clear the screen and the rows to scroll back to (also cls)")),
-        ("status", Lang.T("Show the values kept: registers, tags, saved peeks, hotlist")),
+        ("status", Lang.T("Show the values kept: registers, tags, saved peeks, macros, hotlist")),
         ("version", Lang.T("Show the version of Beeline")),
         ("about [license]", Lang.T("Show the version and where to read more, or the license")),
         ("again [n]", Lang.T("List the commands typed, or run one again (!n, !!)")),
@@ -220,12 +220,12 @@ internal sealed partial class ShellSession
         ("changes", Lang.T("List the changes undo goes back through")),
         ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
         ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
-        ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails", MaxRunTimes)),
+        ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails or is answered no", MaxRunTimes)),
+        ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
         ("macro", Lang.T("List macros: commands kept for the keys 1 to 9")),
         ("macro n = command", Lang.T("Keep a command for the key n, 1 to 9 (macro 1 = pb intro)")),
         ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
         ("macro -d n", Lang.T("Take the command off the key n")),
-        ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
         ("$name words", Lang.T("A register of one line as the start of a command")),
         ("help [command]", Lang.T("List the commands, or tell what one does")),
         ("help -t text", Lang.T("The rows of help with a text in them (help -t start)")),
@@ -255,9 +255,12 @@ internal sealed partial class ShellSession
         if (again is { } number)
         {
             var kept = CommandHistory.Of();
-            // (in a run, the last command kept is the run itself: it would run again and again)
+            // (in a run, the last command kept is the run itself: it would run again and again; in a macro, the number
+            // typed for the macro)
             var refused = _runDepth > 0
                 ? Lang.T("again, !n and !! are refused in a run: it would repeat itself")
+                : _inMacro
+                ? Lang.T("again, !n and !! are refused in a macro: they would run the macro itself")
                 : number >= 1 && number <= kept.Count
                     ? null
                     : kept.Count == 0
@@ -385,7 +388,7 @@ internal sealed partial class ShellSession
         // ("calc $calc ^ 2": each value one number, in parentheses)
         if (name == "calc") argument = ShellRegisters.Parenthesized(argument);
         // ("get $out": $out is not put in, get takes its lines itself, also more than one)
-        var getOut = name is "get" or "g" && Words(argument) is [var named, ..] &&
+        var getOut = name is "get" && Words(argument) is [var named, ..] &&
                      named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase);
         // (a macro is kept as typed: a $name in it is put in when it runs)
         var problem = help || getOut || name == "macro" ? null : ExpansionProblem(name, line, _phrase is null ? argument : _typedArgument);
@@ -400,15 +403,15 @@ internal sealed partial class ShellSession
         // lines and blanks at the end of $clip stay. ("clip $note" alone copies the value as it is: not put in first,
         // where it would be taken as a path)
         // (a program of the short language is explained as typed: a $name in it is put in when it runs)
-        if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "exp" or "macro"))
+        if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "macro"))
         {
             argument = ShellRegisters.Expand(argument, name switch
             {
                 // ("c @ text": after @, as change)
                 // (input: the text after the place, the first line typed)
-                "insert" or "change" or "c" or "retype" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
-                // (the text of "& new text": the values as they are, as in the text of the command it repeats)
-                "&" or "repeat" => 0,
+                "insert" or "change" or "retype" or "input" when !IsInput(name) || !HasEditOption(argument) => 2,
+                // (the text of "repeat new text": the values as they are, as in the text of the command it repeats)
+                "repeat" => 0,
                 // (the text of "word notes.md 12 9 replace ..." as it is)
                 "word" => 4,
                 "reg" or "set" => 1,
@@ -647,7 +650,14 @@ internal sealed partial class ShellSession
     private static string NoTextFor(string lines) => Lang.F("{0}! takes the new text: {0}! text (change {0} deletes)", lines);
 
     // Why a line as "+12 text" is not run, or null when it is
-    private string? PlusProblem(PlusCommand.Read plus) => plus.Slip switch
+    private string? PlusProblem(PlusCommand.Read plus) =>
+        SlipProblem(plus) ?? (_file is null ? Lang.T("No file yet: open, peek, insert, new ... give $file") : null);
+
+    /// <summary>
+    /// Why a command on a line of $file is refused as typed ("+0", "+12!" without a text), or null when it is not:
+    /// explain tells it as running it does
+    /// </summary>
+    internal static string? SlipProblem(PlusCommand.Read plus) => plus.Slip switch
     {
         PlusCommand.Slip.NotLines => Lang.F("Not lines: {0} (as +12 or +4-6)", plus.Lines),
         PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (the signs ! = > < take several)", plus.Lines),
@@ -658,7 +668,7 @@ internal sealed partial class ShellSession
         PlusCommand.Slip.TwoSigns => Lang.F("Nothing changed: two signs can be a slip ({0}! text, with a blank, takes any text)", plus.Lines),
         PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", plus.Lines, plus.Text),
         PlusCommand.Slip.Blank => Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", plus.Lines),
-        _ => _file is null ? Lang.T("No file yet: open, peek, insert, new ... give $file") : null
+        _ => null
     };
 
     /// <summary>
@@ -2406,7 +2416,6 @@ internal sealed partial class ShellSession
         ? Lang.F("Show 1 line further down (++: {0}), or up (-, --)", Shell.PeekBigStep)
         : Lang.F("Show {0} lines further down (++: {1}), or up (-, --)", Shell.PeekStep, Shell.PeekBigStep);
 
-    // The keys of Vim for the same
 
     // Rows of a command and what it does, what it does in a column after the widest command, and the command in the color
     // of the commands. A row is written whole: the window breaks a row wider than it at a blank, and lines up the rest
@@ -2557,7 +2566,7 @@ internal sealed partial class ShellSession
     // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null
     private static (string Command, string Text, int Code)? ShortFormRowOf(List<(string Command, string Text)> rows, string form)
     {
-        var again = form.Length > 1 && form[0] == '!' && form[1..].All(char.IsAsciiDigit) ? "!n"
+        var again = form.StartsWith('!') && AgainNumber(form) is not null ? "!n"
             : Macros.IsKey(form, out _) ? "1 ... 9"
             : form;
         foreach (var row in ShortFormRows(rows))
@@ -2617,9 +2626,9 @@ internal sealed partial class ShellSession
     // The verbose command a letter of a short program runs, as help names it: without the % of $file ("replace" for s),
     // and x as the command that cuts lines
     private static string LetterRuns(char letter) =>
-        CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal) is "clip lines"
+        CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal) is var command && command == "clip lines"
             ? "clip lines ... cut"
-            : CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal);
+            : command;
 
     // The keys that edit the line typed, with their heading (help, and "help keys")
     private void KeysOfTheLine()

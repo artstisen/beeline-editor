@@ -127,7 +127,7 @@ internal static class Shell
     /// <summary>
     /// The form of the prompt of a value of "shortprompt" (Beeline 0.4.3 and before): false is full, anything else short
     /// </summary>
-    internal static string PromptFormOfShort(string value) => Tools.IsOff(value) ? FullPromptForm : ShortPromptForm;
+    private static string PromptFormOfShort(string value) => Tools.IsOff(value) ? FullPromptForm : ShortPromptForm;
 
     /// <summary>
     /// A line above the prompt with the whole path of the directory you are in (setting "pathline", off unless turned

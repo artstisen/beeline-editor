@@ -17,6 +17,9 @@ internal sealed partial class ShellSession
     // How many times "run -r" runs a script at most: a script that runs cannot be stopped from the keyboard
     private const int MaxRunTimes = 1000;
 
+    // A "run -r" runs now: another in it is refused, as the rounds would multiply (1000 of 1000 ...)
+    private bool _runRepeating;
+
     private int _runDepth;
 
 
@@ -29,6 +32,7 @@ internal sealed partial class ShellSession
         // (the number as given, also from a register: run -r $times $tidy)
         var yes = false;
         var times = 1;
+        var optionsGiven = false;
         while (Words(typed) is [var option, ..] && option is "-y" or "-r")
         {
             var skipped = 1;
@@ -38,7 +42,9 @@ internal sealed partial class ShellSession
             }
             else
             {
-                if (Words(argument.Trim()) is not [_, var count, ..] || !IsNumber(count, out times) || times < 1 || times > MaxRunTimes)
+                // (the number as typed, a register put in on its own: one that is empty or has blanks is no number)
+                if (Words(typed) is not [_, var count, ..] || !IsNumber(ShellRegisters.Expand(count, 0).Trim(), out times) || times < 1 ||
+                    times > MaxRunTimes)
                 {
                     Error(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", MaxRunTimes));
                     return;
@@ -48,7 +54,15 @@ internal sealed partial class ShellSession
             }
 
             typed = AfterWords(typed, skipped).Trim();
-            argument = AfterWords(argument.Trim(), skipped).Trim();
+            optionsGiven = true;
+        }
+
+        // (what follows the options, with the $names put in, as for a run without them)
+        if (optionsGiven) argument = ShellRegisters.Expand(typed, 0);
+        if (times > 1 && _runRepeating)
+        {
+            Error(Lang.T("run -r is refused in a run -r: the rounds would multiply"));
+            return;
         }
 
         if (typed.Length == 0)
@@ -130,6 +144,8 @@ internal sealed partial class ShellSession
         EventLog.Add(DialogText.LogShell + ": run " + (times > 1 ? "-r " + times + " " : string.Empty) + (what.StartsWith('$') ? what : "file " + what));
         var typedBefore = _typed;
         var nextBefore = _runNext;
+        var repeatingBefore = _runRepeating;
+        _runRepeating |= times > 1;
         _runDepth++;
         // (the commands run are not kept for again: "run $tidy" is, so !! runs them all again)
         _typed = false;
@@ -171,6 +187,7 @@ internal sealed partial class ShellSession
             _runDepth--;
             _typed = typedBefore;
             _runNext = nextBefore;
+            _runRepeating = repeatingBefore;
         }
     }
 

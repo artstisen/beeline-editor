@@ -57,7 +57,7 @@ public class JoinedCommandTests
     [InlineData("a-e/would", "a -e @ /would")]
     [InlineData("words+3/storm", "words +3 /storm")]
     [InlineData("words-p/and/or", "words -p @ /and/or")]
-    [InlineData("A%+6", "A % +6")]
+    [InlineData("g/would", "g /would")]
     public void Spaced_PutsTheBlanksBetweenTheParts_OfAJoinedLineCommand(string typed, string read) =>
         Assert.Equal(read, JoinedCommand.Spaced(typed));
 
@@ -77,7 +77,7 @@ public class JoinedCommandTests
     [InlineData("get$d/notes.md")]
     [InlineData("a-e$d/notes.md")]
     [InlineData("words$d/notes.md")]
-    [InlineData("g/would")]
+    [InlineData("A%+6")]
     [InlineData("a+12/would")]
     [InlineData("i-e+12/would")]
     [InlineData("insert+12/would")]
