@@ -54,6 +54,11 @@ internal sealed partial class ShellSession
             (saved.Name.Length > 0 ? saved.Name : "-", RangeText(saved.Window) + "  " + Shown(saved.Window.Path, false)))]);
 
         // The directories of the hotlist, with any name
+        // The macros: the command of each key
+        HeadingLine(Lang.T("Macros:"));
+        Macros.Load();
+        StatusRows([.. Macros.All().Select(macro => (macro.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))]);
+
         HeadingLine(Lang.T("Hotlist:"));
         DirectoryHotlist.Load();
         StatusRows([.. DirectoryHotlist.Items.Select(entry =>

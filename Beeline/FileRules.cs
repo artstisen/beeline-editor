@@ -67,7 +67,8 @@ internal static class FileRules
                FileOperations.SamePath(path, FileTags.FilePath) ||
                FileOperations.SamePath(path, ShellRegisters.FilePath) ||
                FileOperations.SamePath(path, ShellHistory.FilePath) ||
-               FileOperations.SamePath(path, PeekMarks.FilePath);
+               FileOperations.SamePath(path, PeekMarks.FilePath) ||
+               FileOperations.SamePath(path, Macros.FilePath);
     }
 
     /// <summary>

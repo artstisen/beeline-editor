@@ -35,6 +35,8 @@ public class ShellTests : IDisposable
         ShellHistory.FilePathOverride = Path.Combine(_data, ShellHistory.FileName);
         ShellHistory.Reset();
         PeekMarks.FilePathOverride = Path.Combine(_data, PeekMarks.FileName);
+        Macros.FilePathOverride = Path.Combine(_data, Macros.FileName);
+        Macros.Clear();
         PeekMarks.Clear();
         ShellSession.ForgetTag();
         ShellSession.ForgetPreviousDirectory();
@@ -83,6 +85,8 @@ public class ShellTests : IDisposable
         ShellHistory.Reset();
         PeekMarks.FilePathOverride = null;
         PeekMarks.Clear();
+        Macros.FilePathOverride = null;
+        Macros.Clear();
         ShellSession.ForgetTag();
         ShellSession.ForgetPreviousDirectory();
         CommandHistory.Clear();
@@ -10659,7 +10663,8 @@ public class ShellTests : IDisposable
     {
         var (output, _, _, session) = Run("ls\nstatus\n");
 
-        Assert.Equal(4, output.Split('\n').Count(line => line == "  " + Lang.T("(none)")));
+        // (registers, tags, saved peeks, macros and the hotlist)
+        Assert.Equal(5, output.Split('\n').Count(line => line == "  " + Lang.T("(none)")));
         // (ls made the last list: status only shows, and open 3 still takes a row of ls)
         Assert.Equal(4, session.LastList.Count);
     }
@@ -16697,6 +16702,51 @@ public class ShellTests : IDisposable
         {
             Assert.Contains(Lang.F("-r takes the number of times to run it, 1 to {0}: run -r 3 $tidy", 1000), Run("reg t = echo x\n" + wrong + "\n").Errors);
         }
+    }
+
+    [Fact]
+    public void Macro_KeepsACommandForAKey_AndTheNumberAloneRunsIt()
+    {
+        File.WriteAllText(In("work", "m.md"), "one\ntwo\nthree\n");
+        // Kept as typed: a $name is put in when the macro runs
+        var (output, errors, _, _) = Run("macro 1 = peek m.md 2\nmacro 2=insert $file bottom four\nmacro\n1\n2\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("Macro {0} = {1}", 1, "peek m.md 2"), output);
+        Assert.Matches(@"\n  1  peek m\.md 2\n  2  insert \$file bottom four\n  3  -\n", output);
+        Assert.Contains("\npeek m.md 2\n", output);
+        Assert.Contains("  1  one\n  2  two\n", output);
+        Assert.Equal("one\ntwo\nthree\nfour\n", Text("m.md"));
+        // In the file, a key and the command on each line, and read again at the next start
+        Assert.Equal("1\tpeek m.md 2\n2\tinsert $file bottom four\n", File.ReadAllText(Macros.FilePath));
+        Macros.Clear();
+        Assert.Contains("  1  one\n", Run("1\n").Output);
+        // undo takes back the change of a macro, as of a command typed
+        Run("2\nundo\n");
+        Assert.Equal("one\ntwo\nthree\nfour\n", Text("m.md"));
+        // explain and help tell it
+        Assert.Contains("  macro 1\n    peek m.md 2\n", Run("explain 1\n").Output);
+        Assert.Equal("1 ... 9", HelpCommands("3")[0]);
+        Assert.Contains("macro n = command", HelpCommands("3"));
+        Assert.Contains("  1  peek m.md 2", Run("status\n").Output);
+        // Taken off; a key without a command, and the ways it is refused
+        Assert.Contains(Lang.F("Macro {0} taken off", 2), Run("macro -d 2\n").Output);
+        Assert.Null(Macros.Get(2));
+        Assert.Contains(Lang.F("Macro {0} holds no command: macro {0} = peek notes.md", 2), Run("2\n").Errors);
+        Assert.Contains(Lang.F("{0} takes nothing after it: {0} runs macro {0}", "1"), Run("1 x\n").Errors);
+        Assert.Contains(Lang.T("Give = before the command: macro 3 = peek notes.md"), Run("macro 3 pwd\n").Errors);
+        Assert.Contains(Lang.T("Give a command after =: macro 3 = peek notes.md"), Run("macro 3 =\n").Errors);
+        foreach (var wrong in new[] { "macro 0 = pwd", "macro 10 = pwd", "macro -d", "macro -d x" })
+        {
+            Assert.Contains(Lang.T("Give a key from 1 to 9: macro 3 = peek notes.md, macro 3, macro -d 3"), Run(wrong + "\n").Errors);
+        }
+
+        // A macro in a macro is refused, so none runs itself; 0 and 10 are no macros
+        Assert.Contains(Lang.T("A macro cannot run a macro: it could run itself"), Run("macro 5 = 5\n5\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "0"), Run("0\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "10"), Run("10\n").Errors);
+        // No macros: told
+        Run("macro -d 1\nmacro -d 5\n");
+        Assert.Contains(Lang.T("No macros yet: macro 1 = pb intro keeps a command for the key 1"), Run("macro\n").Output);
     }
 
     [Fact]

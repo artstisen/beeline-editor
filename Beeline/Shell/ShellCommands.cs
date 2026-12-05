@@ -221,6 +221,10 @@ internal sealed partial class ShellSession
         ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
         ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
         ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails", MaxRunTimes)),
+        ("macro", Lang.T("List macros: commands kept for the keys 1 to 9")),
+        ("macro n = command", Lang.T("Keep a command for the key n, 1 to 9 (macro 1 = pb intro)")),
+        ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
+        ("macro -d n", Lang.T("Take the command off the key n")),
         ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
         ("$name words", Lang.T("A register of one line as the start of a command")),
         ("help [command]", Lang.T("List the commands, or tell what one does")),
@@ -383,7 +387,8 @@ internal sealed partial class ShellSession
         // ("get $out": $out is not put in, get takes its lines itself, also more than one)
         var getOut = name is "get" or "g" && Words(argument) is [var named, ..] &&
                      named.Equals("$" + ShellRegisters.OutName, StringComparison.OrdinalIgnoreCase);
-        var problem = help || getOut ? null : ExpansionProblem(name, line, _phrase is null ? argument : _typedArgument);
+        // (a macro is kept as typed: a $name in it is put in when it runs)
+        var problem = help || getOut || name == "macro" ? null : ExpansionProblem(name, line, _phrase is null ? argument : _typedArgument);
         if (problem is not null)
         {
             NewPage();
@@ -395,7 +400,7 @@ internal sealed partial class ShellSession
         // lines and blanks at the end of $clip stay. ("clip $note" alone copies the value as it is: not put in first,
         // where it would be taken as a path)
         // (a program of the short language is explained as typed: a $name in it is put in when it runs)
-        if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "exp"))
+        if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "exp" or "macro"))
         {
             argument = ShellRegisters.Expand(argument, name switch
             {
@@ -602,7 +607,16 @@ internal sealed partial class ShellSession
         }
 
         Line(Lang.F("{0} runs:", argument.Trim().Split(' ', 2)[0]));
-        foreach (var command in reading.Commands) TextLine("  " + command);
+        foreach (var command in reading.Commands)
+        {
+            TextLine("  " + command);
+            // (a macro: the command it holds, below it)
+            if (CommandLine.Name(command) == "macro" && Macros.IsKey(CommandLine.Argument(command).Trim(), out var key))
+            {
+                Macros.Load();
+                if (Macros.Get(key) is { } held) TextLine("    " + ControlsAsMarks(held));
+            }
+        }
     }
 
     // The row of help the commands on a line of $file are found by
@@ -1796,6 +1810,9 @@ internal sealed partial class ShellSession
             case "run":
                 RunCommands(argument);
                 break;
+            case "macro":
+                Macro(argument);
+                break;
             case "echo":
                 Echo(argument);
                 break;
@@ -2531,6 +2548,7 @@ internal sealed partial class ShellSession
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
         .. Plain(rows.Where(row => row.Command[0] == '/')),
         Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
+        Verbose("1 ... 9", "macro 1 ... 9", Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
         .. ShortNameRows(rows),
         .. Plain(rows.Where(row => row.Command == "o10p1l20")),
         ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0)
@@ -2539,7 +2557,9 @@ internal sealed partial class ShellSession
     // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null
     private static (string Command, string Text, int Code)? ShortFormRowOf(List<(string Command, string Text)> rows, string form)
     {
-        var again = form.Length > 1 && form[0] == '!' && form[1..].All(char.IsAsciiDigit) ? "!n" : form;
+        var again = form.Length > 1 && form[0] == '!' && form[1..].All(char.IsAsciiDigit) ? "!n"
+            : Macros.IsKey(form, out _) ? "1 ... 9"
+            : form;
         foreach (var row in ShortFormRows(rows))
         {
             if (row.Command.Split(", ").Contains(again, StringComparer.Ordinal)) return row;

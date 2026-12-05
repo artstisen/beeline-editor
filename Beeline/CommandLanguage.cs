@@ -116,6 +116,9 @@ internal static class CommandLanguage
         string With(string command) => argument.Length > 0 ? command + " " + argument : command;
         switch (name)
         {
+            // ("3": the command kept for the key 3)
+            case [>= '1' and <= '9']:
+                return argument.Length == 0 ? ("macro " + name, null) : (null, Lang.F("{0} takes nothing after it: {0} runs macro {0}", name));
             // ("+ 20", "-- 3": so many steps)
             case "+" or "++" or "-" or "--":
                 return argument.Length == 0 || (int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var steps) && steps >= 1)

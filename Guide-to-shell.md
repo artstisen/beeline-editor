@@ -135,7 +135,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `9` (`macro 1` to `macro 9`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only.
 
 | Command | What it does |
 |---|---|
@@ -289,6 +289,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `again n\|n-m > $name` | Keep commands you typed in a register, as typed and the oldest first, for `run` (`again 3-5 > $tidy`); `>> $name` adds them. See [Running commands](#running-commands) |
 | `run $name\|file` | Run the commands of a register or of a file, one per line, each written out first; it stops at the first that fails. See [Running commands](#running-commands) |
 | `run -r n $name\|file` | Run it n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
+| `macro` | List the macros: the command kept for each of the keys 1 to 9. See [Macros](#macros) |
+| `macro n = command` | Keep a command for the key n (1 to 9): `macro 1 = pb intro`. The number typed alone runs it: `1` |
+| `macro -d n` | Take the command off the key n |
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
@@ -2264,6 +2267,26 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `exit` in a run ends the run, not Beeline. `again 3`, `!3` and `!!` are not run in a run (`!!` would run the run again): Beeline says so, and the run stops there. `again` alone lists the commands there too
 - `again` keeps `run $tidy`, not the commands it ran, so `!!` runs them all again
 - `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
+
+### Macros
+`macro` keeps a command for each of the keys 1 to 9, and the number typed alone at the prompt runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
+
+```
+~/novel> ps intro                         keep the window of a peek
+~/novel> macro 1 = pb intro               the key 1 brings it back
+~/novel> macro 2 = peek chapter-3.md +40
+~/novel> macro 3 = run -r 3 $tidy
+~/novel> macro                            lists the keys and their commands
+~/novel> 2                                runs macro 2: peek chapter-3.md +40
+~/novel> macro -d 3                       takes the command off the key 3
+```
+
+- A key holds one command line, any command: a verbose command, a short form, a short program (`o3p1l20`), or `run $tidy` for a script of several commands
+- The command is kept as typed: a `$name` in it is put in each time it runs, so `macro 4 = peek $file +1` peeks the top of the file you work on
+- The command is written out, then runs as if you typed it: `undo` takes back what it changed, questions are asked, and `again` keeps the number you typed
+- `explain 2` shows the command of the key 2, `macro` lists all of them, and `status` shows them too
+- A macro cannot run another macro, so none runs itself. `0` and numbers from 10 are no macros
+- The macros are kept in `macros.txt` in the data directory, one on each line: the number, a tab and the command. `forget` leaves them
 
 ### Fix a command and run it
 A long command with a mistake at the start is easier to fix as a line in a file than on the prompt. `again edit` puts the command you typed last in a file, `$cmd`, and shows it. Fix it with the commands that change lines and words, and run it with `run $cmd`. `$file`, `$line`, `@` and the last list stay the file you work on, so you can go on with it after the command has run:

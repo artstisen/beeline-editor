@@ -107,6 +107,7 @@ internal static class Commands
         // Commands typed before, and scripts
         new("again", ["[<number>]", "filter <text>", "edit [<number>|<rows>]", "<rows> >|>> <register>"], ChangesFiles: true, Asks: true),
         new("run", ["[-y] [-r <number>] <register>|<file> [<text>]"], ChangesFiles: true, Asks: true),
+        new("macro", ["", "<number>", "<number> = <text>", "-d <number>"], ChangesFiles: true, Asks: true),
         new("forget", [], Asks: true),
 
         // Beeline
@@ -128,7 +129,7 @@ internal static class Commands
 
     // With the short forms that are not offered
     private static readonly HashSet<string> Known =
-        new(Offered.Concat("hist rec hot h r q quit del cls a i c g p pb ps pr e w exp & + ++ - -- . / ?".Split(' ')), StringComparer.Ordinal);
+        new(Offered.Concat("hist rec hot h r q quit del cls a i c g p pb ps pr e w exp & + ++ - -- . / ? 1 2 3 4 5 6 7 8 9".Split(' ')), StringComparer.Ordinal);
 
     /// <summary>
     /// The commands that Tab completes to, in alphabetical order (without the short forms)

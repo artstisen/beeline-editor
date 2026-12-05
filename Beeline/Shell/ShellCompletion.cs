@@ -505,6 +505,9 @@ internal sealed class ShellCompletion
 
                     return (Kind.PathOrOptions, new[] { "-y", "-r" }.Except(given));
                 }
+            case "macro":
+                // ("macro -" and Tab: -d)
+                return (position == 0 ? Kind.Words : Kind.None, ["-d"]);
             case "about":
                 return (position == 0 ? Kind.Words : Kind.None, ["license"]);
             case "help":
