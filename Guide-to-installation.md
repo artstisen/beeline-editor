@@ -29,7 +29,7 @@ Run `Beeline-0.4.5-win-x64-setup.exe` (`win-arm64` on Windows on ARM). It instal
 
 - Started from the start menu or the desktop, Beeline starts in your Documents folder (unless the setting `startdir` names another)
 - Two choices, both ticked: _Add Beeline to the PATH_, so `Beeline notes.md` works in a terminal opened after the installation, and _Add Beeline to "Open with"_ for text and Markdown files (`.txt`, `.md`, `.markdown`), so a right-click on a file in Explorer offers Beeline. The files still open with the program they had, until you choose Beeline there (see [Open files with Beeline](#open-files-with-beeline)). Uninstalling takes both away
-- Installed for you, Beeline keeps its data in the folder `data` next to the program; installed for all users, in "Beeline/data" in your application data (see [Good to know](#good-to-know)). Uninstalling leaves the data, your settings and lists
+- Installed for you, Beeline keeps the data in the folder `data` next to the program; installed for all users, in "Beeline/data" in your application data (see [Good to know](#good-to-know)). Uninstalling leaves the data, your settings and lists
 - The installer is not signed, so Windows may warn that it comes from an unknown publisher: choose _More info_, then _Run anyway_. To check that the file is the one released, compare the checksum (see [Check the download](#check-the-download))
 
 ### Run Beeline
@@ -48,7 +48,7 @@ The releases page also has `Beeline-0.4.5-checksums.txt`: the SHA256 checksum of
 - **Windows**: `Get-FileHash Beeline-0.4.5-win-x64.zip` in PowerShell shows the checksum: compare it with the line for that file in `Beeline-0.4.5-checksums.txt` (upper or lower case does not matter)
 
 ## Good to know
-Beeline keeps its settings and lists (the history, the hotlist, the tags, the registers, the commands typed ...) in a directory named "data", next to the program, so the folder of Beeline can be moved, or put on a USB stick, and the settings go with it. If the directory Beeline is started in has a directory "data" with Beeline's settings in it (`settings.ini`), that one is used instead (a folder "data" that belongs to something else, such as a web site, is left alone). Type `data` at the prompt to go to the data directory.
+Beeline keeps the settings and lists (the history, the hotlist, the tags, the registers, the macros, the commands typed ...) in a directory named "data", next to the program, so the folder of Beeline can be moved, or put on a USB stick, and the settings go with it. If the directory Beeline is started in has a directory "data" with Beeline's settings in it (`settings.ini`), that one is used instead (a folder "data" that belongs to something else, such as a web site, is left alone). Type `data` at the prompt to go to the data directory.
 
 Keep the program in a separate folder, not with your writing: then none of your texts are lost when the program folder is replaced or removed.
 
@@ -63,6 +63,7 @@ What is in the data directory:
 - `hotlist.txt`, `tags.txt` and `registers.txt`: the hotlist, the tags and the registers
 - `peeks.txt`: the windows of `peek` kept to come back to, and the recent peeks
 - `commandhistory.txt`: the commands typed, for `Up` and `again` at the next start
+- `macros.txt`: the commands kept for the keys 1 to 9 (`macro`)
 - `presets`: the presets you saved, and the settings `preset back` goes back to
 - `log.txt`: the log, with what Beeline did with files (never what is in them)
 - `buffers`: the buffer, `$buffer`, and where it came from

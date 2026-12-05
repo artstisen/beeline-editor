@@ -397,13 +397,13 @@ $file:7> .
 
 - Each line is written when you press `Enter`, and `undo` takes them all back in one step
 - `input plot.md` puts the lines at the end of that file instead, after the last line (`input plot.md top` and `input plot.md +12` put them at the top or as line 12)
-- `a` is short for `input`, and `i` puts the lines in before the line you are at
+- `a` is short for `input`, and `i` (`input before`) puts the lines in before the line you are at
 - A text after the place is the first line, at the prompt to change: `a +5 The ferryman knows.`
 - `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it. With a text, the cursor starts there: `a-e+4/letter` is `input -e +4 /letter`
-- `c plot.md 4-5` shows lines 4 and 5, and the lines you type then take the place of those lines: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
+- `c plot.md 4-5` (`retype`) shows lines 4 and 5, and the lines you type then take the place of those lines: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
 - The commands that start with a line, from [First steps](#first-steps), work on any line of `$file`. `+.` is the line you are at: `+.> Again.` adds to the end of that line. `+4#` numbers the words of line 4, and `+4` shows the file from there (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
-- `&` repeats the last `insert`, `change`, `c`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
+- `&` (`repeat`) repeats the last `insert`, `change`, `retype`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
 - The line commands can also be typed without blanks: `a+4` is `a +4`, and `peek%` is `peek %`
 - Text copied in another program can be pasted at the prompt of `input`: each line of the text goes in as a line, so a whole paragraph goes in at once. A pasted line that is only `.` ends `input`, so look for one first. `clip lines plot.md 4-9` copies lines the other way, to paste somewhere else. See [Pasting lines in](Guide-to-shell.md#pasting-lines-in)
 - `blank 3` puts in three blank lines after the line you are at, to make room, and `lines plot.md 1-200 squeeze` turns each run of blank lines into one blank line
@@ -472,6 +472,23 @@ What a command wrote can be taken back to the prompt too. `get $out` brings the 
 In a long line, give a text to start at: `g+3/letter` brings line 3 with the cursor on _letter_, and the text around it in view (see [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)).
 
 `Shift+Enter` breaks the line in two at the cursor, also while you type lines with `input`: the second part comes to the prompt, to go on in (see [Breaking a line](Guide-to-shell.md#breaking-a-line)).
+
+## Short programs
+Many commands also have a letter, and letters typed together in one word run one after another: a short program. `o4p1l3` opens row 4 of the last list and prints lines 1 to 3. `explain` shows what a program runs, without running it:
+
+```
+~/novel> ls
+~/novel> o4p1l3                  open 4, then print 1-3
+~/novel> explain o4x2-3
+o4x2-3 runs:
+  open 4
+  clip lines % 2-3 cut
+~/novel> u                       undo
+```
+
+- Each command of a program is a step of `undo`, and the first that fails stops the program
+- A program has a number or a sign in it: a word of letters alone (`dir`) is no program, so a command of another program typed by habit runs nothing
+- `help` lists the letters first, with the commands they run (see [Short programs](Guide-to-shell.md#short-programs))
 
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:
@@ -680,7 +697,7 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 - `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek`, the last peek and the recent peeks, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
-- `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks and the hotlist
+- `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks, the macros and the hotlist
 - A register of several lines gives one line with an index: `find -t storm > $hits` keeps the paths of the files found, and `open $hits[2]` opens the second, also after other lists. `$notes[2-4]` is lines 2 to 4
 - A register makes a scratchpad for quick notes: `reg scratch += Call Anna` adds a line each time, and `reg scratch` shows them. The registers are kept in `registers.txt` in the data directory, so the notes are there the next day
 - A register can collect lines from several places: `peek plot.md 3-4`, then `reg notes += $peek`, and `lines todo.md 6 >> $notes` adds a line from another file. `insert ideas.md bottom $notes` puts all the lines in a file
@@ -731,7 +748,7 @@ Peeks:
 Added to the hotlist: /home/anna/novel
 ```
 
-- `hist` lists the files you have made or changed (newest first), and `recent` (or `rec`) the latest nine. `help` lists all the short forms first. `open 1`, `peek 1` and `cd 1` work in each list
+- `hist` (or `h`) lists the files you have made or changed (newest first), and `recent` (or `rec`, `r`) the latest nine. `help` lists all the short forms first. `open 1`, `peek 1` and `cd 1` work in each list
 - `recent -t storm` shows only the latest files with _storm_ in a line, and the line, as `find -t` does; `recent -t *` shows the first line of each file, a quick look at what the files hold. `hist` takes `-t` too
 - `recent -s` adds the size of each file, `recent -f` shows the folder before the name (`novel/plot.md`), and `recent -n` sorts the list by name. They work together (`recent -n -f -s`), and with `hist` too
 - The lists show names only. `info 1` tells where the file of row 1 is and shows the size and dates, and the list stays, so `info 2` and `open 2` work after it. `hist -l` shows the full paths
@@ -830,7 +847,7 @@ insert done.md bottom - [x] Tidied on $date
 
 - Each command is written out before it runs, and `run` stops at the first one that fails
 - `run weekly.txt` runs the commands of a file in the same way: one per line, and a line starting with `#` is a comment
-- `!!` after `run $tidy` runs the whole script again
+- `!!` after `run $tidy` runs the whole script again, and `run -r 3 $tidy` runs it three times in a row
 - Commands you have just typed become a script with `again`: it lists them, the newest first, and `again 2-3 > $tidy` keeps numbers 2 and 3 in `$tidy`, the oldest first, as they were typed
 
 ## Make your own script
@@ -895,6 +912,20 @@ words plot.md 4
 ```
 
 A register of one line can be the start of a command, like a short name: after `reg w words`, `$w plot.md 4` does the same.
+
+## Macros
+A command you use often can go on a number key: `macro 1 = run $tidy` keeps the command for the number 1, and `1` typed alone at the prompt, then `Enter`, runs it:
+
+```
+~/novel> macro 1 = run $tidy
+Macro 1 = run $tidy
+~/novel> macro 2 = peek plot.md +4
+~/novel> 2
+peek plot.md +4
+```
+
+- `macro` lists the numbers 1 to 9 and the command kept for each, and `macro -d 1` takes one off
+- The command is kept as typed: a `$name` in it is put in each time it runs (see [Macros](Guide-to-shell.md#macros))
 
 ## Practice
 Fourteen steps to practice the commands of this tutorial on two new files. Type each command after the prompt: what Beeline writes back is shown under it. To keep the practice files separate, first make a directory for them, and go into it:

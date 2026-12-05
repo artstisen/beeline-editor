@@ -1,19 +1,19 @@
 # Beeline command language
 
-**Status: built in Beeline 0.4.5.** The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) of the guide to the shell. This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into its verbose commands before it runs them.
+**Status: built in Beeline 0.4.5.** The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) of the guide to the line editor. This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into verbose commands before it runs them.
 
 ## Why a short language
 Beeline has verbose commands for everything it does: `open 10`, `print 1-20`, `recent`, `input +12`. They are easy to read and to remember, but slow to type when you work on a text for hours. The short language gives the commands used the most one letter each, so that a whole step of work is a few keys: `o10p1l20` opens row 10 of the last list and shows lines 1 to 20.
 
-Beeline is inspired by line editors such as `ed`, but the short language is designed for Beeline: it takes no syntax from `ed` as a model.
+The short language is designed for Beeline, and takes no syntax from another editor as a model.
 
 ## Principles
-1. **Verbose commands are the base.** Every feature is a verbose command first, with a fixed form for its arguments (its signature). The short language only gives a short way to type a verbose command, and never does anything a verbose command cannot do.
+1. **Verbose commands are the base.** Every feature is a verbose command first, with a fixed form for the arguments (the signature of the command). The short language only gives a short way to type a verbose command, and never does anything a verbose command cannot do.
 2. **Every short form has a verbose form.** A letter, a sign or a short name (`p`, `&`, `hist`) is always the short way to type a verbose command with a name (`print`, `repeat`, `history`), so it can be looked up in `help`, written out in a script and shown by `explain`.
 3. **All short forms go one way: through the interpreter.** The short forms (`a`, `hist`, `pb`, `&`, `+12 text`, `!3`, `a%+6` ...) and the short programs are read by the same interpreter, which turns them into verbose commands. The code that runs commands knows only verbose names, so no short form can skip the interpreter, and `explain` can show every one of them.
 4. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `print 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
 5. **One letter is one command.** A letter is easy to type and to remember; `l` changes the command before it (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
-6. **A letter never changes meaning once released**, so typing habits and scripts keep working. Letters are added; they are not moved.
+6. **A letter never changes meaning once released** (from 0.4.5 on), so typing habits and scripts keep working. Letters are added; they are not moved.
 7. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
 8. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
 
@@ -88,7 +88,7 @@ A modifier changes the step before it:
 
 ## Safe by design
 - Commands that change or remove whole files (`delete`, `rename`, `move`, `drop`) get no letter: they stay verbose. If one ever gets a letter, it still asks first, as the verbose command does.
-- A word of letters alone (`dir`, `head`, `gg`) is no program: a program has a number or a sign in it. So a command of another program, typed by habit, never runs letters that edit lines (`dir` would be `ls`, `input before`, `recent`).
+- A word of two or more letters alone (`dir`, `head`, `grep`) is no program: a program has a number or a sign in it. So a command of another program, typed by habit, never runs letters that edit lines (`dir` would be `ls`, `input before`, `recent`).
 - The short language reads only what it knows. A letter that is not in the table, a number where the verb takes none, or a text in the middle of a program stops reading, and nothing runs.
 
 ## Adding a feature

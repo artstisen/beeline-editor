@@ -1,5 +1,5 @@
 # Beeline
-Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, in a way of working inspired by line editors such as `ed`. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
+Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, in a way of working inspired by line editors. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
 
 The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture (see [Window](Guide-to-settings-file.md#window)).
 
@@ -7,7 +7,7 @@ Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [gi
 
 ![Beeline: the start, a search in a chapter with the lines found marked, and the words of the line found, numbered](docs/screenshots/hero.png)
 
-Beeline comes with a comprehensive user manual with tutorials, so you can dive into the wonderful concept of line editing. It is a Markdown file next to the program, which you can open in Beeline, and a PDF on the [releases page](https://github.com/artstisen/beeline-editor/releases).
+Beeline comes with a comprehensive user manual with a tutorial, so you can dive into the wonderful concept of line editing. It is a Markdown file next to the program, which you can open in Beeline, and a PDF on the [releases page](https://github.com/artstisen/beeline-editor/releases).
 
 The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
 
@@ -16,7 +16,7 @@ The project began in 2022, with the application architecture and codebase writte
 Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
-- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode), and short programs, a letter for each of the commands used the most (`o10p1l20`), save typing, but none is needed.
+- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode). Short programs save typing: the commands used the most have a letter each (`o10p1l20`), but you never need them.
 - **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
 ## Key features
@@ -29,7 +29,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
-- Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs
+- Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
 - `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
@@ -48,8 +48,8 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 
 **Scripts, macros and registers**
 - Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
-- `run` takes commands from a register or a file, with words for `$1`, `$2` ...; `again edit` puts a command in a file to fix it before it runs
-- Make your own commands with macros: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt runs it. The keys 1 to 9 can each hold a command, a short program, or `run $tidy` for a whole script
+- `run` takes commands from a register or a file, with words for `$1`, `$2` ..., and `run -r 3 $tidy` runs a script three times; `again edit` puts a command in a file to fix it before it runs
+- Make your own commands with macros: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt, then `Enter`, runs it. The keys 1 to 9 can each hold a command, a short program, or `run $tidy` for a whole script. See [Macros](Guide-to-shell.md#macros)
 - `status` shows everything Beeline keeps for you: registers, tags, saved peeks, macros and the hotlist
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
