@@ -83,4 +83,81 @@ public class CommandTests
         Assert.False(Commands.IsKnown("logout"));
         Assert.False(Commands.IsKnown("password"));
     }
+
+    [Fact]
+    public void EveryCommand_HasOneSignature_AndEachFormOfItIsRead()
+    {
+        var signatures = Commands.Signatures();
+        Assert.Equal(signatures.Count, signatures.Select(signature => signature.Name).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(Commands.Names(), signatures.Select(signature => signature.Name).Order(StringComparer.Ordinal));
+        Assert.All(Commands.Names(), name => Assert.Equal(name, Commands.SignatureOf(name)?.Name));
+        // (the forms are read when the table is made: a form that cannot be read stops Beeline at once)
+        Assert.All(signatures, signature => Assert.Equal(signature.Forms.Count, signature.Arguments.Count));
+        // A short form has no signature: it is the short way to type a command that has one
+        Assert.All(Commands.All().Except(Commands.Names()), name => Assert.Null(Commands.SignatureOf(name)));
+        Assert.All(ShellSession.ShortFormsOf, form => Assert.NotNull(Commands.SignatureOf(form.Command.Split(' ')[0])));
+    }
+
+    [Theory]
+    [InlineData("<file>|<row> [<line>]", "file row|line", "False True")]
+    [InlineData("[<line>|top|bottom [<text>]]", "line|text", "True True")]
+    [InlineData("save [-d] [<name>]", "||name", "False True True")]
+    [InlineData("[<file>|<row>] /<text>|?<text>", "file row|text text", "True False")]
+    [InlineData("<lines> >|>> <file>", "lines||file", "False False False")]
+    public void AForm_IsReadAsItsArguments(string form, string kinds, string optional)
+    {
+        var arguments = CommandArgument.Parse(form);
+        Assert.Equal(kinds, string.Join("|", arguments.Select(argument => string.Join(" ", argument.Kinds.Select(Kind)))));
+        Assert.Equal(optional, string.Join(" ", arguments.Select(argument => argument.Optional)));
+
+        static string Kind(ArgumentKind kind) => kind.ToString().ToLowerInvariant();
+    }
+
+    [Theory]
+    [InlineData("<files>")]
+    [InlineData("[<file>")]
+    [InlineData("<file>]")]
+    [InlineData("<file>||<row>")]
+    [InlineData("<file")]
+    [InlineData("a>b")]
+    public void AFormThatCannotBeRead_IsRefused(string form)
+    {
+        Assert.Throws<FormatException>(() => CommandArgument.Parse(form));
+    }
+
+    [Fact]
+    public void EveryCommand_HasHelpRows()
+    {
+        // (each command of a row: "path [file|n], name [file|n]" is path and name; "quit" is exit, and has its help)
+        var helped = ShellSession.HelpRows().SelectMany(row => row.Command.Split(", ").Select(part => part.Split(' ', ':')[0]))
+            .ToHashSet(StringComparer.Ordinal);
+        var shortForms = ShellSession.ShortFormsOf.Select(form => form.Short).ToHashSet(StringComparer.Ordinal);
+        Assert.DoesNotContain(Commands.Names(), name => !helped.Contains(name) && !shortForms.Contains(name));
+    }
+
+    [Fact]
+    public void TheCompletion_OfTheFirstArgument_FitsTheSignature()
+    {
+        // What Tab offers for the first word after the command, and what the signature takes there: a directory is
+        // completed as a directory or a path (cd takes a file too, but completes directories), a file as a path, and a
+        // command that takes nothing completes nothing
+        var completion = new ShellCompletion(() => Path.GetTempPath(), typed => Path.GetFullPath(typed, Path.GetTempPath()));
+        var after = typeof(ShellCompletion).GetMethod("After", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        List<string> wrong = [];
+        foreach (var signature in Commands.Signatures())
+        {
+            var result = after.Invoke(completion, [signature.Name, new List<string>()])!;
+            var kind = result.GetType().GetField("Item1")!.GetValue(result)!.ToString()!;
+            // (the kinds the first word can be: of the arguments up to the first that cannot be left out, in any form)
+            var first = signature.Arguments.SelectMany(arguments => arguments.TakeWhile(argument => argument.Optional)
+                .Concat(arguments.SkipWhile(argument => argument.Optional).Take(1))).SelectMany(argument => argument.Kinds).ToHashSet();
+            var fits = signature.Forms.Count == 0 ? kind == "None"
+                : first.Contains(ArgumentKind.Directory) ? kind.StartsWith("Directory", StringComparison.Ordinal) || kind.StartsWith("Path", StringComparison.Ordinal)
+                : first.Contains(ArgumentKind.File) ? kind.StartsWith("Path", StringComparison.Ordinal)
+                : true;
+            if (!fits) wrong.Add(signature.Name + ": " + kind + " (" + string.Join(" ", first) + ")");
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
 }

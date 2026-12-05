@@ -2,6 +2,10 @@
 
 ## v0.4.5 (not released)
 
+- **`clip lines ... cut`** copies lines to the clipboard and takes them out of the file, as `clip words ... cut` does with words: `clip lines notes.md 4-6 cut`. `undo` puts them back. See [Clipboard](Guide-to-shell.md#clipboard)
+- **`print`, `retype` and `repeat`** are the full names of `p`, `c` and `&`, so every short form is the short way to type a command with a name: `help print`, `retype 4-6`, `repeat new text`. `c` is the short form of `retype` (types lines in place of lines), no longer of `change`
+- **The commands have signatures**: the table of commands (`Commands.cs`) tells the forms each command takes, by the kind of each argument, and whether it can change files or ask. It is the base for a short command language, described in [docs/command-language.md](docs/command-language.md)
+
 ## v0.4.4 (2026-12-02)
 
 - **`cursorbar`**: the cursor of Insert mode as a thin bar (as before), a thick bar, or a line along the bottom of the character: `set cursorbar thick`. See [Window](Guide-to-settings-file.md#window)

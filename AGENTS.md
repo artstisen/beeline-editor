@@ -21,11 +21,11 @@ Beeline is a line editor: the shell of Blyant, made into a separate program. It 
 Beeline is published on [github.com/artstisen/beeline-editor](https://github.com/artstisen/beeline-editor), with the home page [beeline-editor.com](https://beeline-editor.com). Nothing of Beeline is pushed to another repository.
 
 ## Commands
-The commands are in a table in `Beeline/Commands.cs`, and run in `Beeline/Shell/ShellCommands.cs` (`RunCommand`). `Tab` completes from the table, and the log uses it to tell a command from other text.
+The commands are in a table in `Beeline/Commands.cs`, each with its signature (the forms it takes, by the kind of each argument, and whether it can change files or ask: `CommandSignature`), and run in `Beeline/Shell/ShellCommands.cs` (`RunCommand`). `Tab` completes from the table, and the log uses it to tell a command from other text.
 
 **When a command is added, renamed or removed, change the table in `Commands.cs` in the same change.**
 
-- A command goes in the first list of the table (the names `Tab` completes to). A short form of it (`q` for `quit`) goes in the second list, which is accepted but not offered, and in `ShortFormsOf`
+- A command goes in the table with its signature (the names `Tab` completes to come from it). A short form of it (`q` for `quit`) goes in the list of short forms, which is accepted but not offered, and in `ShortFormsOf`. Every short form is the short way to type a command with a name (`p` is `print`), and the short command language (`docs/command-language.md`) is built on the signatures
 - `CommandTests` compares the table with the code that runs the commands (it reads the source files), and fails with the names that differ. If the code that runs the commands is moved or restructured, update where that test looks
 - A command added goes in `help` (`HelpRows` in `ShellCommands.cs`), in the completion of what follows it (`ShellCompletion.cs`) and in `Guide-to-shell.md`
 - When what a command does changes (it does more, or is refused in a case), update its help rows, the guide, the tutorial where it shows the command, and `CHANGELOG.md` in the same change, and the language files when a text changes

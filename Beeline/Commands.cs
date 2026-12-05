@@ -1,18 +1,129 @@
 ﻿namespace Beeline;
 
 /// <summary>
-/// The commands of the shell. The table is what Tab completes from on the command line and what the log knows as
-/// commands.
+/// The commands of the shell, each with its signature: the forms it is typed in, and whether it can change files and
+/// ask (see CommandSignature). The table is what Tab completes from on the command line, what the log knows as
+/// commands, and what the short language turns its letters into (docs/command-language.md).
 /// A command that is added, renamed or removed where the commands are run must be changed here as well:
 /// the tests compare the table with the code that runs the commands (CommandTests).
 /// </summary>
 internal static class Commands
 {
+    // The verbose commands, by what they do. A form is the arguments after the name: "<kind>" an argument of that kind
+    // (CommandArgument), a word as it is typed, "|" between choices, "[...]" what can be left out. No forms: the command
+    // takes nothing
+    private static readonly CommandSignature[] Table =
+    [
+        // Directories
+        new("pwd", []),
+        new("ls", ["[-a] [-l] [-d] [-s] [-x] [<dir>|<row>]"]),
+        new("cd", ["[<dir>|<file>|<row>]", "-"]),
+        new("up", []),
+        new("home", []),
+        new("data", []),
+        new("protect", ["[on|off]"], Asks: true),
+
+        // Looking into files
+        new("open", ["<file>|<row> [<line>]", "[<line>]"]),
+        new("print", ["[<lines>|@]"]),
+        new("peek", ["<file>|<row> [<lines>]", "[<file>|<row>] +|++|-|-- [<number>]", "-w|-n [<file>|<row>] [<lines>]",
+            "+=|-=|= [<number>]", "[<file>|<row>] top|middle|bottom|all", "[<file>|<row>] /<text>|?<text>",
+            "-x [<file>|<row>] /<pattern>", "save [-d] [<name>]", "back [<name>|<row>]", "recall", "saved [filter|-t] [<text>]",
+            "[<line>]"]),
+        new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>]", "-x [<pattern>] [-t <pattern>]"]),
+        new("info", ["[<file>|<dir>|<row>]"]),
+        new("words", ["[-p] [<file>|<row>|@] [<line>] [/<text>]"]),
+        new("path", ["[<file>|<dir>|<row>]"]),
+        new("name", ["[<file>|<dir>|<row>]"]),
+
+        // Files and directories
+        new("new", ["<name>"], ChangesFiles: true),
+        new("mkdir", ["<name>"], ChangesFiles: true),
+        new("rename", ["<file>|<dir>|<row> <name>"], ChangesFiles: true),
+        new("copy", ["<file>|<dir>|<row>|<rows> <dir>|<row>"], ChangesFiles: true),
+        new("move", ["<file>|<dir>|<row>|<rows> <dir>|<row>"], ChangesFiles: true, Asks: true),
+        new("delete", ["<file>|<dir>|<row>"], ChangesFiles: true, Asks: true),
+        new("convert", ["<file>|<row> [utf8|bom|lf|crlf] [on|off]"], ChangesFiles: true, Asks: true),
+
+        // The buffer
+        new("buffer", ["[<file>|<row>|new]"], Asks: true),
+        new("write", ["[<file>]"], ChangesFiles: true, Asks: true),
+        new("drop", [], Asks: true),
+
+        // Changing lines
+        new("insert", ["[<file>|<row>] top|bottom|<line> <text>", "@ <text>"], ChangesFiles: true),
+        new("input", ["[<line>|top|bottom [<text>]]", "<file>|<row> [top|bottom|<line> [<text>]]", "before",
+            "-e [<line>|<file>|<row> [top|bottom|<line>]]", "-e [<line>] /<text>"], ChangesFiles: true),
+        new("blank", ["[<line>] [<number>]", "[<file>|<row>] top|bottom|<line> [<number>]"], ChangesFiles: true),
+        new("change", ["[<file>|<row>|@] <lines> [<text>]"], ChangesFiles: true, Asks: true),
+        new("retype", ["[<file>|<row>|@] [<lines>] [<text>]"], ChangesFiles: true),
+        new("get", ["[<file>|<row>|@] [<lines>]", "[<line>] /<text>", "<register> [<lines>]"], ChangesFiles: true),
+        new("repeat", ["<text>"], ChangesFiles: true),
+        new("replace", ["[-n] [-i] [-x] [<file>|<row>] <text> <text>"], ChangesFiles: true, Asks: true),
+        new("shift", ["[-s] [<file>|<row>|@] <lines> top|bottom|<line>|<text>", "[<file>|<row>] <lines> up|down [<number>]"],
+            ChangesFiles: true),
+        new("shift!", ["[-s] [<file>|<row>|@] <lines> top|bottom|<line>|<text>", "[<file>|<row>] <lines> up|down [<number>]"],
+            ChangesFiles: true),
+        new("lines", ["[<file>|<row>|@] <lines> >|>> <file>|<row>|<register> [top|bottom|<line>|<text>] [cut]",
+            "[<file>|<row>|@] <lines> dup [<number>]",
+            "[<file>|<row>|@] <lines> start|end|unstart|unend|remove|break <text> [-x]",
+            "[<file>|<row>|@] <lines> replace <text> <text> [-x]", "[<file>|<row>|@] <lines> at <number> <text>",
+            "[<file>|<row>|@] <lines> sort [-a|-d]", "[<file>|<row>|@] <lines> upper|lower|title|squeeze|join"],
+            ChangesFiles: true),
+        new("word", ["[-p] [<file>|<row>|@] [<line>] <number> replace|before|after|delete|upper|lower|title|break [<text>]",
+            "[-p] [<file>|<row>|@] [<line>] <number> move before|after <number>"], ChangesFiles: true),
+        new("trim", ["[<file>|<row>]"], ChangesFiles: true),
+        new("trim!", ["[<file>|<row>]"], ChangesFiles: true),
+        new("undo", ["[<number>]"], ChangesFiles: true),
+        new("redo", ["[<number>]"], ChangesFiles: true),
+        new("changes", []),
+
+        // Settings
+        new("set", ["[<name> [<text>]]"]),
+        new("preset", ["[<name>|<row>] [look]", "save <name>", "show <name>|<row> [look]", "delete <name>|<row>", "back"],
+            Asks: true),
+        new("reset", [], Asks: true),
+        new("reload", []),
+
+        // Registers, the clipboard and calculations
+        new("reg", ["[<name> [<text>]]", "<name> +=|= <text>", "-d <name>|all", "-t <text>"]),
+        new("clip", ["[path|name] <file>|<dir>|<row>", "text [<file>|<row>]", "lines [<file>|<row>] <lines> [cut]",
+            "words [-p] [<file>|<row>|@] <line> <number> [cut]", "<register>", "lines|text <register> [<lines>]"],
+            ChangesFiles: true),
+        new("echo", ["<text>"]),
+        new("calc", ["<text> [> <register>]"]),
+        new("file", ["[<file>|<row> [<line>]]", "<file>|<row> > <register>"]),
+        new("line", ["[<line>|top|bottom]"]),
+
+        // Lists
+        new("history", ["[-l] [-s] [-f] [-n] [-t <text>]", "filter <text>"]),
+        new("recent", ["[-l] [-s] [-f] [-n] [-p] [-t <text>]"]),
+        new("hotlist", ["", "filter <text>", "add|remove [<dir>|<row>]"]),
+        new("tag", ["<name>", "-l [<name>]", "[<name>] filter|-t <text>", "add <file>|<row>|<rows> <name>",
+            "remove <file>|<row> [<name>]", "rename|clear <name>"], Asks: true),
+        new("tags", ["[-f]", "clear", "filter|-t <text>"], Asks: true),
+
+        // Commands typed before, and scripts
+        new("again", ["[<number>]", "filter <text>", "edit [<number>|<rows>]", "<rows> > <register>"], ChangesFiles: true, Asks: true),
+        new("run", ["[-y] <register>|<file> [<text>]"], ChangesFiles: true, Asks: true),
+        new("forget", [], Asks: true),
+
+        // Beeline
+        new("log", ["[<number>]"]),
+        new("clear", []),
+        new("status", []),
+        new("version", []),
+        new("about", ["[license]"]),
+        new("help", ["[<command>]", "-t <text>"]),
+        new("exit", [], Asks: true),
+        new("quit", [], Asks: true)
+    ];
+
+    // The signatures by name
+    private static readonly Dictionary<string, CommandSignature> ByName = Table.ToDictionary(signature => signature.Name, StringComparer.Ordinal);
+
     // The commands that are completed to, in alphabetical order
-    private static readonly string[] Offered =
-        [.. ("pwd ls cd up home data protect open peek find new buffer write drop mkdir rename copy move delete info convert insert input blank change get replace shift shift! lines words word trim trim! set preset reset reload reg clip history " +
-         "recent hotlist tag tags log clear status version about again undo redo changes run echo calc forget path name file line help exit quit")
-        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal)];
+    private static readonly string[] Offered = [.. Table.Select(signature => signature.Name).Order(StringComparer.Ordinal)];
 
     // With the short forms that are not offered
     private static readonly HashSet<string> Known =
@@ -32,4 +143,14 @@ internal static class Commands
     /// True if the name is a command (or the short form of one)
     /// </summary>
     internal static bool IsKnown(string name) => Known.Contains(name);
+
+    /// <summary>
+    /// The signatures of the verbose commands, in the order of the table
+    /// </summary>
+    internal static IReadOnlyList<CommandSignature> Signatures() => Table;
+
+    /// <summary>
+    /// The signature of a verbose command, or null for a name that is not one (a short form, or no command)
+    /// </summary>
+    internal static CommandSignature? SignatureOf(string name) => ByName.GetValueOrDefault(name);
 }

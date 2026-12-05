@@ -97,8 +97,8 @@ A modifier changes the step before it:
 4. Never give a letter that is in the table another meaning.
 
 ## Preparing Beeline for it
-1. **Verbose commands the table needs**: `clip lines ... cut` (for `x`), and names for the short forms that have none: `print` (`p`), `retype` (`c`) and `repeat` (`&`). `c` with a text after the lines (`c +12 New text`) is `change`, and stays so.
-2. **Signatures**: `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
+1. **Verbose commands the table needs** (done in 0.4.5): `clip lines ... cut` (for `x`), and names for the short forms that have none: `print` (`p`), `retype` (`c`) and `repeat` (`&`). `c` with a text after the lines (`c +12 New text`) is `change`, and stays so.
+2. **Signatures** (done in 0.4.5): `Commands.cs` grows from a list of names into a table of signatures. Tests check that every command has one, and that help and completion agree with it. No command changes what it does.
 3. **Translator**: reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
 4. **At the prompt**: the reading of a line as above, and the changes to the commands of today.
 5. **All short forms of today through the interpreter**: every short form in [Short forms of today](#short-forms-of-today) moves into the table of the interpreter, and the code that runs commands (`RunCommand`) keeps only verbose names: no `case "a":` beside `case "input":`. `ShortFormsOf`, `PlusCommand` (`+12 text`), `JoinedCommand` (`a%+6`) and the numbers of `again` (`!3`, `!!`) become parts of the interpreter. The list of short forms that `help` shows comes from the same table. Tests check that `RunCommand` has no short form, that every short form of the table becomes a verbose command, and that `explain` shows it. Apart from the [changes to the commands of today](#changes-to-the-commands-of-today), what works now goes on working.

@@ -13923,7 +13923,8 @@ public class ShellTests : IDisposable
         // After an input, at the prompt again
         (_, _, _, output) = AtPrompt("a n.md\nx\n.\necho one two\u001b0w^", string.Empty);
         Assert.Contains("one two", output);
-        Assert.Contains("break the line at the cursor", Run("help shift+enter\n").Output.ReplaceLineEndings(" "));
+        // (a row is broken between words at the width of the window)
+        Assert.Contains("break the line at the cursor", System.Text.RegularExpressions.Regex.Replace(Run("help shift+enter\n").Output, @"\s+", " "));
         Assert.Contains("break the line", Run("help get\n").Output);
         Assert.Contains("break the line", Run("help input\n").Output);
     }
@@ -17068,6 +17069,93 @@ public class ShellTests : IDisposable
         Assert.Equal("clip words w.md 2 2-3 cut", Tab(Completion(), "clip words w.md 2 2-3 c"));
         Assert.Equal("clip words @ 2-3 cut", Tab(Completion(), "clip words @ 2-3 c"));
         Assert.Equal("clip words -p @ 2 cut", Tab(Completion(), "clip words -p @ 2 c"));
+    }
+
+    [Fact]
+    public void ClipLinesCut_CopiesTheLines_TakesThemOut_AndUndoPutsThemBack()
+    {
+        File.WriteAllText(In("work", "l.md"), "one\r\ntwo\r\nthree\r\nfour\r\n");
+        var (output, errors, _, session) = Run("clip lines l.md 2-3 cut\necho [$clip]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("one\r\nfour\r\n", Text("l.md"));
+        Assert.Contains("[two\nthree]", output);
+        Assert.Contains(Lang.F("{0}: {1} lines taken out", In("work", "l.md"), 2), output);
+        // ($file at the line after them, as it is now)
+        Assert.Equal((In("work", "l.md"), 2), (session.WorkedFile, session.WorkedLine));
+        // (the first line after them: lines 1 and 2 cut, line 1 is the line that was 3)
+        File.WriteAllText(In("work", "l.md"), "one\r\ntwo\r\nthree\r\nfour\r\n");
+        (_, _, _, session) = Run("clip lines l.md 1-2 cut\n");
+        Assert.Equal(1, session.WorkedLine);
+        // undo puts them back, as they were
+        File.WriteAllText(In("work", "l.md"), "one\r\ntwo\r\nthree\r\nfour\r\n");
+        Run("clip lines l.md 2-3 cut\nundo\n");
+        File.WriteAllText(In("work", "l.md"), "one\r\ntwo\r\nthree\r\nfour\r\n");
+        Between(true, "clip lines l.md 2,4 cut", () => Assert.Equal("one\r\nthree\r\n", Text("l.md")), "undo");
+        Assert.Equal("one\r\ntwo\r\nthree\r\nfour\r\n", Text("l.md"));
+        // One line, $file left out, a count, and the lines with a text: as clip lines takes them
+        (output, _, _, _) = Run("open l.md\nclip lines 4 cut\n");
+        Assert.Contains(Lang.F("{0}: line {1} taken out", In("work", "l.md"), 4), output);
+        Assert.Equal("one\r\ntwo\r\nthree\r\n", Text("l.md"));
+        Run("clip lines l.md +1 2 cut\n");
+        Assert.Equal("three\r\n", Text("l.md"));
+        // (a text: the line that has it, as clip lines takes it)
+        File.WriteAllText(In("work", "l.md"), "a\nb cut\nc\n");
+        Run("clip lines l.md cut cut\n");
+        Assert.Equal("a\nc\n", Text("l.md"));
+        File.WriteAllText(In("work", "l.md"), "b\n");
+        // (all of them: the file is empty, and $line before the first line)
+        (_, _, _, session) = Run("clip lines l.md 1 cut\n");
+        Assert.Equal(string.Empty, Text("l.md"));
+        Assert.Equal(0, session.WorkedLine);
+        // "clip lines l.md cut" is the lines with "cut" in them, copied: nothing is taken out
+        File.WriteAllText(In("work", "l.md"), "a cut\nb\n");
+        (output, _, _, _) = Run("clip lines l.md cut\necho [$clip]\n");
+        Assert.Contains("[a cut]", output);
+        Assert.Equal("a cut\nb\n", Text("l.md"));
+        // Refused: no lines, lines past the end, Beeline's own files
+        (_, errors, _, _) = Run("clip lines l.md 9 cut\nclip lines l.md 1 x cut\n");
+        Assert.Contains(Lang.T("Give a file and the lines: clip lines notes.md 4-6 cut, clip lines notes.md +100 30 cut"), errors);
+        Assert.Equal("a cut\nb\n", Text("l.md"));
+        FileIo.SaveSettings();
+        var settings = File.ReadAllText(Path.Combine(_data, FileIo.SettingsFileName));
+        (_, errors, _, _) = Run("data\nclip lines settings.ini 1 cut\n");
+        Assert.NotEqual(string.Empty, errors);
+        Assert.Equal(settings, File.ReadAllText(Path.Combine(_data, FileIo.SettingsFileName)));
+        // Tab offers cut after the lines
+        Assert.Equal("clip lines l.md 2-3 cut", Tab(Completion(), "clip lines l.md 2-3 c"));
+        Assert.Equal("clip lines l.md +2 3 cut", Tab(Completion(), "clip lines l.md +2 3 c"));
+    }
+
+    [Fact]
+    public void Print_Retype_AndRepeat_AreTheVerboseNamesOf_P_C_AndAmpersand()
+    {
+        File.WriteAllText(In("work", "v.md"), "one\ntwo\nthree\n");
+        Assert.Equal(Run("open v.md\np 2-3\n").Output, Run("open v.md\nprint 2-3\n").Output);
+        // retype types lines in place of lines, as c; with a text after the lines it is change
+        Run("retype v.md +2\nTWO\n.\n");
+        Assert.Equal("one\nTWO\nthree\n", Text("v.md"));
+        Run("retype v.md +3 THREE\n");
+        Assert.Equal("one\nTWO\nTHREE\n", Text("v.md"));
+        // repeat is &: the last change again, with a new text
+        Run("insert v.md bottom four\nrepeat five\n");
+        Assert.Equal("one\nTWO\nTHREE\nfour\nfive\n", Text("v.md"));
+        // In a script, the lines after retype are the lines it types, not commands
+        File.WriteAllText(In("work", "s.txt"), "retype v.md +1\nONE costs $1\n.\n");
+        var (_, scriptErrors, _, _) = Run("run -y s.txt\n");
+        Assert.Equal(string.Empty, scriptErrors);
+        // (a line typed is put in as it is: $1 is no word given to the script)
+        Assert.Equal("ONE costs $1\nTWO\nTHREE\nfour\nfive\n", Text("v.md"));
+        // help tells the verbose names, and the short forms are their short forms
+        var (help, _, _, _) = Run("help\n");
+        Assert.Contains("print [lines|@]", help);
+        Assert.Contains("retype [file|n] [+line|from-to]", help);
+        Assert.Contains("repeat text", help);
+        Assert.Contains("c (retype)", help);
+        Assert.Equal(Run("help retype\n").Output, Run("help c\n").Output);
+        Assert.Equal(Run("help print\n").Output, Run("help p\n").Output);
+        Assert.Equal(Run("help repeat\n").Output, Run("help &\n").Output);
+        Assert.Equal("print", Tab(Completion(), "prin"));
+        Assert.Equal("retype", Tab(Completion(), "rety"));
     }
 
     [Fact]

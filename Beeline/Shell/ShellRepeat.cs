@@ -59,7 +59,7 @@ internal sealed partial class ShellSession
             // (after the line put in last, so the lines come in the order they are typed: as input goes on)
             head[1] = "+" + ((_line ?? 0) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
-        else if (name is "change" or "c" && LinesToChange(words[1], out var first, out _))
+        else if (name is "change" or "c" or "retype" && LinesToChange(words[1], out var first, out _))
         {
             // (the lines the text is now: "change notes.md 4-6 One line" leaves one line, 4)
             var lines = LinesPutIn(text).Count;
@@ -69,7 +69,7 @@ internal sealed partial class ShellSession
                   (first + lines - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        _repeat = (name == "c" ? "change" : name, string.Join(' ', head));
+        _repeat = (name is "c" or "retype" ? "change" : name, string.Join(' ', head));
     }
 
     // How many words come before the text of a command & can repeat, or null when it cannot: insert, change and c
@@ -79,7 +79,7 @@ internal sealed partial class ShellSession
     {
         switch (name)
         {
-            case "insert" or "change" or "c":
+            case "insert" or "change" or "c" or "retype":
                 return words.Count > 2 ? 2 : null;
             case "word":
                 {

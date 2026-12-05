@@ -132,7 +132,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`help`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`change`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`help`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`) and `w` (`write`). `help` lists them at the end, and `help rec` tells what `recent` does. `Tab` offers the full names only.
 
 | Command | What it does |
 |---|---|
@@ -197,11 +197,11 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
 | `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
-| `c [file\|n] [+line\|from-to] [text]` | Type new lines in place of lines, up to a line with only `.`. `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
+| `retype [file\|n] [+line\|from-to] [text]` | Type new lines in place of lines, up to a line with only `.` (`c` for short). `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. `Shift+Enter` breaks the line at the cursor. See [Editing lines in place](#editing-lines-in-place) |
 | `get [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. A line of another file: `get notes.md +12 /text`. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
 | `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` puts the line at the prompt, to change and run. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
-| `& text` | Run the last `insert`, `change`, `c`, `word` or `lines` that ended with a text again, with a new text: `insert $file +25 some text`, then `& some other text` puts it after that line. See [Text and settings](#text-and-settings) |
+| `repeat text` | Run the last `insert`, `change`, `retype`, `word` or `lines` that ended with a text again, with a new text (`&` for short): `insert $file +25 some text`, then `& some other text` puts it after that line. See [Text and settings](#text-and-settings) |
 | `shift file\|n lines place` | Move lines in a file: under a heading (`shift todo.md 4-6 Done`), at the end of the section under the heading (`Done+`), before a line (`+12`), to the `top` or the `bottom`. See [Moving lines](#moving-lines) |
 | `shift! file\|n lines place` | Move lines as `shift` does, and tick any task boxes (`- [ ]` to `- [x]`), or untick any that are ticked |
 | `shift file\|n lines up\|down [n]` | Move lines up or down, by a line or by n lines: `shift notes.md 12 up`, `shift notes.md 12-15 down 3`. See [Moving lines](#moving-lines) |
@@ -246,10 +246,11 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `calc expression > $name` | Also keep the result in a register (`calc 22 * 3500 > $words`); `>> $name` adds it as a line. See [Results in a register](#results-in-a-register) |
 | `file [file\|n [line]]` | Make a file from a list `$file` without showing it: `recent`, then `file 2`; or name the file (`file plot.md`). The last list stays, so `file 3` or `open 4` still use it. `file` alone shows `$file`. `file plot.md > $other` keeps the full path in a register instead, and leaves `$file` as it is. `file plot.md 12` also makes line 12 `$line`, for `@`. See [Registers](#registers) |
 | `line [n\|top\|bottom]` | Set `$line`, the line of `$file` that `@` stands for, without peeking the file: `line 3`, `line bottom` (the last line). `line` alone shows it. See [Working on one line](#working-on-one-line) |
-| `p [lines\|@]` | Show the line you are at (`$line` of `$file`), with its number: `p`. `p 12`, `p 4-6`, `p 4,7` and `p @` show those lines of `$file`. Not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](#working-on-one-line) |
+| `print [lines\|@]` | Show the line you are at (`$line` of `$file`), with its number (`p` for short): `p`. `p 12`, `p 4-6`, `p 4,7` and `p @` show those lines of `$file`. Not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](#working-on-one-line) |
 | `clip [path\|name] file\|dir\|n\|.` | Copy the full path of a file or directory (`clip 3`: row 3 of the last list; `clip .`: the directory you are in), or the name, to the clipboard (see [Clipboard](#clipboard)) |
 | `clip text file\|n` | Copy the text of a file to the clipboard |
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
+| `clip lines file\|n lines cut` | Copy the lines, and then take them out of the file: `clip lines notes.md 4-6 cut`. `undo` puts them back, and `$clip` keeps them. See [Clipboard](#clipboard) |
 | `clip words [-p] file\|n line n\|n-m` | Copy words of a line, by the numbers `words` shows (`clip words notes.md 12 6-9`, `clip words @ #9:32`), as they are in the line. With `cut` last, also take them out of the line: `clip words @ 6-9 cut`. See [Clipboard](#clipboard) |
 | `clip $name` | Copy the value of a register to the clipboard |
 | `clip $name[n-m]`, `clip lines $name lines`, `clip text $name` | Copy lines of a register: `clip $notes[2-4]`, or as from a file, `clip lines $notes 2-4` (also `4,7`, `+3 5`, a text in the line); `clip text $notes` is the whole value. See [Clipboard](#clipboard) |
@@ -774,7 +775,7 @@ Peeks:
 
 ![A task put in the todo list with insert, two more with & and a new text, each below the one before, and the list peeked](docs/screenshots/shell-repeat.png)
 
-`&` runs the last `insert`, `change`, `c`, `word` or `lines` that ended with a text again, with a new text, so the file and the place need not be typed again:
+`&` (`repeat` in full) runs the last `insert`, `change`, `retype`, `word` or `lines` that ended with a text again, with a new text, so the file and the place need not be typed again:
 
 ```
 insert $file +25 some text        line 25
@@ -1344,7 +1345,7 @@ $file:21> Maren waited.
 - With `set completion false`, and for the lines of `get $out`, `Shift+Enter` is the same as `Enter`
 
 ### Typing lines in place of lines
-`c` shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
+`retype` (`c` for short) shows lines of a file, and the lines you type then take the place of those lines, up to a line with only `.`. Use it to write a line or a paragraph again: one line can become several, and several lines one.
 
 ```
 ~/novel> c notes.md 12-13
@@ -1496,7 +1497,7 @@ shift @ up                                   ... and up again
 - `@` is checked against the file as it is now: a line past the end (the file got shorter in another program) is refused, not taken as the end
 - `$file` and `$line` are the two parts: `echo $file $line` shows where `@` is
 - With `line 3` you set the line: `file test1.html`, `line 3`, then `insert @ <p>&nbsp;</p>` puts the text in after line 3. `line top` and `line bottom` are the first and the last line, and `file test1.html 3` sets both at once. `line` alone shows the line. Nothing is written, and a line that is not in the file is refused
-- `p` shows the line you are at, with the line number: `p 12`, `p 4-6` and `p 4,7` show those lines of `$file` (for `p` a number alone is a line, not a row of the last list), and `p @` is the same as `p`. It is not a peek: the last peek (`.`), `$peek`, the last list and `$line` stay as they were, so it is a quick look at where you are before `insert @` or `c`:
+- `print` (`p` for short) shows the line you are at, with the line number: `p 12`, `p 4-6` and `p 4,7` show those lines of `$file` (for `p` a number alone is a line, not a row of the last list), and `p @` is the same as `p`. It is not a peek: the last peek (`.`), `$peek`, the last list and `$line` stay as they were, so it is a quick look at where you are before `insert @` or `c`:
 
 ```
 ~/novel> p
@@ -2144,6 +2145,7 @@ clip text todo.md           the whole text of a file
 clip lines notes.md +40 10  10 lines from line 40 (also 40, 4-6, 4,7)
 clip words notes.md 12 6-9  words 6 to 9 of line 12, as words numbers them
 clip words notes.md 12 6-9 cut  the same, and then taken out of the line
+clip lines notes.md 4-6 cut  lines 4 to 6, and then taken out of the file
 clip $notes                 the value of a register, as it is
 clip $notes[2-4]            lines 2 to 4 of the register
 clip lines $notes 2-4       the same, as lines of a file (also 4,7, +3 5, a text)
@@ -2169,6 +2171,7 @@ insert todo.md top Read $clip
 - It goes to the clipboard of the system, through the window, and/or to the paste bin file, as the settings `clipboard` and `pastebin` say (see [Settings file](Guide-to-settings-file.md#clipboard-and-paste-bin)); a text of any length. Beeline tells what was copied: the path, or how much. When another program holds the clipboard, Beeline says the text was not copied there (with the paste bin on, it still goes to the paste bin)
 - With both turned off, the text is only kept for `$clip`, and Beeline tells how to turn them on
 - `clip words` takes the words by the numbers `words` shows (`9`, `#9`, `#9:32`, `6-9`), and copies them as they are in the line: from the start of the first word to the end of the last, with what is between them (`text, that I want`), and without any punctuation before the first or after the last. With `-p` a word is all between blanks, punctuation too (`text,`), as for `words -p`. The file is a name, a row of the last list, `$file` or `@` (the file and the line worked on: `clip words @ 6-9`). It only reads the file: `$file`, `$line` and the last list stay as they were. It reads any text file, also one that is not UTF-8, which `words` and `word` do not take: count the words of such a line yourself
+- `clip lines ... cut` copies the lines and then takes them out of the file, as `clip words ... cut` does with words: the lines are given as for `clip lines` (`4-6`, `4,7`, `+100 30`, a text in one line). The file is then `$file`, at the line after them. `undo` puts them back, and `$clip` keeps them. `clip lines notes.md cut` alone is the line with "cut" in it, copied
 - `clip words ... cut` copies the words and then takes them out of the line, as `word ... delete` does: what is copied is what is taken out, with any pair of marks around the words (`**very** dark`). The line is shown without them, with the words numbered again, and it is then the line `@` points at. As with `word`, the file must be in UTF-8, and Beeline's own files are refused, and `undo` puts the words back; `$clip` keeps them. To put them in elsewhere, see [Moving words to another place](#moving-words-to-another-place)
 - A register is copied as a file is: `clip $notes[2]` and `clip $notes[2-4]` copy those lines (an index past the end is refused, as everywhere), and `clip lines $notes ...` takes the lines as `clip lines` takes them from a file, a text in the line too (`clip lines $notes storm`). `clip text $notes` copies the whole register. `$file`, `$buffer` and the other names set by Beeline that are files stand for the file here, not for a register: `clip lines $file 4-6` copies lines 4 to 6 of `$file`
 - `text`, `lines` and `words` take text files only. Lines copied are joined by line breaks, without one after the last

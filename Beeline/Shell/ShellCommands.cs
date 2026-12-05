@@ -11,7 +11,7 @@ internal sealed partial class ShellSession
     /// <summary>
     /// The commands, as "help" lists them (the names in Commands.cs)
     /// </summary>
-    private static IEnumerable<(string Command, string Text)> HelpRows() =>
+    internal static IEnumerable<(string Command, string Text)> HelpRows() =>
     [
         ("pwd", Lang.T("Show the directory you are in")),
         ("ls [-a] [-l] [-d] [-s] [dir|n]", Lang.T("List a directory (-a: hidden ones too, -l: full paths)")),
@@ -25,7 +25,7 @@ internal sealed partial class ShellSession
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
         ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
-        ("p [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
+        ("print [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -100,16 +100,16 @@ internal sealed partial class ShellSession
         ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
         ("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
-        ("c [file|n] [+line|from-to]", Lang.T("Type lines in place of the lines (alone: $line)")),
-        ("c ... text", Lang.T("With a text after the lines: as change")),
-        ("c: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
+        ("retype [file|n] [+line|from-to]", Lang.T("Type lines in place of the lines (alone: $line)")),
+        ("retype ... text", Lang.T("With a text after the lines: as change")),
+        ("retype: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
         ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
         // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
         ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
         ("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
         ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
-        ("& text", Lang.T("The last insert, change, c, word or lines again, with a new text")),
+        ("repeat text", Lang.T("The last insert, change, retype, word or lines again, with a new text")),
         ("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
         ("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
         ("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
@@ -172,6 +172,7 @@ internal sealed partial class ShellSession
         ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
         ("clip lines [file|n] lines", Lang.T("Copy lines of a file (4, 4-6, 4,7, +100 20)")),
         ("clip words [-p] [file|n] line n|n-m", Lang.T("Copy words of a line, numbered as words shows them")),
+        ("clip lines ... cut", Lang.T("Copy the lines, then take them out of the file")),
         ("clip words ... cut", Lang.T("Copy the words, then take them out of the line")),
         ("clip $name", Lang.T("Copy the value of a register to the clipboard")),
         ("clip $name[n-m]", Lang.T("Copy lines of a register (clip $notes[2-4])")),
@@ -370,9 +371,9 @@ internal sealed partial class ShellSession
             {
                 // ("c @ text": after @, as change)
                 // (input: the text after the place, the first line typed)
-                "insert" or "change" or "c" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
+                "insert" or "change" or "c" or "retype" or "input" or "a" or "i" when !IsInput(name) || !HasEditOption(argument) => 2,
                 // (the text of "& new text": the values as they are, as in the text of the command it repeats)
-                "&" => 0,
+                "&" or "repeat" => 0,
                 // (the text of "word notes.md 12 9 replace ..." as it is)
                 "word" => 4,
                 "reg" or "set" => 1,
@@ -1703,6 +1704,7 @@ internal sealed partial class ShellSession
             case "change":
                 ChangeLines(argument);
                 break;
+            case "retype":
             case "c":
                 ChangeTyped(argument);
                 break;
@@ -1710,6 +1712,7 @@ internal sealed partial class ShellSession
             case "g":
                 Get(argument);
                 break;
+            case "repeat":
             case "&":
                 Repeat(argument);
                 break;
@@ -1743,6 +1746,7 @@ internal sealed partial class ShellSession
             case "line":
                 LineCommand(argument);
                 break;
+            case "print":
             case "p":
                 PrintLines(argument);
                 break;
@@ -2481,7 +2485,6 @@ internal sealed partial class ShellSession
             // (all the rows of the command: "help clip" tells each of its forms)
             // ("trim!", "shift!": with the command)
             // (the steps "+ n" ... with peek)
-            // ("c": with change, as its short form)
             // ("peek, .": the command before a comma)
             // ("get: Esc, o, O", "input: Esc, k, j": the keys of Vim with the command, before a colon)
             // ("help esc", "help enter": the rows of keys are written Esc and Enter)
@@ -2490,7 +2493,6 @@ internal sealed partial class ShellSession
                 : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "enter" && r.Command == "Shift+Enter") ||
                                         (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
-                                        (full == "change" && r.Command.Split(':')[0].Split(' ')[0] == "c") ||
                                         (full == "peek" && !PlusCommand.Is(r.Command) && (r.Command[0] is '+' or '/' || r.Command.StartsWith("j, "))))];
             if (found.Count == 0)
             {
@@ -2612,7 +2614,7 @@ internal sealed partial class ShellSession
     internal static readonly (string Short, string Command)[] ShortFormsOf =
     [
         ("hist", "history"), ("rec", "recent"), ("hot", "hotlist"), ("del", "delete"), ("cls", "clear"),
-        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "change"),
+        ("h", "help"), ("q", "exit"), ("quit", "exit"), ("a", "input"), ("i", "input before"), ("c", "retype"), ("p", "print"), ("&", "repeat"),
         ("pb", "peek back"), ("ps", "peek save"), ("pr", "peek recall"), ("e", "buffer"), ("w", "write"), ("g", "get")
     ];
 

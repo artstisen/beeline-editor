@@ -33,6 +33,15 @@ internal sealed partial class ShellSession
         {
             if (kind is not ("path" or "name" or "text" or "lines" or "words")) kind = "path";
             else words.RemoveAt(0);
+            // "clip lines notes.md 4-6 cut": copied, then taken out of the file (a file and lines before it: "clip lines
+            // notes.md cut" is the lines with "cut" in them)
+            if (kind == "lines" && words.Count >= 3 && words[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
+            {
+                words.RemoveAt(words.Count - 1);
+                CutLines(words);
+                return;
+            }
+
             // "clip words notes.md 12 6-9 cut": copied, then taken out of the line
             if (kind == "words" && words.Count > 0 && words[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
             {
@@ -251,6 +260,41 @@ internal sealed partial class ShellSession
             ? Lang.F("{0}: word {1} taken out of line {2}", at.Item.Path, first, at.Line)
             : Lang.F("{0}: words {1}-{2} taken out of line {3}", at.Item.Path, first, last, at.Line));
         if (LineWords.Find(rest, blanks).Count > 0) ShowWords(at.Item.Path, at.Line, rest, blanks);
+    }
+
+    // "clip lines notes.md 4-6 cut" (also 4,7, +100 20 and a text, as clip lines takes them): the lines copied, and then
+    // taken out of the file, as "clip words ... cut" does with words. Copied first, so a failure to write the file leaves
+    // them in both, never in neither. The file is then $file, at the line after them. "undo" puts them back; $clip keeps
+    // them
+    private void CutLines(List<string> words)
+    {
+        if (words.Count is < 2 or > 3 || (words.Count == 3 && !words[1].StartsWith('+')))
+        {
+            Error(Lang.T("Give a file and the lines: clip lines notes.md 4-6 cut, clip lines notes.md +100 30 cut"));
+            return;
+        }
+
+        if (EditableFile(words[0]) is not { } editable) return;
+        var (item, file) = editable;
+        var rows = LinesOfText(TextBuffer.Normalize(file.Text));
+        if (PickedLines(words[1], words.Count == 3 ? words[2] : null, rows, item.Path) is not { } picked) return;
+        var path = Path.GetFullPath(item.Path);
+        // (copied first: in $clip whether or not the clipboard took it)
+        if (!CopyClip("lines", string.Join("\n", picked.Select(number => rows[number - 1])), LinesPicked(picked, path))) return;
+
+        HashSet<int> taken = [.. picked];
+        List<string> left = [.. rows.Where((_, at) => !taken.Contains(at + 1))];
+        // (the path and the lines, never the text)
+        // (all of them: an empty file, not one empty line)
+        if (!SavedEdit(file, left.Count == 0 ? string.Empty : JoinedAs(file, left), "Cut lines", item.Path + ":" + picked.Min() + "-" + picked.Max())) return;
+
+        // (the line after them, as it is now; none left: before the first line, as in a new file)
+        var at = Math.Min(picked.Min(), left.Count);
+        LastList = at > 0 ? [new(item.Path, false, (at, 1))] : [new(item.Path, false)];
+        if (at == 0) _line = 0;
+        Line(taken.Count == 1
+            ? Lang.F("{0}: line {1} taken out", item.Path, picked[0])
+            : Lang.F("{0}: {1} lines taken out", item.Path, taken.Count));
     }
 
     // "clip $note", "clip $note[2-4]", "clip lines $note 2-4", "clip text $note": a register copied, as clip copies a file

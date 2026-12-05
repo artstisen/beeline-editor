@@ -264,7 +264,7 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static readonly HashSet<string> TakesAt =
     [
-        "words", "word", "change", "c", "get", "g", "insert", "input", "a", "i", "blank", "peek", "shift", "shift!", "lines",
+        "words", "word", "change", "c", "retype", "get", "g", "insert", "input", "a", "i", "blank", "peek", "shift", "shift!", "lines",
         "open", "edit"
     ];
 
@@ -277,7 +277,7 @@ internal sealed partial class ShellSession
     /// commands or a pipe, those lines are text, not commands
     /// </summary>
     private static bool ReadsLines(string name, string argument) =>
-        IsInput(name) || (name == "c" && !ChangeHasText(argument));
+        IsInput(name) || (name is "c" or "retype" && !ChangeHasText(argument));
 
     // "c" with a text after the lines, which makes it change: "c notes.md +12 New text", "c +12 New text", "c @ New
     // text" ("@" and lines alone are in $file: one word less)
@@ -326,7 +326,7 @@ internal sealed partial class ShellSession
         // ("c" alone: $line, as "c @"; "c +12", "c 4-6" and with a text after them: those lines of $file, unless a
         // file of that name is there)
         // ("get" and "g" alone: $line, and lines alone: of $file, as c takes them)
-        if (name is "c" or "get" or "g")
+        if (name is "c" or "retype" or "get" or "g")
         {
             var changeWords = Words(argument);
             if (changeWords is []) argument = "@";
@@ -468,7 +468,9 @@ internal sealed partial class ShellSession
             if (kind == "text") return given.Count == 1 ? 1 : null;
             if (kind == "lines")
             {
-                return given.Count == 2 || (given.Count == 3 && IsLine(given[1]))
+                // ("clip lines 4-6 cut": the lines taken out too; "clip lines cut" is the lines with "cut" in them)
+                var words = given.Count - (given.Count >= 3 && given[^1].Equals("cut", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+                return words == 2 || (words == 3 && IsLine(given[1]))
                     ? NotFile(given[1]) ? 1 : null
                     : null;
             }

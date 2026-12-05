@@ -187,7 +187,7 @@ internal sealed class ShellCompletion
         var blanks = words.Count > 0 && words[0] == "-p" ? 1 : 0;
         return command switch
         {
-            "lines" or "change" or "shift" or "shift!" or "c" or "get" or "g" when LinesAt(0) => 0,
+            "lines" or "change" or "shift" or "shift!" or "c" or "retype" or "get" or "g" when LinesAt(0) => 0,
             "insert" or "blank" or "i" when PlaceAt(0) => 0,
             "input" or "a" when words.Count > 0 && words[0] == "-e" => PlaceAt(1) ? 1 : null,
             "input" or "a" when PlaceAt(0) => 0,
@@ -227,6 +227,7 @@ internal sealed class ShellCompletion
             case "write":
                 return (position == 0 ? Kind.Path : Kind.None, none);
             // ("p @": the line you are at; numbers are typed)
+            case "print":
             case "p":
                 return (position == 0 ? Kind.Words : Kind.None, ["@"]);
             case "peek":
@@ -294,6 +295,7 @@ internal sealed class ShellCompletion
             case "trim":
             case "trim!":
             case "change":
+            case "retype":
             case "c":
             case "get":
             case "g":
@@ -456,6 +458,9 @@ internal sealed class ShellCompletion
                     if (after.Count > file && position == file + (after[file] == "@" ? 2 : 3))
                         return (Kind.Words, ["cut"]);
                 }
+                // ("clip lines notes.md 4-6 cut", "clip lines notes.md +100 20 cut": the lines taken out too)
+                if (after[0] == "lines" && position is 3 or 4 && !after[^1].Equals("cut", StringComparison.OrdinalIgnoreCase))
+                    return (Kind.Words, ["cut"]);
                 return (position == 1 && ClipKinds.Contains(after[0]) ? Kind.Path : Kind.None, none);
             case "reg":
                 if (position == 0) return (Kind.Words, new[] { "-d", "-t" }.Concat(ShellRegisters.All.Keys));
