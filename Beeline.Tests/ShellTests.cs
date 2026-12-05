@@ -453,7 +453,7 @@ public class ShellTests : IDisposable
         Assert.Equal("buffer new", Tab(Completion(), "buffer ne"));
         Assert.Equal("e plot.md", Tab(Completion(), "e pl"));
         Assert.Equal("w plot.md", Tab(Completion(), "w pl"));
-        Assert.Equal(Run("help buffer\n").Output, Run("help e\n").Output);
+        Assert.Equal(["e", "buffer [file|n|new]"], HelpCommands("e"));
     }
 
     // The info of the buffer, in the data directory of the test
@@ -3286,6 +3286,36 @@ public class ShellTests : IDisposable
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"  hot +hotlist: "));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"  hotlist filter text "));
         Assert.DoesNotContain(Lang.T("Short forms:"), output);
+    }
+
+    // The commands of the rows help shows, in order (the first word of each row, up to two blanks)
+    private List<string> HelpCommands(string typed) =>
+        [.. Run("help " + typed + "\n").Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(row => row.Trim().Split("  ")[0])];
+
+    [Fact]
+    public void Help_WithAShortForm_ShowsItsRow_ThenTheRowsOfTheCommandItRuns()
+    {
+        // A short form alone, and in a row of several ("h, hist", "^, _", "!!, !n" for !3)
+        Assert.Equal(["c", "retype [file|n] [+line|from-to]", "retype ... text", "retype: Shift+Enter"], HelpCommands("c"));
+        Assert.Equal(["h, hist", "history [-l] [-s] [-f] [-n]", "history filter text"], HelpCommands("hist"));
+        Assert.Equal(HelpCommands("hist"), HelpCommands("h"));
+        Assert.Equal("!!, !n", HelpCommands("!3")[0]);
+        Assert.Equal(["U", "redo [n]"], HelpCommands("U"));
+        // Only the rows of what it runs: x is clip lines ... cut, ^ peek top, . the row that names it
+        Assert.Equal(["x", "clip lines ... cut"], HelpCommands("x"));
+        Assert.Equal(["^, _", "peek [f] top|middle|bottom|n%"], HelpCommands("^"));
+        Assert.Equal(["+, ++, -, --", "+ n, - n, ++ n, -- n", "peek [file|n] +|++|-|--"], HelpCommands("++"));
+        // (and the other short forms that start with the sign: /text for /)
+        Assert.Equal(["/, ?", "/text"], HelpCommands("/"));
+        Assert.Equal([".", "peek, ."], HelpCommands("."));
+        Assert.Equal(["i", "input before"], HelpCommands("i"));
+        // One that runs no command of its own: its row alone
+        Assert.Equal(["@"], HelpCommands("@"));
+        Assert.Equal(["a%+6"], HelpCommands("a%+6"));
+        Assert.Equal(["l"], HelpCommands("l"));
+        // (the commands that start with a line together, as before; a capital that is no letter, unknown)
+        Assert.Contains("+12 text", HelpCommands("+12"));
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("help G\n").Errors);
     }
 
     [Theory]
@@ -8664,7 +8694,12 @@ public class ShellTests : IDisposable
         {
             Assert.Contains(shortForm, all);
             Assert.Contains(command.Split(' ')[0], Commands.Names());
-            Assert.Equal(Run("help " + command + "\n").Output, Run("help " + shortForm + "\n").Output);
+            // (help with it: its row of the short forms, then rows of the command it runs)
+            var shown = HelpCommands(shortForm);
+            Assert.Contains(shortForm, shown[0].Split(", "));
+            Assert.Matches(@"^  \S.*? +" + System.Text.RegularExpressions.Regex.Escape(command) + ": ", Run("help " + shortForm + "\n").Output);
+            Assert.NotEmpty(shown.Skip(1));
+            Assert.All(shown.Skip(1), row => Assert.Contains(row, HelpCommands(command.Split(' ')[0])));
         }
     }
 
@@ -10273,7 +10308,7 @@ public class ShellTests : IDisposable
     {
         var output = Run("help i\n").Output;
         Assert.Contains("input before", output);
-        Assert.Contains("input file|n [top|bottom|+line [text]]", output);
+        Assert.Contains("input file|n [top|bottom|+line [text]]", Run("help input\n").Output);
     }
 
     [Fact]
@@ -16499,7 +16534,7 @@ public class ShellTests : IDisposable
         Run("reg x storm\n");
         (output, _, _, _) = Run("explain f $x\n");
         Assert.Contains("  find $x\n", output);
-        Assert.Equal(Run("help explain\n").Output, Run("help exp\n").Output);
+        Assert.Equal(["exp", "explain program"], HelpCommands("exp"));
     }
 
     [Fact]
@@ -16530,8 +16565,8 @@ public class ShellTests : IDisposable
         Assert.Equal("three\nfour\n", Text("p.md"));
         // h is history; help of a letter tells the command it runs
         Assert.Equal(Run("history\n").Output, Run("h\n").Output);
-        Assert.Equal(Run("help clip\n").Output, Run("help x\n").Output);
-        Assert.Equal(Run("help redo\n").Output, Run("help U\n").Output);
+        Assert.Equal(["x", "clip lines ... cut"], HelpCommands("x"));
+        Assert.Equal(["U", "redo [n]"], HelpCommands("U"));
     }
 
     [Fact]
@@ -17365,9 +17400,16 @@ public class ShellTests : IDisposable
         Assert.Contains("retype [file|n] [+line|from-to]", help);
         Assert.Contains("repeat text", help);
         Assert.Matches(@"\n  c +retype: ", help);
-        Assert.Equal(Run("help retype\n").Output, Run("help c\n").Output);
-        Assert.Equal(Run("help print\n").Output, Run("help p\n").Output);
-        Assert.Equal(Run("help repeat\n").Output, Run("help &\n").Output);
+        // (help with the short form: its row of the short forms, then the rows of the verbose command)
+        foreach (var (form, command) in new[] { ("c", "retype"), ("p", "print"), ("&", "repeat") })
+        {
+            var shown = Run("help " + form + "\n").Output;
+            Assert.Matches(@"^  " + System.Text.RegularExpressions.Regex.Escape(form) + " +" + command + ": ", shown);
+            foreach (var row in Run("help " + command + "\n").Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                Assert.Contains(row.Trim().Split("  ")[0], shown);
+            }
+        }
         Assert.Equal("print", Tab(Completion(), "prin"));
         Assert.Equal("retype", Tab(Completion(), "rety"));
     }

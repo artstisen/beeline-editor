@@ -2439,9 +2439,17 @@ internal sealed partial class ShellSession
 
         if (name.Length > 0)
         {
+            var letter = argument.Trim();
+            // A short form ("help c", "help @", "help ^", "help !3"): its row of the short forms, and below it the rows of
+            // the verbose command it runs, in one column (the commands that start with a line together, below: help +12)
+            if (!PlusCommand.Is(letter) && ShortFormRowOf(rows, letter.Length == 1 ? letter : name) is { } shortForm)
+            {
+                CommandRows([shortForm, .. SignRowsOf(rows, letter, shortForm), .. Plain(VerboseRowsOf(rows, shortForm))], "  ");
+                return;
+            }
+
             // The command, or the long name of a short one ("hist": history)
             // (a letter of the short language: the command it runs, "help x" is clip, "help U" redo, typed as it is)
-            var letter = argument.Trim();
             var full = ShortFormsOf.FirstOrDefault(form => form.Short == (letter.Length == 1 ? letter : name)).Command ??
                        (letter.Length == 1 && CommandLanguage.CommandOf(letter[0]) is { } runs ? runs : null) ?? name switch
                        {
@@ -2526,6 +2534,48 @@ internal sealed partial class ShellSession
         .. Plain(rows.Where(row => row.Command == "o10p1l20")),
         ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0)
     ];
+
+    // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null
+    private static (string Command, string Text, int Code)? ShortFormRowOf(List<(string Command, string Text)> rows, string form)
+    {
+        var again = form.Length > 1 && form[0] == '!' && form[1..].All(char.IsAsciiDigit) ? "!n" : form;
+        foreach (var row in ShortFormRows(rows))
+        {
+            if (row.Command.Split(", ").Contains(again, StringComparer.Ordinal)) return row;
+        }
+
+        return null;
+    }
+
+    // The other rows of the short forms that start with a sign: "/text" for "/", "+ n" for "+" (none for a letter)
+    private static IEnumerable<(string Command, string Text, int Code)> SignRowsOf(List<(string Command, string Text)> rows,
+        string sign, (string Command, string Text, int Code) shown) =>
+        sign.Length == 0 || char.IsLetter(sign[0])
+            ? []
+            : ShortFormRows(rows).Where(row => row != shown && row.Command.Split(", ").Any(form =>
+                form.Length > sign.Length && form.StartsWith(sign, StringComparison.Ordinal) && (form[sign.Length] == ' ' || char.IsLetter(form[sign.Length]))));
+
+    // The rows of help of the verbose command a short form runs ("retype" for c): those that name the short form
+    // ("peek, ." for .), or else those with the rest of the command in them ("peek [f] top|middle|bottom|n%" for ^,
+    // "clip lines ... cut" for x), or else all the rows of the command. None for a short form that runs no command of
+    // its own (@, a%+6)
+    private static List<(string Command, string Text)> VerboseRowsOf(List<(string Command, string Text)> rows,
+        (string Command, string Text, int Code) form)
+    {
+        if (form.Code == 0) return [];
+        var words = form.Text[..form.Code].Split(' ');
+        var command = rows.Where(row => row.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(words[0], StringComparison.Ordinal)).ToList();
+        var naming = command.Where(row => row.Command.Split(", ").Intersect(form.Command.Split(", "), StringComparer.Ordinal).Any()).ToList();
+        if (naming.Count > 0) return naming;
+        // (a word of choices: the whole word, "+|++|-|--", or when no row has it, any of the choices, "top|bottom")
+        var rest = words.Skip(1).Where(word => word != "...").ToList();
+        bool Has(string text, string word) =>
+            command.Any(row => row.Command.Contains(word, StringComparison.Ordinal))
+                ? text.Contains(word, StringComparison.Ordinal)
+                : word.Split('|').Any(choice => text.Contains(choice, StringComparison.Ordinal));
+        var narrowed = command.Where(row => rest.All(word => Has(row.Command, word))).ToList();
+        return rest.Count > 0 && narrowed.Count > 0 ? narrowed : command;
+    }
 
     // A short form, the verbose command it runs and what that does: "+, ++, -, --  peek +|++|-|--: Show ..."
     private static (string Command, string Text, int Code) Verbose(string forms, string command, string text) =>
