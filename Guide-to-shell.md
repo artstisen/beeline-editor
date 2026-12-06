@@ -226,6 +226,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `lines file\|n lines break text` | Break lines in two before a text, which starts the new line: `lines notes.md 12 break However,`. See [Text in lines](#text-in-lines) |
 | `lines file\|n lines upper\|lower\|title` | Make lines UPPERCASE, lowercase or Title Case (each word with a capital first letter): `lines notes.md 1 upper` |
 | `words [-p] file\|n line` | Show the words of a line, numbered, for `word`, and the column each word starts at (`#9:32 want`): `words notes.md 12`; with `-p` a word is all between blanks, punctuation too. See [Words in a line](#words-in-a-line) |
+| `spell [file\|n] [lang]` | List the words of a file that are not in the dictionary, numbered, with suggestions, and show them in red in the peeks of the file: `spell`, `spell notes.md`; `spell da,en` checks in Danish and English (setting `spelllang`). See [Spelling](#spelling) |
+| `spell n [m]` | Fix row n of the list: pick a suggestion, skip the word, or add it to your word list; `spell 3 1` takes suggestion 1. `spell -a` goes through all of them, one at a time |
+| `spell add word`, `spell off` | Add a word to your word list (`spell/en.utf-8.add`); show the peeks without the colors of spell |
 | `words [-p] [file\|n] [line] /text` | Show the words of a line with those that have a text in color, and tell the numbers of the words found: `words @ /keep*` (`*` and `?`: the whole word). `/` alone: the text searched for last with `peek`. See [Words in a line](#words-in-a-line) |
 | `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
@@ -1279,6 +1282,39 @@ words -p numbered line 4, and without -p the numbers differ: give -p to word too
 
 - Where the numbers are the same words both ways (`Well` is word 1 either way), `word` does what it is told, with `-p` or without
 - Only the line numbered last is checked: the line of the last `words`, or of the last change by `word`, also in a `run`. Other lines are not checked, and neither is this line once another command has changed the file (`insert`, `shift`, `undo` ...), as the line can have moved: run `words` (or `words -p`) again to see the numbers
+
+## Spelling
+`spell` checks the spelling of a file and lists the words that are not in the dictionary, numbered, with the first suggestions. You fix them one at a time at the prompt, by the number of the row:
+
+```
+~/novel> spell
+  1  12 #4  teh  the, tea, ted
+  2  12 #9  harbur  harbor, harbour, Harbor
+  3  57 #2  nigth  night, ninth, nigh
+3 misspelled in chapter-3.md (en): spell 3 fixes row 3, spell -a goes through them
+~/novel> spell 1
+  12  The ferry was late, teh harbour empty
+Spelling: teh in line 12
+  1 the  2 tea  3 ted  4 tee  5 tel  6 ten  s skip*  a add: 1
+  12  The ferry was late, the harbour empty
+/home/anna/novel/chapter-3.md: line 12 changed
+```
+
+- `spell` checks `$file`, and `spell notes.md` another file. A row of the list is the line and the number of the word, as `words` numbers them (`12 #4`), so `word @ 4 replace ...` works too
+- `spell 3` shows the line with the word in color, and asks: a number takes that suggestion, `a` adds the word to your word list, and `s` or `Enter` skips it. `spell 3 1` takes suggestion 1 without asking
+- `spell -a` asks about each word in turn, and `q` stops. Each word changed is saved right away, and `undo` takes back all the changes of one `spell -a` together
+- `spell add Anna` adds a word to your word list, so it is not listed again. The list is `spell/en.utf-8.add` in the data directory (for the first language), one word on each line, as Neovim keeps it: you can edit it by hand
+- After `spell` the peeks of the file show the words not in the dictionary in red, underlined, also when you move the window. `spell off`, or a peek of another file, ends it
+- A number after `spell` is a row of the list of `spell`, until another list is shown (`ls`, `find`, `recent`): then `spell 3` checks the file in row 3 of that list. `peek 3` and `open 3` go to the line of row 3, as for a row of `find -t`
+- A word that has changed since the list (the file was edited) is not changed: run `spell` again to check the file as it is now
+- What is checked: in Markdown, Typst, HTML, XML and plain text the text, but not code (`` `code` `` and blocks of code), web addresses, tags and their attributes; in code (C#, Python ...) the comments and the strings. Single letters, words with digits, and web and e-mail addresses are never checked
+
+### Languages and spell files
+`spell` uses the spell files of Vim and Neovim, in the folder `spell` of the data directory: `en.utf-8.spl` for English, `da.utf-8.spl` for Danish, and so on. Beeline does not come with them: copy them from Vim or Neovim (the folder `spell` of the Vim runtime, or of your Neovim configuration), or download them from the [Vim spell file archive](https://ftp.nluug.nl/pub/vim/runtime/spell/). Only UTF-8 files can be used.
+
+- `spell da` checks in Danish, and `spell da,en` in Danish and English: a word is right when one of the languages has it. The languages are kept in the setting `spelllang` for the next time (`en` until you change it)
+- `spell notes.md da` checks another file in Danish
+- A language without a spell file is told, with the folder the file goes in
 
 ## Typing lines in
 ![The outline peeked, two lines typed in at the end with input and a line with a dot, and the outline peeked again](docs/screenshots/shell-input.png)

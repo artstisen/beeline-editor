@@ -33,6 +33,8 @@ internal static class Commands
         new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>] [>|>> <register>]", "-x [<pattern>] [-t <pattern>] [>|>> <register>]"]),
         new("info", ["[<file>|<dir>|<row>]"]),
         new("words", ["[-p] [<file>|<row>|@] [<line>] [/<text>]"]),
+        new("spell", ["[<file>|<row>] [<name>]", "<row> [<number>]", "-a [<file>|<row>]", "add <text>", "off"], ChangesFiles: true,
+            Asks: true),
         new("path", ["[<file>|<dir>|<row>]"]),
         new("name", ["[<file>|<dir>|<row>]"]),
 

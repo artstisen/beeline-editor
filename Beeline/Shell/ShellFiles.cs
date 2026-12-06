@@ -748,6 +748,9 @@ internal sealed partial class ShellSession
             _marked = null;
         }
 
+        // (a peek of another file: the words of spell are no longer marked)
+        if (!auto && !IsCommandsFile(path) && _spellMarked is { } spelling && !FileOperations.SamePath(spelling, path)) _spellMarked = null;
+
         // (counted as change, shift and clip count them: the last line break does not start a line)
         var lines = LinesOfText(text);
         // (a line no longer there is not marked)
@@ -931,10 +934,13 @@ internal sealed partial class ShellSession
         var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)
             ? search.Pattern
             : null;
+        var spelled = ShowStyledLine is not null && !_blanksShown ? SpellMarks(path, text, lines) : null;
         for (var i = shown.First; i <= shown.Last; i++)
         {
             var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
-            // (what was searched for, in color in the line: not with the blank space shown, which is gray alone)
+            // (the words not in the dictionaries of spell, and what was searched for, in color in the line: not with the
+            // blank space shown, which is gray alone)
+            if (spelled is not null && spelled.TryGetValue(i, out var wrong)) styles = WithMisspelled(lines[i - 1], styles, wrong);
             if (matches is not null && !_blanksShown) styles = WithMatches(lines[i - 1], styles, matches);
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)

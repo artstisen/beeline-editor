@@ -11055,6 +11055,146 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.6: spell, the words not in the dictionaries
+
+    // A spell file of a few words, as en (and another language, xx), in the folder of the spell files, and a file with
+    // words that are not in it: in the text, and in code, an address and inline code, which are not checked
+    private void WriteSpelling()
+    {
+        var folder = Path.Combine(_data, ShellSession.SpellFolderName);
+        Directory.CreateDirectory(folder);
+        var builder = new SpellFileBuilder();
+        foreach (var word in new[] { "the", "storm", "came", "at", "night", "see", "and", "here", "all", "good", "words" })
+        {
+            builder.Word(word);
+        }
+
+        File.WriteAllBytes(Path.Combine(folder, "en.utf-8.spl"), builder.Build());
+        File.WriteAllBytes(Path.Combine(folder, "xx.utf-8.spl"), new SpellFileBuilder().Word("stomr").Build());
+        File.WriteAllText(In("work", "m.md"),
+            "# The stomr\nThe storm came at nigth.\n```\nqqq zzz\n```\nSee https://exampel.com and `codde` here.\nAll good words.\n");
+    }
+
+    private const string SpellFile = "words m.md 1\n";
+
+    [Fact]
+    public void Spell_ListsTheWordsNotInTheDictionary_WithSuggestions_AndNotCodeOrAddresses()
+    {
+        WriteSpelling();
+        var (output, errors, _, _) = Run(SpellFile + "spell\n");
+        Assert.Equal(string.Empty, errors);
+        // (the row, the line and the number of the word as words shows it, the word and the suggestions)
+        Assert.Contains("  1  1 #2  stomr  storm\n", output);
+        Assert.Contains("  2  2 #5  nigth  night\n", output);
+        foreach (var word in new[] { "qqq", "exampel", "codde" }) Assert.DoesNotContain(word, output);
+        Assert.Contains(Lang.F("{0} misspelled in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", 2, "m.md", "en"), output);
+        // A file given, and one with every word in the dictionary
+        File.WriteAllText(In("work", "ok.md"), "All good words.\n");
+        Assert.Contains(Lang.F("No misspelled words in {0} ({1})", "ok.md", "en"), Run("spell ok.md\n").Output);
+        // Told: no file, a directory, no spell file
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("spell\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: spell checks a file", In("work", "Draft")), Run("spell Draft\n").Errors);
+        File.Delete(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.spl"));
+        Assert.Contains(Lang.F("The spell files are in {0}: copy en.utf-8.spl there from Vim or Neovim (see the guide)",
+            Path.Combine(_data, ShellSession.SpellFolderName)), Run(SpellFile + "spell\n").Errors);
+    }
+
+    [Fact]
+    public void Spell_ARowOfTheList_ChangesTheWord_WithASuggestion_AsAStepOfUndo()
+    {
+        WriteSpelling();
+        var (_, errors, _, _) = Run(SpellFile + "spell\nspell 2 1\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("# The stomr\nThe storm came at night.\n", File.ReadAllText(In("work", "m.md")));
+        // (asked: the first answer, with yes; the row done is told when asked again)
+        var (_, again, _, _) = Run(SpellFile + "spell\nspell 1\nspell 1\nundo\n", yes: true);
+        Assert.Contains(Lang.F("Row {0} is done: spell checks the file again as it is now", 1), again);
+        Assert.StartsWith("# The stomr\n", File.ReadAllText(In("work", "m.md")));
+        // A suggestion that is not there; a word changed since the list
+        Assert.Contains(Lang.F("No suggestion {0}: {1} has {2}", 9, "stomr", 1), Run(SpellFile + "spell\nspell 1 9\n").Errors);
+        var moved = Run(SpellFile + "spell\nword m.md 1 2 replace Storm\nspell 1 1\n").Errors;
+        Assert.Contains(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", "stomr", 1), moved);
+        // (a row of another list is a file: spell 3 after ls checks the file of row 3)
+        WriteSpelling();
+        Assert.Contains(Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", "Ending.md", "en"), Run(SpellFile + "spell\nls\nspell 3\n").Output);
+    }
+
+    [Fact]
+    public void Spell_AWordChanged_MovesTheOtherWordsOfTheLine_AndAWordAddedIsDone()
+    {
+        WriteSpelling();
+        File.WriteAllText(In("work", "m.md"), "tthe storm came at nigth\n");
+        var (_, errors, _, _) = Run(SpellFile + "spell\nspell 1 1\nspell 2 1\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("the storm came at night\n", File.ReadAllText(In("work", "m.md")));
+        // (a word added: the other rows with it are done)
+        File.WriteAllText(In("work", "m.md"), "nigth and nigth\n");
+        Assert.Contains(Lang.F("Row {0} is done: spell checks the file again as it is now", 2),
+            Run(SpellFile + "spell\nspell add nigth\nspell 2 1\n").Errors);
+    }
+
+    [Fact]
+    public void Spell_GoesThroughTheWords_OneAtATime_AndOneUndoTakesThemAllBack()
+    {
+        WriteSpelling();
+        var before = File.ReadAllText(In("work", "m.md"));
+        // (asked, and answered with the first suggestion: told on the error output, as a question in a script is)
+        var (output, _, _, _) = Run(SpellFile + "spell -a\n", yes: true);
+        Assert.StartsWith("# The storm\nThe storm came at night.\n", File.ReadAllText(In("work", "m.md")));
+        Assert.Contains(Lang.F("Spelling: {0} changed, {1} added, {2} skipped", 2, 0, 0), output);
+        Run(SpellFile + "spell -a\n", yes: true);
+        Run("undo\n");
+        // (not asked, in a script without yes: nothing changed, and it stops)
+        File.WriteAllText(In("work", "m.md"), before);
+        Run(SpellFile + "spell -a\n");
+        Assert.Equal(before, File.ReadAllText(In("work", "m.md")));
+    }
+
+    [Fact]
+    public void Spell_AddsAWord_ToTheWordList_AndTheLanguagesAreTheSetting()
+    {
+        WriteSpelling();
+        var (output, errors, _, _) = Run(SpellFile + "spell add stomr\nspell\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("{0} added to the word list", "stomr"), output);
+        Assert.Equal("stomr\n", File.ReadAllText(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.add")));
+        Assert.DoesNotContain("  stomr  ", output);
+        Assert.Contains(Lang.T("Give one word: spell add Anna"), Run("spell add\n").Errors);
+        // "spell xx": the languages, kept in the setting spelllang
+        try
+        {
+            output = Run(SpellFile + "spell xx\n").Output;
+            Assert.Contains("  1  1 #1  The", output);
+            Assert.Equal("xx", Shell.SpellLanguages);
+            Assert.Equal("xx", FileIo.ParseSettings(SettingsFileText())["spelllang"]);
+        }
+        finally
+        {
+            Shell.SpellLanguages = Shell.DefaultSpellLanguages;
+        }
+    }
+
+    [Fact]
+    public void Spell_MarksTheWords_InThePeeksOfTheFile_UntilOffOrAnotherFile()
+    {
+        WriteSpelling();
+        var (shown, _, _) = InWindow(SpellFile + "spell\npeek m.md\n", (80, 30));
+        string Marked(StyledLine line) =>
+            string.Concat(line.Text[line.TextStart..].Select((c, i) => line.Styles?[i] == SyntaxStyle.Misspelled ? c : '|')).Trim('|');
+        Assert.Equal("stomr", Marked(shown.Last(line => line.Text.EndsWith("# The stomr", StringComparison.Ordinal))));
+        Assert.Equal("nigth", Marked(shown.Last(line => line.Text.EndsWith("came at nigth.", StringComparison.Ordinal))));
+        Assert.Equal(string.Empty, Marked(shown.Last(line => line.Text.EndsWith("`codde` here.", StringComparison.Ordinal))));
+        // (print too)
+        (shown, _, _) = InWindow(SpellFile + "spell\nprint 1\n", (80, 30));
+        Assert.Equal("stomr", Marked(shown.Last(line => line.Text.EndsWith("# The stomr", StringComparison.Ordinal))));
+        // spell off, and a peek of another file: none
+        foreach (var script in new[] { "spell\nspell off\npeek m.md\n", "spell\npeek plot.md\npeek m.md\n" })
+        {
+            (shown, _, _) = InWindow(SpellFile + script, (80, 30));
+            Assert.Equal(string.Empty, Marked(shown.Last(line => line.Text.EndsWith("# The stomr", StringComparison.Ordinal))));
+        }
+    }
+
     // ---- 0.4.6: what a search found, in color in the lines of a peek and of print
 
     // The parts of each line of a file (by its number) in the color of a match, in the lines shown last for that line

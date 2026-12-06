@@ -156,6 +156,28 @@ internal static class Shell
     internal const bool DefaultSyntaxColors = true;
 
     /// <summary>
+    /// The languages spell checks a file in (setting "spelllang"): the names of the spell files in the folder "spell" of
+    /// the data directory, by commas ("en", "da,en"). "spell da" changes it
+    /// </summary>
+    internal static string SpellLanguages { get; set; } = DefaultSpellLanguages;
+
+    internal const string DefaultSpellLanguages = "en";
+
+    /// <summary>
+    /// The value of the setting spelllang: the names in lowercase, by commas, each name once; a name that cannot be the
+    /// name of a file is left out, and none is the default
+    /// </summary>
+    internal static string ParseSpellLanguages(string value)
+    {
+        var names = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => name.ToLowerInvariant())
+            .Where(name => name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+            .Distinct();
+        var joined = string.Join(',', names);
+        return joined.Length > 0 ? joined : DefaultSpellLanguages;
+    }
+
+    /// <summary>
     /// The window breaks a line of a peek that is wider than the window at a blank, and lines up the rows after the
     /// first under the text, not under the number (setting "peekwrap", on unless turned off: off, the line goes on at
     /// the start of the next row, where the row is full). Only in the settings file, or with "set"

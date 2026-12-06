@@ -327,6 +327,16 @@ internal sealed class ShellCompletion
                 // The new name: the name it has now, to change ("rename file1.md " and Tab: "file1.md")
                 if (position == 1) return (Kind.QuotedWords, NameOf(_words[0]));
                 return (position == 0 ? Kind.Path : Kind.None, none);
+            // ("spell notes.md", "spell -a", "spell add", "spell off", the languages; then the languages after a file)
+            case "spell":
+                return position switch
+                {
+                    0 => (Kind.PathThenWords, ["-a", "add", "off", .. SpellChecker.AvailableLanguages(ShellSession.SpellDirectory)]),
+                    1 when after[0] is not ("-a" or "add" or "off") && !after[0].All(char.IsAsciiDigit) =>
+                        (Kind.Words, SpellChecker.AvailableLanguages(ShellSession.SpellDirectory)),
+                    1 when after[0] == "-a" => (Kind.Path, none),
+                    _ => (Kind.None, none)
+                };
             case "words":
             case "word":
                 {
@@ -745,6 +755,7 @@ internal sealed class ShellCompletion
             "framestyle" => [.. Shell.FrameStyles],
             "colorscheme" => [.. ColorSchemes.All.Select(scheme => scheme.Name)],
             "texturecolor" => [.. WindowTexture.Names],
+            "spelllang" => [.. SpellChecker.AvailableLanguages(ShellSession.SpellDirectory)],
             "cursornormal" or "cursorinsert" => [.. CursorColors.Colors.Keys],
             "cursorbar" => [.. CursorColors.Bars.Keys],
             "gutter" => ["0", "1", "2", "3", "4"],

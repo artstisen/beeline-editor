@@ -26,6 +26,7 @@ The tables below list each setting, the values it takes (the default in bold), a
 | Setting | Values | What it is |
 |---|---|---|
 | `language` | **en**, de, da, nb, sv, es, fr, it, pl, nl, fi | The language of help and messages (`set language de`). If the language file is missing, the setting is kept and English is used until the file is back |
+| `spelllang` | **en**, the names of spell files by commas (`da,en`) | The languages `spell` checks a file in: the spell files `en.utf-8.spl`, `da.utf-8.spl` ... in the folder `spell` of the data directory. `spell da,en` changes it, and so does `set spelllang da,en`; a language without a spell file is told when `spell` runs (see [Spelling](Guide-to-shell.md#spelling)) |
 | `filetype` | **md**, typ, txt, html, css, js, json, xml, cs, php, ini | The file type that `new` gives a name without an extension |
 | `newlineendings` | **system**, lf, crlf | The line endings of new files, and of a file without line breaks that lines are put in |
 | `deletetotrash` | **true**, false | `delete` moves to the trash (`trash` in the data directory); false: deleted for good |

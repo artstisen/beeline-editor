@@ -441,6 +441,9 @@ internal static class FileIo
         // The language of the texts (en, da, de, nb, sv, es, fr, it, pl, nl, fi): the one set, also when its file is
         // missing (English is used until it is there again)
         settings += "language=" + (Lang.Missing ?? Lang.Current) + '\n';
+        // The languages spell checks a file in: the names of the spell files in the folder "spell" of the data
+        // directory, by commas (en, da,en)
+        settings += "spelllang=" + Shell.SpellLanguages + '\n';
         // The kind of new files: the extension a name without one gets (md, txt, html ...)
         settings += "filetype=" + FileOperations.DefaultExtension.TrimStart('.') + '\n';
         // The line endings of new files: system, lf or crlf
@@ -578,6 +581,7 @@ internal static class FileIo
         Shell.AutoPeek = false;
         Shell.InfoLine = Shell.DefaultInfoLine;
         Shell.PromptForm = Shell.DefaultPromptForm;
+        Shell.SpellLanguages = Shell.DefaultSpellLanguages;
         Shell.PathLine = Shell.DefaultPathLine;
         Shell.Separator = Shell.DefaultSeparator;
         Shell.ListLine = Shell.DefaultListLine;
@@ -771,6 +775,7 @@ internal static class FileIo
             if (!Lang.Set(language) && language.Length > 0) Lang.Missing = language;
         }
 
+        Shell.SpellLanguages = Shell.ParseSpellLanguages(Get("spelllang"));
         // The kind of new files (Markdown unless another of the list is set)
         FileOperations.DefaultExtension = FileOperations.ParseFileType(Get("filetype")) ?? FileOperations.MarkdownExtension;
         var lineEndings = Tools.TrimToLower(Get("newlineendings"));

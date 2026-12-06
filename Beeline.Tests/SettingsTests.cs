@@ -235,13 +235,15 @@ backup=
         var settings = FileIo.ParseSettings(saved);
         // The settings of the full screen of Blyant, and of the data files of Marbles, are gone
         foreach (var gone in new[] { "linewidth", "linecount", "autosize", "logo", "logotxt", "startshell",
-                     "file", "subdir", "favoritelist", "modulejump", "indent", "spelllang", "clipboardyank" })
+                     "file", "subdir", "favoritelist", "modulejump", "indent", "clipboardyank" })
         {
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(56, settings.Count);
+        Assert.Equal(57, settings.Count);
         Assert.Equal("en", settings["language"]);
+        // (spelllang of Blyant is a setting of Beeline too: the languages of spell)
+        Assert.Equal("en", settings["spelllang"]);
         Assert.Equal("md", settings["filetype"]);
         Assert.Equal("system", settings["newlineendings"]);
         Assert.Equal("true", settings["deletetotrash"]);
@@ -369,7 +371,7 @@ backup=
     {
         string[] saved =
         [
-            "language", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
+            "language", "spelllang", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
             "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "separator", "listline",
             "prompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",

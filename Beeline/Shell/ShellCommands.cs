@@ -139,6 +139,11 @@ internal sealed partial class ShellSession
         ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
         ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
         ("words [file|n] [line] /text", Lang.T("Show the words, those with a text in color (keep, keep*; / alone: text of peek)")),
+        ("spell [file|n] [lang]", Lang.T("List the words not in the dictionary (in color in peek): spell da,en sets the languages")),
+        ("spell n [m]", Lang.T("Fix row n of the list: pick a suggestion, skip, or add the word (m: suggestion m)")),
+        ("spell -a [file|n]", Lang.T("Go through the words not in the dictionary, one at a time")),
+        ("spell add word", Lang.T("Add a word to your word list (spell/en.utf-8.add)")),
+        ("spell off", Lang.T("Show peeks without the colors of spell")),
         ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
         ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
         ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
@@ -1257,6 +1262,8 @@ internal sealed partial class ShellSession
         }
 
         var syntax = SyntaxOf(path, lines);
+        // (the words not in the dictionaries of spell, in color in the window, when spell checked the file)
+        var spelled = ShowStyledLine is not null ? SpellMarks(path, text, lines) : null;
         var width = numbers[^1].ToString(CultureInfo.InvariantCulture).Length;
         var state = 0;
         var next = 1;
@@ -1270,6 +1277,7 @@ internal sealed partial class ShellSession
                 next = number + 1;
             }
 
+            if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = WithMisspelled(lines[number - 1], styles, wrong);
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
         }
@@ -1988,6 +1996,9 @@ internal sealed partial class ShellSession
                 break;
             case "word":
                 WordCommand(argument);
+                break;
+            case "spell":
+                SpellCommand(argument);
                 break;
             case "forget":
                 Forget(argument);
