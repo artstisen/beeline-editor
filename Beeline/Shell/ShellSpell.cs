@@ -26,17 +26,19 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static string SpellDirectory => Path.Combine(FileIo.GetDataDirectoryName(), SpellFolderName);
 
-    // A word that is not in the dictionaries: the file, the line (from 1), where the word starts in it now (it moves when
-    // a word before it in the line is changed) and where it was found, and the word. Done: changed, added or skipped (by
-    // spell -a), so it is not asked again
-    private sealed class Misspelled(string path, int line, int start, string word)
+    // A word that is not in the dictionaries: the file, the line (from 1), where the word starts in it, and the word.
+    // Places: the texts the line has had while spell changed it, each with where the word starts in it (-1: the word was
+    // changed there). The word is changed only in a line with one of these texts, so a line changed in another way (by
+    // hand, lines put in above it) is never changed by a row; undo puts one of them back. Done: changed, added or skipped
+    // (by spell -a), so it is not asked again
+    private sealed class Misspelled(string path, int line, int start, string word, string lineText)
     {
         internal string Path { get; } = path;
         internal int Line { get; } = line;
         internal int Start { get; set; } = start;
-        internal int Found { get; } = start;
         internal string Word { get; } = word;
         internal int End => Start + Word.Length;
+        internal Dictionary<string, int> Places { get; } = new(StringComparer.Ordinal) { [lineText] = start };
         internal bool Done { get; set; }
     }
 
@@ -97,7 +99,8 @@ internal sealed partial class ShellSession
 
                 if (Speller(Shell.SpellLanguages) is { } speller) AddSpelling(speller, words[1]);
                 return;
-            case [['-', _, ..] option, ..] when option != "-a":
+            // (an option spell does not take; a file named so is "./-x")
+            case [['-', _, ..] option, ..] when option != "-a" && !File.Exists(PathOf(option)):
                 Error(usage);
                 return;
             case ["-a", ..]:
@@ -197,7 +200,7 @@ internal sealed partial class ShellSession
         _spellCache = new SpellCache(path, file.Text.GetHashCode(), _spellerKey, found);
         _spellMarked = path;
         _misspelled = [.. found.OrderBy(entry => entry.Key).SelectMany(entry =>
-            entry.Value.Select(word => new Misspelled(path, entry.Key, word.Start, lines[entry.Key - 1][word.Start..word.End])))];
+            entry.Value.Select(word => new Misspelled(path, entry.Key, word.Start, lines[entry.Key - 1][word.Start..word.End], lines[entry.Key - 1])))];
         var name = Buffers.Shown(Path.GetFileName(path));
         if (_misspelled.Count == 0)
         {
@@ -402,10 +405,11 @@ internal sealed partial class ShellSession
 
         var word = _misspelled[row - 1];
         if (Speller(Shell.SpellLanguages) is not { } speller) return;
-        // (a word added to the word list is done; one changed is told as not there, unless undo put it back)
+        // (a word added to the word list, or now in a dictionary, is done; one changed is told as not there, unless undo put
+        // it back)
         if (speller.IsCorrect(word.Word))
         {
-            Error(Lang.F("Row {0} is done: the word is in the word list", row));
+            Error(Lang.F("Row {0} is done: the word is no longer misspelled", row));
             return;
         }
 
@@ -444,21 +448,15 @@ internal sealed partial class ShellSession
         if (EditableFile(word.Path) is not { } editable) return SpellAnswer.Failed;
         var text = editable.File.Text;
         var lines = LinesOfText(text);
-        // (where the word is now, or where it was found: undo put the line back as it was)
-        bool IsAt(int start) => word.Line <= lines.Count && start + word.Word.Length <= lines[word.Line - 1].Length &&
-                                lines[word.Line - 1].AsSpan(start, word.Word.Length).SequenceEqual(word.Word);
-        if (!IsAt(word.Start))
+        // (the line as spell left it, or as it was found, or between: undo puts one of them back. Else it changed in another
+        // way, or the word was changed)
+        if (word.Line > lines.Count || !word.Places.TryGetValue(lines[word.Line - 1], out var start) || start < 0)
         {
-            // (undo put back a change of a word before it in the line, or some of the changes: the word nearest to where it
-            // was, as a whole word)
-            if (NearestWord(lines, word) is not { } start)
-            {
-                Error(Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", word.Word, word.Line));
-                return SpellAnswer.Failed;
-            }
-
-            word.Start = start;
+            Error(Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", word.Word, word.Line));
+            return SpellAnswer.Failed;
         }
+
+        word.Start = start;
 
         var suggestions = speller.Suggest(word.Word, SuggestionsAsked);
         string replacement;
@@ -513,34 +511,19 @@ internal sealed partial class ShellSession
         if (!SavedEdit(editable.File, JoinedAs(editable.File, lines), "Edit words (spell)", word.Path + ":" + word.Line)) return SpellAnswer.Failed;
 
         word.Done = true;
-        // (the other words of the line move with the change)
-        var moved = replacement.Length - (word.End - word.Start);
-        foreach (var other in _misspelled.Where(other => other != word && other.Line == word.Line && other.Start >= word.End &&
-                                                         FileOperations.SamePath(other.Path, word.Path)))
+        // (the words of the line in the text it has now: the word changed, and those after it moved with the change)
+        var moved = replacement.Length - word.Word.Length;
+        foreach (var other in _misspelled.Where(other => other.Line == word.Line && FileOperations.SamePath(other.Path, word.Path)))
         {
-            other.Start += moved;
+            if (!other.Places.TryGetValue(line, out var at)) continue;
+            other.Places[changed] = other == word || at < 0 ? -1 : at > word.Start ? at + moved : at;
         }
 
+        // (@ is the line changed, as after word; the list of spell stays the last list, for peek 3 and spell 3)
+        (_file, _line) = (Path.GetFullPath(word.Path), word.Line);
         ShowChangedLine(word.Line, changed);
         Line(Lang.F("{0}: line {1} changed", word.Path, word.Line));
         return SpellAnswer.Changed;
-    }
-
-    // Where in the line a word of the list is now, when it is not where it was: the place of the word in the line, as a
-    // whole word, nearest to where it was found. Null: not in the line
-    private static int? NearestWord(List<string> lines, Misspelled word)
-    {
-        if (word.Line > lines.Count) return null;
-        var line = lines[word.Line - 1];
-        int? nearest = null;
-        for (var at = line.IndexOf(word.Word, StringComparison.Ordinal); at >= 0; at = line.IndexOf(word.Word, at + 1, StringComparison.Ordinal))
-        {
-            var whole = (at == 0 || !char.IsLetterOrDigit(line[at - 1])) &&
-                        (at + word.Word.Length == line.Length || !char.IsLetterOrDigit(line[at + word.Word.Length]));
-            if (whole && (nearest is null || Math.Abs(at - word.Found) < Math.Abs(nearest.Value - word.Found))) nearest = at;
-        }
-
-        return nearest;
     }
 
     // A word added to the word list of the first language (spell/en.utf-8.add): the rows of the list with the word are

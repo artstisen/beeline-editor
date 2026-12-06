@@ -11263,6 +11263,42 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Spell_NeverChangesAnotherWord_ThanTheOneOfTheRow()
+    {
+        WriteSpelling();
+        string Told(string word, int line) => Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", word, line);
+        // (lines put in above: the line of the row is another line now)
+        File.WriteAllText(In("work", "m.md"), "came nigth\nthe\n");
+        Assert.Contains(Told("nigth", 1), Run(SpellFile + "spell\ninsert m.md top nigth at the top\nspell 1 1\n").Errors);
+        Assert.Equal("nigth at the top\ncame nigth\nthe\n", File.ReadAllText(In("work", "m.md")));
+        // (a row fixed twice: the second time is told, and the other row of the same word is not changed)
+        File.WriteAllText(In("work", "m.md"), "nigth came nigth\n");
+        Assert.Contains(Told("nigth", 1), Run(SpellFile + "spell\nspell 2 1\nspell 2 1\n").Errors);
+        Assert.Equal("nigth came night\n", File.ReadAllText(In("work", "m.md")));
+        // (the word changed by hand, also to a longer word that starts with it)
+        File.WriteAllText(In("work", "m.md"), "came nigth\n");
+        Assert.Contains(Told("nigth", 1), Run(SpellFile + "spell\nword m.md 1 2 replace nigthly\nspell 1 1\n").Errors);
+        Assert.Equal("came nigthly\n", File.ReadAllText(In("work", "m.md")));
+    }
+
+    [Fact]
+    public void Spell_TheKeysOfTheQuestion_AreNeverASuggestion_AndAFixMovesAt()
+    {
+        // (a suggestion "a" and "add": the key a and the word add still add the word, the key s skips)
+        var folder = Path.Combine(_data, ShellSession.SpellFolderName);
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "en.utf-8.spl"), new SpellFileBuilder().Word("a").Word("add").Word("s").Word("sat").Build());
+        File.WriteAllText(In("work", "m.md"), "aa ad sa\n");
+        Run("words m.md 1\nspell\nspell 1\na\nspell 2\nadd\nspell 3\ns\n", terminal: true);
+        Assert.Equal("aa ad sa\n", File.ReadAllText(In("work", "m.md")));
+        Assert.Equal("aa\nad\n", File.ReadAllText(Path.Combine(folder, "en.utf-8.add")));
+        // (a word changed: @ is the line, as after word; p shows it)
+        File.WriteAllText(In("work", "plot.md"), "one\n");
+        File.WriteAllText(In("work", "m.md"), "x\nsa sat\n");
+        Assert.EndsWith("  2  s sat\n", Run("words plot.md 1\nspell m.md\nspell 1 1\np\n").Output);
+    }
+
+    [Fact]
     public void Spell_AfterUndo_FixesTheOtherWordsOfTheLine_KeepsTheApostrophe_AndTellsAFileGone()
     {
         WriteSpelling();
@@ -11296,7 +11332,7 @@ public class ShellTests : IDisposable
         Assert.Equal("the storm came at night\n", File.ReadAllText(In("work", "m.md")));
         // (a word added: the other rows with it are done)
         File.WriteAllText(In("work", "m.md"), "nigth and nigth\n");
-        Assert.Contains(Lang.F("Row {0} is done: the word is in the word list", 2),
+        Assert.Contains(Lang.F("Row {0} is done: the word is no longer misspelled", 2),
             Run(SpellFile + "spell\nspell add nigth\nspell 2 1\n").Errors);
     }
 
@@ -11377,6 +11413,11 @@ public class ShellTests : IDisposable
         // (an option spell does not take: the usage, not a file named -x)
         Assert.Contains(Lang.T("Give a file, a row of the list, or what to do: spell, spell notes.md, spell 3, spell -a, spell add Anna, spell off"),
             Run("spell -x\n").Errors);
+        // (a file of that name is the file)
+        File.WriteAllText(In("work", "-notes.md"), "All good words.\n");
+        Assert.Contains(Lang.F("No misspelled words in {0} ({1})", "-notes.md", "en"), Run("spell -notes.md\n").Output);
+        // (print typed without blanks, as peek: print% +1 is print % +1)
+        Assert.EndsWith("  1  Plot\n", Run("words plot.md 1\nprint%+1\n").Output);
         // "spell xx": the languages, kept in the setting spelllang
         try
         {
@@ -18417,6 +18458,9 @@ public class ShellTests : IDisposable
         // (the places of print, also after a file)
         Assert.Equal("print bottom", Tab(Completion(), "print bot"));
         Assert.Equal("print plot.md middle", Tab(Completion(), "print plot.md mid"));
+        // (a short program of print with a file after a blank: the file)
+        Assert.Equal("p^ plot.md", Tab(Completion(), "p^ plo"));
+        Assert.Equal("p10-25 plot.md", Tab(Completion(), "p10-25 plo"));
         // (no place after a place or lines)
         Assert.Equal("print top mid", Tab(Completion(), "print top mid"));
         Assert.Equal("print 4-6 mid", Tab(Completion(), "print 4-6 mid"));

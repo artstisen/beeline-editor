@@ -64,7 +64,7 @@ internal static partial class JoinedCommand
         {
             ("a", "e"), ("i", "e"), ("input", "e"), ("insert", ""), ("blank", ""), ("peek", "wxn"), ("open", ""),
             ("file", ""), ("line", ""), ("words", "p"), ("word", "p"), ("change", ""), ("c", ""), ("retype", ""), ("shift", "s"), ("shift!", "s"),
-            ("lines", ""), ("clip", ""), ("get", ""), ("g", "")
+            ("lines", ""), ("clip", ""), ("get", ""), ("g", ""), ("print", "")
         }.OrderByDescending(command => command.Name.Length)
     ];
 

@@ -128,6 +128,14 @@ internal sealed class ShellCompletion
         if (words[0] is ['+', .., '='] && PlusCommand.Is(words[0])) words = ["lines", "$file", words[0][1..^1], "replace", .. words.Skip(1)];
         // (a letter alone as typed, a capital is another letter; a short form completes as the verbose command it runs: "h -"
         // as "history -", "pb storm" as "peek back storm", "i " as "input before ")
+        // ("p^ pl", "p10-25 pl": a short program of print, with a file after a blank, completes the file as trim does: a
+        // path, and nothing after it)
+        if (words[0].Length > 1 && words[0][0] == 'p' && !Commands.IsKnown(words[0]) &&
+            CommandLanguage.ReadProgram(words[0]).Commands is [var printed] && printed.StartsWith("print ", StringComparison.Ordinal))
+        {
+            words = ["trim", .. words.Skip(1)];
+        }
+
         var command = words[0].Length == 1 ? words[0] : words[0].ToLowerInvariant();
         List<string> leading = [];
         // (a letter of the short language too: "o plo" as "open plo", "s " as "replace % ")

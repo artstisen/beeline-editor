@@ -1155,13 +1155,19 @@ internal sealed partial class ShellSession
         if (typed is null) return -1;
         if (guarded) return string.Equals(typed, choices[0], StringComparison.CurrentCultureIgnoreCase) ? 0 : -1;
         if (typed.Length == 0) return selected;
+        // (the number or the key of a choice first, then the word of a choice with a key, then the word of another: in the
+        // question of spell "a" is the key of "add", never the suggestion "a", and "add" the choice, never a suggestion)
+        bool HasKey(int i) => keys.Count > i && keys[i].Length > 0;
         for (var i = 0; i < choices.Count; i++)
         {
-            if (typed == (i + 1).ToString() ||
-                (keys.Count > i && keys[i].Length > 0 && string.Equals(typed, keys[i], StringComparison.OrdinalIgnoreCase)) ||
-                string.Equals(typed, choices[i], StringComparison.CurrentCultureIgnoreCase))
+            if (typed == (i + 1).ToString() || (HasKey(i) && string.Equals(typed, keys[i], StringComparison.OrdinalIgnoreCase))) return i;
+        }
+
+        foreach (var keyed in new[] { true, false })
+        {
+            for (var i = 0; i < choices.Count; i++)
             {
-                return i;
+                if (HasKey(i) == keyed && string.Equals(typed, choices[i], StringComparison.CurrentCultureIgnoreCase)) return i;
             }
         }
 
