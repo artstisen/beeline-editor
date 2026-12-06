@@ -2,6 +2,8 @@
 
 ## v0.4.6 (not released)
 
+- **`print` shows more of a file**: `print top`, `print middle` and `print bottom` show as many lines as there is room for in the window, `print all` all lines, page by page, and `print /storm` every line with _storm_, with the line numbers. A file first prints from another file, and `$file` stays as it was: `print notes.md 10-25`. In short programs: `p^`, `p:`, `p_`, `p*`, `p/storm`, and `p10-25 notes.md`. A sign right after `p` now goes with `print`: `p^` prints the top of `$file`, where it printed the line you are at and then showed the top of the file peeked last (`p@^` does that). See [Working on one line](Guide-to-shell.md#working-on-one-line)
+
 ## v0.4.5 (2026-12-05)
 
 - **Macros**: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt runs it. The keys 1 to 9 each hold one command line, kept as typed, so a `$name` in it is put in when it runs. `macro` lists them, `macro -d 2` takes one off, `explain 2` shows what it runs, and `status` lists them. `!!` and `again` are refused in a macro, `exit` in it is told, and a macro in a script stays in the script. They are kept in `macros.txt` in the data directory, which can be edited by hand. See [Macros](Guide-to-shell.md#macros)

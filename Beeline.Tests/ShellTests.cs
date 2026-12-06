@@ -3874,7 +3874,7 @@ public class ShellTests : IDisposable
         Assert.Contains("lines [file|n] lines > file|n place", HelpAt(80, "help lines"));
         // A text that goes on, under its column
         var lines = HelpAt(80).Split('\n');
-        var at = Array.FindIndex(lines, line => line.StartsWith("  print [lines|@] ", StringComparison.Ordinal));
+        var at = Array.FindIndex(lines, line => line.StartsWith("  print [file] [lines|@] ", StringComparison.Ordinal));
         var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
         Assert.True(column > 20, lines[at]);
         Assert.Equal(new string(' ', column), lines[at + 1][..column]);
@@ -16126,6 +16126,93 @@ public class ShellTests : IDisposable
         Assert.EndsWith("line 3\nline 4\n  3  line 3\n  4  line 4\n(lines 3-4 of 12)\n", output);
     }
 
+    // ---- 0.4.6: print all, top, middle, bottom, the lines with a text, and another file
+
+    // A file of 30 lines, "line 1" to "line 30", as $file
+    private const string Thirty = "words t.md 1\n";
+
+    private void WriteThirty() =>
+        File.WriteAllText(In("work", "t.md"), string.Join("\n", Enumerable.Range(1, 30).Select(i => "line " + i)) + "\n");
+
+    [Fact]
+    public void Print_ShowsAllOfAFile_ItsTopMiddleAndBottom()
+    {
+        WriteThirty();
+        var count = Shell.PeekLines;
+        string Lines(int first, int last) => Run(Thirty + "print " + first + "-" + last + "\n").Output;
+        Assert.Equal(Lines(1, 30), Run(Thirty + "print all\n").Output);
+        Assert.Equal(Lines(1, 30), Run(Thirty + "p*\n").Output);
+        // (not in a window: as many lines as the setting peeklines)
+        Assert.Equal(Lines(1, count), Run(Thirty + "p^\n").Output);
+        Assert.Equal(Lines(31 - count, 30), Run(Thirty + "print bottom\n").Output);
+        Assert.Equal(Lines(31 - count, 30), Run(Thirty + "p_\n").Output);
+        var middle = Math.Max(1, Math.Min(15 - count / 2, 31 - count));
+        Assert.Equal(Lines(middle, middle + count - 1), Run(Thirty + "p:\n").Output);
+        Assert.Equal(Lines(middle, middle + count - 1), Run(Thirty + "print MIDDLE\n").Output);
+        // A file shorter than the window: all of it
+        File.WriteAllText(In("work", "s.md"), "one\ntwo\n");
+        Assert.EndsWith(": 1 word\n  1  one\n  2  two\n", Run("words s.md 1\np_\n").Output);
+        // Print is no peek: the last peek and $line stay as they were
+        var (output, errors, _, _) = Run(Thirty + "line 4\npeek t.md 2-3\np*\nprint\n.\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith("  4  line 4\n  2  line 2\n  3  line 3\n(lines 2-3 of 30)\n", output);
+    }
+
+    [Fact]
+    public void Print_InAWindow_ShowsTheLinesThereIsRoomFor_BelowTheCommand()
+    {
+        WriteThirty();
+        foreach (var (script, first) in new[] { ("p^", 1), ("p_", -1), ("p:", 0) })
+        {
+            var (output, read) = Paged(Thirty + script + "\n", (80, 10));
+            var numbers = System.Text.RegularExpressions.Regex.Matches(output, @"(?<!\d)(\d+)  line \1(?!\d)")
+                .Select(match => int.Parse(match.Groups[1].Value)).ToList();
+            // (as many as the window has rows for, one after another, with no pause)
+            Assert.Equal(0, read);
+            Assert.InRange(numbers.Count, 6, 8);
+            Assert.Equal(Enumerable.Range(numbers[0], numbers.Count), numbers);
+            if (first == 1) Assert.Equal(1, numbers[0]);
+            if (first == -1) Assert.Equal(30, numbers[^1]);
+            if (first == 0) Assert.InRange(numbers[0] + numbers.Count / 2, 14, 17);
+        }
+    }
+
+    [Fact]
+    public void Print_WithAText_ShowsEveryLineWithIt_Numbered()
+    {
+        WriteThirty();
+        var expected = "   3  line 3\n  13  line 13\n  23  line 23\n  30  line 30\n";
+        Assert.EndsWith(expected, Run(Thirty + "print /3\n").Output);
+        Assert.EndsWith(expected, Run(Thirty + "p/3\n").Output);
+        Assert.EndsWith(expected, Run(Thirty + "print / 3\n").Output);
+        // (letter case alike, with a blank and a wildcard, as peek searches)
+        Assert.EndsWith("\n  10  line 10\n", Run(Thirty + "p/LINE 1*0\n").Output);
+        Assert.Contains(Lang.F("No line with {0} in {1}", "storm", "t.md"), Run(Thirty + "p/storm\n").Errors);
+        Assert.Contains(Lang.T("Give a text: print /storm prints every line with storm"), Run(Thirty + "print / \n").Errors);
+    }
+
+    [Fact]
+    public void Print_TakesAFileFirst_AndTheFileWorkedOnStays()
+    {
+        WriteThirty();
+        File.WriteAllText(In("work", "s.md"), "one\ntwo\nthree\n");
+        // (another file: $file stays t.md)
+        var (output, errors, _, _) = Run(Thirty + "print s.md 2-3\np2-3 s.md\nprint s.md /thr\np_ s.md\nprint\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  2  two\n  3  three\n  2  two\n  3  three\n  3  three\n  1  one\n  2  two\n  3  three\n  1  line 1\n", output);
+        // (a path with a blank, in quotes; $file by its name)
+        File.WriteAllText(In("work", "my notes.md"), "a\nb\n");
+        Assert.EndsWith("  2  b\n", Run("print \"my notes.md\" 2\n").Output);
+        Assert.EndsWith("  2  line 2\n", Run(Thirty + "print $file 2\n").Output);
+        // Told: a file that is not there, a directory, @ with a file, a file alone, lines not there
+        Assert.Contains(Lang.F("Not found: {0}", In("work", "x.md")), Run("print x.md 2\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")), Run("print Draft 2\n").Errors);
+        Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
+            Run("print s.md @\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @, p top, p all)", "s.md"), Run(Thirty + "print s.md\n").Errors);
+        Assert.Contains(Lang.F("{0} has {1} lines", "s.md", 3), Run("print s.md 5\n").Errors);
+    }
+
     [Fact]
     public void P_IsTold_WithoutAFileOrALine_AndLinesNotThere()
     {
@@ -16133,8 +16220,9 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("p\n").Errors);
         Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "t.md"), Run("file t.md\np\n").Errors);
         Assert.Contains(Lang.F("{0} has {1} lines", "t.md", 2), Run("words t.md 1\np 3\n").Errors);
-        Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @)", "x"), Run("words t.md 1\np x\n").Errors);
-        Assert.Contains(Lang.T("print shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"), Run("words t.md 1\np t.md 2\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @, p top, p all)", "x"), Run("words t.md 1\np x\n").Errors);
+        Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
+            Run("words t.md 1\np 2 x\n").Errors);
         // (an empty file: no line)
         Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "e.md"), Run("new e.md\np\n").Errors);
         // The buffer, as it is named
@@ -17800,7 +17888,7 @@ public class ShellTests : IDisposable
         Assert.Equal("ONE costs $1\nTWO\nTHREE\nfour\nfive\n", Text("v.md"));
         // help tells the verbose names, and the short forms are their short forms
         var (help, _, _, _) = Run("help\n");
-        Assert.Contains("print [lines|@]", help);
+        Assert.Contains("print [file] [lines|@]", help);
         Assert.Contains("retype [file|n] [+line|from-to]", help);
         Assert.Contains("repeat text", help);
         Assert.Matches(@"\n  c +retype: ", help);
@@ -17815,6 +17903,9 @@ public class ShellTests : IDisposable
             }
         }
         Assert.Equal("print", Tab(Completion(), "prin"));
+        // (the places of print, also after a file)
+        Assert.Equal("print bottom", Tab(Completion(), "print bot"));
+        Assert.Equal("print plot.md middle", Tab(Completion(), "print plot.md mid"));
         Assert.Equal("retype", Tab(Completion(), "rety"));
     }
 

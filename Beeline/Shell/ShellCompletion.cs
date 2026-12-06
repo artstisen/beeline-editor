@@ -61,6 +61,7 @@ internal sealed class ShellCompletion
     private static readonly string[] TagSearchWords = ["filter", "-t"];
 
     // Where "peek" puts its window
+    // (print takes them too, after a file also)
     private static readonly string[] PeekPlaces = ["top", "middle", "bottom", "all"];
 
     /// <summary>
@@ -244,9 +245,14 @@ internal sealed class ShellCompletion
                 return position == 0 ? (Kind.PathThenWords, ["new"]) : (Kind.None, none);
             case "write":
                 return (position == 0 ? Kind.Path : Kind.None, none);
-            // ("p @": the line you are at; numbers are typed)
+            // ("p @": the line you are at, "p top"; "p notes.md bottom": a file first. Numbers are typed)
             case "print":
-                return (position == 0 ? Kind.Words : Kind.None, ["@"]);
+                return position switch
+                {
+                    0 => (Kind.PathThenWords, ["@", .. PeekPlaces]),
+                    1 => (Kind.Words, PeekPlaces),
+                    _ => (Kind.None, none)
+                };
             case "peek":
                 // ("peek bottom": the file peeked last; "peek plot.md middle"; the files first, as with nothing typed
                 // the files changed last come first)

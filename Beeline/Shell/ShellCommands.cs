@@ -25,7 +25,10 @@ internal sealed partial class ShellSession
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
         ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
-        ("print [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
+        ("print [file] [lines|@]", Lang.T("Print the line you are at, or lines of $file or a file (p 4-6): a plain print, not a peek")),
+        ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
+        ("print [file] all", Lang.T("Print all lines of a file, page by page")),
+        ("print [file] /text", Lang.T("Print every line with the text, with the numbers")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -1125,57 +1128,112 @@ internal sealed partial class ShellSession
         Line(Lang.F("$line: {0} ({1})", line, Path.GetFileName(_file)));
     }
 
-    // "p": the line of $file you are at ($line), its number and its text; "p 12", "p 4-6", "p 4,7", "p @":
-    // those lines of $file. Not a peek: the last peek, $peek, the last list and $line stay as they were. In the window the
-    // text is in the colors of its kind of file, as a peek has them (setting syntaxcolors)
+    // "p": the line of $file you are at ($line), its number and its text; "p 12", "p 4-6", "p 4,7", "p @": those lines of
+    // $file; "p top", "p middle", "p bottom": as many lines as the window has room for there, "p all" every line, and
+    // "p /storm" every line with the text. A file first prints from it ("p notes.md 10-25"). Not a peek: the last peek,
+    // $peek, the last list and $line stay as they were. In the window the text is in the colors of its kind of file, as
+    // a peek has them (setting syntaxcolors)
     private void PrintLines(string argument)
     {
         var words = Words(argument);
-        if (words.Count > 1)
+        // ("p notes.md 4-6", "p $file /storm": a file first, when lines, a place or a text follow it)
+        // ("p / 12": a search for 12, "/" is never a file)
+        var fileWord = words.Count >= 2 && words[0] != "/" && (IsPrintPlace(words[1]) || words[1].StartsWith('/')) ? words[0] : null;
+        var at = fileWord is null ? 0 : 1;
+        string? search = null;
+        if (words.Count > at && words[at].StartsWith('/'))
         {
-            Error(Lang.T("print shows lines of $file: p, p 12, p 4-6, p @ (peek shows another file)"));
+            // ("p /the storm", and "p / text": always a search, also of a text with "/" in it)
+            var typed = AfterWords(argument, at).Trim();
+            search = (Unquoted(typed) ?? typed.Trim('"'))[1..].Trim();
+            if (search.Length == 0)
+            {
+                Error(Lang.T("Give a text: print /storm prints every line with storm"));
+                return;
+            }
+        }
+        else if (words.Count > at + 1 || (fileWord is not null && words[at] == "@"))
+        {
+            Error(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"));
             return;
         }
 
-        if (_file is null)
+        var word = search is not null || words.Count == at ? "@" : words[at];
+        string path;
+        if (fileWord is not null)
+        {
+            if (Existing(fileWord) is not { } item) return;
+            if (item.IsDirectory)
+            {
+                Error(Lang.F("{0} is a directory: print shows lines of a file", item.Path));
+                return;
+            }
+
+            path = item.Path;
+        }
+        else if (_file is not null)
+        {
+            path = _file;
+        }
+        else
         {
             Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
             return;
         }
 
-        var name = Buffers.Shown(Path.GetFileName(_file));
-        var at = words.Count == 0 || words[0] == "@";
-        if (at && FileLine is not > 0)
+        var name = Buffers.Shown(Path.GetFileName(path));
+        var atLine = search is null && word == "@";
+        if (atLine && FileLine is not > 0)
         {
             Error(Lang.F("{0} has no line yet: line 3 sets one", name));
             return;
         }
 
-        if (ReadableFile(new Item(_file, false)) is not { } file) return;
+        if (ReadableFile(new Item(path, false)) is not { } file) return;
         var text = file.Text;
         var lines = LinesOfText(text);
         List<int> numbers = [];
-        var word = at ? string.Empty : words[0].TrimStart('+');
-        if (at) numbers.Add(FileLine!.Value);
-        else if (!LineSet(word, lines.Count, out numbers) || numbers.Count == 0)
+        if (search is not null)
         {
-            Error(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @)", words[0]));
+            if (FileSearch.SearchPattern(search, false, out var problem) is not { } pattern)
+            {
+                Error(problem);
+                return;
+            }
+
+            numbers = [.. Enumerable.Range(1, lines.Count).Where(i => FileSearch.Matches(pattern, lines[i - 1]))];
+            if (numbers.Count == 0)
+            {
+                Error(Lang.F("No line with {0} in {1}", search, name));
+                return;
+            }
+        }
+        else if (atLine)
+        {
+            numbers.Add(FileLine!.Value);
+        }
+        else if (PrintPlace(word.ToLowerInvariant()) is { } place)
+        {
+            numbers = PrintedAt(lines, text, place);
+        }
+        else if (!LineSet(word.TrimStart('+'), lines.Count, out numbers) || numbers.Count == 0)
+        {
+            Error(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @, p top, p all)", word));
             return;
         }
 
-        if (numbers[^1] > lines.Count)
+        if (numbers.Count == 0 || numbers[^1] > lines.Count)
         {
             Error(HasLines(name, lines.Count));
             return;
         }
 
-        var syntax = SyntaxOf(_file, lines);
+        var syntax = SyntaxOf(path, lines);
         var width = numbers[^1].ToString(CultureInfo.InvariantCulture).Length;
         var state = 0;
         var next = 1;
         foreach (var number in numbers)
         {
-            // (the state of the lines above it: inside a block of code, a comment ...)
             SyntaxStyle[]? styles = null;
             if (syntax != SyntaxType.None)
             {
@@ -1186,6 +1244,50 @@ internal sealed partial class ShellSession
 
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
         }
+    }
+
+    // A word that print takes after a file: lines, a place of the file, or @
+    private static bool IsPrintPlace(string word) =>
+        PrintPlace(word.ToLowerInvariant()) is not null || word == "@" ||
+        (word.TrimStart('+').Length > 0 && word.TrimStart('+').All(c => char.IsAsciiDigit(c) || c is '-' or ','));
+
+    // The place of a file a word after print is (top, middle, bottom, all), or null
+    private static PeekPlace? PrintPlace(string word) => word switch
+    {
+        "top" => PeekPlace.Top,
+        "middle" => PeekPlace.Middle,
+        "bottom" => PeekPlace.Bottom,
+        "all" => PeekPlace.All,
+        _ => null
+    };
+
+    // The lines print shows at a place of a file: all of them, or as many as the window has room for at the top, in the
+    // middle or at the bottom, below the command (a long line takes several rows, and the last line is never cut). Not in
+    // a window, or in a script: as many as the setting peeklines
+    private List<int> PrintedAt(IReadOnlyList<string> lines, string text, PeekPlace place)
+    {
+        if (place == PeekPlace.All) return [.. Enumerable.Range(1, lines.Count)];
+        int first, last;
+        if (Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 2 } size &&
+            FitPeek(lines, text, Math.Max(1, size.Height - 1 - Math.Max(1, _rows)), lines.Count, new PeekStart(1, false, place, null, 0), true) is
+            { } fit)
+        {
+            first = fit.First;
+            last = fit.Cut is not null && fit.Last > fit.First ? fit.Last - 1 : fit.Last;
+        }
+        else
+        {
+            var count = Math.Min(Shell.PeekLines, lines.Count);
+            first = place switch
+            {
+                PeekPlace.Bottom => lines.Count - count + 1,
+                PeekPlace.Middle => Math.Max(1, Math.Min((lines.Count + 1) / 2 - count / 2, lines.Count - count + 1)),
+                _ => 1
+            };
+            last = first + count - 1;
+        }
+
+        return [.. Enumerable.Range(first, last - first + 1)];
     }
 
     // The line of a file a word gives ("3", "+3", "top", "bottom"; top and bottom of an empty file: 0, before its
@@ -2576,7 +2678,9 @@ internal sealed partial class ShellSession
         Verbose("1 ... 9", "macro 1 ... 9", Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
         .. ShortNameRows(rows),
         .. Plain(rows.Where(row => row.Command == "o10p1l20")),
-        ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0)
+        ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0),
+        Verbose("p*, p^, p:, p_", "print all|top|middle|bottom", Lang.T("Print all of $file, or the lines that fit at the top, middle or bottom")),
+        Verbose("p/text", "print /text", Lang.T("Print every line of $file with the text, with the numbers"))
     ];
 
     // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null

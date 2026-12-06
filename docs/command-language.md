@@ -46,7 +46,7 @@ text      = everything after the first blank: the text of the last step
 |---|---|---|---|---|
 | `o` | `open` | a row of the last list | `o10`, `o10+5` | `open 10`, `open 10 +5` |
 | `v` | `peek` (view) | a row of the last list | `v3` | `peek 3` |
-| `p` | `print` | a line of `$file` | `p`, `p12`, `p1l20` | `print`, `print 12`, `print 1-20` |
+| `p` | `print` | a line of `$file` | `p`, `p12`, `p1l20`, `p10-25 notes.md` | `print`, `print 12`, `print 1-20`, `print notes.md 10-25` |
 | `r` | `recent` | (none) | `r` | `recent` |
 | `d` | `ls`, or `cd` with a row, a directory or `-` | a row of the last list | `d`, `d -a`, `d2`, `d notes` | `ls`, `ls -a`, `cd 2`, `cd notes` |
 | `h` | `history` | (none) | `h` | `history` |
@@ -69,6 +69,16 @@ The signs: `.` shows the window again, `+`, `++`, `-` and `--` move it, `/text` 
 |---|---|---|---|
 | `^` | the top of the file peeked, alone or after `v` | `^`, `v3^` | `peek top`, `peek 3`, then `peek top` |
 | `_` | the bottom of the file peeked, alone or after `v` | `_`, `v3_` | `peek bottom`, `peek 3`, then `peek bottom` |
+
+Right after `p`, a sign tells what to print, from `$file` (or from a file after a blank: `p^ notes.md`):
+
+| Sign | What it prints | Example | Runs |
+|---|---|---|---|
+| `*` | all lines | `p*` | `print all` |
+| `^` | the lines that fit in the window, at the top | `p^` | `print top` |
+| `:` | the lines that fit in the window, in the middle | `p:` | `print middle` |
+| `_` | the lines that fit in the window, at the bottom | `p_` | `print bottom` |
+| `/text` | every line with the text (the rest of the line) | `p/storm` | `print / storm` |
 
 `x` cuts: the lines are copied to the clipboard (`$clip`) and taken out of the file, as `clip words ... cut` does with words.
 

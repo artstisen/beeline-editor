@@ -250,7 +250,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `calc expression > $name` | Also keep the result in a register (`calc 22 * 3500 > $words`); `>> $name` adds it as a line. See [Results in a register](#results-in-a-register) |
 | `file [file\|n [line]]` | Make a file from a list `$file` without showing it: `recent`, then `file 2`; or name the file (`file plot.md`). The last list stays, so `file 3` or `open 4` still use it. `file` alone shows `$file`. `file plot.md > $other` keeps the full path in a register instead, and leaves `$file` as it is. `file plot.md 12` also makes line 12 `$line`, for `@`. See [Registers](#registers) |
 | `line [n\|top\|bottom]` | Set `$line`, the line of `$file` that `@` stands for, without peeking the file: `line 3`, `line bottom` (the last line). `line` alone shows it. See [Working on one line](#working-on-one-line) |
-| `print [lines\|@]` | Show the line you are at (`$line` of `$file`), with the line number (`p` for short): `p`. `p 12`, `p 4-6`, `p 4,7` and `p @` show those lines of `$file`. Not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](#working-on-one-line) |
+| `print [file] [lines\|@]` | Show the line you are at (`$line` of `$file`), with the line number (`p` for short): `p`. `p 12`, `p 4-6`, `p 4,7` and `p @` show those lines of `$file`, and `p notes.md 4-6` lines of another file. Not a peek: the last peek, `$peek`, the last list and `$line` stay as they were. See [Working on one line](#working-on-one-line) |
+| `print [file] top\|middle\|bottom\|all` | Show as many lines as there is room for in the window, at the top, in the middle or at the bottom of `$file` (or of a file given first), or all lines, page by page (`p^`, `p:`, `p_`, `p*`) |
+| `print [file] /text` | Show every line with the text, with the line numbers: `p /storm`, `p notes.md /storm` (`p/storm`) |
 | `clip [path\|name] file\|dir\|n\|.` | Copy the full path of a file or directory (`clip 3`: row 3 of the last list; `clip .`: the directory you are in), or the name, to the clipboard (see [Clipboard](#clipboard)) |
 | `clip text file\|n` | Copy the text of a file to the clipboard |
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
@@ -435,7 +437,7 @@ o3x6-7 runs:
 |---|---|---|
 | `o` | `open` | a row of the last list (`o10`, and `o10+5` at line 5) |
 | `v` | `peek` | a row of the last list (`v3`, and `v3+5` from line 5) |
-| `p` | `print` | a line or lines (`p12`, `p4-6`, `p4,7`, `p@`); `l` and a number: so many lines (`p1l20`) |
+| `p` | `print` | a line or lines (`p12`, `p4-6`, `p4,7`, `p@`); `l` and a number: so many lines (`p1l20`). Right after `p`: `*` all lines, `^` the top, `:` the middle, `_` the bottom, `/text` the lines with the text. A file after a blank: `p10-25 notes.md`, `p^ notes.md` |
 | `r` | `recent` | |
 | `d` | `ls` (also with options: `d -a`), and `cd` with a row (`d2`), a directory (`d notes`) or `-` | a row |
 | `h` | `history` | |
@@ -460,9 +462,10 @@ o3x6-7 runs:
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
+- A sign right after `p` goes with `print`: `p^` prints the top of `$file`, and `p/storm` the lines with _storm_. After lines it is a step of its own: `p4^` prints line 4, then shows the top of the file peeked last
 - `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused. `p4++` prints line 4, then moves the window
 - A letter that is no short form (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`, and `x 3-4` is `x3-4`. A short form keeps the blank: `a 6` is `input 6`, the file in row 6 of the last list, and `a6` is line 6
-- After a step that takes no text, a text is refused: `p4 extra` and `^ notes` run nothing, so a note typed at the prompt is never run. Lines are written first line first: `p3-1` and `p1-2-3` are refused
+- After a step that takes no text, a text is refused: `g4 extra` and `^ notes` run nothing, so a note typed at the prompt is never run. Lines are written first line first: `p3-1` and `p1-2-3` are refused
 - A program has a number or a sign in it: a word of two or more letters alone (`dir`, `head`, `grep`) is no program, and is told as an unknown command, so a command of another program typed by habit edits nothing
 - Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program: the rest is not run, and Beeline tells which. `Up` and `again` bring back the program as typed
 - A register can hold a program, and typing the name of the register runs the program: after `reg op = o3p1l20`, `$op` opens row 3 and prints lines 1 to 20
@@ -1574,6 +1577,9 @@ shift @ up                                   ... and up again
   43  The harbour lights went out one by one.
 ```
 
+- `p top`, `p middle` and `p bottom` (`p^`, `p:`, `p_`) show as many lines of `$file` as there is room for in the upper part of the window, below the command, and `p all` (`p*`) shows all of them, page by page. In a script they show as many lines as the setting `peeklines`
+- `p /storm` (`p/storm`) shows every line with _storm_, with the line numbers. The text is found as `peek` finds it: in any letter case, with `*` and `?` as wildcards
+- A file first prints from another file, and `$file` stays as it was: `p notes.md 10-25`, `p notes.md bottom`, `p $draft /storm`. In a short program the file comes after a blank: `p10-25 notes.md`, `p_ notes.md`
 - `line` only sets the line, and `lines` changes the text in lines. As the names are a letter apart, `line` given a file or a word of `lines` (`line $file +4 replace old new`) does nothing, and tells you to use `lines`
 - A file you pick before any command has worked on a line in that file (`recent`, then `file 2`; `file plot.md`) has no line until a command works on one, and `@` says so (`peek` it, `line 12`, or give the line: `file plot.md 12`)
 - `%` alone, in the place of a file, is `$file`, as in Vim: `peek %`, `copy % backup`, `lines % 4-6 dup`, `tag add % draft`, `cd %` (the directory of the file). Where a command takes a line too, `@` is still the file and the line together. In a text `%` stays as it is (`insert notes.md bottom 100% done`), and so does `peek notes.md 50%`; a file named `%` is written `./%`

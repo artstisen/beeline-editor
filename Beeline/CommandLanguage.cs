@@ -13,7 +13,8 @@ namespace Beeline;
 /// Letter   Runs                         Takes
 /// o        open                         a row (o10), and +line after it (o10+5)
 /// v        peek                         a row (v3), and +line after it
-/// p        print                        a line, lines (4-6, 4,7) or @; l and a number: so many lines (p1l20)
+/// p        print                        a line, lines (4-6, 4,7) or @; l and a number: so many lines (p1l20);
+///                                       * all, ^ top, : middle, _ bottom, /text the lines with the text
 /// r        recent
 /// d        ls, or cd with a row         a row (d2)
 /// h        history
@@ -32,8 +33,8 @@ namespace Beeline;
 /// / ?      peek /text, peek ?text       the rest of the line
 /// &amp;        repeat                       a text
 /// </code>
-/// A text after the first blank goes with o, v, d, e and b (a file, a directory or a name: "o notes.md"), f, a, i, c,
-/// s and &amp;
+/// A text after the first blank goes with o, v, p, d, e and b (a file, a directory or a name: "o notes.md"), f, a, i,
+/// c, s and &amp;
 /// </summary>
 internal static class CommandLanguage
 {
@@ -56,7 +57,7 @@ internal static class CommandLanguage
     {
         ['o'] = new("open", Takes.Row, Text: true),
         ['v'] = new("peek", Takes.Row, Text: true),
-        ['p'] = new("print", Takes.Lines),
+        ['p'] = new("print", Takes.Lines, Text: true),
         ['r'] = new("recent", Takes.Nothing),
         ['d'] = new("ls", Takes.Row, Text: true),
         ['h'] = new("history", Takes.Nothing),
@@ -74,6 +75,9 @@ internal static class CommandLanguage
         ['b'] = new("peek back", Takes.Row, Text: true),
         ['&'] = new("repeat", Takes.Nothing, Text: true, NeedsText: true)
     };
+
+    // The signs right after p: the place of the file print shows ("p^"), or the lines with a text ("p/storm")
+    private static readonly (char Sign, string Place)[] PrintPlaces = [('*', "all"), ('^', "top"), (':', "middle"), ('_', "bottom"), ('/', "/")];
 
     // The signs that move the window of peek: a step of their own, which takes nothing (the longest first)
     private static readonly (string Sign, string Command)[] Signs =
@@ -283,6 +287,27 @@ internal static class CommandLanguage
             }
 
             at++;
+            // ("p*", "p^", "p:", "p_": all of the file, or the lines there is room for at the top, in the middle, at the
+            // bottom; "p/storm": every line with the text, the rest of the line. A file after a blank: "p^ notes.md")
+            if (letter.Command == "print" && at < program.Length && PrintPlaces.FirstOrDefault(place => place.Sign == program[at]) is
+                { Place: not null } printPlace)
+            {
+                at++;
+                if (printPlace.Sign == '/')
+                {
+                    var find = (program[at..] + (text.Length > 0 ? " " + text : string.Empty)).Trim();
+                    if (find.Length == 0) return Stopped(Lang.F("p/ takes a text: p/storm prints every line with storm (at {0})", at));
+                    commands.Add("print / " + find);
+                    return new Reading(commands, null, false);
+                }
+
+                var end = at >= program.Length;
+                commands.Add(end && text.Length > 0 ? "print " + text + " " + printPlace.Place : "print " + printPlace.Place);
+                lastStep = program[start..at];
+                textTaken = end && text.Length > 0;
+                continue;
+            }
+
             var address = AddressAt(program, ref at);
             // ("p1-", "a12+", "p1-p2": lines not typed whole, not a step of peek after them. "p4--" and "p4++" are steps,
             // and "p4+5" is told as a line below)
@@ -425,6 +450,13 @@ internal static class CommandLanguage
         }
 
         if (plusLine.Length > 0) parts.Add(plusLine);
+        // ("p10-25 notes.md": print takes the file first)
+        if (name == 'p' && text.Length > 0)
+        {
+            parts.Insert(1, text);
+            return string.Join(' ', parts);
+        }
+
         // ("a The ferry": the text at the line you are at, never a file named "The")
         if (lines.Length == 0 && text.Length > 0 && name is 'a' or 'i' or 'c') parts.Add("@");
         if (name == 'x') parts.Add("cut");

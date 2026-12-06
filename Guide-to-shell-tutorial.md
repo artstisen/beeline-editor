@@ -294,7 +294,7 @@ Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alon
 
 Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
 
-After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was.
+After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `p_` shows the end of `$file`, as many lines as fit in the window, and `p /storm` every line with _storm_.
 
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.

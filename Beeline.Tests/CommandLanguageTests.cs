@@ -54,6 +54,18 @@ public class CommandLanguageTests
     [InlineData("p12l1", "print 12")]
     [InlineData("e3w", "buffer 3|write")]
     [InlineData("v3-", "peek 3|peek -")]
+    [InlineData("p*", "print all")]
+    [InlineData("p^", "print top")]
+    [InlineData("p:", "print middle")]
+    [InlineData("p_", "print bottom")]
+    [InlineData("o3p^", "open 3|print top")]
+    [InlineData("p_v3", "print bottom|peek 3")]
+    [InlineData("p4^", "print 4|peek top")]
+    [InlineData("p^ notes.md", "print notes.md top")]
+    [InlineData("p10-25 notes.md", "print notes.md 10-25")]
+    [InlineData("p1l20 $file", "print $file 1-20")]
+    [InlineData("p/storm night", "print / storm night")]
+    [InlineData("o3p/and/or", "open 3|print / and/or")]
     public void AProgram_IsReadAsTheVerboseCommandsItRuns(string program, string commands)
     {
         // (as a program also where the first word is a command of today, as "a" and "p": that one runs as typed)
@@ -103,7 +115,10 @@ public class CommandLanguageTests
     public void AText_GoesWithTheLastStep_AndOnlyWithLettersThatTakeOne()
     {
         Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'r', "now"), CommandLanguage.Read("o3r now").Problem);
-        Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'p', "x"), CommandLanguage.Read("o3p2 x").Problem);
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'g', "x"), CommandLanguage.Read("o3g2 x").Problem);
+        // (a text after a place of print that is not last: for no step)
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'r', "x"), CommandLanguage.Read("p^r x").Problem);
+        Assert.Equal(Lang.F("p/ takes a text: p/storm prints every line with storm (at {0})", 2), CommandLanguage.Read("p/").Problem);
         Assert.Equal(["open 3", "input +2 text"], CommandLanguage.Read("o3a2 text").Commands);
         Assert.Equal(Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), CommandLanguage.Read(" ").Problem);
     }
