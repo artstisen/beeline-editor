@@ -59,8 +59,8 @@ internal sealed partial class ShellSession
     private (string Path, int Hash, string Key, Dictionary<int, List<(int Start, int End)>> Lines)? _spellCache;
 
     // The list of spell is the list a number is a row of: the last list, or no list has been shown since (a command on one
-    // file, word or peek, leaves it); after ls, find or recent a number is a row of that list
-    private bool SpellListShown => _spellRows is not null && (ReferenceEquals(_lastList, _spellRows) || _listName is null);
+    // file, word or peek, leaves it). Another list shown (ls, find, recent) ends it, for good
+    private bool SpellListShown => _spellRows is not null;
 
     // "spell", "spell notes.md", "spell da,en", "spell notes.md da": the file checked, the list of the words not in the
     // dictionaries; "spell 3": row 3 fixed, "spell 3 1" with suggestion 1; "spell -a": all of them, one at a time; "spell
@@ -71,11 +71,12 @@ internal sealed partial class ShellSession
         var usage = Lang.T("Give a file, a row of the list, or what to do: spell, spell notes.md, spell 3, spell -a, spell add Anna, spell off");
         switch (words)
         {
-            case [var off] when off.Equals("off", StringComparison.OrdinalIgnoreCase) && !File.Exists(PathOf(off)):
+            // (also with a file named off or add here: ./off is the file)
+            case [var off] when off.Equals("off", StringComparison.OrdinalIgnoreCase):
                 _spellMarked = null;
                 Line(Lang.T("The words not in the dictionaries are no longer marked in peek"));
                 return;
-            case [var add, ..] when add.Equals("add", StringComparison.OrdinalIgnoreCase) && !File.Exists(PathOf(add)):
+            case [var add, ..] when add.Equals("add", StringComparison.OrdinalIgnoreCase):
                 if (words.Count != 2)
                 {
                     Error(Lang.T("Give one word: spell add Anna"));
@@ -100,6 +101,10 @@ internal sealed partial class ShellSession
             case [var row, var pick] when SpellListShown && IsNumber(row, out var number) && IsNumber(pick, out var suggestion):
                 FixSpelling(number, suggestion);
                 return;
+            // (two numbers and no list of spell: no file in a language named 1)
+            case [var row, var pick] when IsNumber(row, out _) && IsNumber(pick, out _):
+                Error(Lang.T("No list of spell now: spell checks the file first, then spell 3 1 fixes row 3"));
+                return;
         }
 
         switch (words.Count)
@@ -123,21 +128,23 @@ internal sealed partial class ShellSession
         }
     }
 
-    // A word that names languages there are spell files for ("da", "da,en"), and no file or directory here
+    // A word that names languages, and no file or directory here: languages there are spell files for ("da", "da,en"), or
+    // names of 2 or 3 letters (a language without its spell file is told as that, not as a file not found)
     private bool IsSpellLanguages(string word) =>
         !File.Exists(PathOf(word)) && !System.IO.Directory.Exists(PathOf(word)) &&
         word.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } names &&
         SpellChecker.AvailableLanguages(SpellDirectory) is var available &&
-        names.All(name => available.Contains(name.ToLowerInvariant()));
+        names.All(name => available.Contains(name.ToLowerInvariant()) || (name.Length is 2 or 3 && name.All(char.IsAsciiLetter)));
 
     // The spell checker of languages: the one read before, while its files are as they were; else read (told when a
-    // spell file is missing or cannot be read)
-    private SpellChecker? Speller(string languages)
+    // spell file is missing or cannot be read, unless "quiet": a peek shows the file without the marks)
+    private SpellChecker? Speller(string languages, bool quiet = false)
     {
         var key = SpellerKey(languages);
         if (_speller is not null && key == _spellerKey) return _speller;
         if (SpellChecker.Load(languages, SpellDirectory, out var error) is not { } speller)
         {
+            if (quiet) return null;
             Error(error);
             Error(Lang.F("The spell files are in {0}: copy en.utf-8.spl there from Vim or Neovim (see the guide)", SpellDirectory));
             return null;
@@ -215,6 +222,7 @@ internal sealed partial class ShellSession
         }
 
         var width = _misspelled.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        Dictionary<string, List<string>> suggested = new(StringComparer.Ordinal);
         for (var i = 0; i < _misspelled.Count && !_stopped; i++)
         {
             var word = _misspelled[i];
@@ -222,7 +230,13 @@ internal sealed partial class ShellSession
             var at = "  " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width) + "  " +
                      word.Line.ToString(System.Globalization.CultureInfo.InvariantCulture) +
                      (number > 0 ? " #" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty) + "  ";
-            var suggestions = speller.Suggest(word.Word, SuggestionsListed);
+            // (found once for each word: a word misspelled again and again is quick)
+            if (!suggested.TryGetValue(word.Word, out var suggestions))
+            {
+                suggestions = speller.Suggest(word.Word, SuggestionsListed);
+                suggested[word.Word] = suggestions;
+            }
+
             var text = word.Word + (suggestions.Count > 0 ? "  " + string.Join(", ", suggestions) : string.Empty);
             var styles = new SyntaxStyle[text.Length];
             Array.Fill(styles, SyntaxStyle.Misspelled, 0, word.Word.Length);
@@ -249,19 +263,98 @@ internal sealed partial class ShellSession
         var prose = type is SyntaxType.None or SyntaxType.Markdown or SyntaxType.Typst or SyntaxType.Html or SyntaxType.Xml;
         Dictionary<int, List<(int Start, int End)>> found = [];
         var state = 0;
+        var inCode = false;
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
             var styles = type == SyntaxType.None ? null : SyntaxHighlighter.Highlight(type, line, state, out state);
+            var notText = prose ? NotText(line, type == SyntaxType.Typst, ref inCode) : null;
             foreach (var (start, end) in speller.FindMisspelled(line))
             {
                 if (styles is { } kinds && kinds.Length == line.Length && !IsSpelled(kinds[start], prose)) continue;
+                if (notText is not null && notText[start]) continue;
                 if (!found.TryGetValue(i + 1, out var words)) found[i + 1] = words = [];
                 words.Add((start, end));
             }
         }
 
         return found;
+    }
+
+    // The chars of a line of text that are no text, whatever the colors tell: tags ("<span class="note">", also in
+    // Markdown), what is between <script> and </script> or <style> and </style> ("inCode": a line starts inside them),
+    // and in Typst a function and its arguments ("#set text(lang: "da")"), but not the content in brackets
+    private static bool[] NotText(string line, bool typst, ref bool inCode)
+    {
+        var not = new bool[line.Length];
+        var i = 0;
+        while (i < line.Length)
+        {
+            if (inCode)
+            {
+                var close = Math.Min(At("</script"), At("</style"));
+                var end = close == int.MaxValue ? line.Length : line.IndexOf('>', close) is var after and >= 0 ? after + 1 : line.Length;
+                Array.Fill(not, true, i, end - i);
+                inCode = close == int.MaxValue;
+                i = end;
+                continue;
+            }
+
+            if (line[i] == '<' && i + 1 < line.Length && (char.IsLetter(line[i + 1]) || line[i + 1] is '/' or '!' or '?'))
+            {
+                var end = line.IndexOf('>', i) is var after and >= 0 ? after + 1 : line.Length;
+                var tag = line[i..end];
+                Array.Fill(not, true, i, end - i);
+                inCode = !tag.EndsWith("/>", StringComparison.Ordinal) &&
+                         (tag.StartsWith("<script", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("<style", StringComparison.OrdinalIgnoreCase));
+                i = end;
+                continue;
+            }
+
+            if (typst && line[i] == '#' && i + 1 < line.Length && char.IsLetter(line[i + 1]))
+            {
+                var start = i++;
+                while (i < line.Length && (char.IsLetterOrDigit(line[i]) || line[i] is '.' or '-' or '_')) i++;
+                Array.Fill(not, true, start, i - start);
+                // (a rule, "#set text(lang: "da")", "#let", "#show", "#import": code to the end of the line, but for the
+                // content in brackets; else the arguments of a function, to the closing parenthesis)
+                var rule = line[(start + 1)..i] is "set" or "let" or "show" or "import" or "include";
+                if (rule)
+                {
+                    for (var brackets = 0; i < line.Length; i++)
+                    {
+                        if (line[i] == '[') brackets++;
+                        else if (line[i] == ']') brackets--;
+                        if (brackets == 0) not[i] = true;
+                    }
+                }
+                else if (i < line.Length && line[i] == '(')
+                {
+                    var (parentheses, brackets) = (0, 0);
+                    for (; i < line.Length; i++)
+                    {
+                        if (line[i] == '[') brackets++;
+                        else if (line[i] == ']') brackets--;
+                        else if (brackets == 0 && line[i] == '(') parentheses++;
+                        else if (brackets == 0 && line[i] == ')' && --parentheses == 0)
+                        {
+                            not[i++] = true;
+                            break;
+                        }
+
+                        if (brackets == 0) not[i] = true;
+                    }
+                }
+
+                continue;
+            }
+
+            i++;
+        }
+
+        return not;
+
+        int At(string text) => line.IndexOf(text, i, StringComparison.OrdinalIgnoreCase) is var at and >= 0 ? at : int.MaxValue;
     }
 
     // A part of a line that spell checks, by its style: in text all but code, addresses, tags, names and numbers; in code
@@ -276,7 +369,7 @@ internal sealed partial class ShellSession
     // when its text has changed (null: the file is not the one checked, or spell off)
     private Dictionary<int, List<(int Start, int End)>>? SpellMarks(string path, string text, List<string> lines)
     {
-        if (_spellMarked is not { } marked || !FileOperations.SamePath(marked, path) || Speller(Shell.SpellLanguages) is not { } speller)
+        if (_spellMarked is not { } marked || !FileOperations.SamePath(marked, path) || Speller(Shell.SpellLanguages, true) is not { } speller)
         {
             return null;
         }
@@ -314,13 +407,14 @@ internal sealed partial class ShellSession
         }
 
         var word = _misspelled[row - 1];
-        if (word.Done)
+        if (Speller(Shell.SpellLanguages) is not { } speller) return;
+        // (a word added to the word list is done; one changed is told as not there, unless undo put it back)
+        if (speller.IsCorrect(word.Word))
         {
             Error(Lang.F("Row {0} is done: spell checks the file again as it is now", row));
             return;
         }
 
-        if (Speller(Shell.SpellLanguages) is not { } speller) return;
         AskSpelling(speller, word, pick, false);
     }
 
@@ -330,7 +424,8 @@ internal sealed partial class ShellSession
         var (changed, added, skipped) = (0, 0, 0);
         foreach (var word in _misspelled)
         {
-            if (word.Done) continue;
+            // (changed or skipped in this round, or a word added since)
+            if (word.Done || speller.IsCorrect(word.Word)) continue;
             var answer = AskSpelling(speller, word, null, true);
             if (answer is SpellAnswer.Stopped or SpellAnswer.Failed) break;
             if (answer == SpellAnswer.Changed) changed++;
@@ -389,7 +484,7 @@ internal sealed partial class ShellSession
             if (answer < 0 || answer == suggestions.Count + 2) return all ? SpellAnswer.Stopped : SpellAnswer.Skipped;
             if (answer == suggestions.Count)
             {
-                word.Done = all;
+                word.Done = true;
                 return SpellAnswer.Skipped;
             }
 
@@ -425,7 +520,6 @@ internal sealed partial class ShellSession
         if (Failed(speller.AddWord(word))) return false;
         // (the word list changed: the checker is the same, and stays in use)
         _spellerKey = SpellerKey(Shell.SpellLanguages);
-        foreach (var row in _misspelled.Where(row => row.Word == word)) row.Done = true;
         Line(Lang.F("{0} added to the word list", word));
         return true;
     }

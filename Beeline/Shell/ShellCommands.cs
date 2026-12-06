@@ -142,7 +142,7 @@ internal sealed partial class ShellSession
         ("spell [file|n] [lang]", Lang.T("List the words not in the dictionary (in color in peek): spell da,en sets the languages")),
         ("spell n [m]", Lang.T("Fix row n of the list: pick a suggestion, skip, or add the word (m: suggestion m)")),
         ("spell -a [file|n]", Lang.T("Go through the words not in the dictionary, one at a time")),
-        ("spell add word", Lang.T("Add a word to your word list (spell/en.utf-8.add)")),
+        ("spell add word", Lang.T("Add a word to your word list, of the first language of spelllang")),
         ("spell off", Lang.T("Show peeks without the colors of spell")),
         ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
         ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),

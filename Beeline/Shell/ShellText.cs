@@ -1650,6 +1650,8 @@ internal sealed partial class ShellSession
         "startdir" or "pastebinfile" when !wanted.Trim().Equals("last", StringComparison.OrdinalIgnoreCase) =>
             string.Equals(now.Trim(), wanted.Trim(), StringComparison.Ordinal),
         "infoline" when Shell.ParseInfoLine(wanted) is { } parts && Shell.InfoLineText(parts) == now.Trim() => true,
+        // ("EN, xx" is written en,xx)
+        "spelllang" => Shell.ParseSpellLanguages(wanted) == now.Trim(),
         _ => SameSetting(now, wanted)
     };
 

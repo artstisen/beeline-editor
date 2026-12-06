@@ -79,6 +79,8 @@ internal sealed partial class ShellSession
     // (with the name of the list: "recent", "ls novel")
     private void ShowRows(List<Item> rows, string name)
     {
+        // (another list: a number after spell is no longer a row of the list of spell, which spell sets again after this)
+        _spellRows = null;
         _lastList = rows;
         _listName = name;
         _listShown = true;

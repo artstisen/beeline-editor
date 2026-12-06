@@ -11107,9 +11107,13 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.StartsWith("# The stomr\nThe storm came at night.\n", File.ReadAllText(In("work", "m.md")));
         // (asked: the first answer, with yes; the row done is told when asked again)
+        // (asked: the first answer, with yes; the row changed is told when asked again, and after undo it is fixed again)
         var (_, again, _, _) = Run(SpellFile + "spell\nspell 1\nspell 1\nundo\n", yes: true);
-        Assert.Contains(Lang.F("Row {0} is done: spell checks the file again as it is now", 1), again);
+        Assert.Contains(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", "stomr", 1), again);
         Assert.StartsWith("# The stomr\n", File.ReadAllText(In("work", "m.md")));
+        Assert.Equal(string.Empty, Run(SpellFile + "spell\nspell 1 1\nundo\nspell 1 1\n").Errors);
+        Assert.StartsWith("# The storm\n", File.ReadAllText(In("work", "m.md")));
+        WriteSpelling();
         // A suggestion that is not there; a word changed since the list
         Assert.Contains(Lang.F("No suggestion {0}: {1} has {2}", 9, "stomr", 1), Run(SpellFile + "spell\nspell 1 9\n").Errors);
         var moved = Run(SpellFile + "spell\nword m.md 1 2 replace Storm\nspell 1 1\n").Errors;
@@ -11131,6 +11135,53 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "m.md"), "nigth and nigth\n");
         Assert.Contains(Lang.F("Row {0} is done: spell checks the file again as it is now", 2),
             Run(SpellFile + "spell\nspell add nigth\nspell 2 1\n").Errors);
+    }
+
+    [Fact]
+    public void Spell_TheListEnds_WhenAnotherListIsShown_AndAPeekWithoutASpellFileIsQuiet()
+    {
+        WriteSpelling();
+        var before = File.ReadAllText(In("work", "m.md"));
+        // (ls, then a command on one file: spell 2 1 is no row of the list of spell, and changes nothing)
+        Assert.Contains(Lang.T("No list of spell now: spell checks the file first, then spell 3 1 fixes row 3"),
+            Run(SpellFile + "spell\nls\npeek plot.md\nspell 2 1\n").Errors);
+        Assert.Equal(before, File.ReadAllText(In("work", "m.md")));
+        // A language without its spell file after spell: the peek shows the file, with no error
+        FileIo.SaveSettings();
+        try
+        {
+            var (_, session, _) = InWindow(SpellFile + "spell\nset spelllang de\npeek m.md\nprint 1\n", (80, 30));
+            Assert.Equal(0, session.Failures);
+            Assert.Contains(Lang.F("Spell file not found: {0}", Path.Combine(_data, ShellSession.SpellFolderName, "de.utf-8.spl")),
+                Run(SpellFile + "spell de\n").Errors);
+        }
+        finally
+        {
+            Shell.SpellLanguages = Shell.DefaultSpellLanguages;
+        }
+
+        // set spelllang takes the names as spell writes them; a file named add or off: the command
+        Run("set spelllang EN, xx\n");
+        Assert.Equal("en,xx", Shell.SpellLanguages);
+        Shell.SpellLanguages = Shell.DefaultSpellLanguages;
+        File.WriteAllText(In("work", "add"), "x\n");
+        Assert.Contains(Lang.F("{0} added to the word list", "stomr"), Run("spell add stomr\n").Output);
+    }
+
+    [Fact]
+    public void Spell_DoesNotCheckTags_ScriptsStyles_OrTheArgumentsOfTypst()
+    {
+        WriteSpelling();
+        File.WriteAllText(In("work", "h.md"), "All <span class=\"zzqq\">good</span> wordz\n");
+        File.WriteAllText(In("work", "x.html"),
+            "<p>All good wordz</p>\n<script>\nvar qqq = 1;\n</script>\n<style>p { color: zzqq; }</style>\n<p>here</p>\n");
+        File.WriteAllText(In("work", "t.typ"), "#set text(lang: \"zz\")\n#emph(zzqq: 1)[good wordz]\n");
+        foreach (var file in new[] { "h.md", "x.html", "t.typ" })
+        {
+            var output = Run("spell " + file + "\n").Output;
+            Assert.Contains(Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", file, "en"), output);
+            Assert.Contains("  wordz  ", output);
+        }
     }
 
     [Fact]
