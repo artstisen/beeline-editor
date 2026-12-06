@@ -250,7 +250,9 @@ internal sealed class ShellCompletion
                 return position switch
                 {
                     0 => (Kind.PathThenWords, ["@", .. PeekPlaces]),
-                    1 => (Kind.Words, PeekPlaces),
+                    // (after a file alone: not after a place, @, lines or a text, "p top", "p 4-6")
+                    1 when after[0] is not "@" && !after[0].StartsWith('/') && !PeekPlaces.Contains(after[0], StringComparer.OrdinalIgnoreCase) &&
+                           !after[0].All(c => char.IsAsciiDigit(c) || c is '-' or ',' or '+') => (Kind.Words, PeekPlaces),
                     _ => (Kind.None, none)
                 };
             case "peek":

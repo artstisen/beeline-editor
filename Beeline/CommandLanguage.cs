@@ -302,6 +302,7 @@ internal static class CommandLanguage
                 }
 
                 var end = at >= program.Length;
+                if (end && FileProblem(text) is { } fileProblem) return Stopped(fileProblem);
                 commands.Add(end && text.Length > 0 ? "print " + text + " " + printPlace.Place : "print " + printPlace.Place);
                 lastStep = program[start..at];
                 textTaken = end && text.Length > 0;
@@ -345,6 +346,13 @@ internal static class CommandLanguage
 
             if (AddressProblem(program[start], letter, address, count, start) is { } problem) return Stopped(problem);
             var last = at >= program.Length;
+            // ("p@ notes.md": @ is the line of $file, in no other file)
+            if (last && letter.Command == "print" && address == "@" && text.Length > 0)
+            {
+                return Stopped(Lang.F("{0} takes no text after it: {1}", "p@", text));
+            }
+
+            if (last && letter.Command == "print" && FileProblem(text) is { } printProblem) return Stopped(printProblem);
             if (last && text.Length > 0 && !letter.Text)
             {
                 return Stopped(Lang.F("{0} takes no text after it: {1}", program[start], text));
@@ -371,6 +379,12 @@ internal static class CommandLanguage
         return new Reading(commands, null, false);
 
         Reading Stopped(string problem) => new([], problem, false);
+
+        // (the text after p is one file: "p^ call Anna" is a note, never run)
+        static string? FileProblem(string file) =>
+            file.Length > 0 && ShellSession.Words(file).Count != 1
+                ? Lang.F("p takes one file after a blank, in quotes when the name has blanks: p10-25 notes.md (not {0})", file)
+                : null;
     }
 
     // The number, the lines (4-6, 4,7,9-10) or @ right after a letter, from "at" on ("" when there is none)

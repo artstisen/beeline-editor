@@ -119,6 +119,12 @@ public class CommandLanguageTests
         // (a text after a place of print that is not last: for no step)
         Assert.Equal(Lang.F("{0} takes no text after it: {1}", 'r', "x"), CommandLanguage.Read("p^r x").Problem);
         Assert.Equal(Lang.F("p/ takes a text: p/storm prints every line with storm (at {0})", 2), CommandLanguage.Read("p/").Problem);
+        // (p takes one file: a note is never run, and @ is a line of $file alone)
+        var oneFile = "p takes one file after a blank, in quotes when the name has blanks: p10-25 notes.md (not {0})";
+        Assert.Equal(Lang.F(oneFile, "call Anna"), CommandLanguage.Read("p: call Anna").Problem);
+        Assert.Equal(Lang.F(oneFile, "my notes.md"), CommandLanguage.Read("p4 my notes.md").Problem);
+        Assert.Equal(["print \"my notes.md\" 4"], CommandLanguage.Read("p4 \"my notes.md\"").Commands);
+        Assert.Equal(Lang.F("{0} takes no text after it: {1}", "p@", "notes.md"), CommandLanguage.Read("p@ notes.md").Problem);
         Assert.Equal(["open 3", "input +2 text"], CommandLanguage.Read("o3a2 text").Commands);
         Assert.Equal(Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), CommandLanguage.Read(" ").Problem);
     }

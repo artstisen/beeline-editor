@@ -3875,7 +3875,7 @@ public class ShellTests : IDisposable
         // A text that goes on, under its column
         var lines = HelpAt(80).Split('\n');
         var at = Array.FindIndex(lines, line => line.StartsWith("  print [file] [lines|@] ", StringComparison.Ordinal));
-        var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
+        var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file or a file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
         Assert.True(column > 20, lines[at]);
         Assert.Equal(new string(' ', column), lines[at + 1][..column]);
         Assert.NotEqual(' ', lines[at + 1][column]);
@@ -16175,6 +16175,18 @@ public class ShellTests : IDisposable
             if (first == -1) Assert.Equal(30, numbers[^1]);
             if (first == 0) Assert.InRange(numbers[0] + numbers.Count / 2, 14, 17);
         }
+
+        // An empty file in a window: told, as without one
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+        foreach (var place in new[] { "top", "middle", "bottom", "all" })
+        {
+            var errors = new StringWriter();
+            Shell.Run(new ShellSession(new StringReader("print e.md " + place + "\n"), new StringWriter(), errors, In("work"), true)
+            {
+                WindowSize = () => (80, 10)
+            });
+            Assert.Equal(Lang.F("{0} has {1} lines", "e.md", 0) + "\n", errors.ToString().Replace("\r\n", "\n"));
+        }
     }
 
     [Fact]
@@ -16187,6 +16199,13 @@ public class ShellTests : IDisposable
         Assert.EndsWith(expected, Run(Thirty + "print / 3\n").Output);
         // (letter case alike, with a blank and a wildcard, as peek searches)
         Assert.EndsWith("\n  10  line 10\n", Run(Thirty + "p/LINE 1*0\n").Output);
+        // (a text with a number, a place or @ after a blank: a search, not a file "/line")
+        var (found, notTold, _, _) = Run(Thirty + "print /line 2\n");
+        Assert.Equal(string.Empty, notTold);
+        Assert.Contains("   2  line 2\n  20  line 20\n", found);
+        Assert.EndsWith("  29  line 29\n", found);
+        Assert.Contains(Lang.F("No line with {0} in {1}", "line top", "t.md"), Run(Thirty + "print /line top\n").Errors);
+        Assert.Contains(Lang.F("No line with {0} in {1}", "line @", "t.md"), Run(Thirty + "print /line @\n").Errors);
         Assert.Contains(Lang.F("No line with {0} in {1}", "storm", "t.md"), Run(Thirty + "p/storm\n").Errors);
         Assert.Contains(Lang.T("Give a text: print /storm prints every line with storm"), Run(Thirty + "print / \n").Errors);
     }
@@ -16209,8 +16228,24 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")), Run("print Draft 2\n").Errors);
         Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
             Run("print s.md @\n").Errors);
-        Assert.Contains(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @, p top, p all)", "s.md"), Run(Thirty + "print s.md\n").Errors);
+        Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
+            Run(Thirty + "print @ top\n").Errors);
+        foreach (var alone in new[] { "s.md", "%" })
+        {
+            Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", alone), Run(Thirty + "print " + alone + "\n").Errors);
+        }
+
+        // ($file is put in before print reads it: the path)
+        Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", In("work", "t.md")), Run(Thirty + "print $file\n").Errors);
+
         Assert.Contains(Lang.F("{0} has {1} lines", "s.md", 3), Run("print s.md 5\n").Errors);
+        // A path from the root, as typed on Linux and macOS ("/home/anna/notes.md"): the file, when it is there
+        Assert.EndsWith("  2  two\n", Run("print " + In("work", "s.md").Replace('\\', '/') + " 2\n").Output);
+        Assert.EndsWith("  3  three\n", Run("print " + In("work", "s.md").Replace('\\', '/') + " /thr\n").Output);
+        // A note in a register, "p: call Anna", is not run
+        var (printed, noted, _, _) = Run(Thirty + "reg n = p: call Anna\n$n\n");
+        Assert.DoesNotContain(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"), noted);
+        Assert.DoesNotContain("  line 15\n", printed);
     }
 
     [Fact]
@@ -17906,6 +17941,9 @@ public class ShellTests : IDisposable
         // (the places of print, also after a file)
         Assert.Equal("print bottom", Tab(Completion(), "print bot"));
         Assert.Equal("print plot.md middle", Tab(Completion(), "print plot.md mid"));
+        // (no place after a place or lines)
+        Assert.Equal("print top mid", Tab(Completion(), "print top mid"));
+        Assert.Equal("print 4-6 mid", Tab(Completion(), "print 4-6 mid"));
         Assert.Equal("retype", Tab(Completion(), "rety"));
     }
 

@@ -27,7 +27,7 @@ internal sealed partial class ShellSession
         ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
         ("print [file] [lines|@]", Lang.T("Print the line you are at, or lines of $file or a file (p 4-6): a plain print, not a peek")),
         ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
-        ("print [file] all", Lang.T("Print all lines of a file, page by page")),
+        ("print [file] all", Lang.T("Print all lines of a file")),
         ("print [file] /text", Lang.T("Print every line with the text, with the numbers")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
@@ -1136,9 +1136,13 @@ internal sealed partial class ShellSession
     private void PrintLines(string argument)
     {
         var words = Words(argument);
-        // ("p notes.md 4-6", "p $file /storm": a file first, when lines, a place or a text follow it)
-        // ("p / 12": a search for 12, "/" is never a file)
-        var fileWord = words.Count >= 2 && words[0] != "/" && (IsPrintPlace(words[1]) || words[1].StartsWith('/')) ? words[0] : null;
+        // ("p notes.md 4-6", "p $file /storm": a file first, when lines, a place or a text follow it. "/" and "@" are never a
+        // file, nor a word with "/" first that is no file there: "p /chapter 3" searches "chapter 3", and "p / 12" 12;
+        // "p /home/anna/notes.md 4-6" is the file)
+        var fileWord = words.Count >= 2 && words[0] is not ("/" or "@") && (IsPrintPlace(words[1]) || words[1].StartsWith('/')) &&
+                       (!words[0].StartsWith('/') || File.Exists(PathOf(words[0])))
+            ? words[0]
+            : null;
         var at = fileWord is null ? 0 : 1;
         string? search = null;
         if (words.Count > at && words[at].StartsWith('/'))
@@ -1159,6 +1163,13 @@ internal sealed partial class ShellSession
         }
 
         var word = search is not null || words.Count == at ? "@" : words[at];
+        // ("p notes.md": a file alone, with no lines after it)
+        if (fileWord is null && search is null && !IsPrintPlace(word) && (word == "%" || word.StartsWith('$') || File.Exists(PathOf(word))))
+        {
+            Error(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", word));
+            return;
+        }
+
         string path;
         if (fileWord is not null)
         {
@@ -1266,7 +1277,8 @@ internal sealed partial class ShellSession
     // a window, or in a script: as many as the setting peeklines
     private List<int> PrintedAt(IReadOnlyList<string> lines, string text, PeekPlace place)
     {
-        if (place == PeekPlace.All) return [.. Enumerable.Range(1, lines.Count)];
+        // (an empty file: no line, as told after)
+        if (place == PeekPlace.All || lines.Count == 0) return [.. Enumerable.Range(1, lines.Count)];
         int first, last;
         if (Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 2 } size &&
             FitPeek(lines, text, Math.Max(1, size.Height - 1 - Math.Max(1, _rows)), lines.Count, new PeekStart(1, false, place, null, 0), true) is
