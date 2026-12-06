@@ -25,7 +25,8 @@ internal sealed partial class ShellSession
         ("protect", Lang.T("Tell whether Beeline's own files are protected")),
         ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
         ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
-        ("print [file] [lines|@]", Lang.T("Print the line you are at, or lines of $file or a file (p 4-6): a plain print, not a peek")),
+        ("print [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
+        ("print file|n lines", Lang.T("Print lines of another file: $file stays as it was (p notes.md 4-6)")),
         ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
         ("print [file] all", Lang.T("Print all lines of a file")),
         ("print [file] /text", Lang.T("Print every line with the text, with the numbers")),
@@ -1137,19 +1138,21 @@ internal sealed partial class ShellSession
     {
         var words = Words(argument);
         // ("p notes.md 4-6", "p $file /storm": a file first, when lines, a place or a text follow it. "/" and "@" are never a
-        // file, nor a word with "/" first that is no file there: "p /chapter 3" searches "chapter 3", and "p / 12" 12;
-        // "p /home/anna/notes.md 4-6" is the file)
+        // file, and a word with "/" first is a path as peek takes one: "p /home/anna/notes.md 4-6" is the file, and
+        // "p /chapter 3" searches "chapter 3", "p / 12" 12)
         var fileWord = words.Count >= 2 && words[0] is not ("/" or "@") && (IsPrintPlace(words[1]) || words[1].StartsWith('/')) &&
-                       (!words[0].StartsWith('/') || File.Exists(PathOf(words[0])))
+                       (!words[0].StartsWith('/') || IsPathFromTheRoot(words[0]))
             ? words[0]
             : null;
         var at = fileWord is null ? 0 : 1;
         string? search = null;
-        if (words.Count > at && words[at].StartsWith('/'))
+        if (words.Count > at && words[at].StartsWith('/') && (fileWord is not null || words[at] == "/" || !IsPathFromTheRoot(words[at])))
         {
-            // ("p /the storm", and "p / text": always a search, also of a text with "/" in it)
-            var typed = AfterWords(argument, at).Trim();
-            search = (Unquoted(typed) ?? typed.Trim('"'))[1..].Trim();
+            // ("p /the storm", and "p / text": always a search, also of a text with "/" in it, or in quotes, "p / "a b"")
+            var typed = AfterWords(argument, words[at] == "/" ? at + 1 : at).Trim();
+            search = Unquoted(typed) ?? typed.Trim('"');
+            if (words[at] != "/") search = search[1..];
+            search = search.Trim();
             if (search.Length == 0)
             {
                 Error(Lang.T("Give a text: print /storm prints every line with storm"));
@@ -1163,11 +1166,22 @@ internal sealed partial class ShellSession
         }
 
         var word = search is not null || words.Count == at ? "@" : words[at];
-        // ("p notes.md": a file alone, with no lines after it)
-        if (fileWord is null && search is null && !IsPrintPlace(word) && (word == "%" || word.StartsWith('$') || File.Exists(PathOf(word))))
+        // ("p notes.md": a file alone, with no lines after it; "p Draft": a directory)
+        if (fileWord is null && search is null && !IsPrintPlace(word))
         {
-            Error(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", word));
-            return;
+            if (System.IO.Directory.Exists(PathOf(word)))
+            {
+                Error(Lang.F("{0} is a directory: print shows lines of a file", PathOf(word)));
+                return;
+            }
+
+            if (word == "%" || File.Exists(PathOf(word)) || IsPathFromTheRoot(word))
+            {
+                // (as it can be typed again: in quotes when it has blanks)
+                var typed = word.Contains(' ') ? "\"" + word + "\"" : word;
+                Error(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", typed));
+                return;
+            }
         }
 
         string path;
@@ -1256,6 +1270,12 @@ internal sealed partial class ShellSession
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
         }
     }
+
+    // A word with "/" first that is a path, as peek takes one: a file or a directory that is there, or with another "/" in
+    // it ("/home/anna/notes.md", told as not found when it is not there). Else it is a text to search for ("/storm")
+    private bool IsPathFromTheRoot(string word) =>
+        word.Length > 1 && word[0] == '/' &&
+        (word.IndexOfAny(['/', '\\'], 1) >= 0 || File.Exists(PathOf(word)) || System.IO.Directory.Exists(PathOf(word)));
 
     // A word that print takes after a file: lines, a place of the file, or @
     private static bool IsPrintPlace(string word) =>
@@ -2698,7 +2718,9 @@ internal sealed partial class ShellSession
     // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null
     private static (string Command, string Text, int Code)? ShortFormRowOf(List<(string Command, string Text)> rows, string form)
     {
+        // ("p/" and "p/storm": the row of p/text)
         var again = form.StartsWith('!') && AgainNumber(form) is not null ? "!n"
+            : form.StartsWith("p/", StringComparison.Ordinal) ? "p/text"
             : Macros.IsKey(form, out _) ? "1 ... 9"
             : form;
         foreach (var row in ShortFormRows(rows))

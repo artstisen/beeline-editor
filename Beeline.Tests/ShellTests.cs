@@ -3872,10 +3872,13 @@ public class ShellTests : IDisposable
         }
 
         Assert.Contains("lines [file|n] lines > file|n place", HelpAt(80, "help lines"));
+        // (p/ alone, and with a text: the row of p/text)
+        Assert.Contains("p/text", HelpAt(80, "help p/"));
+        Assert.Contains("p/text", HelpAt(80, "help p/storm"));
         // A text that goes on, under its column
         var lines = HelpAt(80).Split('\n');
-        var at = Array.FindIndex(lines, line => line.StartsWith("  print [file] [lines|@] ", StringComparison.Ordinal));
-        var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file or a file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
+        var at = Array.FindIndex(lines, line => line.StartsWith("  print [lines|@] ", StringComparison.Ordinal));
+        var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
         Assert.True(column > 20, lines[at]);
         Assert.Equal(new string(' ', column), lines[at + 1][..column]);
         Assert.NotEqual(' ', lines[at + 1][column]);
@@ -16206,6 +16209,13 @@ public class ShellTests : IDisposable
         Assert.EndsWith("  29  line 29\n", found);
         Assert.Contains(Lang.F("No line with {0} in {1}", "line top", "t.md"), Run(Thirty + "print /line top\n").Errors);
         Assert.Contains(Lang.F("No line with {0} in {1}", "line @", "t.md"), Run(Thirty + "print /line @\n").Errors);
+        // (a text in quotes, after "/ " too, as peek takes it)
+        foreach (var quoted in new[] { "print / \"line 30\"", "p/\"line 30\"", "print \"/line 30\"" })
+        {
+            var (one, none, _, _) = Run(Thirty + quoted + "\n");
+            Assert.Equal(string.Empty, none);
+            Assert.EndsWith("ords\n  30  line 30\n", one);
+        }
         Assert.Contains(Lang.F("No line with {0} in {1}", "storm", "t.md"), Run(Thirty + "p/storm\n").Errors);
         Assert.Contains(Lang.T("Give a text: print /storm prints every line with storm"), Run(Thirty + "print / \n").Errors);
     }
@@ -16235,6 +16245,14 @@ public class ShellTests : IDisposable
             Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", alone), Run(Thirty + "print " + alone + "\n").Errors);
         }
 
+        // (a name with blanks, in quotes, as it can be typed again; a directory alone)
+        Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", "\"my notes.md\""),
+            Run(Thirty + "print \"my notes.md\"\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")), Run(Thirty + "print Draft\n").Errors);
+        // A path from the root that is not there, or a directory: told, not searched for in $file
+        Assert.Contains(Lang.F("Not found: {0}", Path.GetFullPath("/nowhere/x.md", In("work"))), Run(Thirty + "print /nowhere/x.md 4-6\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")),
+            Run(Thirty + "print " + In("work", "Draft").Replace('\\', '/') + " 2\n").Errors);
         // ($file is put in before print reads it: the path)
         Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", In("work", "t.md")), Run(Thirty + "print $file\n").Errors);
 
@@ -17923,7 +17941,8 @@ public class ShellTests : IDisposable
         Assert.Equal("ONE costs $1\nTWO\nTHREE\nfour\nfive\n", Text("v.md"));
         // help tells the verbose names, and the short forms are their short forms
         var (help, _, _, _) = Run("help\n");
-        Assert.Contains("print [file] [lines|@]", help);
+        Assert.Contains("print [lines|@]", help);
+        Assert.Contains("print file|n lines", help);
         Assert.Contains("retype [file|n] [+line|from-to]", help);
         Assert.Contains("repeat text", help);
         Assert.Matches(@"\n  c +retype: ", help);
@@ -17944,6 +17963,8 @@ public class ShellTests : IDisposable
         // (no place after a place or lines)
         Assert.Equal("print top mid", Tab(Completion(), "print top mid"));
         Assert.Equal("print 4-6 mid", Tab(Completion(), "print 4-6 mid"));
+        // (a row of the last list)
+        Assert.Equal("print 3 middle", Tab(Completion(), "print 3 mid"));
         Assert.Equal("retype", Tab(Completion(), "rety"));
     }
 
