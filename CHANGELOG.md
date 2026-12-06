@@ -2,6 +2,8 @@
 
 ## v0.4.6 (not released)
 
+- **`format page.html`** formats an HTML, CSS or XML file: the indents and where the lines break, never the content. Beeline asks first, with how many lines change, and `undo` puts the file back. A file that cannot be formatted safely (a block never closed, XML that is not well-formed) is left as it is, with the line told. The formatters are those of Blyant. See [Formatting HTML, CSS and XML](Guide-to-shell.md#formatting-html-css-and-xml)
+
 - **Spell checking**: `spell` checks a file with the spell files of Vim and Neovim, and lists the words that are not in the dictionary, numbered, with suggestions; the peeks of the file show them in red, underlined. `spell 3` fixes row 3: pick a suggestion, skip it, or add the word to your word list (`spell add Anna`), and `spell -a` goes through them all, one at a time, as one step of `undo`. Code, web addresses and tags are not checked, and in code only the comments and the strings. `spell da,en` checks in Danish and English, kept in the new setting `spelllang`. The spell files go in the folder `spell` of the data directory. See [Spelling](Guide-to-shell.md#spelling)
 
 - **The text a search found is in color** in the window: in a peek after `peek notes.md /storm`, `/`, `?` or a row of `find -t`, every match in every line, as `words` colors the words found, so a word is easy to spot in a long line. Also in `print /storm`. A wildcard (`storm*night`) or a regular expression (`-x`) colors the whole part it matched. Only the window adds the color: `$peek`, `clip` and scripts get the same text. See [Peeking into a file](Guide-to-shell.md#peeking-into-a-file)

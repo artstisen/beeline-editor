@@ -117,7 +117,7 @@ The history (`hist` and `recent`) shows the names of the files, not the paths, s
 The last list stays until another command replaces it, however long that takes (but only until Beeline ends: it is not kept for the next time):
 
 - A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was)
-- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift` and `trim` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
+- So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift`, `trim` and `format` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
 - The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
@@ -232,6 +232,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `words [-p] [file\|n] [line] /text` | Show the words of a line with those that have a text in color, and tell the numbers of the words found: `words @ /keep*` (`*` and `?`: the whole word). `/` alone: the text searched for last with `peek`. See [Words in a line](#words-in-a-line) |
 | `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
+| `format [file\|n]` | Format an HTML, CSS or XML file: the indents and where the lines break, after a question that tells how many lines change; `undo` puts it back (see [Formatting HTML, CSS and XML](#formatting-html-css-and-xml)) |
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
 | `set [name [value]]` | Show the settings (`set`), one setting (`set peeklines`), or change one (`set peeklines 30`, also `set peeklines=30` as in the settings file). See the [guide to the settings file](Guide-to-settings-file.md) |
 | `preset` | List the presets, numbered: the built-in looks, and the settings you saved. See [Presets](#presets) |
@@ -288,7 +289,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
-| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
+| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
 | `redo [n]` | Do again what `undo` put back |
 | `changes` | List the changes `undo` goes back through, the newest first, and those `redo` does again |
 | `again filter text` | Show the commands you typed that contain a text (`again filter lines`), or that match a pattern (`again filter peek*`), with the numbers: `!7` runs the one numbered 7 |
@@ -415,7 +416,7 @@ The commands that work on the lines of a file can also be typed without blanks b
 | `open$notes+3` | `open $notes +3` | a register, then a line |
 | `g+12/some text` | `g +12 /some text` | a text to start at, after the line |
 
-- The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `retype`, `shift`, `shift!`, `lines`, `clip`, `get` and `g`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
+- The commands: `a`, `i`, `input`, `insert`, `blank`, `peek`, `open`, `file`, `line`, `words`, `word`, `change`, `c`, `retype`, `shift`, `shift!`, `lines`, `clip`, `get` and `g`. Not `delete`, `rename`, `move`, `copy`, `convert`, `replace`, `trim`, `format` and `tag`, which change files as a whole, and not `cd` and `ls`: there a name typed wrong would do something else
 - The parts that can be joined: `@`, `%`, a `$name`, a line with `+` (`+12`, or the lines `+4-6`), an option the command takes (`-e`, `-w`, `-x`, `-n`, `-p`, `-s`), the steps `+`, `++`, `-` and `--`, and `+=`, `-=` and `=` with a number. After a file (`%`, `@` or a `$name`) also lines without `+`: `change%2-4`, `lines%4,7 upper`
 - After the parts, `get`, `g` and `words`, and `a` and `input` with `-e`, take a text that starts with `/`: `g+12/would like`, `a-e+12/would like`, `words+3/storm`. `a-e/would` edits the line you are at (`a -e @ /would`). The text goes to the end of the line. `g/would` has no part before the text and is not read apart: type `g /would`. After a `$name` alone, `/` goes on with a path (`$dir/notes.md`), and nothing is read apart
 - Only the first word is read this way. What comes after a blank is read as usual: `insert%+2 New line`, `shift%2 bottom`
@@ -832,6 +833,22 @@ Peeks:
 - Only files in UTF-8 are changed: a file in another encoding (Windows-1252, say) is left as it is
 - A file with more than one kind of line endings (some lines CRLF, some LF) is left as it is too: saving it would give every line the same kind. This also goes for `insert`, `change`, `shift` and `lines`, as does leaving alone the files Beeline uses
 - A file changed by `trim` is saved at once; `undo` puts it back, while Beeline runs (see [Undo](#undo))
+
+### Formatting HTML, CSS and XML
+`format page.html` formats an HTML, CSS or XML file: the indents (two spaces for each level) and where the lines break. Only blank space changes, never the content, and the whole file is formatted. Beeline asks first, and tells how many lines change (`Enter` is yes, as `undo` puts the file back):
+
+```
+~/site> format page.html
+Format: 38 of 52 lines of page.html change: format it?
+  Only blank space changes, and undo puts the file back
+  Y Yes*  N No: y
+/home/anna/site/page.html: formatted
+```
+
+- `format` alone formats `$file`, and `format 3` the file in row 3 of the last list
+- The kind of file is taken from the name: `.html` and `.htm`, `.css`, and `.xml`, `.svg`, `.rss`, `.atom` and `.xhtml` (XML). Other files (Markdown, Typst, C# ...) are not formatted
+- A file that cannot be formatted safely is left as it is, and Beeline says why, and on which line: a block that is never closed, or XML that is not well-formed. A file already formatted is told so, and not written
+- The file is saved with the line endings and any byte order mark it had, and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not
 
 `insert` puts a line of text in a file, like jotting down a quick note: `insert todo.md bottom Get pencils and paper`, `insert notes.md top # Monday`, `insert 3 +12 A new line` (a row of the last list). In the file you work on, `+12 A new line` does the same (see [Commands that start with a line](#commands-that-start-with-a-line)). The text is all that follows the place, as you type it (blanks and quotes too), and it is one line; `$clip` holding copied lines puts in those lines. `+12` makes it line 12, before the line that was there, and a line past the end puts it after the last. The file keeps the line endings and any byte order mark, and the file is then the last list, at the line put in: `open 1` opens it there. As for `trim`, only a file in UTF-8 is changed, the files Beeline uses are not, and `undo` puts the file back. `insert notes.md +12` without a text puts in a blank line; `insert notes.md +12 ""` puts in the two characters `""`, because `insert` takes all the text as typed. For blank lines, use `insert` without a text, or `blank`.
 

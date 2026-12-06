@@ -153,6 +153,7 @@ internal sealed partial class ShellSession
         ("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
         ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
         ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
+        ("format [file|n]", Lang.T("Format an HTML, CSS or XML file: the indents and line breaks, after a question")),
         ("set [name [value]]", Lang.T("Show the settings, or change one")),
         ("preset", Lang.T("List presets: built-in looks and settings you saved")),
         ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, colors and texture alone)")),
@@ -1930,6 +1931,9 @@ internal sealed partial class ShellSession
                 break;
             case "trim":
                 ChangeText(argument, "trim");
+                break;
+            case "format":
+                FormatFile(argument);
                 break;
             case "trim!":
                 ChangeText(argument, "trim!");

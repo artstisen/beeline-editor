@@ -11055,6 +11055,53 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.6: format, an HTML, CSS or XML file formatted
+
+    private const string Unformatted = "<div><p>One</p><ul><li>a</li><li>b</li></ul></div>\n";
+
+    [Fact]
+    public void Format_AsksFirst_FormatsTheFile_AndUndoPutsItBack()
+    {
+        File.WriteAllText(In("work", "page.html"), Unformatted);
+        // (not asked in a script: no, and nothing changes)
+        var (_, notAsked, _, _) = Run("format page.html\n");
+        Assert.Matches(@"\d+ of \d+ lines of page\.html change: format it\?", notAsked);
+        Assert.Equal(Unformatted, File.ReadAllText(In("work", "page.html")));
+        // (yes: formatted, two spaces for each level; then already formatted; undo puts it back)
+        var (output, _, _, _) = Run("format page.html\nformat page.html\n", yes: true);
+        var formatted = File.ReadAllText(In("work", "page.html"));
+        Assert.Contains("\n  <p>One</p>\n", formatted);
+        Assert.Contains("\n    <li>a</li>\n", formatted);
+        Assert.Equal(Unformatted.Replace(" ", string.Empty).Replace("\n", string.Empty),
+            formatted.Replace(" ", string.Empty).Replace("\n", string.Empty));
+        Assert.Contains(Lang.F("{0}: formatted", In("work", "page.html")), output);
+        Assert.Contains(Lang.F("{0}: already formatted", In("work", "page.html")), output);
+        File.WriteAllText(In("work", "page.html"), Unformatted);
+        Run("format page.html\nundo\n", yes: true);
+        Assert.Equal(Unformatted, File.ReadAllText(In("work", "page.html")));
+    }
+
+    [Fact]
+    public void Format_TakesFileOrRow_KeepsTheLineEndings_AndTellsWhatItCannotFormat()
+    {
+        // $file, CSS, and CRLF kept
+        File.WriteAllText(In("work", "site.css"), "a,b>c{color:red;margin:0 auto}\r\n");
+        Run("words site.css 1\nformat\n", yes: true);
+        var css = File.ReadAllText(In("work", "site.css"));
+        Assert.Contains("color: red;", css);
+        Assert.Contains("\r\n", css);
+        Assert.DoesNotContain("\r\r", css);
+        Assert.DoesNotMatch("[^\r]\n", css);
+        // Not HTML, CSS or XML; a block never closed; no file
+        Assert.Contains(Lang.F("{0}: only HTML, CSS and XML files can be formatted (.html, .css, .xml, .svg ...)", "plot.md"),
+            Run("format plot.md\n").Errors);
+        File.WriteAllText(In("work", "bad.xml"), "<a><b></a>\n");
+        Assert.Contains(Lang.F("{0} is not formatted: {1}", In("work", "bad.xml"), string.Empty), Run("format bad.xml\n", yes: true).Errors);
+        Assert.Equal("<a><b></a>\n", File.ReadAllText(In("work", "bad.xml")));
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("format\n").Errors);
+        Assert.Contains(Lang.T("Give one file: format page.html"), Run("format a.html b.html\n").Errors);
+    }
+
     // ---- 0.4.6: spell, the words not in the dictionaries
 
     // A spell file of a few words, as en (and another language, xx), in the folder of the spell files, and a file with

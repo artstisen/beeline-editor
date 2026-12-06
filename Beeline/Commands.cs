@@ -76,6 +76,7 @@ internal static class Commands
         new("word", ["[-p] [<file>|<row>|@] [<line>] <number> replace|before|after|delete|upper|lower|title|break [<text>]",
             "[-p] [<file>|<row>|@] [<line>] <number> move before|after <number>"], ChangesFiles: true),
         new("trim", ["[<file>|<row>]"], ChangesFiles: true),
+        new("format", ["[<file>|<row>]"], ChangesFiles: true, Asks: true),
         new("trim!", ["[<file>|<row>]"], ChangesFiles: true),
         new("undo", ["[<number>]"], ChangesFiles: true),
         new("redo", ["[<number>]"], ChangesFiles: true),
