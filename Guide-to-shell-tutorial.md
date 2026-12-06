@@ -227,7 +227,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - What `peek` showed last is `$peek`, to put in another file: `peek plot.md 3-4`, then `insert ideas.md bottom $peek`
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
 - `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file, and `Shift+Enter` moves it up (`set enterstep 10` takes bigger steps)
-- The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a `>` in a bright color, and the other lines with the text a gray one
+- The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a `>` in a bright color, the other lines with the text a gray one, and the text found is in color in each line
 - To read a text without the line numbers, `set peeknumbers false` shows the lines alone, and `peek -n` shows the numbers again for one peek
 - `peek chapters/02-storm.md +3 2` shows 2 lines from line 3. The file then becomes the last list, at that line, so `open 1` opens the file right there:
 
@@ -294,7 +294,7 @@ Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alon
 
 Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
 
-After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `p_` shows the end of `$file`, as many lines as fit in the window, and `p /storm` every line with _storm_.
+After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `p_` (`print bottom`) shows the end of `$file`, as many lines as fit in the window, `p*` (`print all`) all lines, and `p/storm` (`print /storm`) every line with _storm_.
 
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.
@@ -488,7 +488,7 @@ o4x2-3 runs:
 
 - Each command of a program is a step of `undo`, and the first that fails stops the program
 - A program has a number or a sign in it: a word of letters alone (`dir`) is no program, so a command of another program typed by habit runs nothing
-- `help` lists the letters first, with the commands they run (see [Short programs](Guide-to-shell.md#short-programs))
+- `help` lists the letters first, with the commands they run (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
 
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:
@@ -785,6 +785,36 @@ Tagged draft: /home/anna/novel/chapters/02-storm.md
 ```
 
 In a Markdown file, two spaces at the end of a line of text are a line break, and `trim` keeps them; `trim!` removes those too. `undo` puts the file back.
+
+`format page.html` puts the indents and the line breaks of an HTML, CSS or XML file in order, after a question, and `undo` puts it back (see [Formatting HTML, CSS and XML](Guide-to-shell.md#formatting-html-css-and-xml)).
+
+## Checking the spelling
+`spell` lists the words of a file that are not in the dictionary, numbered, with suggestions. It uses the spell files of Vim and Neovim: copy `en.utf-8.spl` into the folder `spell` of the data directory first (see [Languages and spell files](Guide-to-shell.md#languages-and-spell-files)). Make a file with two typos, and check it:
+
+```
+~/novel> new typos
+~/novel> insert typos.md top The harbur was quiet at nigth.
+~/novel> spell typos.md
+  1  1 #2  harbur  harbor, harbour, Harbor
+  2  1 #6  nigth  night, ninth, nigh
+2 misspelled words in typos.md (en): spell 1 fixes row 1, spell -a goes through them
+~/novel> spell 1 2
+   1  The harbour was quiet at nigth.
+/home/anna/novel/typos.md: line 1 changed
+~/novel> spell 2
+  1  The harbour was quiet at nigth.
+Spelling: nigth in line 1
+  1 night  2 ninth  3 nigh  4 neath  5 neigh  6 nifty  s skip*  a add: 1
+   1  The harbour was quiet at night.
+/home/anna/novel/typos.md: line 1 changed
+```
+
+- A row is the line and the number of the word in the line (`1 #6`: line 1, word 6)
+- `spell 1 2` takes suggestion 2 of row 1. `spell 2` shows the line and asks: a number takes a suggestion, `s` or `Enter` skips the word, and `a` adds it to your word list
+- `spell add Maren` adds a name to your word list, so it is not listed again
+- The peeks of the file show the words in red, underlined, until `spell off`, and `undo` takes a fix back
+- `spell da,en` checks in Danish and English, and the setting `spelllang` keeps the languages for the next time
+- `delete typos.md` deletes the file again
 
 ## Settings
 `set` shows all settings or one setting, or changes one:

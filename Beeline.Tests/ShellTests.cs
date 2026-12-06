@@ -11226,7 +11226,7 @@ public class ShellTests : IDisposable
         Assert.Contains("  1  1 #2  stomr  storm\n", output);
         Assert.Contains("  2  2 #5  nigth  night\n", output);
         foreach (var word in new[] { "qqq", "exampel", "codde" }) Assert.DoesNotContain(word, output);
-        Assert.Contains(Lang.F("{0} misspelled words in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", 2, "m.md", "en"), output);
+        Assert.Contains(Lang.F("{0} misspelled words in {1} ({2}): spell 1 fixes row 1, spell -a goes through them", 2, "m.md", "en"), output);
         // A file given, and one with every word in the dictionary
         File.WriteAllText(In("work", "ok.md"), "All good words.\n");
         Assert.Contains(Lang.F("No misspelled words in {0} ({1})", "ok.md", "en"), Run("spell ok.md\n").Output);

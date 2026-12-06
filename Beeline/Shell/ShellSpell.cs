@@ -225,7 +225,7 @@ internal sealed partial class ShellSession
 
         Line(_misspelled.Count == 1
             ? Lang.F("1 misspelled word in {0} ({1}): spell 1 fixes it", name, speller.LanguageNames)
-            : Lang.F("{0} misspelled words in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", _misspelled.Count, name,
+            : Lang.F("{0} misspelled words in {1} ({2}): spell 1 fixes row 1, spell -a goes through them", _misspelled.Count, name,
                 speller.LanguageNames));
     }
 

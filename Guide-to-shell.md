@@ -227,7 +227,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `lines file\|n lines upper\|lower\|title` | Make lines UPPERCASE, lowercase or Title Case (each word with a capital first letter): `lines notes.md 1 upper` |
 | `words [-p] file\|n line` | Show the words of a line, numbered, for `word`, and the column each word starts at (`#9:32 want`): `words notes.md 12`; with `-p` a word is all between blanks, punctuation too. See [Words in a line](#words-in-a-line) |
 | `spell [file\|n] [lang]` | List the words of a file that are not in the dictionary, numbered, with suggestions, and show them in red in the peeks of the file: `spell`, `spell notes.md`; `spell da,en` checks in Danish and English (setting `spelllang`). See [Spelling](#spelling) |
-| `spell n [m]` | Fix row n of the list: pick a suggestion, skip the word, or add it to your word list; `spell 3 1` takes suggestion 1. `spell -a` goes through all of them, one at a time |
+| `spell n [m]` | Fix row n of the list: pick a suggestion, skip the word, or add it to your word list; `spell 3 1` takes suggestion 1. `spell -a [file|n]` checks the file and goes through the words, one at a time |
 | `spell add word`, `spell off` | Add a word to your word list (in the folder `spell`, for the first language); show the peeks without the colors of spell |
 | `words [-p] [file\|n] [line] /text` | Show the words of a line with those that have a text in color, and tell the numbers of the words found: `words @ /keep*` (`*` and `?`: the whole word). `/` alone: the text searched for last with `peek`. See [Words in a line](#words-in-a-line) |
 | `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
@@ -289,7 +289,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros and the hotlist. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
-| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
+| `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `spell`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
 | `redo [n]` | Do again what `undo` put back |
 | `changes` | List the changes `undo` goes back through, the newest first, and those `redo` does again |
 | `again filter text` | Show the commands you typed that contain a text (`again filter lines`), or that match a pattern (`again filter peek*`), with the numbers: `!7` runs the one numbered 7 |
@@ -442,7 +442,7 @@ o3x6-7 runs:
 |---|---|---|
 | `o` | `open` | a row of the last list (`o10`, and `o10+5` at line 5) |
 | `v` | `peek` | a row of the last list (`v3`, and `v3+5` from line 5) |
-| `p` | `print` | a line or lines (`p12`, `p4-6`, `p4,7`, `p@`); `l` and a number: so many lines (`p1l20`). Right after `p`: `*` all lines, `^` the top, `:` the middle, `_` the bottom, `/text` the lines with the text. A file after a blank: `p10-25 notes.md`, `p^ notes.md` |
+| `p` | `print` | a line or lines (`p12`, `p4-6`, `p4,7`, `p@`); `l` and a number: so many lines (`p1l20`). Right after `p`: `*` all lines, `^` the top, `:` the middle, `_` the bottom, `/text` the lines with the text. `l` goes after a line, not after a sign (`p^l20` is refused). A file after a blank: `p10-25 notes.md`, `p^ notes.md` |
 | `r` | `recent` | |
 | `d` | `ls` (also with options: `d -a`), and `cd` with a row (`d2`), a directory (`d notes`) or `-` | a row |
 | `h` | `history` | |
@@ -467,7 +467,7 @@ o3x6-7 runs:
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
-- A sign right after `p` goes with `print`: `p^` prints the top of `$file`, and `p/storm` the lines with _storm_. After lines it is a step of its own: `p4^` prints line 4, then shows the top of the file peeked last
+- A sign right after `p` goes with `print`: `p^` prints the top of `$file`, and `p/storm` the lines with _storm_. After lines it is a separate step: `p4^` prints line 4, then shows the top of the file peeked last
 - `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused. `p4++` prints line 4, then moves the window
 - A letter that is no short form (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`, and `x 3-4` is `x3-4`. A short form keeps the blank: `a 6` is `input 6`, the file in row 6 of the last list, and `a6` is line 6
 - After a step that takes no text, a text is refused: `g4 extra` and `^ notes` run nothing, so a note typed at the prompt is never run. Lines are written first line first: `p3-1` and `p1-2-3` are refused
@@ -476,6 +476,48 @@ o3x6-7 runs:
 - A register can hold a program, and typing the name of the register runs the program: after `reg op = o3p1l20`, `$op` opens row 3 and prints lines 1 to 20
 - A program that cannot be read runs nothing, and Beeline tells where reading stopped: `o10y3` is told as an unknown command, with `Read as a short program: y is not a command letter (at 4)`
 - `explain` (`exp`) shows the commands of a program without running them, and also of the other short ways to type a command: `explain hist -n` shows `history -n`, `explain +12 text` shows `insert $file +12 text`, `explain !!` shows `again 1`. `help` with a letter tells the command it runs (`help x`)
+
+### Grammar of short programs
+Beeline reads a short program by a few rules, a grammar. The grammar names the parts of what you type, so you can tell what each letter, number and sign does:
+
+```
+line     = program [ " " text ]
+program  = step { step }
+step     = verb [ address ] [ "+" number ] [ "l" number ]
+         | "p" place
+         | sign
+address  = lines | "@"
+lines    = number [ "-" number ] { "," number [ "-" number ] }
+place    = "*" | "^" | ":" | "_" | "/" text
+sign     = "." | "+" | "++" | "-" | "--" | "^" | "_" | "/" [ text ] | "?"
+```
+
+How to read the rules: `=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as it is written. A number is one or more digits.
+
+| Part | What it is | Example |
+|---|---|---|
+| Line | Everything typed at the prompt: a program, and any text after the first blank | `a12 The ferry was late.` |
+| Program | The first word of the line: one or more steps, typed without blanks | `o10p1l20` |
+| Step | One command of the program. Each step becomes one verbose command, and runs as one | `o10` is `open 10`, `p1l20` is `print 1-20` |
+| Verb | The letter that starts a step, and tells which command the step runs (see the table of [Short programs](#short-programs)) | `o` (`open`), `p` (`print`), `x` (`clip lines % ... cut`) |
+| Address | The number right after the verb: what the step works on. The verb decides the kind: a row of the last list after `o`, `v`, `d`, `e` and `b`; one line of `$file` after `a` and `i`; a line or lines from-to after `c` and `g`, and also lines with commas after `x` and `p`; how many steps after `u` and `U`. `@` after `p` is the line you are at | `10` in `o10`, `4-6` in `x4-6`, `4,7` in `p4,7`, `3` in `u3` |
+| `+` and a number | After `o` and `v`: the line to show the file at | `o10+5` opens row 10 at line 5 |
+| Modifier | `l` and a number, after `p` and one line: how many lines, from that line | `p1l20` prints 20 lines from line 1 |
+| Place | A sign right after `p`: the part of the file to print | `p*` all lines, `p^` the top, `p:` the middle, `p_` the bottom, `p/storm` the lines with _storm_ |
+| Sign | A step without a letter: it moves the window of the file peeked, or searches it | `+`, `--`, `^`, `_`, `/storm`, `?` |
+| Text | What comes after the first blank. It goes with the last step: a line to put in, a file after `p`, a name to find, or the old and the new text after `s` | `a12 The ferry`, `p^ notes.md`, `f *.md`, `s teh the` |
+
+Some programs, read part by part:
+
+| Typed | Steps | Runs |
+|---|---|---|
+| `o10p1l20` | `o10`: verb `o`, address 10 (a row). `p1l20`: verb `p`, address 1, modifier `l20` | `open 10`, then `print 1-20` |
+| `v3_` | `v3`: verb `v`, address 3. `_`: a sign | `peek 3`, then `peek bottom` |
+| `o3x4-6` | `o3`: verb `o`, address 3. `x4-6`: verb `x`, address 4-6 (lines) | `open 3`, then `clip lines % 4-6 cut` |
+| `a12 The ferry was late.` | `a12`: verb `a`, address 12 (a line), and the text | `input +12 The ferry was late.` |
+| `p^ notes.md` | `p^`: verb `p`, place `^`, and the text (a file) | `print notes.md top` |
+
+The rules in [Short programs](#short-programs) tell more: where a number ends, which step takes the text, and what is refused.
 
 ## Line numbers
 The commands that work on the lines of a file take line numbers in a few ways. A plain number is a line to work on; a `+` before it is a place in the file, or the first line of a range counted from there:
@@ -715,7 +757,8 @@ To find a place, search: the window goes to the first line with the text, with t
 - The text is part of a line, ignoring letter case, as for `find -t`: `*` and `?` work as there (`peek chapter-3.md /storm*night`), and the text is everything after the `/` (`peek notes.md /the storm came`). Without a file, `peek /storm` searches the file peeked last, and so does `/storm` alone. A text with `/` in it, or one that names a file or folder (`/and/or`, `/Users`), is taken as a path after `peek`: search for it with `/and/or` alone, or with a blank after the `/` (`peek / and/or`)
 - `/` and `?` alone (`peek /` and `peek ?` in full) go to the next and the previous line with the last text searched, in the file peeked last. At the end they wrap around and say so: `(from the top again)`, `(from the end again)`
 - The line found is `$line` (and the file `$file`, so together `@`): `c`, `words` or `insert @ text` work on the line found at once, and `g /` brings the line to the prompt with the cursor on the text (see [Editing a part of a long line](#editing-a-part-of-a-long-line)). `/` and `?` go on from `$line`: after `line 2`, or after work on another line, the next match is the one after that line
-- In the window the line found has a bright `>`, and the other lines with the text a gray one, so you see what `/` goes to. The text found is in the color of the bright `>` in every line, each match of a line, so a word is easy to spot in a long line: the whole part a wildcard (`storm*night`) or a regular expression (`-x`) matched, over the colors of the kind of file, and also with `syntaxcolors` false. With `peek -w` the text stays gray, as the blank space is shown. The gray marks stay when you move the window (`+`, `++`, `.`, `autopeek`), and follow the text as it is now. They end when you search for something else, peek the file again (`peek chapter-3.md`) or peek another file. With `peeknumbers` false there is no room for them. The gray marks are drawn by the window only: `$out` and scripts get the `>` of the line found alone
+- In the window the line found has a bright `>`, and the other lines with the text a gray one, so you see what `/` goes to. The gray marks stay when you move the window (`+`, `++`, `.`, `autopeek`), and follow the text as it is now. They end when you search for something else, peek the file again (`peek chapter-3.md`) or peek another file. With `peeknumbers` false there is no room for them
+- The text found is in the color of the bright `>`, each match in every line, so a word is easy to spot in a long line: the whole part a wildcard (`storm*night`) or a regular expression (`-x`) matched, over the colors of the kind of file, and also with `syntaxcolors` false. With `peek -w` the text stays gray, as the blank space is shown. Only the window adds these colors: `$out` and scripts get the `>` of the line found alone
 - The window has the size of the last one in that file (as high as `peeklines` makes it for another file; a window of 1 or 2 lines starts at the line found). `open 1` opens the file at the line found, and `.`, `+` and `-` go on from the window. `/storm` alone, typed as a command, searches the file peeked last too
 - A word starting with `/` that is a file or directory, or that has another `/` in it, is a path: `peek /home/anna/notes.md /storm` searches that file, and a mistyped path is reported as not found instead of being searched. A file other than the one searched last is searched from the top
 - A row of `find -t` (a line found in a file) is peeked at that line: `find -t storm`, then `peek 2` shows the window around the line found, marked, as `open 2` opens it there. When the file was changed since, the line with the text nearest to it is marked
@@ -743,7 +786,7 @@ Beeline shows the lines of a peek in colors by the kind of file: the headings, c
 
 ![A C# tool that counts the words of the chapters, peeked in the colors of C#: the keywords, strings, comments and the regular expression, in a window without a texture](docs/screenshots/shell-csharp.png)
 
-![The HTML page of the book, peeked in the colors of HTML: the tags, the attributes and their values, and a comment](docs/screenshots/shell-html.png)
+![The HTML page of the book, peeked in the colors of HTML: the tags, the attributes with the values, and a comment](docs/screenshots/shell-html.png)
 
 ### Come back to a peek
 ![A window of chapter 1 kept with peek save, a window of chapter 2 kept as causeway, the end of chapter 1 peeked, and peek back showing the first window again; peek saved lists both](docs/screenshots/shell-peeks.png)
@@ -873,25 +916,6 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 `reset` puts all the settings back to the defaults (`paging` on, `startdir` empty ...): your lists and files are kept, and the language stays as it is. It asks first, and only `y` (or `Yes`) goes ahead: `Enter` alone answers no. The names and values are those of the settings file: [Settings file](Guide-to-settings-file.md) lists them all, with the defaults and what each does.
 
 `reload` reads the settings file again after you have edited it in another program (or with the commands of Beeline after `protect off`: `data`, then `lines settings.ini ...`), and uses it as Beeline does when it starts: `Settings and registers read again`. An invalid value is reported (`paging cannot be often: it is true`), and the setting gets the default, as when Beeline starts. The language changes at once. The directory you are in, the last list and the commands typed before stay as they were. `reload` also reads the registers again.
-
-### Formatting HTML, CSS and XML
-`format page.html` formats an HTML, CSS or XML file: the indents (two spaces for each level) and where the lines break, for the whole file. The text, the tags and the values stay as they are, and so does blank space that shows: in `<pre>` and `<textarea>`, in scripts and strings, and between words and inline elements (`<b>a</b> <i>b</i>`). Beeline asks first, and tells how many lines change (`Enter` is yes, as `undo` puts the file back):
-
-```
-~/site> format page.html
-Format: 38 of 52 lines of page.html change: format it?
-  The indents and line breaks change, and undo puts the file back
-  Y Yes*  N No: y
-/home/anna/site/page.html: formatted
-```
-
-- `format` alone formats `$file`, and `format 3` the file in row 3 of the last list
-- The kind of file is taken from the name: `.html` and `.htm`, `.css`, and `.xml`, `.svg`, `.rss`, `.atom` and `.xhtml` (XML; an XHTML page with the namespace of XHTML is left as it is). Other files (Markdown, Typst, C# ...) are not formatted
-- A file that cannot be formatted safely is left as it is, and Beeline says why, and on which line: a block that is never closed, a `<pre>` or a comment that is never closed, or XML that is not well-formed. A file already formatted is told so, and not written
-- In XML, elements written next to each other with text alone in them (`<b>Bold</b><i>it</i>`) stay on one line, as they can be words of a sentence; in HTML, `<?php ... ?>` is kept as written
-- In CSS a missing `;` at the end of a rule is put in, `;;` becomes `;`, and `<!--` and `-->` are left out: the rules mean the same
-- Blank space that only a style makes show (`white-space: pre` on a `<div>`) is not known to `format`: such a part is formatted as any other
-- The file is saved with the line endings and any byte order mark it had (a file without a line break gets those of the setting `newlineendings`), and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not. A file changed in another program while the question is open is not written over: run `format` again
 
 ### Presets
 A preset keeps settings under a name. Three are built in, and change only the look of the window. Those you save have all the settings, so you can switch between two ways of working:
@@ -1138,6 +1162,25 @@ Replace: Replace them in chapter-3.md?
 - One `replace` is one step of `undo`, however many it replaced. Try a large replace with `-n` first: you see the lines, and `y` replaces them as shown. When the file was changed while the question waited (by another program), nothing is written, and Beeline asks you to run `replace` again
 - `lines notes.md 5-9 replace old new` replaces in some lines only (see [Text in lines](#text-in-lines))
 
+## Formatting HTML, CSS and XML
+`format page.html` formats an HTML, CSS or XML file: the indents (two spaces for each level) and where the lines break, for the whole file. The text, the tags and the values stay as they are, and so does blank space that shows: in `<pre>` and `<textarea>`, in scripts and strings, and between words and inline elements (`<b>a</b> <i>b</i>`). Beeline asks first, and tells how many lines change (`Enter` answers yes: `undo` puts the file back):
+
+```
+~/site> format page.html
+Format: 38 of 52 lines of page.html change: format it?
+  The indents and line breaks change, and undo puts the file back
+  Y Yes*  N No: y
+/home/anna/site/page.html: formatted
+```
+
+- `format` alone formats `$file`, and `format 3` the file in row 3 of the last list
+- The kind of file is taken from the name: `.html` and `.htm`, `.css`, and `.xml`, `.svg`, `.rss`, `.atom` and `.xhtml` (XML; an XHTML page with the namespace of XHTML is left as it is). Other files (Markdown, Typst, C# ...) are not formatted
+- A file that cannot be formatted safely is left as it is, and Beeline says why, and on which line: a block that is never closed, a `<pre>` or a comment that is never closed, or XML that is not well-formed. A file already formatted is told so, and not written
+- In XML, elements written next to each other with text alone in them (`<b>Bold</b><i>it</i>`) stay on one line, as they can be words of a sentence; in HTML, `<?php ... ?>` is kept as written
+- In CSS a missing `;` at the end of a rule is put in, `;;` becomes `;`, and `<!--` and `-->` are left out: the rules mean the same
+- Blank space that only a style makes show (`white-space: pre` on a `<div>`) is not known to `format`: such a part is formatted as any other
+- The file is saved with the line endings and any byte order mark it had (a file without a line break gets those of the setting `newlineendings`), and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not. A file changed in another program while the question is open is not written over: run `format` again
+
 ## Regular expressions
 ![replace -x -n making the chapter titles of an outline bold with two groups, the question answered with y, and the outline peeked](docs/screenshots/shell-regex.png)
 
@@ -1311,7 +1354,7 @@ words -p numbered line 4, and without -p the numbers differ: give -p to word too
   1  12 #5  teh  the, tea, ted
   2  31 #9  harbur  harbor, harbour, Harbor
   3  57 #2  nigth  night, ninth, nigh
-3 misspelled words in chapter-3.md (en): spell 3 fixes row 3, spell -a goes through them
+3 misspelled words in chapter-3.md (en): spell 1 fixes row 1, spell -a goes through them
 ~/novel> spell 1
   12  The ferry was late, teh harbour empty
 Spelling: teh in line 12
@@ -1322,12 +1365,13 @@ Spelling: teh in line 12
 
 - `spell` checks `$file`, and `spell notes.md` another file. A row of the list is the line and the number of the word, as `words` numbers them (`12 #5`), so `word chapter-3.md 12 5 replace the` changes it too
 - `spell 3` shows the line with the word in color, and asks: a number takes that suggestion, `a` adds the word to your word list, and `s` or `Enter` skips it. `spell 3 1` takes suggestion 1 without asking
-- `spell -a` asks about each word in turn, and `q` stops. Each word changed is saved right away, and `undo` takes back all the changes of one `spell -a` together
+- `spell -a` checks `$file` (`spell -a notes.md` another file) and asks about each word in turn, and `q` stops. Each word changed is saved right away, `undo` takes back all the changes of one `spell -a` together, and at the end Beeline tells how many words were changed, added and skipped
+- A word typed with a curly apostrophe (`don’t`) keeps the apostrophe when a suggestion is taken
 - In a file with very many words not in the dictionary, the list comes at once: after 2 seconds the rows are listed without suggestions, Beeline tells from which row, and `spell 40` shows them for row 40
 - `spell add Anna` adds a word to your word list, so it is not listed again, and the rows with it are done. The list is in the folder `spell` of the data directory, for the first language of `spelllang` (`en.utf-8.add`), one word on each line, as Neovim keeps it: you can edit it by hand. A file named `add` or `off` is written `./add`
 - After `spell` the peeks of the file show the words not in the dictionary in red, underlined, also when you move the window. `spell off`, or a peek of another file, ends it
 - A number after `spell` is a row of the list of `spell`, until another list is shown (`ls`, `find`, `recent`): then `spell 3` checks the file in row 3 of that list. `peek 3` and `open 3` go to the line of row 3 with the word marked, as for a row of `find -t`
-- A word that has changed since the list (the file was edited) is not changed: run `spell` again to check the file as it is now. After `undo` the word is back, and its row can be fixed again
+- A word that has changed since the list (the file was edited) is not changed: run `spell` again to check the file as it is now. After `undo` the word is back, and the row can be fixed again
 - What is checked: in Markdown, Typst, HTML, XML and plain text the text, but not code (`` `code` `` and blocks of code), web addresses, tags with the attributes, what is in `<script>` and `<style>`, and in Typst the functions with the arguments (`#set text(lang: "da")`); in code (C#, Python ...) the comments and the strings. Single letters, words with digits, and web and e-mail addresses are never checked
 
 ### Languages and spell files
@@ -1620,7 +1664,7 @@ shift @ up                                   ... and up again
 
 - `@` goes in the place of the file and the line: in `words`, `word`, `change`, `retype`, `get`, `clip words`, `peek`, `print`, `shift` (the lines, or with `-s` the heading), `lines` (the lines), and `open` (the lines shown from that line). With `insert`, `input`, `a` and `blank` the lines go after the line, and with `i` before it
 - It follows the line: after `shift @ up` it is the line at the new place, and after `insert` the last line put in (with several lines, as from `$clip`, the next `insert @` goes after them all). After `lines ... > plan.md` it is the other file, at the last line put in. A section moved with `shift -s` is followed by the heading
-- The line is that of the last command that worked on a line: `words`, `word`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `replace`, `shift` and `lines` (the other file, at the lines put in). A peek of the same file is a look, and leaves it; a search with peek (`peek notes.md /storm`) makes the line found `@`, and a peek of another file the first line shown (a peek past the end of a file sets no line). `trim` keeps it. `undo` puts `@` back where it was before the change, and `redo` where it was after it (unless that was in a buffer that is gone). `open` at a line makes that line `@`
+- The line is that of the last command that worked on a line: `words`, `word`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `replace`, `shift`, `lines` (the other file, at the lines put in) and `spell` (the line of the word fixed). `format` numbers the lines anew, so `$file` has no line after it (`line 12` gives one). A peek of the same file is a look, and leaves it; a search with peek (`peek notes.md /storm`) makes the line found `@`, and a peek of another file the first line shown (a peek past the end of a file sets no line). `trim` keeps it. `undo` puts `@` back where it was before the change, and `redo` where it was after it (unless that was in a buffer that is gone). `open` at a line makes that line `@`
 - `@` is checked against the file as it is now: a line past the end (the file got shorter in another program) is refused, not taken as the end
 - `$file` and `$line` are the two parts: `echo $file $line` shows where `@` is
 - With `line 3` you set the line: `file test1.html`, `line 3`, then `insert @ <p>&nbsp;</p>` puts the text in after line 3. `line top` and `line bottom` are the first and the last line, and `file test1.html 3` sets both at once. `line` alone shows the line. Nothing is written, and a line that is not in the file is refused
@@ -1811,7 +1855,7 @@ $buffer written to /home/anna/novel/today.md (2 lines)
 - A file read into the buffer must be in UTF-8 with one kind of line endings, as for the other commands that change a file, and `write` keeps the line endings and byte order mark of that file. An empty buffer gets the line endings of the setting `newlineendings`
 
 ## Undo
-The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `retype`, `shift`, `lines`, `word`, `replace`, `trim`, `convert`, `clip lines ... cut`, `clip words ... cut`, and `write` over a file) keep what the file was before, so `undo` puts it back:
+The commands that change the text of a file (`insert`, `input`, `get`, `blank`, `change`, `retype`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `spell`, `convert`, `clip lines ... cut`, `clip words ... cut`, and `write` over a file) keep what the file was before, so `undo` puts it back:
 
 ```
 ~/notes> change todo.md +3 Get pencils and paper

@@ -4,7 +4,7 @@ Beeline is a line editor in a window. There is a build for each platform, with t
 The home of Beeline is [beeline-editor.com](https://beeline-editor.com), and the source is on [GitHub](https://github.com/artstisen/beeline-editor).
 
 ## Download and run Beeline
-Download the latest Beeline archive for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it in a directory of your choice: the archive holds a folder _Beeline_ with the program, `Beeline` (`Beeline.exe` on Windows), and the files it needs next to it.
+Download the latest Beeline archive for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it in a directory of your choice: the archive holds a folder _Beeline_ with the program, `Beeline` (`Beeline.exe` on Windows), and the files the program needs.
 
 Keep the folder _lang_ next to the program: it holds the languages other than English.
 
@@ -71,10 +71,11 @@ What is in the data directory:
 - `temp`: the file that `again edit` puts commands in
 - `paste-bin.txt`: the paste bin, when `clip` writes to it
 - `lang`: any language files you add (see [Language files](#language-files))
+- `spell`: the spell files that `spell` checks with (`en.utf-8.spl`, `da.utf-8.spl` ...: the spell files of Vim and Neovim, which do not come with Beeline), and your word list (`en.utf-8.add`). See [Languages and spell files](Guide-to-shell.md#languages-and-spell-files)
 
-Beeline does not let `rename`, `move` or `delete` touch the data directory, the folders in it (`buffers`, `presets`, `trash`, `temp`, `lang`) or the files there, and the commands that change text (`insert`, `input`, `change`, `lines` ...) do not change those files: the settings, the lists and `log.txt`. The same goes for the presets, the file that tells where the buffer came from (`buffers/buffer.info`) and the list of the trash (`trash/trash.txt`), also through a link. The paste bin is your text, and is not protected, nor are the files in `trash`, `temp` and `lang`.
+Beeline does not let `rename`, `move` or `delete` touch the data directory, the folders in it (`buffers`, `presets`, `trash`, `temp`, `lang`, `spell`) or the files there, and the commands that change text (`insert`, `input`, `change`, `lines` ...) do not change those files: the settings, the lists and `log.txt`. The same goes for the presets, the file that tells where the buffer came from (`buffers/buffer.info`) and the list of the trash (`trash/trash.txt`), also when reached through a symbolic link. The paste bin is your text, and is not protected, nor are the files in `trash`, `temp`, `lang` and `spell`.
 
-To test Beeline, or to change Beeline's files with the commands, type `protect off` at the prompt (it asks first): until Beeline ends, or `protect on`, the settings, the lists and the data directory can be changed, renamed, moved and deleted like any other file, and the prompt shows `[unprotected]`. It is never saved, so the next start is protected again. Beeline keeps writing these files while it runs, so a change can be written over: `set` saves the settings, a file changed is added to the history, and the commands typed are saved as you go. `registers.txt` is read again before each command, and `reload` reads the settings file after you have changed it.
+To test Beeline, or to change Beeline's files with the commands, type `protect off` at the prompt (it asks first): until Beeline ends, or `protect on`, the settings, the lists and the data directory can be changed, renamed, moved and deleted like any other file, and the prompt shows `[unprotected]`. `protect off` is never saved, so Beeline starts protected again. Beeline keeps writing these files while it runs, so a change can be written over: `set` saves the settings, a file changed is added to the history, and the commands typed are saved as you go. `registers.txt` is read again before each command, and `reload` reads the settings file after you have changed it.
 
 The languages other than English are files in the folder "lang" next to the program (see [Language files](#language-files)).
 

@@ -26,7 +26,7 @@ The tables below list each setting, the values it takes (the default in bold), a
 | Setting | Values | What it is |
 |---|---|---|
 | `language` | **en**, de, da, nb, sv, es, fr, it, pl, nl, fi | The language of help and messages (`set language de`). If the language file is missing, the setting is kept and English is used until the file is back |
-| `spelllang` | **en**, the names of spell files by commas (`da,en`) | The languages `spell` checks a file in: the spell files `en.utf-8.spl`, `da.utf-8.spl` ... in the folder `spell` of the data directory. `spell da,en` changes it, and so does `set spelllang da,en`; a language without a spell file is told when `spell` runs (see [Spelling](Guide-to-shell.md#spelling)) |
+| `spelllang` | **en**, language codes separated by commas (`da,en`): each is the start of the name of a spell file (`da` for `da.utf-8.spl`) | The languages `spell` checks a file in: the spell files `en.utf-8.spl`, `da.utf-8.spl` ... in the folder `spell` of the data directory. Beeline does not come with spell files: see [Languages and spell files](Guide-to-shell.md#languages-and-spell-files). `spell da,en` changes it, and so does `set spelllang da,en`; a language without a spell file is told when `spell` runs (see [Spelling](Guide-to-shell.md#spelling)) |
 | `filetype` | **md**, typ, txt, html, css, js, json, xml, cs, php, ini | The file type that `new` gives a name without an extension |
 | `newlineendings` | **system**, lf, crlf | The line endings of new files, and of a file without line breaks that lines are put in |
 | `deletetotrash` | **true**, false | `delete` moves to the trash (`trash` in the data directory); false: deleted for good |
@@ -36,7 +36,7 @@ The tables below list each setting, the values it takes (the default in bold), a
 | `commandhistory` | **50**, 0 to 200 | How many commands typed are kept in `commandhistory.txt` in the data directory, so the next start has them for `Up`, `Down` and `again`. 0 keeps none in the file, only the last 50 while Beeline runs, and deletes the file kept before. A command typed with a blank in front is not kept, and `forget` deletes the file (see [Typing a command](Guide-to-shell.md#typing-a-command)) |
 
 ## Clipboard and paste bin
-`clip` copies to the clipboard of the system and/or to a text file, the paste bin, which keeps what was copied (see [Copying to the clipboard](Guide-to-shell.md#clipboard)).
+`clip` copies to the clipboard of the system and/or to a text file, the paste bin, which keeps what was copied (see [Clipboard](Guide-to-shell.md#clipboard)).
 
 | Setting | Values | What it is |
 |---|---|---|
@@ -86,7 +86,7 @@ How `peek` shows the lines of a file (see [Peeking into a file](Guide-to-shell.m
 | `peekbar` | **true**, false | A bar at the left of a peek, as long as the file, with a thumb where the lines shown are in it. Not shown for a whole file, or a peek of fewer than three rows. Changed with `set peekbar false` |
 
 ## Window
-These settings change the window (see [Window](Guide-to-shell.md#window) in the guide to the line editor for what the parts are). The window shows the lines of a peek in colors by the kind of file, and breaks a long line of a peek at a blank (see [Colors and long lines in the window](Guide-to-shell.md#colors-and-long-lines-in-the-window)). A change made with `set` shows at the next prompt.
+These settings change the window (see [Window](Guide-to-shell.md#window) in the guide to the line editor for what the parts are). The window shows the lines of a peek in colors by the kind of file, the text a search found in color, and the words `spell` lists in red, underlined, and breaks a long line of a peek at a blank (see [Colors and long lines in the window](Guide-to-shell.md#colors-and-long-lines-in-the-window)). A change made with `set` shows at the next prompt.
 
 | Setting | Values | What it is |
 |---|---|---|

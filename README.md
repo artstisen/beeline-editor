@@ -26,7 +26,8 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `get 20-37` brings lines to the prompt one by one, to change in place, and `g+12/text` brings line 12 with the cursor on the text. `Shift+Enter` breaks the line at the cursor, also while you type; `get $out` brings the lines a command wrote, to take a part of one
 - Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading), `trim`, and `format` (HTML, CSS and XML, after a question); `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `^`, `_` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked, with the text found in color. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at
-- `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
+- `print` shows lines of a file without moving the peek: `print top`, `print bottom`, `print all`, `print /storm` (every line with _storm_), and `print notes.md 10-25` from another file (`p^`, `p_`, `p*`, `p/storm`)
+- `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim, put in the folder `spell` of the data directory), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
 - `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
@@ -82,6 +83,8 @@ The screenshots are from a made-up writing project.
 | `replace -x`: a regular expression with groups, shown first and asked | `convert`: an old file made UTF-8, after a look at the lines outside ASCII |
 | ![The info line above the prompt](docs/screenshots/shell-infoline.png) | ![A typo two lines up fixed with .k](docs/screenshots/shell-fix-lines.png) |
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
+| ![A C# tool peeked in the colors of C#](docs/screenshots/shell-csharp.png) | ![An HTML page peeked in the colors of HTML](docs/screenshots/shell-html.png) |
+| `peek` on a C# file: keywords, strings, comments and a regular expression in color | `peek` on an HTML page: tags, attributes, values and a comment in color |
 
 ## Getting started
 1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.6-win-x64-setup.exe`.

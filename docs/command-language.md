@@ -1,6 +1,6 @@
 # Beeline command language
 
-**Status: built in Beeline 0.4.5.** The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) of the guide to the line editor. This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into verbose commands before it runs them.
+The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) and [Grammar of short programs](../Guide-to-shell.md#grammar-of-short-programs) of the guide to the line editor. This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into verbose commands before it runs them.
 
 ## Why a short language
 Beeline has verbose commands for everything it does: `open 10`, `print 1-20`, `recent`, `input +12`. They are easy to read and to remember, but slow to type when you work on a text for hours. The short language gives the commands used the most one letter each, so that a whole step of work is a few keys: `o10p1l20` opens row 10 of the last list and shows lines 1 to 20.
@@ -13,7 +13,7 @@ The short language is designed for Beeline, and takes no syntax from another edi
 3. **All short forms go one way: through the interpreter.** The short forms (`a`, `hist`, `pb`, `&`, `+12 text`, `!3`, `a%+6` ...) and the short programs are read by the same interpreter, which turns them into verbose commands. The code that runs commands knows only verbose names, so no short form can skip the interpreter, and `explain` can show every one of them.
 4. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `print 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
 5. **One letter is one command.** A letter is easy to type and to remember; `l` changes the command before it (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
-6. **A letter never changes meaning once released** (from 0.4.5 on), so typing habits and scripts keep working. Letters are added; they are not moved.
+6. **A letter keeps its meaning**, so typing habits and scripts keep working. Letters and signs are added; they are not moved.
 7. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
 8. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
 
@@ -28,15 +28,31 @@ Verbose names come first, so `cd`, `ls` or `help` are never read as letters. The
 ```
 line      = program [ " " text ]
 program   = step { step }
-step      = verb [ address ] { modifier }
-verb      = a letter (a to z, A to Z) or sign of the verb table
-address   = number [ "-" number ] { "," number [ "-" number ] }
-          | "+" number                (a line, after o or v: o10+5)
-          | "@"                       (the line you are at, after p: p@)
-          | "*" | "^" | ":" | "_" | "/" text   (after p: all, top, middle, bottom, a search: p*, p^, p/storm)
-modifier  = "l" number                (how many lines, after a line: p1l20)
+step      = verb [ address ] [ "+" number ] [ modifier ]
+          | "p" place
+          | sign
+verb      = a letter of the verb table (a to z, A to Z)
+address   = lines | "@"           (@: the line you are at, after p: p@)
+lines     = number [ "-" number ] { "," number [ "-" number ] }
+modifier  = "l" number            (how many lines, after p and one line: p1l20)
+place     = "*" | "^" | ":" | "_" | "/" text   (after p: all, top, middle, bottom, a search)
+sign      = "." | "+" | "++" | "-" | "--" | "^" | "_" | "/" [ text ] | "?"
 text      = everything after the first blank: the text of the last step (after p: a file, p10-25 notes.md)
 ```
+
+`=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line of the file of the row, after `o` and `v` alone (`o10+5`).
+
+| Part | What it is | Example |
+|---|---|---|
+| line | everything typed at the prompt | `a12 The ferry was late.` |
+| program | the first word of the line: one or more steps | `o10p1l20` |
+| step | one command of the program, turned into one verbose command | `o10`, `p1l20` |
+| verb | the letter that starts a step and names the command | `o`, `p`, `x` |
+| address | what the step works on: a row, a line or lines, or how many | `10`, `4-6`, `4,7`, `@` |
+| modifier | changes the step before it | `l20` |
+| place | a part of the file, right after `p` | `^`, `*`, `/storm` |
+| sign | a step without a letter: moves or searches the window of peek | `+`, `_`, `/storm` |
+| text | the words after the first blank, for the last step | `notes.md`, `teh the` |
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.
 - **A number is what the verb takes**: after `o` a row of the last list, after `p` a line of `$file`, after `u` how many steps. The interpreter has a table of the letters, with what each takes, and tests check that every letter becomes a verbose command of the table of commands (`Commands.cs`), with a signature.
@@ -108,10 +124,10 @@ A modifier changes the step before it:
 3. Only when it is used often enough: give it a letter in the verb table, with tests that the letter becomes the right verbose command. Every short form, a letter, a sign or a short name, goes in the table of the interpreter, never in the code that runs commands.
 4. Never give a letter that is in the table another meaning.
 
-## How it was built
-1. **Verbose commands the table needs**: `clip lines ... cut` (for `x`), and names for the short forms that had none: `print` (`p`), `retype` (`c`) and `repeat` (`&`). `c` with a text after the lines (`c +12 New text`) is `change`.
+## How it is built
+1. **Verbose commands for the table**: `clip lines ... cut` (for `x`), and a name for every short form: `print` (`p`), `retype` (`c`) and `repeat` (`&`). `c` with a text after the lines (`c +12 New text`) is `change`.
 2. **Signatures**: `Commands.cs` is a table of signatures. Tests check that every command has one, and that help and completion agree with it.
-3. **Translator** (`CommandLanguage`): reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
+3. **Interpreter** (`CommandLanguage`): reads a program and gives the verbose command lines, or where reading stopped. `explain` shows them. Tests check each letter of the table, and that no verbose command name is read as a program.
 4. **At the prompt**: a line is read as in [How a line is read](#how-a-line-is-read).
 5. **All short forms through the interpreter**: every short form in [Short forms](#short-forms) is in the table of the interpreter, and the code that runs commands (`RunCommand`) knows only verbose names. Tests check that `RunCommand` has no short form, that every short form becomes a verbose command with a signature, and that `explain` shows it.
 
@@ -123,9 +139,9 @@ A modifier changes the step before it:
 5. **Undo takes back one step of a program at a time**, as each step is a verbose command.
 6. **`explain`**, with the short form `exp`, shows what a program runs, without running it.
 7. **`^` and `_` are the top and the bottom of a peek**, alone or after `v` (`v3_` peeks row 3 at the bottom).
-8. **The keys of the peek that come from Vim go**: `j`, `jj`, `k`, `kk`, `gg` and `G`. Each does what a verbose command or a sign does already, so the letters are free for the language:
+8. **The peek has no keys from Vim**: `j`, `jj`, `k`, `kk`, `gg` and `G` are no commands. A sign or a verbose command does each of them, so the letters are free for the language:
 
-| Keys | Instead |
+| Keys | Use |
 |---|---|
 | `j`, `jj` | `+`, `++` (down: a step, a big step) |
 | `k`, `kk` | `-`, `--` (up) |
