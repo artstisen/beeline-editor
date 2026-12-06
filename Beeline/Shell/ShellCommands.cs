@@ -29,7 +29,7 @@ internal sealed partial class ShellSession
         ("print file|n lines", Lang.T("Print lines of another file: $file stays as it was (p notes.md 4-6)")),
         ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
         ("print [file] all", Lang.T("Print all lines of a file")),
-        ("print [file] /text", Lang.T("Print every line with the text, with the numbers")),
+        ("print [file] /text", Lang.T("Print every line with the text, with the numbers (print / a/b: a text with /)")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -142,7 +142,7 @@ internal sealed partial class ShellSession
         ("spell [file|n] [lang]", Lang.T("List the words not in the dictionary (in color in peek): spell da,en sets the languages")),
         ("spell n [m]", Lang.T("Fix row n of the list: pick a suggestion, skip, or add the word (m: suggestion m)")),
         ("spell -a [file|n]", Lang.T("Go through the words not in the dictionary, one at a time")),
-        ("spell add word", Lang.T("Add a word to your word list, of the first language of spelllang")),
+        ("spell add word", Lang.T("Add a word to the word list of the first language in spelllang")),
         ("spell off", Lang.T("Show peeks without the colors of spell")),
         ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
         ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),

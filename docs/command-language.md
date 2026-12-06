@@ -33,8 +33,9 @@ verb      = a letter (a to z, A to Z) or sign of the verb table
 address   = number [ "-" number ] { "," number [ "-" number ] }
           | "+" number                (a line, after o or v: o10+5)
           | "@"                       (the line you are at, after p: p@)
-modifier  = "l" number                (how many lines)
-text      = everything after the first blank: the text of the last step
+          | "*" | "^" | ":" | "_" | "/" text   (after p: all, top, middle, bottom, a search: p*, p^, p/storm)
+modifier  = "l" number                (how many lines, after a line: p1l20)
+text      = everything after the first blank: the text of the last step (after p: a file, p10-25 notes.md)
 ```
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.

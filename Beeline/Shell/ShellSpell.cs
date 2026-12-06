@@ -86,7 +86,7 @@ internal sealed partial class ShellSession
             // (also with a file named off or add here: ./off is the file)
             case [var off] when off.Equals("off", StringComparison.OrdinalIgnoreCase):
                 _spellMarked = null;
-                Line(Lang.T("The words not in the dictionaries are no longer marked in peek"));
+                Line(Lang.T("Peeks show the words not in the dictionary without the colors of spell"));
                 return;
             case [var add, ..] when add.Equals("add", StringComparison.OrdinalIgnoreCase):
                 if (words.Count != 2)
@@ -96,6 +96,9 @@ internal sealed partial class ShellSession
                 }
 
                 if (Speller(Shell.SpellLanguages) is { } speller) AddSpelling(speller, words[1]);
+                return;
+            case [['-', _, ..] option, ..] when option != "-a":
+                Error(usage);
                 return;
             case ["-a", ..]:
                 if (words.Count > 2)
@@ -115,7 +118,7 @@ internal sealed partial class ShellSession
                 return;
             // (two numbers and no list of spell: no file in a language named 1)
             case [var row, var pick] when IsNumber(row, out _) && IsNumber(pick, out _):
-                Error(Lang.T("No list of spell now: spell checks the file first, then spell 3 1 fixes row 3"));
+                Error(Lang.T("No list of spell: run spell first, then spell 3 1 fixes row 3"));
                 return;
         }
 
@@ -158,7 +161,7 @@ internal sealed partial class ShellSession
         {
             if (quiet) return null;
             Error(error);
-            Error(Lang.F("The spell files are in {0}: copy en.utf-8.spl there from Vim or Neovim (see the guide)", SpellDirectory));
+            Error(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from Vim or Neovim (see the guide)", SpellDirectory));
             return null;
         }
 
@@ -212,22 +215,26 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (!ShowMisspelled(speller, lines)) Line(Lang.T("(the rows after the first have no suggestions, to list them at once: spell 3 shows them)"));
+        if (ShowMisspelled(speller, lines) is > 0 and var without)
+        {
+            Line(Lang.F("(row {0} and the rows after it are listed without suggestions, to be quick: spell {0} shows them)", without));
+        }
+
         Line(_misspelled.Count == 1
-            ? Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", name, speller.LanguageNames)
-            : Lang.F("{0} misspelled in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", _misspelled.Count, name,
+            ? Lang.F("1 misspelled word in {0} ({1}): spell 1 fixes it", name, speller.LanguageNames)
+            : Lang.F("{0} misspelled words in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", _misspelled.Count, name,
                 speller.LanguageNames));
     }
 
     // The rows of the list of spell: the row, the line and the number of the word as words shows it, the word in color, and
-    // the first suggestions (found once for each word). False when the suggestions took so long that the rows after are
-    // without them
-    private bool ShowMisspelled(SpellChecker speller, List<string> lines)
+    // the first suggestions (found once for each word). The first row listed without suggestions, as they took so long
+    // that the rows from it on are listed without them (0: none)
+    private int ShowMisspelled(SpellChecker speller, List<string> lines)
     {
         var width = _misspelled.Count.ToString(CultureInfo.InvariantCulture).Length;
         Dictionary<string, List<string>> suggested = new(StringComparer.Ordinal);
         var time = Stopwatch.StartNew();
-        var all = true;
+        var without = 0;
         for (var i = 0; i < _misspelled.Count && !_stopped; i++)
         {
             var word = _misspelled[i];
@@ -236,8 +243,8 @@ internal sealed partial class ShellSession
                      (number > 0 ? " #" + number.ToString(CultureInfo.InvariantCulture) : string.Empty) + "  ";
             if (!suggested.TryGetValue(word.Word, out var suggestions))
             {
-                all &= time.Elapsed < SuggestionTime;
-                suggestions = all ? speller.Suggest(word.Word, SuggestionsListed) : [];
+                if (without == 0 && time.Elapsed >= SuggestionTime) without = i + 1;
+                suggestions = without == 0 ? speller.Suggest(word.Word, SuggestionsListed) : [];
                 suggested[word.Word] = suggestions;
             }
 
@@ -245,7 +252,7 @@ internal sealed partial class ShellSession
             StyledTextLine(new StyledLine(at + text, at.Length, Painted(text, null, [(0, word.Word.Length)], SyntaxStyle.Misspelled)));
         }
 
-        return all;
+        return without;
     }
 
     // The number of the word a char is in, as words numbers them (0: none)
@@ -398,7 +405,7 @@ internal sealed partial class ShellSession
         // (a word added to the word list is done; one changed is told as not there, unless undo put it back)
         if (speller.IsCorrect(word.Word))
         {
-            Error(Lang.F("Row {0} is done: spell checks the file again as it is now", row));
+            Error(Lang.F("Row {0} is done: the word is in the word list", row));
             return;
         }
 
@@ -430,7 +437,7 @@ internal sealed partial class ShellSession
         // (the file moved or deleted since the list)
         if (!File.Exists(word.Path))
         {
-            Error(Lang.F("{0} is not there now: spell checks a file again as it is now", word.Path));
+            Error(Lang.F("{0} is not there now: run spell again to check the file as it is now", word.Path));
             return SpellAnswer.Failed;
         }
 
@@ -442,13 +449,15 @@ internal sealed partial class ShellSession
                                 lines[word.Line - 1].AsSpan(start, word.Word.Length).SequenceEqual(word.Word);
         if (!IsAt(word.Start))
         {
-            if (!IsAt(word.Found))
+            // (undo put back a change of a word before it in the line, or some of the changes: the word nearest to where it
+            // was, as a whole word)
+            if (NearestWord(lines, word) is not { } start)
             {
-                Error(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", word.Word, word.Line));
+                Error(Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", word.Word, word.Line));
                 return SpellAnswer.Failed;
             }
 
-            word.Start = word.Found;
+            word.Start = start;
         }
 
         var suggestions = speller.Suggest(word.Word, SuggestionsAsked);
@@ -515,6 +524,23 @@ internal sealed partial class ShellSession
         ShowChangedLine(word.Line, changed);
         Line(Lang.F("{0}: line {1} changed", word.Path, word.Line));
         return SpellAnswer.Changed;
+    }
+
+    // Where in the line a word of the list is now, when it is not where it was: the place of the word in the line, as a
+    // whole word, nearest to where it was found. Null: not in the line
+    private static int? NearestWord(List<string> lines, Misspelled word)
+    {
+        if (word.Line > lines.Count) return null;
+        var line = lines[word.Line - 1];
+        int? nearest = null;
+        for (var at = line.IndexOf(word.Word, StringComparison.Ordinal); at >= 0; at = line.IndexOf(word.Word, at + 1, StringComparison.Ordinal))
+        {
+            var whole = (at == 0 || !char.IsLetterOrDigit(line[at - 1])) &&
+                        (at + word.Word.Length == line.Length || !char.IsLetterOrDigit(line[at + word.Word.Length]));
+            if (whole && (nearest is null || Math.Abs(at - word.Found) < Math.Abs(nearest.Value - word.Found))) nearest = at;
+        }
+
+        return nearest;
     }
 
     // A word added to the word list of the first language (spell/en.utf-8.add): the rows of the list with the word are

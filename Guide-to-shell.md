@@ -116,7 +116,7 @@ The history (`hist` and `recent`) shows the names of the files, not the paths, s
 
 The last list stays until another command replaces it, however long that takes (but only until Beeline ends: it is not kept for the next time):
 
-- A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was)
+- A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was), and so does `spell` (the words not in the dictionary: `peek 3` goes to the line of row 3)
 - So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift`, `trim` and `format` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
@@ -463,7 +463,7 @@ o3x6-7 runs:
 
 - A letter with a blank after it is the short form (`a +6`, `p 4-6`); with the number right after it, it is a program (`a6`, `p4-6`), which runs the same command
 - A number ends at the next letter, and is what the letter takes: in `o10p1l20` the 10 is a row, the 1 a line and the 20 how many lines
-- A text after the first blank goes with the last letter: `a12 The ferry was late.` With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
+- A text after the first blank goes with the last letter: `a12 The ferry was late.` After `p` it is a file: `p10-25 notes.md`. With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
 - A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
@@ -1308,10 +1308,10 @@ words -p numbered line 4, and without -p the numbers differ: give -p to word too
 
 ```
 ~/novel> spell
-  1  12 #4  teh  the, tea, ted
-  2  12 #9  harbur  harbor, harbour, Harbor
+  1  12 #5  teh  the, tea, ted
+  2  31 #9  harbur  harbor, harbour, Harbor
   3  57 #2  nigth  night, ninth, nigh
-3 misspelled in chapter-3.md (en): spell 3 fixes row 3, spell -a goes through them
+3 misspelled words in chapter-3.md (en): spell 3 fixes row 3, spell -a goes through them
 ~/novel> spell 1
   12  The ferry was late, teh harbour empty
 Spelling: teh in line 12
@@ -1320,15 +1320,15 @@ Spelling: teh in line 12
 /home/anna/novel/chapter-3.md: line 12 changed
 ```
 
-- `spell` checks `$file`, and `spell notes.md` another file. A row of the list is the line and the number of the word, as `words` numbers them (`12 #4`), so `word chapter-3.md 12 4 replace the` changes it too
+- `spell` checks `$file`, and `spell notes.md` another file. A row of the list is the line and the number of the word, as `words` numbers them (`12 #5`), so `word chapter-3.md 12 5 replace the` changes it too
 - `spell 3` shows the line with the word in color, and asks: a number takes that suggestion, `a` adds the word to your word list, and `s` or `Enter` skips it. `spell 3 1` takes suggestion 1 without asking
 - `spell -a` asks about each word in turn, and `q` stops. Each word changed is saved right away, and `undo` takes back all the changes of one `spell -a` together
-- In a file with very many words not in the dictionary, the list comes at once: the rows after the first are without suggestions, and `spell 3` shows them
+- In a file with very many words not in the dictionary, the list comes at once: after 2 seconds the rows are listed without suggestions, Beeline tells from which row, and `spell 40` shows them for row 40
 - `spell add Anna` adds a word to your word list, so it is not listed again, and the rows with it are done. The list is in the folder `spell` of the data directory, for the first language of `spelllang` (`en.utf-8.add`), one word on each line, as Neovim keeps it: you can edit it by hand. A file named `add` or `off` is written `./add`
 - After `spell` the peeks of the file show the words not in the dictionary in red, underlined, also when you move the window. `spell off`, or a peek of another file, ends it
 - A number after `spell` is a row of the list of `spell`, until another list is shown (`ls`, `find`, `recent`): then `spell 3` checks the file in row 3 of that list. `peek 3` and `open 3` go to the line of row 3 with the word marked, as for a row of `find -t`
 - A word that has changed since the list (the file was edited) is not changed: run `spell` again to check the file as it is now. After `undo` the word is back, and its row can be fixed again
-- What is checked: in Markdown, Typst, HTML, XML and plain text the text, but not code (`` `code` `` and blocks of code), web addresses, tags and their attributes, what is in `<script>` and `<style>`, and in Typst the functions and their arguments (`#set text(lang: "da")`); in code (C#, Python ...) the comments and the strings. Single letters, words with digits, and web and e-mail addresses are never checked
+- What is checked: in Markdown, Typst, HTML, XML and plain text the text, but not code (`` `code` `` and blocks of code), web addresses, tags with the attributes, what is in `<script>` and `<style>`, and in Typst the functions with the arguments (`#set text(lang: "da")`); in code (C#, Python ...) the comments and the strings. Single letters, words with digits, and web and e-mail addresses are never checked
 
 ### Languages and spell files
 `spell` uses the spell files of Vim and Neovim, in the folder `spell` of the data directory: `en.utf-8.spl` for English, `da.utf-8.spl` for Danish, and so on. Beeline does not come with them: copy them from Vim or Neovim (the folder `spell` of the Vim runtime, or of your Neovim configuration), or download them from the [Vim spell file archive](https://ftp.nluug.nl/pub/vim/runtime/spell/). Only UTF-8 files can be used.

@@ -252,9 +252,11 @@ internal sealed class SpellChecker
     // is "é", as the dictionaries have it)
     private static string Normalize(string word)
     {
-        if (word.Contains('’')) word = word.Replace('’', '\'');
+        word = WithPlainApostrophe(word);
         return word.IsNormalized() ? word : word.Normalize();
     }
+
+    private static string WithPlainApostrophe(string text) => text.Contains('’') ? text.Replace('’', '\'') : text;
 
     private bool IsMidWordChar(char c) => _midWordChars.Contains(c) || (c == '’' && _midWordChars.Contains('\''));
 
@@ -335,7 +337,9 @@ internal sealed class SpellChecker
     internal List<(int Start, int End)> FindMisspelled(string line)
     {
         var misspelled = new List<(int, int)>();
-        var normalized = Normalize(line);
+        // (the plain apostrophe alone, as the dictionaries have it: the line keeps its length, so the places of the words
+        // are the same in both; the composed form of Unicode is taken word by word, in IsCorrect)
+        var normalized = WithPlainApostrophe(line);
         var skipTo = 0;
         foreach (var (start, end, check) in FindTokens(line))
         {

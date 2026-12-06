@@ -379,6 +379,9 @@ public class SpellTests : IDisposable
         // ("a" and a combining ring is "å", as the dictionary has it)
         Assert.True(Checker().IsCorrect("blå"));
         Assert.Empty(Checker().FindMisspelled("blå hello"));
+        // (decomposed letters before a word with a dot after it: the places of the words are those of the line as it is)
+        var line = string.Concat(Enumerable.Repeat("é", 20)) + " xyq.z hello";
+        Assert.Contains((line.IndexOf("xyq", StringComparison.Ordinal), line.IndexOf("xyq", StringComparison.Ordinal) + 3), Checker().FindMisspelled(line));
     }
 
     [Fact]

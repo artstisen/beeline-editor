@@ -25,13 +25,7 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (words.Count == 0 && _file is null)
-        {
-            Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
-            return;
-        }
-
-        if (EditableFile(words.Count == 1 ? words[0] : _file!) is not { } editable) return;
+        if (FileToWorkOn(words.Count == 1 ? words[0] : null, "format") is not { } path || EditableFile(path) is not { } editable) return;
         var (item, file) = editable;
         // (the kind by the name of the file, which the question shows as "$buffer" for the file of the buffer)
         var name = Path.GetFileName(item.Path);
@@ -115,7 +109,7 @@ internal sealed partial class ShellSession
         RefusalReason.UnclosedComment => Lang.F("A comment is never closed (line {0})", refusal.Line),
         RefusalReason.UnclosedString => Lang.F("A string is not closed on the line where it starts (line {0})", refusal.Line),
         RefusalReason.TooDeep => Lang.F("Nested too deep to be formatted (line {0})", refusal.Line),
-        RefusalReason.BareAmpersand => Lang.F("\"{0}\" starts no entity: write \"{1}\" for an ampersand (line {2})", "&", "&amp;", refusal.Line),
+        RefusalReason.BareAmpersand => Lang.F("A bare \"{0}\": write \"{1}\" for an ampersand (line {2})", "&", "&amp;", refusal.Line),
         RefusalReason.UndeclaredEntity => Lang.F("The entity \"{0}\" is not declared (line {1})", "&" + refusal.What + ";", refusal.Line),
         RefusalReason.EntitiesTooLarge => Lang.F("The entities make the file too large (line {0})", refusal.Line),
         _ => Lang.F("The XML is not well-formed: {0} (line {1})", refusal.Detail, refusal.Line)

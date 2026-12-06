@@ -11161,7 +11161,7 @@ public class ShellTests : IDisposable
             ("c.css", "a{color:rgb(1,2;}\n", Lang.F("\"{0}\" is never closed (line {1})", "rgb(", 1)),
             ("d.css", "a{color:red;}\n/* open\n", Lang.F("A comment is never closed (line {0})", 2)),
             ("e.css", "a{\ncontent:\"x\n}\n", Lang.F("A string is not closed on the line where it starts (line {0})", 2)),
-            ("a.xml", "<a>\n<b>&</b></a>\n", Lang.F("\"{0}\" starts no entity: write \"{1}\" for an ampersand (line {2})", "&", "&amp;", 2)),
+            ("a.xml", "<a>\n<b>&</b></a>\n", Lang.F("A bare \"{0}\": write \"{1}\" for an ampersand (line {2})", "&", "&amp;", 2)),
             ("b.xml", "<a>\n<b>&nbsp;</b></a>\n", Lang.F("The entity \"{0}\" is not declared (line {1})", "&nbsp;", 2)),
             ("c.svg", string.Concat(Enumerable.Repeat("<g>", 600)), Lang.F("Nested too deep to be formatted (line {0})", 1))
         ];
@@ -11226,7 +11226,7 @@ public class ShellTests : IDisposable
         Assert.Contains("  1  1 #2  stomr  storm\n", output);
         Assert.Contains("  2  2 #5  nigth  night\n", output);
         foreach (var word in new[] { "qqq", "exampel", "codde" }) Assert.DoesNotContain(word, output);
-        Assert.Contains(Lang.F("{0} misspelled in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", 2, "m.md", "en"), output);
+        Assert.Contains(Lang.F("{0} misspelled words in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", 2, "m.md", "en"), output);
         // A file given, and one with every word in the dictionary
         File.WriteAllText(In("work", "ok.md"), "All good words.\n");
         Assert.Contains(Lang.F("No misspelled words in {0} ({1})", "ok.md", "en"), Run("spell ok.md\n").Output);
@@ -11234,7 +11234,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("spell\n").Errors);
         Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "spell"), Run("spell Draft\n").Errors);
         File.Delete(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.spl"));
-        Assert.Contains(Lang.F("The spell files are in {0}: copy en.utf-8.spl there from Vim or Neovim (see the guide)",
+        Assert.Contains(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from Vim or Neovim (see the guide)",
             Path.Combine(_data, ShellSession.SpellFolderName)), Run(SpellFile + "spell\n").Errors);
     }
 
@@ -11248,7 +11248,7 @@ public class ShellTests : IDisposable
         // (asked: the first answer, with yes; the row done is told when asked again)
         // (asked: the first answer, with yes; the row changed is told when asked again, and after undo it is fixed again)
         var (_, again, _, _) = Run(SpellFile + "spell\nspell 1\nspell 1\nundo\n", yes: true);
-        Assert.Contains(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", "stomr", 1), again);
+        Assert.Contains(Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", "stomr", 1), again);
         Assert.StartsWith("# The stomr\n", File.ReadAllText(In("work", "m.md")));
         Assert.Equal(string.Empty, Run(SpellFile + "spell\nspell 1 1\nundo\nspell 1 1\n").Errors);
         Assert.StartsWith("# The storm\n", File.ReadAllText(In("work", "m.md")));
@@ -11256,10 +11256,10 @@ public class ShellTests : IDisposable
         // A suggestion that is not there; a word changed since the list
         Assert.Contains(Lang.F("No suggestion {0}: {1} has {2}", 9, "stomr", 1), Run(SpellFile + "spell\nspell 1 9\n").Errors);
         var moved = Run(SpellFile + "spell\nword m.md 1 2 replace Storm\nspell 1 1\n").Errors;
-        Assert.Contains(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", "stomr", 1), moved);
+        Assert.Contains(Lang.F("{0} is not in line {1} now: run spell again to check the file as it is now", "stomr", 1), moved);
         // (a row of another list is a file: spell 3 after ls checks the file of row 3)
         WriteSpelling();
-        Assert.Contains(Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", "Ending.md", "en"), Run(SpellFile + "spell\nls\nspell 3\n").Output);
+        Assert.Contains(Lang.F("1 misspelled word in {0} ({1}): spell 1 fixes it", "Ending.md", "en"), Run(SpellFile + "spell\nls\nspell 3\n").Output);
     }
 
     [Fact]
@@ -11270,6 +11270,10 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "m.md"), "tthe nigth stomr\n");
         Assert.Equal(string.Empty, Run(SpellFile + "spell\nspell 1 1\nundo\nspell 2 1\n").Errors);
         Assert.Equal("tthe night stomr\n", File.ReadAllText(In("work", "m.md")));
+        // (two words fixed, then one undo, which takes back the second: the third word is found where it is)
+        File.WriteAllText(In("work", "m.md"), "stoorm nigght caame\n");
+        Assert.Equal(string.Empty, Run(SpellFile + "spell\nspell 1 1\nspell 2 1\nundo\nspell 3 1\n").Errors);
+        Assert.Equal("storm nigght came\n", File.ReadAllText(In("work", "m.md")));
         // (the apostrophe typed is kept: the dictionary has the plain one)
         var folder = Path.Combine(_data, ShellSession.SpellFolderName);
         File.WriteAllBytes(Path.Combine(folder, "en.utf-8.spl"), new SpellFileBuilder().Word("don't").Word("see").Word("it").MidWord("'").Build());
@@ -11278,7 +11282,7 @@ public class ShellTests : IDisposable
         Assert.Equal("I don’t see it\n", File.ReadAllText(In("work", "m.md")));
         // (the file of the list moved since)
         File.WriteAllText(In("work", "m.md"), "nigth\n");
-        Assert.Contains(Lang.F("{0} is not there now: spell checks a file again as it is now", In("work", "m.md")),
+        Assert.Contains(Lang.F("{0} is not there now: run spell again to check the file as it is now", In("work", "m.md")),
             Run(SpellFile + "spell\nmove m.md Draft\nspell 1 1\n", yes: true).Errors);
     }
 
@@ -11292,7 +11296,7 @@ public class ShellTests : IDisposable
         Assert.Equal("the storm came at night\n", File.ReadAllText(In("work", "m.md")));
         // (a word added: the other rows with it are done)
         File.WriteAllText(In("work", "m.md"), "nigth and nigth\n");
-        Assert.Contains(Lang.F("Row {0} is done: spell checks the file again as it is now", 2),
+        Assert.Contains(Lang.F("Row {0} is done: the word is in the word list", 2),
             Run(SpellFile + "spell\nspell add nigth\nspell 2 1\n").Errors);
     }
 
@@ -11302,7 +11306,7 @@ public class ShellTests : IDisposable
         WriteSpelling();
         var before = File.ReadAllText(In("work", "m.md"));
         // (ls, then a command on one file: spell 2 1 is no row of the list of spell, and changes nothing)
-        Assert.Contains(Lang.T("No list of spell now: spell checks the file first, then spell 3 1 fixes row 3"),
+        Assert.Contains(Lang.T("No list of spell: run spell first, then spell 3 1 fixes row 3"),
             Run(SpellFile + "spell\nls\npeek plot.md\nspell 2 1\n").Errors);
         Assert.Equal(before, File.ReadAllText(In("work", "m.md")));
         // A language without its spell file after spell: the peek shows the file, with no error
@@ -11338,7 +11342,7 @@ public class ShellTests : IDisposable
         foreach (var file in new[] { "h.md", "x.html", "t.typ" })
         {
             var output = Run("spell " + file + "\n").Output;
-            Assert.Contains(Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", file, "en"), output);
+            Assert.Contains(Lang.F("1 misspelled word in {0} ({1}): spell 1 fixes it", file, "en"), output);
             Assert.Contains("  wordz  ", output);
         }
     }
@@ -11370,6 +11374,9 @@ public class ShellTests : IDisposable
         Assert.Equal("stomr\n", File.ReadAllText(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.add")));
         Assert.DoesNotContain("  stomr  ", output);
         Assert.Contains(Lang.T("Give one word: spell add Anna"), Run("spell add\n").Errors);
+        // (an option spell does not take: the usage, not a file named -x)
+        Assert.Contains(Lang.T("Give a file, a row of the list, or what to do: spell, spell notes.md, spell 3, spell -a, spell add Anna, spell off"),
+            Run("spell -x\n").Errors);
         // "spell xx": the languages, kept in the setting spelllang
         try
         {
