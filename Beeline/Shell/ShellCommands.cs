@@ -1143,9 +1143,16 @@ internal sealed partial class ShellSession
     private void PrintLines(string argument)
     {
         var words = Words(argument);
+        // ("p -x /pattern": a regular expression is for peek)
+        if (words.Count > 0 && words[0].Equals("-x", StringComparison.OrdinalIgnoreCase))
+        {
+            Error(Lang.T("print takes no -x: a search with a regular expression is for peek (peek -x notes.md /pattern)"));
+            return;
+        }
+
         // ("p notes.md 4-6", "p $file /storm": a file first, when lines, a place or a text follow it. "/" and "@" are never a
-        // file, and a word with "/" first is a path as peek takes one: "p /home/anna/notes.md 4-6" is the file, and
-        // "p /chapter 3" searches "chapter 3", "p / 12" 12)
+        // file, and a word with "/" first is a path when it has another "/" or is a file: "p /home/anna/notes.md 4-6" is the file, and
+        // "p /chapter 3" searches "chapter 3", "p / 12" 12; see IsPathFromTheRoot)
         var fileWord = words.Count >= 2 && words[0] is not ("/" or "@") && (IsPrintPlace(words[1]) || words[1].StartsWith('/')) &&
                        (!words[0].StartsWith('/') || IsPathFromTheRoot(words[0]))
             ? words[0]
@@ -1177,7 +1184,7 @@ internal sealed partial class ShellSession
         {
             if (System.IO.Directory.Exists(PathOf(word)))
             {
-                Error(Lang.F("{0} is a directory: print shows lines of a file", PathOf(word)));
+                Error(Lang.F("{0} is a directory: {1} works on a file", PathOf(word), "print"));
                 return;
             }
 
@@ -1190,28 +1197,7 @@ internal sealed partial class ShellSession
             }
         }
 
-        string path;
-        if (fileWord is not null)
-        {
-            if (Existing(fileWord) is not { } item) return;
-            if (item.IsDirectory)
-            {
-                Error(Lang.F("{0} is a directory: print shows lines of a file", item.Path));
-                return;
-            }
-
-            path = item.Path;
-        }
-        else if (_file is not null)
-        {
-            path = _file;
-        }
-        else
-        {
-            Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
-            return;
-        }
-
+        if (FileToWorkOn(fileWord, "print") is not { } path) return;
         var name = Buffers.Shown(Path.GetFileName(path));
         var atLine = search is null && word == "@";
         if (atLine && FileLine is not > 0)
@@ -1278,32 +1264,26 @@ internal sealed partial class ShellSession
                 next = number + 1;
             }
 
-            if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = WithMisspelled(lines[number - 1], styles, wrong);
+            if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = Painted(lines[number - 1], styles, wrong, SyntaxStyle.Misspelled);
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
         }
     }
 
-    // A word with "/" first that is a path, as peek takes one: a file or a directory that is there, or with another "/" in
-    // it ("/home/anna/notes.md", told as not found when it is not there). Else it is a text to search for ("/storm")
+    // A word with "/" first that is a path: with another "/" in it ("/home/anna/notes.md", told as not found when it is
+    // not there), or a file that is there. Else it is a text to search for ("/storm"), also where a directory has the name:
+    // on Linux and macOS "/run", "/home" and "/Library" are directories, and "p /run" searches run
     private bool IsPathFromTheRoot(string word) =>
-        word.Length > 1 && word[0] == '/' &&
-        (word.IndexOfAny(['/', '\\'], 1) >= 0 || File.Exists(PathOf(word)) || System.IO.Directory.Exists(PathOf(word)));
+        word.Length > 1 && word[0] == '/' && (word.IndexOfAny(['/', '\\'], 1) >= 0 || File.Exists(PathOf(word)));
 
     // A word that print takes after a file: lines, a place of the file, or @
     private static bool IsPrintPlace(string word) =>
         PrintPlace(word.ToLowerInvariant()) is not null || word == "@" ||
         (word.TrimStart('+').Length > 0 && word.TrimStart('+').All(c => char.IsAsciiDigit(c) || c is '-' or ','));
 
-    // The place of a file a word after print is (top, middle, bottom, all), or null
-    private static PeekPlace? PrintPlace(string word) => word switch
-    {
-        "top" => PeekPlace.Top,
-        "middle" => PeekPlace.Middle,
-        "bottom" => PeekPlace.Bottom,
-        "all" => PeekPlace.All,
-        _ => null
-    };
+    // The place of a file a word after print is (top, middle, bottom, all), as peek takes it, or null
+    private static PeekPlace? PrintPlace(string word) =>
+        PlaceOf(word) is ({ } place and (PeekPlace.Top or PeekPlace.Middle or PeekPlace.Bottom or PeekPlace.All), _) ? place : null;
 
     // The lines print shows at a place of a file: all of them, or as many as the window has room for at the top, in the
     // middle or at the bottom, below the command (a long line takes several rows, and the last line is never cut). Not in

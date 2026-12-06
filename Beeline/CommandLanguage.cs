@@ -301,6 +301,12 @@ internal static class CommandLanguage
                     return new Reading(commands, null, false);
                 }
 
+                // ("p^l20": l counts lines from a line given, p1l20, not from a place)
+                if (at < program.Length && program[at] == 'l')
+                {
+                    return Stopped(Lang.F("l takes the number of lines after a line: p1l20, not {0}l (at {1})", program[start..at], at + 1));
+                }
+
                 var end = at >= program.Length;
                 if (end && FileProblem(text) is { } fileProblem) return Stopped(fileProblem);
                 commands.Add(end && text.Length > 0 ? "print " + text + " " + printPlace.Place : "print " + printPlace.Place);

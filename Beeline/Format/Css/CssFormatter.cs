@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Css/CssFormatter.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Css/CssFormatter.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using System.Text;
 using Beeline.Format.Core;
 using Beeline.Format.Css.Syntax;
@@ -7,18 +6,16 @@ using Beeline.Format.Css.Syntax;
 namespace Beeline.Format.Css;
 
 /// <summary>
-/// CSS formatter. Puts each selector and declaration on its own line, indents blocks, and keeps
-/// comments and single empty lines. Only whitespace changes (and a missing last <c>;</c> is added):
-/// the tokens of the style sheet stay the same.
+/// CSS formatter. Puts each selector and declaration on a line, indents blocks, and keeps comments and single empty
+/// lines. Whitespace changes, a missing <c>;</c> after a declaration is put in, and <c>;;</c> becomes <c>;</c>
+/// (empty declarations are left out, as are <c>&lt;!--</c> and <c>--&gt;</c>): the other tokens stay the same.
 /// </summary>
 internal sealed class CssFormatter : IFormatter
 {
-    public bool CanFormat(DocumentKind kind) => kind == DocumentKind.Css;
-
     public string Format(SourceDocument document, FormatOptions options)
     {
         var newline = options.NewLine ?? document.DetectNewLine();
-        var text = FormatStylesheet(document.Content, options, newline);
+        var text = FormatStylesheet(document.Content, newline);
         return text.Length == 0 ? "" : text + newline;
     }
 
@@ -26,40 +23,26 @@ internal sealed class CssFormatter : IFormatter
     /// Formats a style sheet and returns it without a final line break. Every line is indented by
     /// <paramref name="baseIndent"/> (used for &lt;style&gt; elements in HTML).
     /// </summary>
-    /// <exception cref="Core.FormatException">A block is never closed, or a <c>}</c> has no block.</exception>
-    public static string FormatStylesheet(string css, FormatOptions options, string newline, string baseIndent = "")
+    /// <exception cref="FormatRefusal">A string, comment or block is never closed, or a <c>}</c> has no block.</exception>
+    public static string FormatStylesheet(string css, string newline, string baseIndent = "")
     {
         var sheet = CssParser.Parse(css);
+        // (a string not closed on the line: the line break that ends it would become a space, and the string would
+        // then take in what follows)
         if (sheet.Tokens.FirstOrDefault(t => t.Type == CssTokenType.BadString) is { } badString)
-        {
-            // The line break that ends it would become a space, and the string would then take in what follows
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException(
-                $"A string is not closed before the end of the line (line {new LineMap(css)[badString.Start].Line}).");
-        }
+            throw new FormatRefusal(RefusalReason.UnclosedString, new LineMap(css).LineOf(badString.Start));
 
-        if (sheet.Errors.FirstOrDefault(e => e.Code == "css.parse.unclosed-comment") is { } comment)
-        {
-            // It runs to the end of the text, and would take in the line break written after it on every run
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"A comment is never closed (line {new LineMap(css)[comment.Offset].Line}).");
-        }
+        // (a comment never closed runs to the end of the text, and would take in the line break written after it on
+        // every run: told before the blocks it leaves open)
+        var error = sheet.Errors.FirstOrDefault(e => e.Reason == RefusalReason.UnclosedComment) ?? sheet.Errors.FirstOrDefault();
+        if (error is not null) throw new FormatRefusal(error.Reason, new LineMap(css).LineOf(error.Offset), error.What);
 
-        if (sheet.HasStructuralErrors)
-        {
-            var lines = new LineMap(css);
-            var error = sheet.Errors.First(e => e.Code is "css.parse.unclosed-block" or "css.parse.unexpected-close" or "css.parse.unclosed-parenthesis"
-                or "css.parse.too-deep");
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"{error.Message} (line {lines[error.Offset].Line})");
-        }
-
-        var writer = new Writer(css, options.IndentUnit, newline, baseIndent);
+        var writer = new Writer(css, newline, baseIndent);
         writer.WriteItems(sheet.Items, 0);
         return writer.ToString();
     }
 
-    private sealed class Writer(string source, string indentUnit, string newline, string baseIndent)
+    private sealed class Writer(string source, string newline, string baseIndent)
     {
         private readonly List<string> _lines = [];
 
@@ -68,7 +51,7 @@ internal sealed class CssFormatter : IFormatter
         private void Line(int depth, string text)
         {
             var indent = new StringBuilder(baseIndent);
-            for (var i = 0; i < depth; i++) indent.Append(indentUnit);
+            for (var i = 0; i < depth; i++) indent.Append(FormatOptions.IndentUnit);
             _lines.Add(indent + text);
         }
 

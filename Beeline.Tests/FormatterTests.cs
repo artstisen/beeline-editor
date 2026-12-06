@@ -12,8 +12,8 @@ namespace Beeline.Tests;
 public class FormatterTests
 {
     // What the formatter makes of the text, with lines ending in "\n"
-    private static string Formatted(IFormatter formatter, string text, DocumentKind kind) =>
-        formatter.Format(new SourceDocument(string.Empty, text, kind), new FormatOptions { NewLine = "\n" });
+    private static string Formatted(IFormatter formatter, string text) =>
+        formatter.Format(new SourceDocument(text), new FormatOptions { NewLine = "\n" });
 
     private static IFormatter FormatterOf(DocumentKind kind) => kind switch
     {
@@ -39,7 +39,7 @@ public class FormatterTests
                        "    <li>b</li>\n" +
                        "  </ul>\n" +
                        "</div>\n";
-        Assert.Equal(expected, Formatted(new HtmlFormatter(), text, DocumentKind.Html));
+        Assert.Equal(expected, Formatted(new HtmlFormatter(), text));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class FormatterTests
                        "    " + Long + "\n" +
                        "  </p>\n" +
                        "</div>\n";
-        Assert.Equal(expected, Formatted(new HtmlFormatter(), text, DocumentKind.Html));
+        Assert.Equal(expected, Formatted(new HtmlFormatter(), text));
     }
 
     [Fact]
@@ -60,11 +60,11 @@ public class FormatterTests
         var pre = "<pre>  one\n    two  three\n</pre>";
         var script = "<script>if(a){  b();\n      c( 1,2 );}</script>";
         var text = "<div>" + pre + script + "<p>" + Long + "</p></div>\n";
-        var formatted = Formatted(new HtmlFormatter(), text, DocumentKind.Html);
+        var formatted = Formatted(new HtmlFormatter(), text);
         Assert.Contains(pre, formatted);
         Assert.Contains(script, formatted);
         // (the CSS of a style element is formatted as CSS, and only its blank space changes)
-        var style = Formatted(new HtmlFormatter(), "<style>a{color:red}</style>\n", DocumentKind.Html);
+        var style = Formatted(new HtmlFormatter(), "<style>a{color:red}</style>\n");
         Assert.Contains("color: red;", style);
         Assert.Equal(WithoutBlanks("<style>a{color:red;}</style>"), WithoutBlanks(style));
     }
@@ -83,7 +83,7 @@ public class FormatterTests
                        "    padding: 1px 2px;\n" +
                        "  }\n" +
                        "}\n";
-        Assert.Equal(expected, Formatted(new CssFormatter(), text, DocumentKind.Css));
+        Assert.Equal(expected, Formatted(new CssFormatter(), text));
     }
 
     [Fact]
@@ -100,14 +100,14 @@ public class FormatterTests
                        "    <loc>https://example.com/a.html</loc>\n" +
                        "  </url>\n" +
                        "</urlset>\n";
-        Assert.Equal(expected, Formatted(new XmlFormatter(), text, DocumentKind.Xml));
+        Assert.Equal(expected, Formatted(new XmlFormatter(), text));
     }
 
     [Fact]
     public void Xml_KeepsTheContentUnderXmlSpacePreserve_AsWritten()
     {
         var text = "<a><b xml:space=\"preserve\"><c/>  <d/></b><e/></a>\n";
-        var formatted = Formatted(new XmlFormatter(), text, DocumentKind.Xml);
+        var formatted = Formatted(new XmlFormatter(), text);
         Assert.Contains("<b xml:space=\"preserve\"><c/>  <d/></b>", formatted);
         Assert.Contains("\n  <e/>\n", formatted);
     }
@@ -126,9 +126,9 @@ public class FormatterTests
     public void FormattedText_IsTheSame_WhenFormattedAgain(string fileName, string text)
     {
         var kind = SourceDocument.DetectKind(fileName);
-        var once = Formatted(FormatterOf(kind), text, kind);
+        var once = Formatted(FormatterOf(kind), text);
         Assert.NotEqual(text, once);
-        Assert.Equal(once, Formatted(FormatterOf(kind), once, kind));
+        Assert.Equal(once, Formatted(FormatterOf(kind), once));
     }
 
     [Theory]
@@ -136,49 +136,56 @@ public class FormatterTests
     public void Formatting_ChangesOnlyBlankSpace(string fileName, string text)
     {
         var kind = SourceDocument.DetectKind(fileName);
-        Assert.Equal(WithoutBlanks(text), WithoutBlanks(Formatted(FormatterOf(kind), text, kind)));
+        Assert.Equal(WithoutBlanks(text), WithoutBlanks(Formatted(FormatterOf(kind), text)));
     }
 
     [Fact]
     public void Formatting_WritesTheLineEndingsGiven_OrThoseOfTheText()
     {
-        var crlf = new CssFormatter().Format(new SourceDocument(string.Empty, "a{color:red;}\r\nb{color:blue;}\r\n", DocumentKind.Css),
+        var crlf = new CssFormatter().Format(new SourceDocument("a{color:red;}\r\nb{color:blue;}\r\n"),
             new FormatOptions());
         Assert.Equal("a {\r\n  color: red;\r\n}\r\nb {\r\n  color: blue;\r\n}\r\n", crlf);
-        var lf = Formatted(new CssFormatter(), "a{color:red;}\r\n", DocumentKind.Css);
+        var lf = Formatted(new CssFormatter(), "a{color:red;}\r\n");
         Assert.DoesNotContain('\r', lf);
     }
 
     [Fact]
     public void Css_WithABlockThatIsNeverClosed_IsRefused_WithTheLine()
     {
-        var error = Assert.Throws<Format.Core.FormatException>(() =>
-            Formatted(new CssFormatter(), "a{color:red;}\n\nb{color:blue;\n", DocumentKind.Css));
-        Assert.Contains("never closed", error.Message);
-        Assert.Contains("(line 3)", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() =>
+            Formatted(new CssFormatter(), "a{color:red;}\n\nb{color:blue;\n"));
+        Assert.Equal(RefusalReason.UnclosedBlock, error.Reason);
+        Assert.Equal(3, error.Line);
     }
 
     [Fact]
     public void Xml_ThatIsNotWellFormed_IsRefused_WithTheLine()
     {
-        var error = Assert.Throws<Format.Core.FormatException>(() =>
-            Formatted(new XmlFormatter(), "<a>\n  <b>\n</a>\n", DocumentKind.Xml));
-        Assert.Contains("(line 3)", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() =>
+            Formatted(new XmlFormatter(), "<a>\n  <b>\n</a>\n"));
+        Assert.Equal(RefusalReason.NotWellFormed, error.Reason);
+        Assert.Equal(3, error.Line);
+        Assert.NotEqual(string.Empty, error.Detail);
     }
 
     [Fact]
     public void Html_ThatEndsInsideATag_IsRefused_WithTheLine()
     {
-        var error = Assert.Throws<Format.Core.FormatException>(() =>
-            Formatted(new HtmlFormatter(), "<div>\n<p>One</p>\n<a href=\"x", DocumentKind.Html));
-        Assert.Contains("(line 3)", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() =>
+            Formatted(new HtmlFormatter(), "<div>\n<p>One</p>\n<a href=\"x"));
+        Assert.Equal(RefusalReason.QuoteNeverClosed, error.Reason);
+        Assert.Equal(3, error.Line);
+        // (the file ends inside a tag, the quote closed)
+        error = Assert.Throws<FormatRefusal>(() => Formatted(new HtmlFormatter(), "<div>\n<p>One</p>\n<a href=\"x\""));
+        Assert.Equal(RefusalReason.EndInsideTag, error.Reason);
+        Assert.Equal(3, error.Line);
     }
 
     // The text formatted, checked to be the same when formatted again
-    private static string FormattedTwice(IFormatter formatter, string text, DocumentKind kind)
+    private static string FormattedTwice(IFormatter formatter, string text)
     {
-        var once = Formatted(formatter, text, kind);
-        Assert.Equal(once, Formatted(formatter, once, kind));
+        var once = Formatted(formatter, text);
+        Assert.Equal(once, Formatted(formatter, once));
         return once;
     }
 
@@ -188,20 +195,20 @@ public class FormatterTests
     [InlineData("<map name=m><a href=1>One</a>|<a href=2>Two</a></map>")]
     public void Html_ContainerWithText_KeepsItsChildrenInTheLine(string element)
     {
-        Assert.Equal("<div>" + element + "</div>\n", FormattedTwice(new HtmlFormatter(), "<div>" + element + "</div>\n", DocumentKind.Html));
+        Assert.Equal("<div>" + element + "</div>\n", FormattedTwice(new HtmlFormatter(), "<div>" + element + "</div>\n"));
     }
 
     [Fact]
     public void Html_ContainerWithoutText_PutsItsChildrenOnLines()
     {
-        var formatted = FormattedTwice(new HtmlFormatter(), "<div>a <video><source src=a.mp4><source src=a.webm></video> b</div>\n", DocumentKind.Html);
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>a <video><source src=a.mp4><source src=a.webm></video> b</div>\n");
         Assert.Equal("<div>\n  a <video>\n    <source src=a.mp4>\n    <source src=a.webm>\n  </video> b\n</div>\n", formatted);
     }
 
     [Fact]
     public void Html_InlineElementHoldingABlock_IsKeptInTheLine_WhereItTouchesText()
     {
-        var formatted = FormattedTwice(new HtmlFormatter(), "<div>Click<button><div>x</div></button>now</div>\n", DocumentKind.Html);
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>Click<button><div>x</div></button>now</div>\n");
         Assert.Equal("<div>\n  Click<button><div>x</div></button>now\n</div>\n", formatted);
     }
 
@@ -209,7 +216,7 @@ public class FormatterTests
     public void Html_ScriptWithAScriptTagInAComment_EndsAtTheRightEndTag()
     {
         var script = "<script><!--\nx(\"<script></script>\"); var a = \"a   b\";\n--></script>";
-        var formatted = FormattedTwice(new HtmlFormatter(), "<div>" + script + "<p>One</p></div>\n", DocumentKind.Html);
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>" + script + "<p>One</p></div>\n");
         Assert.Equal("<div>\n  " + script + "\n  <p>One</p>\n</div>\n", formatted);
     }
 
@@ -217,7 +224,7 @@ public class FormatterTests
     public void Html_ProcessingInstruction_IsReadToTheQuestionMark_AndKeptAsWritten()
     {
         var php = "<?php echo $o->name; $s = \"a    b\"; ?>";
-        var formatted = FormattedTwice(new HtmlFormatter(), "<div><p>" + php + "</p></div>\n", DocumentKind.Html);
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div><p>" + php + "</p></div>\n");
         Assert.Equal("<div>\n  <p>" + php + "</p>\n</div>\n", formatted);
     }
 
@@ -230,30 +237,33 @@ public class FormatterTests
     [InlineData("<div><pre>one\n</div>\n", "pre", 1)]
     public void Html_ElementKeptAsWritten_ThatIsNeverClosed_IsRefused_WithTheLine(string text, string name, int line)
     {
-        var error = Assert.Throws<Format.Core.FormatException>(() => Formatted(new HtmlFormatter(), text, DocumentKind.Html));
-        Assert.Contains($"<{name}> is never closed (line {line})", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() => Formatted(new HtmlFormatter(), text));
+        Assert.Equal(RefusalReason.NeverClosed, error.Reason);
+        Assert.Equal(name, error.What);
+        Assert.Equal(line, error.Line);
     }
 
     [Fact]
     public void Html_Plaintext_IsKeptAsWritten_ToTheEnd()
     {
-        var formatted = FormattedTwice(new HtmlFormatter(), "<div>\n<p>One</p>\n<plaintext>  a   b\n\n  c\n", DocumentKind.Html);
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>\n<p>One</p>\n<plaintext>  a   b\n\n  c\n");
         Assert.Equal("<div>\n  <p>One</p>\n  <plaintext>  a   b\n\n  c\n", formatted);
     }
 
     [Fact]
     public void Css_WithACommentThatIsNeverClosed_IsRefused_WithTheLine()
     {
-        var error = Assert.Throws<Format.Core.FormatException>(() =>
-            Formatted(new CssFormatter(), "a{color:red;}\n/* open\n", DocumentKind.Css));
-        Assert.Contains("A comment is never closed (line 2)", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() =>
+            Formatted(new CssFormatter(), "a{color:red;}\n/* open\n"));
+        Assert.Equal(RefusalReason.UnclosedComment, error.Reason);
+        Assert.Equal(2, error.Line);
     }
 
     [Fact]
     public void Xml_DoctypeWithABracketInAString_IsKeptAsWritten()
     {
         var doctype = "<!DOCTYPE a [<!ENTITY x \"]>\"><!-- ] > --><!ENTITY y '>'>]>";
-        var formatted = FormattedTwice(new XmlFormatter(), doctype + "<a><b>&x;</b>\n<c>&y;</c></a>\n", DocumentKind.Xml);
+        var formatted = FormattedTwice(new XmlFormatter(), doctype + "<a><b>&x;</b>\n<c>&y;</c></a>\n");
         Assert.Equal(doctype + "\n<a>\n  <b>&x;</b>\n  <c>&y;</c>\n</a>\n", formatted);
     }
 
@@ -262,8 +272,9 @@ public class FormatterTests
     {
         var text = string.Concat(Enumerable.Repeat("<a>", 100_000)) + string.Concat(Enumerable.Repeat("</a>", 100_000));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var error = Assert.Throws<Format.Core.FormatException>(() => Formatted(new XmlFormatter(), text, DocumentKind.Xml));
-        Assert.Contains("nested more than", error.Message);
+        var error = Assert.Throws<FormatRefusal>(() => Formatted(new XmlFormatter(), text));
+        Assert.Equal(RefusalReason.TooDeep, error.Reason);
+        Assert.Equal(1, error.Line);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Took {watch.Elapsed}");
     }
 
@@ -277,7 +288,7 @@ public class FormatterTests
     [InlineData("<a><b>1</b> <c>2</c></a>\n", "<a>\n  <b>1</b>\n  <c>2</c>\n</a>\n")]
     public void Xml_ChildElementsWrittenNextToEachOther_WithTextOnly_AreKeptAsWritten(string text, string expected)
     {
-        Assert.Equal(expected, FormattedTwice(new XmlFormatter(), text, DocumentKind.Xml));
+        Assert.Equal(expected, FormattedTwice(new XmlFormatter(), text));
     }
 
     [Theory]
@@ -289,7 +300,7 @@ public class FormatterTests
     [InlineData("feed.rss", "Xml")]
     [InlineData("feed.atom", "Xml")]
     [InlineData("page.xhtml", "Xml")]
-    [InlineData("notes.md", "Markdown")]
+    [InlineData("notes.md", "Unknown")]
     [InlineData("index.php", "Unknown")]
     [InlineData("README", "Unknown")]
     public void DetectKind_TellsTheKindOfFile_ByTheName(string fileName, string expected)
@@ -299,14 +310,53 @@ public class FormatterTests
     }
 
     [Theory]
-    [InlineData("Html")]
-    [InlineData("Css")]
-    [InlineData("Xml")]
-    public void EachFormatter_FormatsOnlyTheKindItIsFor(string name)
+    [InlineData("a{color:red;}\nb{color:blue;\n", "UnclosedBlock", 2, "")]
+    [InlineData("a{color:red;}\n}\n", "UnexpectedClose", 2, "")]
+    [InlineData("a{color:rgb(1,2;}\n", "UnclosedParenthesis", 1, "rgb(")]
+    [InlineData("a{\ncontent:\"x\n}\n", "UnclosedString", 2, "")]
+    public void Css_ThatCannotBeFormattedSafely_IsRefused_WithTheReasonAndTheLine(string text, string reason, int line, string what)
     {
-        var kind = Enum.Parse<DocumentKind>(name);
-        IFormatter[] formatters = [new HtmlFormatter(), new CssFormatter(), new XmlFormatter()];
-        Assert.Single(formatters, formatter => formatter.CanFormat(kind));
-        Assert.DoesNotContain(formatters, formatter => formatter.CanFormat(DocumentKind.Markdown));
+        var error = Assert.Throws<FormatRefusal>(() => Formatted(new CssFormatter(), text));
+        Assert.Equal(Enum.Parse<RefusalReason>(reason), error.Reason);
+        Assert.Equal(line, error.Line);
+        Assert.Equal(what, error.What);
+    }
+
+    [Fact]
+    public void Css_NestedTooDeep_IsRefused()
+    {
+        var text = "a{b:" + string.Concat(Enumerable.Repeat("(", 300)) + string.Concat(Enumerable.Repeat(")", 300)) + "}\n";
+        Assert.Equal(RefusalReason.TooDeep, Assert.Throws<FormatRefusal>(() => Formatted(new CssFormatter(), text)).Reason);
+    }
+
+    [Theory]
+    [InlineData("<a>\n<b>&</b></a>\n", "BareAmpersand", 2, "")]
+    [InlineData("<a>\n<b>&nbsp;</b></a>\n", "UndeclaredEntity", 2, "nbsp")]
+    public void Xml_WithACommonMistake_IsRefused_WithTheReasonAndTheLine(string text, string reason, int line, string what)
+    {
+        var error = Assert.Throws<FormatRefusal>(() => Formatted(new XmlFormatter(), text));
+        Assert.Equal(Enum.Parse<RefusalReason>(reason), error.Reason);
+        Assert.Equal(line, error.Line);
+        Assert.Equal(what, error.What);
+    }
+
+    [Fact]
+    public void Xml_WithAnUndeclaredEntity_AndAnExternalDtd_IsFormatted()
+    {
+        // (the entity may be declared in the DTD, which is never read)
+        var text = "<!DOCTYPE a SYSTEM \"a.dtd\">\n<a><b>&nbsp;</b> <c/></a>\n";
+        Assert.Equal("<!DOCTYPE a SYSTEM \"a.dtd\">\n<a>\n  <b>&nbsp;</b>\n  <c/>\n</a>\n", FormattedTwice(new XmlFormatter(), text));
+    }
+
+    [Theory]
+    [InlineData("<p/ class=x>One</p>", "<p/ class=x>One</p>")]
+    [InlineData("<p/class=x>One</p>", "<p/ class=x>One</p>")]
+    [InlineData("<img src=\"a\" / alt=\"b\">", "<img src=\"a\" / alt=\"b\">")]
+    [InlineData("<a */ b>x</a>", "<a */ b>x</a>")]
+    [InlineData("<span/ >x</span>", "<span/ >x</span>")]
+    [InlineData("<br //>", "<br //>")]
+    public void Html_SlashInsideAStartTag_IsKeptAsWritten(string tag, string expected)
+    {
+        Assert.Contains(expected, FormattedTwice(new HtmlFormatter(), "<div>\n" + tag + "\n</div>\n"));
     }
 }

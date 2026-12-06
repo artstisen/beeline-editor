@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Xml/XmlFormatter.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Xml/XmlFormatter.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using System.Text;
 using Beeline.Format.Core;
 
@@ -12,40 +11,27 @@ namespace Beeline.Format.Xml;
 /// xml:space="preserve", SVG text ("text", "tspan", "textPath"), and XHTML (an element that declares the XHTML
 /// namespace, as Atom's xhtml content), where whitespace between elements shows. Tags are kept as written, apart from
 /// runs of whitespace between attributes made one space. Comments, CDATA sections, the XML declaration and the
-/// doctype are kept. A file that is not well-formed, or nested deeper than <see cref="MaxDepth"/>, is not formatted.
+/// doctype are kept. A file that is not well-formed, or nested too deep, is not formatted.
 /// </summary>
 internal sealed class XmlFormatter : IFormatter
 {
-    public bool CanFormat(DocumentKind kind) => kind == DocumentKind.Xml;
-
-    /// <summary>How deep elements may be nested to be formatted (the writing recurses).</summary>
-    public const int MaxDepth = 512;
-
     public string Format(SourceDocument document, FormatOptions options)
     {
-        // How deep first: a file nested very deep is refused at once, without the validator reading it (which takes
+        // How deep first: a file nested very deep is refused at once, without the XML reader reading it (which takes
         // long on such a file). The source reader takes any text, well-formed or not
-        var root = XmlSourceReader.Read(document.Content, out var depth);
-        if (depth > MaxDepth)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"Elements are nested more than {MaxDepth} deep.");
-
-        var errors = XmlValidator.Validate(document.Path, document.Content)
-            .FirstOrDefault(d => d.Code == "xml.not-well-formed");
-        if (errors is not null)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"{errors.Message} (line {errors.Start.Line})");
+        var root = XmlSourceReader.Read(document.Content, out var tooDeepAt);
+        if (tooDeepAt >= 0) throw new FormatRefusal(RefusalReason.TooDeep, new LineMap(document.Content).LineOf(tooDeepAt));
+        if (XmlWellFormed.FirstError(document.Content) is { } error) throw error;
 
         var newline = options.NewLine ?? document.DetectNewLine();
         List<string> lines = [];
-        WriteChildren(document.Content, root.Children, 0, options.IndentUnit, lines, preserveBlankLines: true);
+        WriteChildren(document.Content, root.Children, 0, lines);
         return lines.Count == 0 ? string.Empty : string.Join(newline, lines.Select(l => LineBreaks.Normalize(l, newline))) + newline;
     }
 
-    private static void WriteChildren(string source, List<SourceNode> children, int depth, string indentUnit, List<string> lines,
-        bool preserveBlankLines)
+    private static void WriteChildren(string source, List<SourceNode> children, int depth, List<string> lines)
     {
-        var indent = string.Concat(Enumerable.Repeat(indentUnit, depth));
+        var indent = string.Concat(Enumerable.Repeat(FormatOptions.IndentUnit, depth));
         var blank = false;
         var first = true;
         foreach (var child in children)
@@ -53,7 +39,7 @@ internal sealed class XmlFormatter : IFormatter
             if (child is SourceText { IsWhitespace: true } space)
             {
                 // One empty line in the source between two children is kept
-                if (preserveBlankLines && !first && LineBreaks.Count(space.Raw) >= 2) blank = true;
+                if (!first && LineBreaks.Count(space.Raw) >= 2) blank = true;
                 continue;
             }
 
@@ -64,7 +50,7 @@ internal sealed class XmlFormatter : IFormatter
             switch (child)
             {
                 case SourceElement element:
-                    WriteElement(source, element, depth, indentUnit, lines);
+                    WriteElement(source, element, depth, lines);
                     break;
                 default:
                     lines.Add(indent + child.Raw);
@@ -73,9 +59,9 @@ internal sealed class XmlFormatter : IFormatter
         }
     }
 
-    private static void WriteElement(string source, SourceElement element, int depth, string indentUnit, List<string> lines)
+    private static void WriteElement(string source, SourceElement element, int depth, List<string> lines)
     {
-        var indent = string.Concat(Enumerable.Repeat(indentUnit, depth));
+        var indent = string.Concat(Enumerable.Repeat(FormatOptions.IndentUnit, depth));
         var start = NormalizeTag(element.StartTag);
         if (element.SelfClosing)
         {
@@ -95,7 +81,7 @@ internal sealed class XmlFormatter : IFormatter
         }
 
         lines.Add(indent + start);
-        WriteChildren(source, element.Children, depth + 1, indentUnit, lines, preserveBlankLines: true);
+        WriteChildren(source, element.Children, depth + 1, lines);
         lines.Add(indent + element.EndTag);
     }
 
@@ -182,10 +168,13 @@ internal sealed class SourceElement : SourceNode
 /// <summary>Reads well-formed XML into an <see cref="SourceElement"/> tree with the source text of every part.</summary>
 internal static class XmlSourceReader
 {
-    /// <param name="depth">How deep elements are nested at most.</param>
-    public static SourceElement Read(string s, out int depth)
+    // How deep elements may be nested to be formatted (the writing recurses)
+    private const int MaxDepth = 512;
+
+    // The tree of the text, and in tooDeepAt the offset of the first element nested deeper than MaxDepth (or -1)
+    public static SourceElement Read(string s, out int tooDeepAt)
     {
-        depth = 0;
+        tooDeepAt = -1;
         var root = new SourceElement();
         var stack = new Stack<SourceElement>();
         stack.Push(root);
@@ -243,7 +232,7 @@ internal static class XmlSourceReader
                 element.KeptAsWritten = IsKeptAsWritten(tag) || current.KeptAsWritten && !spaceDefault;
                 current.Children.Add(element);
                 if (!selfClosing) stack.Push(element);
-                depth = Math.Max(depth, stack.Count - 1);
+                if (stack.Count - 1 > MaxDepth && tooDeepAt < 0) tooDeepAt = i;
             }
 
             i = close;

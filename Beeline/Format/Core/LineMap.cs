@@ -1,8 +1,7 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Core/LineMap.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Core/LineMap.cs).
-// English: its messages are technical, and shown inside a translated sentence
 namespace Beeline.Format.Core;
 
-/// <summary>Maps offsets in a text to 1-based line and column numbers.</summary>
+/// <summary>Maps offsets in a text to 1-based line numbers.</summary>
 internal sealed class LineMap
 {
     private readonly List<int> _lineStarts = [0];
@@ -17,13 +16,10 @@ internal sealed class LineMap
         }
     }
 
-    public SourcePosition this[int offset]
+    /// <summary>The line of an offset in the text.</summary>
+    public int LineOf(int offset)
     {
-        get
-        {
-            var index = _lineStarts.BinarySearch(offset);
-            if (index < 0) index = ~index - 1;
-            return new SourcePosition(index + 1, offset - _lineStarts[index] + 1);
-        }
+        var index = _lineStarts.BinarySearch(offset);
+        return (index < 0 ? ~index - 1 : index) + 1;
     }
 }

@@ -255,7 +255,7 @@ internal sealed partial class ShellSession
 
         LastList = [new(at.Item.Path, false, (at.Line, 1))];
         _wordsShown = (path, at.Line, blanks);
-        TextLine(at.Line.ToString().PadLeft(4) + "  " + TabsShown(rest));
+        ShowChangedLine(at.Line, rest);
         Line(first == last
             ? Lang.F("{0}: word {1} taken out of line {2}", at.Item.Path, first, at.Line)
             : Lang.F("{0}: words {1}-{2} taken out of line {3}", at.Item.Path, first, last, at.Line));

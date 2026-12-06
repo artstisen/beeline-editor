@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Core/Texts.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Core/Texts.cs).
-// English: its messages are technical, and shown inside a translated sentence
 namespace Beeline.Format.Core;
 
 /// <summary>What the messages of the checks share: a text quoted in a message.</summary>

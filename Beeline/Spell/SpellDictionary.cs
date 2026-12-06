@@ -247,13 +247,22 @@ internal sealed class SpellDictionary
         if (count <= 0) return tree;
         tree.Bytes = new byte[count];
         tree.Indexes = new int[count];
-        if (ReadNode(tree, 0) < 0) throw new InvalidDataException(FileInvalid);
+        List<int> shared = [];
+        if (ReadNode(tree, 0, 0, shared) < 0) throw new InvalidDataException(FileInvalid);
+        // (a node used again must be a node of the tree, with its siblings in it: a file made wrong is refused here, not
+        // when a word is checked)
+        if (shared.Any(at => at >= count || at + tree.Bytes[at] >= count)) throw new InvalidDataException(FileInvalid);
         return tree;
     }
 
-    // Read a node and the nodes below it. Returns the index following the nodes read
-    private int ReadNode(Tree tree, int startIndex)
+    // The deepest a tree of words goes: as long as the longest word, which Vim keeps under 254 bytes (deeper: a file made
+    // wrong, which would else use up the stack)
+    private const int MaxTreeDepth = 300;
+
+    // Read a node and the nodes below it. Returns the index following the nodes read. "shared": the nodes used again
+    private int ReadNode(Tree tree, int startIndex, int depth, List<int> shared)
     {
+        if (depth > MaxTreeDepth) throw new InvalidDataException(FileInvalid);
         var index = startIndex;
         var length = ReadByte();
         tree.Bytes[index++] = (byte)length;
@@ -280,7 +289,9 @@ internal sealed class SpellDictionary
                 else
                 {
                     // A node that was read before is used again
-                    tree.Indexes[index] = ReadNumber(3) | SharedMask;
+                    var node = ReadNumber(3);
+                    shared.Add(node);
+                    tree.Indexes[index] = node | SharedMask;
                     c = ReadByte();
                 }
             }
@@ -299,7 +310,7 @@ internal sealed class SpellDictionary
             else
             {
                 tree.Indexes[startIndex + i] = index;
-                index = ReadNode(tree, index);
+                index = ReadNode(tree, index, depth + 1, shared);
             }
         }
 

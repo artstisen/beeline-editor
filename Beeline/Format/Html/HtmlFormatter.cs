@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Html/HtmlFormatter.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Html/HtmlFormatter.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using System.Text;
 using Beeline.Format.Core;
 using Beeline.Format.Css;
@@ -17,25 +16,18 @@ namespace Beeline.Format.Html;
 /// </summary>
 internal sealed class HtmlFormatter : IFormatter
 {
-    public bool CanFormat(DocumentKind kind) => kind == DocumentKind.Html;
-
     public string Format(SourceDocument document, FormatOptions options)
     {
         var newline = options.NewLine ?? document.DetectNewLine();
         var result = HtmlReader.Read(document.Content);
+        var lines = new LineMap(document.Content);
         // A file that ends inside a tag: what the tag is cannot be known, and writing it would add a ">"
-        if (result.Errors.FirstOrDefault(e => e.Code is "html.parse.eof-in-tag" or "html.parse.eof-in-attribute") is { } eof)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"{eof.Message} (line {new LineMap(document.Content)[eof.Offset].Line})");
-        if (result.TooDeepAt >= 0)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException(
-                $"Elements are nested more than {HtmlReader.MaxDepth} deep (line {new LineMap(document.Content)[result.TooDeepAt].Line}): are end tags missing?");
+        if (result.QuoteNeverClosedAt >= 0) throw new FormatRefusal(RefusalReason.QuoteNeverClosed, lines.LineOf(result.QuoteNeverClosedAt));
+        if (result.EndInsideTagAt >= 0) throw new FormatRefusal(RefusalReason.EndInsideTag, lines.LineOf(result.EndInsideTagAt));
+        if (result.TooDeepAt >= 0) throw new FormatRefusal(RefusalReason.TooDeep, lines.LineOf(result.TooDeepAt));
         var root = result.Root;
-        if (NeverClosed(root) is { } open)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"<{open.Lower}> is never closed (line {new LineMap(document.Content)[open.Start].Line})");
-        var writer = new Writer(document.Content, options, newline);
+        if (NeverClosed(root) is { } open) throw new FormatRefusal(RefusalReason.NeverClosed, lines.LineOf(open.Start), open.Lower);
+        var writer = new Writer(document.Content, newline);
         writer.FormatChildren(root.Children, 0, container: false, foreign: false);
         var text = writer.ToString();
         // A plaintext element runs to the end of the file, and its text is kept as written: no line break is added
@@ -52,7 +44,7 @@ internal sealed class HtmlFormatter : IFormatter
         root.Descendants().FirstOrDefault(e => !e.IsForeign && e.EndTag is null && !e.SelfClosing && !e.IsVoid && e.Lower != "plaintext" &&
                                                (e.RawContent is not null || HtmlNames.Preformatted.Contains(e.Lower)));
 
-    private sealed class Writer(string source, FormatOptions options, string newline)
+    private sealed class Writer(string source, string newline)
     {
         private readonly List<string> _lines = [];
         private StringBuilder? _line;
@@ -63,7 +55,7 @@ internal sealed class HtmlFormatter : IFormatter
         private string Indent(int depth)
         {
             var sb = new StringBuilder();
-            for (var i = 0; i < depth; i++) sb.Append(options.IndentUnit);
+            for (var i = 0; i < depth; i++) sb.Append(FormatOptions.IndentUnit);
             return sb.ToString();
         }
 
@@ -87,8 +79,8 @@ internal sealed class HtmlFormatter : IFormatter
             if (text.Length > 0) Line(_lineDepth, text);
         }
 
-        /// <param name="container">The parent lays out its children itself (svg, select …): every element child gets a line.</param>
-        /// <param name="foreign">Inside SVG or MathML.</param>
+        // The children at a depth. container: the parent lays out its children itself (svg, select …), and every
+        // element child gets a line; foreign: inside SVG or MathML
         public void FormatChildren(List<HNode> children, int depth, bool container, bool foreign)
         {
             List<HNode> run = [];
@@ -192,7 +184,7 @@ internal sealed class HtmlFormatter : IFormatter
                 }
                 var edge = leading
                     ? raw[..raw.TakeWhile(IsHtmlSpace).Count()]
-                    : raw[(raw.Length - raw.Reverse().TakeWhile(IsHtmlSpace).Count())..];
+                    : raw[^raw.Reverse().TakeWhile(IsHtmlSpace).Count()..];
                 count += LineBreaks.Count(edge);
                 break;
             }
@@ -261,7 +253,7 @@ internal sealed class HtmlFormatter : IFormatter
             {
                 var single = TryRenderOneLine(e.Children, childForeign);
                 var line = open + single + (e.EndTag ?? "");
-                if (single is not null && Indent(depth).Length + line.Length <= options.LineWidth)
+                if (single is not null && Indent(depth).Length + line.Length <= FormatOptions.LineWidth)
                 {
                     Line(depth, line);
                     return;
@@ -282,12 +274,12 @@ internal sealed class HtmlFormatter : IFormatter
             }
             try
             {
-                var formatted = CssFormatter.FormatStylesheet(css, options, newline, Indent(depth + 1));
+                var formatted = CssFormatter.FormatStylesheet(css, newline, Indent(depth + 1));
                 Line(depth, open);
                 _lines.Add(formatted);
                 if (e.EndTag is not null) Line(depth, e.EndTag);
             }
-            catch (Core.FormatException)
+            catch (FormatRefusal)
             {
                 Line(depth, open + css + (e.EndTag ?? ""));
             }
@@ -424,9 +416,19 @@ internal sealed class HtmlFormatter : IFormatter
             var sb = new StringBuilder("<").Append(e.Name);
             foreach (var a in e.Attributes)
             {
+                // (a "/" that does not end the tag is kept where it was written, with a blank before it if it had one)
+                if (a.IsStraySlash)
+                {
+                    sb.Append(a.SpaceBefore ? " /" : "/");
+                    continue;
+                }
+
                 sb.Append(' ').Append(a.Name);
                 if (a.RawValue is not null) sb.Append('=').Append(a.RawValue);
             }
+
+            // (after a stray "/" the blank before ">" is kept, or the tag would end with "/>" and close itself)
+            if (!e.SelfClosing && e.Attributes is [.., { IsStraySlash: true }]) sb.Append(' ');
             // "/>" keeps the space before it if the source had one (after an unquoted value it always has).
             sb.Append(e.SelfClosing ? (e.SpaceBeforeSlash ? " />" : "/>") : ">");
             return sb.ToString();

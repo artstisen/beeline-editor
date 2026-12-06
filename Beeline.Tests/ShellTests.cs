@@ -11146,6 +11146,54 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Give one file: format page.html"), Run("format a.html b.html\n").Errors);
     }
 
+    [Fact]
+    public void Format_TellsWhyAFileIsNotFormatted_InWordsOfTheLanguage()
+    {
+        // Each reason, as the shell tells it, and the file left as it was
+        (string Name, string Text, string Why)[] cases =
+        [
+            ("a.html", "<div>\n<pre>one\n", Lang.F("<{0}> is never closed (line {1})", "pre", 2)),
+            ("b.html", "<p>One</p>\n<a href=x", Lang.F("The file ends inside a tag (line {0})", 2)),
+            ("c.html", "<p>One</p>\n<a href=\"x", Lang.F("A quote is never closed (line {0})", 2)),
+            ("d.html", string.Concat(Enumerable.Repeat("<div>", 600)), Lang.F("Nested too deep to be formatted (line {0})", 1)),
+            ("a.css", "a{color:red;}\nb{color:blue;\n", Lang.F("A block is never closed: \"{0}\" is missing (line {1})", "}", 2)),
+            ("b.css", "a{color:red;}\n}\n", Lang.F("\"{0}\" has no block to close (line {1})", "}", 2)),
+            ("c.css", "a{color:rgb(1,2;}\n", Lang.F("\"{0}\" is never closed (line {1})", "rgb(", 1)),
+            ("d.css", "a{color:red;}\n/* open\n", Lang.F("A comment is never closed (line {0})", 2)),
+            ("e.css", "a{\ncontent:\"x\n}\n", Lang.F("A string is not closed on the line where it starts (line {0})", 2)),
+            ("a.xml", "<a>\n<b>&</b></a>\n", Lang.F("\"{0}\" starts no entity: write \"{1}\" for an ampersand (line {2})", "&", "&amp;", 2)),
+            ("b.xml", "<a>\n<b>&nbsp;</b></a>\n", Lang.F("The entity \"{0}\" is not declared (line {1})", "&nbsp;", 2)),
+            ("c.svg", string.Concat(Enumerable.Repeat("<g>", 600)), Lang.F("Nested too deep to be formatted (line {0})", 1))
+        ];
+        foreach (var (name, text, why) in cases)
+        {
+            File.WriteAllText(In("work", name), text);
+            Assert.Contains(Lang.F("{0} is not formatted: {1}", In("work", name), why), Run("format " + name + "\n", yes: true).Errors);
+            Assert.Equal(text, File.ReadAllText(In("work", name)));
+        }
+
+        // (XML that is not well-formed: what the XML reader says, which is not translated, with the line)
+        File.WriteAllText(In("work", "bad.xml"), "<a>\n  <b>\n</a>\n");
+        var errors = Run("format bad.xml\n", yes: true).Errors;
+        Assert.Contains(Lang.F("{0} is not formatted: {1}", In("work", "bad.xml"), string.Empty), errors);
+        Assert.EndsWith("(line 3)\n", errors);
+    }
+
+    [Fact]
+    public void Format_NamesTheFileOfTheBuffer_AsTheBuffer_AndLeavesAFileOfBlankSpace_UnderAnyKind()
+    {
+        File.WriteAllText(In("work", "p.html"), Unformatted);
+        var asked = Run("buffer p.html\nformat $buffer\n").Errors;
+        Assert.Matches(@"\d+ of \d+ lines of \$buffer change: format it\?", asked);
+        Assert.DoesNotContain("$buffer.html", asked);
+        // (XML of blank space alone is not well-formed, but is left as it is before it is read)
+        File.WriteAllText(In("work", "blank.xml"), " \n");
+        var (output, errors, _, _) = Run("format blank.xml\n", yes: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("{0}: already formatted", In("work", "blank.xml")), output);
+        Assert.Equal(" \n", File.ReadAllText(In("work", "blank.xml")));
+    }
+
     // ---- 0.4.6: spell, the words not in the dictionaries
 
     // A spell file of a few words, as en (and another language, xx), in the folder of the spell files, and a file with
@@ -11184,7 +11232,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("No misspelled words in {0} ({1})", "ok.md", "en"), Run("spell ok.md\n").Output);
         // Told: no file, a directory, no spell file
         Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("spell\n").Errors);
-        Assert.Contains(Lang.F("{0} is a directory: spell checks a file", In("work", "Draft")), Run("spell Draft\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "spell"), Run("spell Draft\n").Errors);
         File.Delete(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.spl"));
         Assert.Contains(Lang.F("The spell files are in {0}: copy en.utf-8.spl there from Vim or Neovim (see the guide)",
             Path.Combine(_data, ShellSession.SpellFolderName)), Run(SpellFile + "spell\n").Errors);
@@ -11212,6 +11260,26 @@ public class ShellTests : IDisposable
         // (a row of another list is a file: spell 3 after ls checks the file of row 3)
         WriteSpelling();
         Assert.Contains(Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", "Ending.md", "en"), Run(SpellFile + "spell\nls\nspell 3\n").Output);
+    }
+
+    [Fact]
+    public void Spell_AfterUndo_FixesTheOtherWordsOfTheLine_KeepsTheApostrophe_AndTellsAFileGone()
+    {
+        WriteSpelling();
+        // (undo puts the line back: the next word of the line is where it was found)
+        File.WriteAllText(In("work", "m.md"), "tthe nigth stomr\n");
+        Assert.Equal(string.Empty, Run(SpellFile + "spell\nspell 1 1\nundo\nspell 2 1\n").Errors);
+        Assert.Equal("tthe night stomr\n", File.ReadAllText(In("work", "m.md")));
+        // (the apostrophe typed is kept: the dictionary has the plain one)
+        var folder = Path.Combine(_data, ShellSession.SpellFolderName);
+        File.WriteAllBytes(Path.Combine(folder, "en.utf-8.spl"), new SpellFileBuilder().Word("don't").Word("see").Word("it").MidWord("'").Build());
+        File.WriteAllText(In("work", "m.md"), "I donn’t see it\n");
+        Run(SpellFile + "spell\nspell 1 1\n");
+        Assert.Equal("I don’t see it\n", File.ReadAllText(In("work", "m.md")));
+        // (the file of the list moved since)
+        File.WriteAllText(In("work", "m.md"), "nigth\n");
+        Assert.Contains(Lang.F("{0} is not there now: spell checks a file again as it is now", In("work", "m.md")),
+            Run(SpellFile + "spell\nmove m.md Draft\nspell 1 1\n", yes: true).Errors);
     }
 
     [Fact]
@@ -16504,16 +16572,16 @@ public class ShellTests : IDisposable
     {
         WriteThirty();
         var count = Shell.PeekLines;
-        string Lines(int first, int last) => Run(Thirty + "print " + first + "-" + last + "\n").Output;
-        Assert.Equal(Lines(1, 30), Run(Thirty + "print all\n").Output);
-        Assert.Equal(Lines(1, 30), Run(Thirty + "p*\n").Output);
+        string Printed(int first, int last) => Run(Thirty + "print " + first + "-" + last + "\n").Output;
+        Assert.Equal(Printed(1, 30), Run(Thirty + "print all\n").Output);
+        Assert.Equal(Printed(1, 30), Run(Thirty + "p*\n").Output);
         // (not in a window: as many lines as the setting peeklines)
-        Assert.Equal(Lines(1, count), Run(Thirty + "p^\n").Output);
-        Assert.Equal(Lines(31 - count, 30), Run(Thirty + "print bottom\n").Output);
-        Assert.Equal(Lines(31 - count, 30), Run(Thirty + "p_\n").Output);
+        Assert.Equal(Printed(1, count), Run(Thirty + "p^\n").Output);
+        Assert.Equal(Printed(31 - count, 30), Run(Thirty + "print bottom\n").Output);
+        Assert.Equal(Printed(31 - count, 30), Run(Thirty + "p_\n").Output);
         var middle = Math.Max(1, Math.Min(15 - count / 2, 31 - count));
-        Assert.Equal(Lines(middle, middle + count - 1), Run(Thirty + "p:\n").Output);
-        Assert.Equal(Lines(middle, middle + count - 1), Run(Thirty + "print MIDDLE\n").Output);
+        Assert.Equal(Printed(middle, middle + count - 1), Run(Thirty + "p:\n").Output);
+        Assert.Equal(Printed(middle, middle + count - 1), Run(Thirty + "print MIDDLE\n").Output);
         // A file shorter than the window: all of it
         File.WriteAllText(In("work", "s.md"), "one\ntwo\n");
         Assert.EndsWith(": 1 word\n  1  one\n  2  two\n", Run("words s.md 1\np_\n").Output);
@@ -16552,6 +16620,26 @@ public class ShellTests : IDisposable
             });
             Assert.Equal(Lang.F("{0} has {1} lines", "e.md", 0) + "\n", errors.ToString().Replace("\r\n", "\n"));
         }
+    }
+
+    [Fact]
+    public void Print_TellsThatItTakesNoX_AndThatLGoesAfterALine()
+    {
+        WriteThirty();
+        Assert.Contains(Lang.T("print takes no -x: a search with a regular expression is for peek (peek -x notes.md /pattern)"),
+            Run(Thirty + "p -x /line.3\n").Errors);
+        Assert.Equal(Lang.F("l takes the number of lines after a line: p1l20, not {0}l (at {1})", "p^", 3),
+            CommandLanguage.Read("p^l20").Problem);
+    }
+
+    [UnixFact]
+    public void Print_AWordWithASlashFirst_ThatIsADirectoryOfTheRoot_IsASearch()
+    {
+        // (on Linux and macOS /tmp is there: "p /tmp" searches tmp in $file, as "p / tmp" does)
+        File.WriteAllText(In("work", "t.md"), "one\nin tmp\n");
+        var (output, errors, _, _) = Run("words t.md 1\nprint /tmp\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith("  2  in tmp\n", output);
     }
 
     [Fact]
@@ -16597,7 +16685,7 @@ public class ShellTests : IDisposable
         Assert.EndsWith("  2  line 2\n", Run(Thirty + "print $file 2\n").Output);
         // Told: a file that is not there, a directory, @ with a file, a file alone, lines not there
         Assert.Contains(Lang.F("Not found: {0}", In("work", "x.md")), Run("print x.md 2\n").Errors);
-        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")), Run("print Draft 2\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "print"), Run("print Draft 2\n").Errors);
         Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
             Run("print s.md @\n").Errors);
         Assert.Contains(Lang.T("print shows lines of a file: p, p 12, p 4-6, p @, p top, p all, p /storm, p notes.md 4-6"),
@@ -16610,10 +16698,10 @@ public class ShellTests : IDisposable
         // (a name with blanks, in quotes, as it can be typed again; a directory alone)
         Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", "\"my notes.md\""),
             Run(Thirty + "print \"my notes.md\"\n").Errors);
-        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")), Run(Thirty + "print Draft\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "print"), Run(Thirty + "print Draft\n").Errors);
         // A path from the root that is not there, or a directory: told, not searched for in $file
         Assert.Contains(Lang.F("Not found: {0}", Path.GetFullPath("/nowhere/x.md", In("work"))), Run(Thirty + "print /nowhere/x.md 4-6\n").Errors);
-        Assert.Contains(Lang.F("{0} is a directory: print shows lines of a file", In("work", "Draft")),
+        Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "print"),
             Run(Thirty + "print " + In("work", "Draft").Replace('\\', '/') + " 2\n").Errors);
         // ($file is put in before print reads it: the path)
         Assert.Contains(Lang.F("Give the lines after the file: print {0} 4-6, print {0} top", In("work", "t.md")), Run(Thirty + "print $file\n").Errors);

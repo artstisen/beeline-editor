@@ -169,10 +169,7 @@ internal static class Shell
     /// </summary>
     internal static string ParseSpellLanguages(string value)
     {
-        var names = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(name => name.ToLowerInvariant())
-            .Where(name => name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
-            .Distinct();
+        var names = SpellChecker.LanguageNamesOf(value).Where(name => name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'));
         var joined = string.Join(',', names);
         return joined.Length > 0 ? joined : DefaultSpellLanguages;
     }

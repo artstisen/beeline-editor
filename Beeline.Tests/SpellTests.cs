@@ -86,9 +86,7 @@ internal sealed class SpellFileBuilder
 
     internal byte[] Build()
     {
-        var file = new List<byte>();
-        file.AddRange(Encoding.ASCII.GetBytes("VIMspell"));
-        file.Add(50);
+        List<byte> file = [.. "VIMspell"u8, 50];
         if (_midWord.Length > 0) Section(file, 2, Encoding.UTF8.GetBytes(_midWord));
         if (_replacements.Count > 0)
         {
@@ -107,8 +105,7 @@ internal sealed class SpellFileBuilder
         if (_compoundRules.Length > 0)
         {
             // <compmax> <compminlen> <compsylmax> <compoptions> <comppatcount> <compflags>
-            List<byte> content = [0, (byte)_compoundMinLength, 0, 0, 0, 0, 0];
-            content.AddRange(Encoding.Latin1.GetBytes(_compoundRules));
+            List<byte> content = [0, (byte)_compoundMinLength, 0, 0, 0, 0, 0, .. Encoding.Latin1.GetBytes(_compoundRules)];
             Section(file, 8, [.. content]);
         }
 
@@ -224,7 +221,7 @@ public class SpellTests : IDisposable
     {
         var checker = SpellChecker.Load(languages, _directory, out var error);
         Assert.True(checker is not null, error);
-        return checker!;
+        return checker;
     }
 
     [Fact]
@@ -243,7 +240,7 @@ public class SpellTests : IDisposable
     [Fact]
     public void AFileThatIsNotASpellFile_OrIsCutShort_IsRefused()
     {
-        Assert.Throws<InvalidDataException>(() => SpellDictionary.Read(Encoding.ASCII.GetBytes("not a spell file")));
+        Assert.Throws<InvalidDataException>(() => SpellDictionary.Read("not a spell file"u8.ToArray()));
         var cut = Words().Build();
         Assert.Throws<InvalidDataException>(() => SpellDictionary.Read(cut[..^20]));
     }
@@ -363,6 +360,35 @@ public class SpellTests : IDisposable
         Assert.Null(SpellChecker.Load("../xx", _directory, out _));
         Assert.Null(SpellChecker.Load(" , ", _directory, out error));
         Assert.Equal(Lang.T("No language given"), error);
+    }
+
+    [Fact]
+    public void ASpellFileMadeWrong_IsRefusedWhenRead_NotWhenAWordIsChecked()
+    {
+        // (a tree deeper than any word: refused, not a stack used up)
+        Assert.Throws<InvalidDataException>(() => SpellDictionary.Read(new SpellFileBuilder().Word(new string('a', 400)).Build()));
+        // (a node used again that is not in the tree: "VIMspell", version 50, no sections, then a tree of one node whose
+        // sibling is a node at 0x7FFFFF, and two empty trees)
+        byte[] file = [.. "VIMspell"u8, 50, 255, 0, 0, 0, 2, 1, 1, 0x7F, 0xFF, 0xFF, (byte)'a', 0, 0, 0, 0, 0, 0, 0, 0];
+        Assert.Throws<InvalidDataException>(() => SpellDictionary.Read(file));
+    }
+
+    [Fact]
+    public void AWordInTheDecomposedFormOfUnicode_IsCorrect()
+    {
+        // ("a" and a combining ring is "å", as the dictionary has it)
+        Assert.True(Checker().IsCorrect("blå"));
+        Assert.Empty(Checker().FindMisspelled("blå hello"));
+    }
+
+    [Fact]
+    public void ASpellFileWithCapitalsInTheName_IsUsed_AndTheNamesOfLanguagesAreReadOneWay()
+    {
+        // (on Linux "ZZ.utf-8.spl" is another name than "zz.utf-8.spl": listed as zz, and read as zz)
+        File.WriteAllBytes(Path.Combine(_directory, "ZZ.utf-8.spl"), Words().Build());
+        Assert.Contains("zz", SpellChecker.AvailableLanguages(_directory));
+        Assert.NotNull(SpellChecker.Load("zz", _directory, out _));
+        Assert.Equal(["da", "en"], SpellChecker.LanguageNamesOf("da, EN,da , "));
     }
 
     [Fact]

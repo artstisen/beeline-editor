@@ -1,12 +1,11 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Html/Parsing/HtmlTree.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Html/Parsing/HtmlTree.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using System.Collections.Frozen;
 
 namespace Beeline.Format.Html.Parsing;
 
 /// <summary>
-/// A node of the lightweight tree made by <see cref="HtmlReader"/>, used by both the formatter and the
-/// validator. It keeps the source text of every part.
+/// A node of the lightweight tree made by <see cref="HtmlReader"/>, used by the formatter. It keeps the source text
+/// of every part.
 /// </summary>
 internal abstract class HNode
 {
@@ -32,23 +31,20 @@ internal sealed class HStrayEndTag(string raw) : HNode
     public string Raw { get; } = raw;
 }
 
-/// <param name="Name">The name as written.</param>
+/// <summary>
+/// An attribute of a start tag, or a "/" in the tag that does not end it (<see cref="IsStraySlash"/>), which is
+/// kept as written
+/// </summary>
+/// <param name="Name">The name as written ("/" for a stray slash, which is never the name of an attribute).</param>
 /// <param name="RawValue">The value as written, with its quotes; null for an attribute without a value.</param>
-/// <param name="Start">Offset of the name in the source.</param>
-/// <param name="ValueStart">Offset of the value as written (at its quote, if it has one); -1 without a value.</param>
-internal sealed record HAttribute(string Name, string? RawValue, int Start, int ValueStart = -1)
+internal sealed record HAttribute(string Name, string? RawValue)
 {
-    /// <summary>Offset of the first character of <see cref="Value"/> (after the quote); -1 without a value.</summary>
-    public int ValueContentStart => ValueStart < 0 ? -1 : RawValue is ['"' or '\'', ..] ? ValueStart + 1 : ValueStart;
+    /// <summary>For a stray slash: whitespace was written before it.</summary>
+    public bool SpaceBefore { get; private init; }
 
-    /// <summary>The value without quotes ("" for an attribute without a value). Character references are not decoded.</summary>
-    public string Value => RawValue switch
-    {
-        null => "",
-        ['"', .. var inner, '"'] => inner,
-        ['\'', .. var inner, '\''] => inner,
-        _ => RawValue,
-    };
+    public bool IsStraySlash => Name == "/";
+
+    public static HAttribute StraySlash(bool spaceBefore) => new("/", null) { SpaceBefore = spaceBefore };
 }
 
 internal sealed class HElement(string name) : HNode
@@ -78,11 +74,6 @@ internal sealed class HElement(string name) : HNode
 
     public bool IsVoid => HtmlNames.Void.Contains(Lower);
 
-    public HAttribute? GetAttribute(string name) =>
-        Attributes.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-
-    public bool HasAttribute(string name) => GetAttribute(name) is not null;
-
     /// <summary>All elements below this one, in document order.</summary>
     public IEnumerable<HElement> Descendants()
     {
@@ -93,15 +84,6 @@ internal sealed class HElement(string name) : HNode
             foreach (var d in e.Descendants()) yield return d;
         }
     }
-
-    /// <summary>The text of the element and its descendants, as written (character references not decoded).</summary>
-    public string TextContent =>
-        RawContent ?? string.Concat(Children.Select(c => c switch
-        {
-            HText t => t.Raw,
-            HElement e => e.TextContent,
-            _ => "",
-        }));
 }
 
 internal static class HtmlNames
@@ -118,13 +100,6 @@ internal static class HtmlNames
     public static readonly FrozenSet<string> RawText = new[]
     {
         "script", "style", "xmp", "iframe", "noembed", "noframes", "textarea", "title",
-    }.ToFrozenSet(Ci);
-
-    /// <summary>Elements whose end tag may be left out (HTML standard, "Optional tags").</summary>
-    public static readonly FrozenSet<string> OptionalEndTag = new[]
-    {
-        "html", "head", "body", "p", "li", "dt", "dd", "option", "optgroup", "tr", "td", "th", "thead",
-        "tbody", "tfoot", "colgroup", "caption", "rb", "rt", "rtc", "rp",
     }.ToFrozenSet(Ci);
 
     /// <summary>Block-level elements: whitespace around them does not matter, so they get lines of their own.</summary>

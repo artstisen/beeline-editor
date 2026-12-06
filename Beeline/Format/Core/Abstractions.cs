@@ -1,46 +1,30 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Core/Abstractions.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Core/Abstractions.cs).
-// English: its messages are technical, and shown inside a translated sentence
 namespace Beeline.Format.Core;
 
-/// <summary>The kinds of documents Blyant Validator understands.</summary>
+/// <summary>The kinds of documents that can be formatted.</summary>
 internal enum DocumentKind
 {
     Unknown,
     Html,
     Css,
 
-    /// <summary>XML files (.xml), sitemaps among them, and SVG files (.svg), which are XML.</summary>
+    /// <summary>XML files (.xml), sitemaps and feeds among them, and SVG files (.svg), which are XML.</summary>
     Xml,
-
-    /// <summary>Markdown files (.md, .markdown), and llms.txt and llms-full.txt (https://llmstxt.org/).</summary>
-    Markdown,
-
-    /// <summary>Typst files (.typ, https://typst.app/).</summary>
-    Typst,
 }
 
-/// <summary>A document to validate or format.</summary>
-/// <param name="Path">File path (used for reporting only).</param>
+/// <summary>A document to format.</summary>
 /// <param name="Content">The full text of the document.</param>
-/// <param name="Kind">What kind of document it is.</param>
-internal sealed record SourceDocument(string Path, string Content, DocumentKind Kind)
+internal sealed record SourceDocument(string Content)
 {
-    /// <summary>True when the file started with a UTF-8 byte order mark (kept when it is written back).</summary>
-    public bool HasUtf8Bom { get; init; }
-
     public static DocumentKind DetectKind(string path) =>
-        System.IO.Path.GetFileName(path).ToLowerInvariant() is "llms.txt" or "llms-full.txt"
-            ? DocumentKind.Markdown
-            : System.IO.Path.GetExtension(path).ToLowerInvariant() switch
-            {
-                ".md" or ".markdown" => DocumentKind.Markdown,
-                ".typ" => DocumentKind.Typst,
-                ".html" or ".htm" => DocumentKind.Html,
-                ".css" => DocumentKind.Css,
-                // (XHTML is XML: checked for well-formedness, not by the rules of HTML's syntax)
-                ".xml" or ".svg" or ".rss" or ".atom" or ".xhtml" => DocumentKind.Xml,
-                _ => DocumentKind.Unknown,
-            };
+        Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".html" or ".htm" => DocumentKind.Html,
+            ".css" => DocumentKind.Css,
+            // (XHTML is XML: checked for well-formedness, not by the rules of HTML's syntax)
+            ".xml" or ".svg" or ".rss" or ".atom" or ".xhtml" => DocumentKind.Xml,
+            _ => DocumentKind.Unknown,
+        };
 
     /// <summary>
     /// The line ending the document mostly uses: CRLF, LF or CR (old Mac files). A tie goes to CRLF, then LF; a
@@ -74,40 +58,22 @@ internal sealed record SourceDocument(string Path, string Content, DocumentKind 
     }
 }
 
-/// <summary>Checks a document and reports diagnostics.</summary>
-internal interface IValidator
-{
-    /// <summary>Short engine name shown in output, e.g. <c>native</c> or <c>vnu</c>.</summary>
-    string Engine { get; }
-
-    bool CanValidate(DocumentKind kind);
-
-    Task<IReadOnlyList<Diagnostic>> ValidateAsync(SourceDocument document, CancellationToken cancellationToken = default);
-}
-
 /// <summary>Options shared by all formatters.</summary>
 internal sealed record FormatOptions
 {
-    public int IndentSize { get; init; } = 2;
-    public bool UseTabs { get; init; }
+    /// <summary>One level of indent: two spaces.</summary>
+    public const string IndentUnit = "  ";
+
+    /// <summary>Elements whose content fits within this width are kept on one line (HTML).</summary>
+    public const int LineWidth = 100;
 
     /// <summary>Line ending to write. Null keeps the line ending the document already uses.</summary>
     public string? NewLine { get; init; }
-
-    /// <summary>Elements whose content fits within this width are kept on one line (HTML).</summary>
-    public int LineWidth { get; init; } = 100;
-
-    public string IndentUnit => UseTabs ? "\t" : new string(' ', IndentSize);
 }
-
-/// <summary>Thrown when a document cannot be formatted safely, e.g. because a block is never closed.</summary>
-internal sealed class FormatException(string message) : Exception(message);
 
 /// <summary>Re-indents and normalises the layout of a document without changing its meaning.</summary>
 internal interface IFormatter
 {
-    bool CanFormat(DocumentKind kind);
-
-    /// <exception cref="FormatException">The document has errors that make formatting unsafe.</exception>
+    /// <exception cref="FormatRefusal">The document has errors that make formatting unsafe.</exception>
     string Format(SourceDocument document, FormatOptions options);
 }

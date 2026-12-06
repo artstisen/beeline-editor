@@ -110,7 +110,10 @@ internal sealed partial class ShellSession
     {
         var result = SaveEdit(file, text);
         FileRules.LogFileOperation(operation, logged, result);
-        return !Failed(result);
+        if (result == DialogText.Success) return true;
+        // (with the file: the message of the system can leave it out, "Access to the path is denied")
+        Error(result.Contains(file.Path, StringComparison.Ordinal) ? result : Lang.F("{0}: {1}", file.Path, result));
+        return false;
     }
 
     // The lines of a file joined again as the file ends: with a line break at the end when it had one

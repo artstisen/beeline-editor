@@ -113,6 +113,22 @@ internal sealed partial class ShellSession
         return null;
     }
 
+    // The file a command works on (print, spell, format): the one given (a file, a row of the last list, a $name), else
+    // $file. Null, and told: no file yet, one not there, or a directory
+    private string? FileToWorkOn(string? word, string command)
+    {
+        if (word is null)
+        {
+            if (_file is null) Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
+            return _file;
+        }
+
+        if (Existing(word) is not { } item) return null;
+        if (!item.IsDirectory) return item.Path;
+        Error(Lang.F("{0} is a directory: {1} works on a file", item.Path, command));
+        return null;
+    }
+
     // Told and false when Beeline uses the file or directory (its settings, its lists)
     // ("itself": renamed, moved or deleted, so a link is the link, not what it points to)
     private bool Protected(Item item, bool itself = false)
@@ -940,7 +956,7 @@ internal sealed partial class ShellSession
             var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
             // (the words not in the dictionaries of spell, and what was searched for, in color in the line: not with the
             // blank space shown, which is gray alone)
-            if (spelled is not null && spelled.TryGetValue(i, out var wrong)) styles = WithMisspelled(lines[i - 1], styles, wrong);
+            if (spelled is not null && spelled.TryGetValue(i, out var wrong)) styles = Painted(lines[i - 1], styles, wrong, SyntaxStyle.Misspelled);
             if (matches is not null && !_blanksShown) styles = WithMatches(lines[i - 1], styles, matches);
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)

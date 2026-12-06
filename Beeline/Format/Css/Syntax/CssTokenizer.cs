@@ -1,12 +1,12 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Css/Syntax/CssTokenizer.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Css/Syntax/CssTokenizer.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using System.Globalization;
 using System.Text;
+using Beeline.Format.Core;
 
 namespace Beeline.Format.Css.Syntax;
 
-/// <summary>A problem found while tokenizing or parsing.</summary>
-internal sealed record CssSyntaxError(int Offset, string Code, string Message);
+/// <summary>A problem found while tokenizing or parsing that the formatter refuses, with the text it is about (or "").</summary>
+internal sealed record CssSyntaxError(int Offset, RefusalReason Reason, string What = "");
 
 /// <summary>
 /// Tokenizer following CSS Syntax Level 3, section 4. Unlike the specification it keeps comments as
@@ -15,9 +15,8 @@ internal sealed record CssSyntaxError(int Offset, string Code, string Message);
 internal sealed class CssTokenizer
 {
     private readonly string _s;
+    private readonly List<CssSyntaxError> _errors = [];
     private int _pos;
-
-    public List<CssSyntaxError> Errors { get; } = [];
 
     private CssTokenizer(string source) => _s = source;
 
@@ -32,7 +31,7 @@ internal sealed class CssTokenizer
             tokens.Add(token);
             if (token.Type == CssTokenType.EndOfFile) break;
         }
-        errors = tokenizer.Errors;
+        errors = tokenizer._errors;
         return tokens;
     }
 
@@ -42,8 +41,6 @@ internal sealed class CssTokenizer
 
     private CssToken Make(CssTokenType type, int start, string value = "") =>
         new(type, start, _pos, value);
-
-    private void Error(int offset, string code, string message) => Errors.Add(new CssSyntaxError(offset, code, message));
 
     private CssToken Next()
     {
@@ -57,7 +54,7 @@ internal sealed class CssTokenizer
             var end = _s.IndexOf("*/", _pos + 2, StringComparison.Ordinal);
             if (end < 0)
             {
-                Error(start, "css.parse.unclosed-comment", "Comment is never closed (missing “*/”).");
+                _errors.Add(new CssSyntaxError(start, RefusalReason.UnclosedComment));
                 _pos = _s.Length;
             }
             else
@@ -82,9 +79,7 @@ internal sealed class CssTokenizer
                 if (IsNameChar(Peek(1)) || IsValidEscape(Peek(1), Peek(2)))
                 {
                     _pos++;
-                    var isId = StartsIdent(Peek(), Peek(1), Peek(2));
-                    var name = ConsumeName();
-                    return Make(CssTokenType.Hash, start, name) with { IsIdHash = isId };
+                    return Make(CssTokenType.Hash, start, ConsumeName());
                 }
                 _pos++;
                 return Make(CssTokenType.Delim, start, "#");
@@ -130,7 +125,6 @@ internal sealed class CssTokenizer
                 return Make(CssTokenType.Delim, start, "@");
             case '\\':
                 if (IsValidEscape(c, Peek(1))) return ConsumeIdentLike();
-                Error(start, "css.parse.bad-escape", "Invalid escape: a “\\” must not be followed by a line break.");
                 _pos++;
                 return Make(CssTokenType.Delim, start, "\\");
         }
@@ -149,22 +143,14 @@ internal sealed class CssTokenizer
         var value = new StringBuilder();
         while (true)
         {
-            if (AtEnd())
-            {
-                Error(start, "css.parse.unclosed-string", "String is never closed.");
-                return Make(CssTokenType.String, start, value.ToString());
-            }
+            if (AtEnd()) return Make(CssTokenType.String, start, value.ToString());
             var c = Peek();
             if (c == quote)
             {
                 _pos++;
                 return Make(CssTokenType.String, start, value.ToString());
             }
-            if (IsNewline(c))
-            {
-                Error(start, "css.parse.unclosed-string", "String is not closed before the end of the line.");
-                return Make(CssTokenType.BadString, start, value.ToString());
-            }
+            if (IsNewline(c)) return Make(CssTokenType.BadString, start, value.ToString());
             if (c == '\\')
             {
                 if (AtEnd(1)) { _pos++; continue; }
@@ -185,42 +171,30 @@ internal sealed class CssTokenizer
     private CssToken ConsumeNumeric()
     {
         var start = _pos;
-        var (number, isInteger) = ConsumeNumber();
-        if (StartsIdent(Peek(), Peek(1), Peek(2)))
-        {
-            var unit = ConsumeName();
-            return Make(CssTokenType.Dimension, start, unit) with { Number = number, IsInteger = isInteger };
-        }
-        if (Peek() == '%')
-        {
-            _pos++;
-            return Make(CssTokenType.Percentage, start) with { Number = number, IsInteger = isInteger };
-        }
-        return Make(CssTokenType.Number, start) with { Number = number, IsInteger = isInteger };
+        SkipNumber();
+        if (StartsIdent(Peek(), Peek(1), Peek(2))) return Make(CssTokenType.Dimension, start, ConsumeName());
+        if (Peek() != '%') return Make(CssTokenType.Number, start);
+        _pos++;
+        return Make(CssTokenType.Percentage, start);
     }
 
-    private (double Number, bool IsInteger) ConsumeNumber()
+    // The characters of a number: a sign, digits, a fraction and an exponent
+    private void SkipNumber()
     {
-        var start = _pos;
-        var isInteger = true;
         if (Peek() is '+' or '-') _pos++;
         while (char.IsAsciiDigit(Peek())) _pos++;
         if (Peek() == '.' && char.IsAsciiDigit(Peek(1)))
         {
-            isInteger = false;
             _pos++;
             while (char.IsAsciiDigit(Peek())) _pos++;
         }
+
         if (Peek() is 'e' or 'E' &&
             (char.IsAsciiDigit(Peek(1)) || (Peek(1) is '+' or '-' && char.IsAsciiDigit(Peek(2)))))
         {
-            isInteger = false;
             _pos += Peek(1) is '+' or '-' ? 2 : 1;
             while (char.IsAsciiDigit(Peek())) _pos++;
         }
-        var text = _s[start.._pos];
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number);
-        return (number, isInteger);
     }
 
     private CssToken ConsumeIdentLike()
@@ -257,11 +231,7 @@ internal sealed class CssTokenizer
         while (IsWhitespace(Peek())) _pos++;
         while (true)
         {
-            if (AtEnd())
-            {
-                Error(start, "css.parse.unclosed-url", "“url(” is never closed.");
-                return Make(CssTokenType.Url, start, value.ToString());
-            }
+            if (AtEnd()) return Make(CssTokenType.Url, start, value.ToString());
             var c = Peek();
             if (c == ')')
             {
@@ -293,8 +263,6 @@ internal sealed class CssTokenizer
 
     private CssToken ConsumeBadUrl(int start)
     {
-        Error(start, "css.parse.bad-url",
-            "Invalid “url()”: an unquoted URL must not contain spaces, quotes or “(”. Put the URL in quotes.");
         while (!AtEnd())
         {
             var c = Peek();

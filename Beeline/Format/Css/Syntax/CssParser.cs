@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Css/Syntax/CssParser.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Css/Syntax/CssParser.cs).
-// English: its messages are technical, and shown inside a translated sentence
 using Beeline.Format.Core;
 
 namespace Beeline.Format.Css.Syntax;
@@ -7,9 +6,6 @@ namespace Beeline.Format.Css.Syntax;
 /// <summary>Something in a style sheet or a block: a rule, an at-rule, a declaration or a comment.</summary>
 internal abstract class CssItem
 {
-    /// <summary>Offset of the first character.</summary>
-    public int Start { get; init; }
-
     /// <summary>True when the source has an empty line between this item and the one before.</summary>
     public bool BlankLineBefore { get; set; }
 
@@ -33,7 +29,6 @@ internal sealed class CssStyleRule(List<CssToken> prelude, CssBlock block) : Css
 internal sealed class CssAtRule(CssToken nameToken, List<CssToken> prelude, CssBlock? block) : CssItem
 {
     public CssToken NameToken { get; } = nameToken;
-    public string Name => NameToken.Value.ToLowerInvariant();
     public List<CssToken> Prelude { get; } = prelude;
 
     /// <summary>Null for a statement at-rule (ending with <c>;</c>).</summary>
@@ -41,16 +36,8 @@ internal sealed class CssAtRule(CssToken nameToken, List<CssToken> prelude, CssB
 }
 
 /// <summary><c>color: red !important</c>.</summary>
-internal sealed class CssDeclaration(CssToken nameToken, List<CssToken> value, bool important) : CssItem
+internal sealed class CssDeclaration(CssToken nameToken, bool important) : CssItem
 {
-    public CssToken NameToken { get; } = nameToken;
-
-    /// <summary>The name as written (custom properties are case-sensitive).</summary>
-    public string Name => NameToken.Value;
-
-    /// <summary>The value without surrounding whitespace and without <c>!important</c>.</summary>
-    public List<CssToken> Value { get; } = value;
-
     public bool Important { get; } = important;
 
     /// <summary>
@@ -62,7 +49,7 @@ internal sealed class CssDeclaration(CssToken nameToken, List<CssToken> value, b
     /// <summary>The place of the <c>:</c> in <see cref="Tokens"/>.</summary>
     public int ColonIndex { get; init; }
 
-    public bool IsCustomProperty => Name.StartsWith("--", StringComparison.Ordinal);
+    public bool IsCustomProperty { get; } = nameToken.Value.StartsWith("--", StringComparison.Ordinal);
 }
 
 /// <summary>Text that could not be read as a declaration or rule. Kept as it is.</summary>
@@ -85,10 +72,9 @@ internal sealed class CssStylesheet
     public required string Source { get; init; }
     public required List<CssToken> Tokens { get; init; }
     public List<CssItem> Items { get; } = [];
-    public List<CssSyntaxError> Errors { get; } = [];
 
-    /// <summary>True when a block is never closed or a <c>}</c> has no block: the formatter refuses such files.</summary>
-    public bool HasStructuralErrors { get; set; }
+    /// <summary>What the formatter refuses: a block or comment never closed, a <c>}</c> without a block …</summary>
+    public List<CssSyntaxError> Errors { get; } = [];
 }
 
 /// <summary>
@@ -112,7 +98,7 @@ internal sealed class CssParser
     /// How deep blocks, parentheses, brackets and functions may be nested. The parser and the checks recurse, so a
     /// file nested deeper (made by a mistake or on purpose) is not read further, instead of overflowing the stack
     /// </summary>
-    public const int MaxDepth = 256;
+    private const int MaxDepth = 256;
 
     public static CssStylesheet Parse(string source)
     {
@@ -132,10 +118,7 @@ internal sealed class CssParser
             if (token.Type is CssTokenType.LeftCurly or CssTokenType.LeftParen or CssTokenType.LeftSquare or CssTokenType.Function)
             {
                 if (++depth <= MaxDepth) continue;
-                // English: a technical message, shown inside a translated sentence
-                sheet.Errors.Add(new CssSyntaxError(token.Start, "css.parse.too-deep",
-                    $"Blocks, parentheses or functions are nested more than {MaxDepth} deep: the rest of the file is not checked."));
-                sheet.HasStructuralErrors = true;
+                sheet.Errors.Add(new CssSyntaxError(token.Start, RefusalReason.TooDeep));
                 return true;
             }
 
@@ -148,11 +131,7 @@ internal sealed class CssParser
 
     private CssToken Current => _t[_i];
 
-    private void Error(CssToken at, string code, string message, bool structural = false)
-    {
-        _sheet.Errors.Add(new CssSyntaxError(at.Start, code, message));
-        if (structural) _sheet.HasStructuralErrors = true;
-    }
+    private void Error(CssToken at, RefusalReason reason, string what = "") => _sheet.Errors.Add(new CssSyntaxError(at.Start, reason, what));
 
     /// <summary>Skips whitespace, and tells whether it held an empty line or any line break.</summary>
     private (bool BlankLine, bool LineBreak) SkipWhitespace()
@@ -196,16 +175,15 @@ internal sealed class CssParser
                     return;
                 case CssTokenType.Comment:
                     _i++;
-                    Add(items, new CssComment(token) { Start = token.Start }, space);
+                    Add(items, new CssComment(token), space);
                     break;
                 case CssTokenType.Cdo or CssTokenType.Cdc when topLevel:
                     _i++;
                     break;
                 case CssTokenType.RightCurly:
-                    // English: a technical message, shown inside a translated sentence
-                    Error(token, "css.parse.unexpected-close", "Unexpected “}”: there is no block to close.", structural: true);
+                    Error(token, RefusalReason.UnexpectedClose);
                     _i++;
-                    Add(items, new CssBogus([token]) { Start = token.Start }, space);
+                    Add(items, new CssBogus([token]), space);
                     break;
                 case CssTokenType.AtKeyword:
                     Add(items, ParseAtRule(), space);
@@ -226,21 +204,21 @@ internal sealed class CssParser
         {
             var token = Current;
             if (token.Type == CssTokenType.EndOfFile)
-                return new CssAtRule(name, Trim(prelude), null) { Start = name.Start };
+                return new CssAtRule(name, Trim(prelude), null);
             if (token.Type == CssTokenType.Semicolon)
             {
                 _i++;
-                return new CssAtRule(name, Trim(prelude), null) { Start = name.Start };
+                return new CssAtRule(name, Trim(prelude), null);
             }
             if (token.Type == CssTokenType.RightCurly)
             {
                 // The end of the enclosing block; the statement ends without ';'.
-                return new CssAtRule(name, Trim(prelude), null) { Start = name.Start };
+                return new CssAtRule(name, Trim(prelude), null);
             }
             if (token.Type == CssTokenType.LeftCurly)
             {
                 var block = ParseBlock();
-                return new CssAtRule(name, Trim(prelude), block) { Start = name.Start };
+                return new CssAtRule(name, Trim(prelude), block);
             }
             prelude.AddRange(ConsumeComponent());
         }
@@ -253,36 +231,15 @@ internal sealed class CssParser
         while (true)
         {
             var token = Current;
-            if (token.Type == CssTokenType.EndOfFile)
-            {
-                Error(start, "css.parse.missing-block", "Selector has no “{ … }” block.");
-                return new CssBogus(prelude) { Start = start.Start };
-            }
+            if (token.Type == CssTokenType.EndOfFile) return new CssBogus(prelude);
             if (token.Type == CssTokenType.LeftCurly)
             {
                 var block = ParseBlock();
-                return new CssStyleRule(Trim(prelude), block) { Start = start.Start };
+                return new CssStyleRule(Trim(prelude), block);
             }
-            if (token.Type == CssTokenType.RightCurly)
-            {
-                Error(start, "css.parse.missing-block", "Selector has no “{ … }” block.");
-                return new CssBogus(Trim(prelude)) { Start = start.Start };
-            }
+            if (token.Type == CssTokenType.RightCurly) return new CssBogus(Trim(prelude));
             prelude.AddRange(ConsumeComponent());
         }
-    }
-
-    /// <summary>
-    /// Parses the value of an HTML <c>style</c> attribute: declarations, as inside a <c>{ … }</c> block, without the
-    /// braces. The items are in <see cref="CssStylesheet.Items"/>
-    /// </summary>
-    public static CssStylesheet ParseDeclarationList(string source)
-    {
-        var tokens = CssTokenizer.Tokenize(source, out var tokenErrors);
-        var sheet = new CssStylesheet { Source = source, Tokens = tokens };
-        sheet.Errors.AddRange(tokenErrors);
-        if (!TooDeep(sheet)) new CssParser(sheet).ParseBlockItems(sheet.Items, null);
-        return sheet;
     }
 
     /// <summary>Parses a <c>{ … }</c> block holding declarations, nested rules and at-rules.</summary>
@@ -294,11 +251,8 @@ internal sealed class CssParser
         return block;
     }
 
-    /// <summary>
-    /// The declarations, nested rules and at-rules of a block, to its <c>}</c>, or to the end of the text when there is
-    /// no opening brace (a style attribute)
-    /// </summary>
-    private void ParseBlockItems(List<CssItem> items, CssToken? open)
+    /// <summary>The declarations, nested rules and at-rules of a block, to its <c>}</c>.</summary>
+    private void ParseBlockItems(List<CssItem> items, CssToken open)
     {
         while (true)
         {
@@ -307,15 +261,8 @@ internal sealed class CssParser
             switch (token.Type)
             {
                 case CssTokenType.EndOfFile:
-                    if (open is not null)
-                        // English: a technical message, shown inside a translated sentence
-                        Error(open, "css.parse.unclosed-block", "Block is never closed (missing “}”).", structural: true);
+                    Error(open, RefusalReason.UnclosedBlock);
                     return;
-                case CssTokenType.RightCurly when open is null:
-                    // English: a technical message, shown inside a translated sentence
-                    Error(token, "css.parse.unexpected-close", "Unexpected “}”: there is no block to close.", structural: true);
-                    _i++;
-                    break;
                 case CssTokenType.RightCurly:
                     _i++;
                     return;
@@ -324,7 +271,7 @@ internal sealed class CssParser
                     break;
                 case CssTokenType.Comment:
                     _i++;
-                    Add(items, new CssComment(token) { Start = token.Start }, space);
+                    Add(items, new CssComment(token), space);
                     break;
                 case CssTokenType.AtKeyword:
                     Add(items, ParseAtRule(), space);
@@ -380,19 +327,12 @@ internal sealed class CssParser
         if (semicolon) _i++;
         tokens = Trim(tokens);
 
-        if (start.Type != CssTokenType.Ident)
-        {
-            Error(start, "css.parse.invalid-declaration", $"“{Texts.Shorten(start.Text(_sheet.Source), 30)}” is not a valid declaration: expected a property name.");
-            return new CssBogus(tokens) { Start = start.Start, HadSemicolon = semicolon };
-        }
+        if (start.Type != CssTokenType.Ident) return new CssBogus(tokens) { HadSemicolon = semicolon };
 
         var k = 1;
         while (k < tokens.Count && tokens[k].IsTrivia) k++;
         if (k >= tokens.Count || tokens[k].Type != CssTokenType.Colon)
-        {
-            Error(start, "css.parse.missing-colon", $"Expected “:” after the property name “{start.Value}”.");
-            return new CssBogus(tokens) { Start = start.Start, HadSemicolon = semicolon };
-        }
+            return new CssBogus(tokens) { HadSemicolon = semicolon };
 
         var value = Trim(tokens.GetRange(k + 1, tokens.Count - k - 1));
         var important = false;
@@ -410,7 +350,7 @@ internal sealed class CssParser
             }
         }
 
-        return new CssDeclaration(start, value, important) { Start = start.Start, Tokens = tokens, ColonIndex = k };
+        return new CssDeclaration(start, important) { Tokens = tokens, ColonIndex = k };
     }
 
     /// <summary>
@@ -437,9 +377,7 @@ internal sealed class CssParser
             var next = Current;
             if (next.Type == CssTokenType.EndOfFile)
             {
-                var what = close == CssTokenType.RightSquare ? "]" : close == CssTokenType.RightCurly ? "}" : ")";
-                // English: a technical message, shown inside a translated sentence
-                Error(token, "css.parse.unclosed-parenthesis", $"“{Texts.Shorten(token.Text(_sheet.Source), 30)}” is never closed (missing “{what}”).", structural: true);
+                Error(token, RefusalReason.UnclosedParenthesis, Texts.Shorten(token.Text(_sheet.Source), 30));
                 return result;
             }
             if (next.Type == close)
@@ -451,9 +389,7 @@ internal sealed class CssParser
             // A '}' or ';' that is not ours ends a broken value inside a block; leave it for the caller.
             if (!allowBraces && next.Type is CssTokenType.RightCurly or CssTokenType.Semicolon)
             {
-                var what = close == CssTokenType.RightSquare ? "]" : ")";
-                // English: a technical message, shown inside a translated sentence
-                Error(token, "css.parse.unclosed-parenthesis", $"“{Texts.Shorten(token.Text(_sheet.Source), 30)}” is not closed (missing “{what}”).", structural: true);
+                Error(token, RefusalReason.UnclosedParenthesis, Texts.Shorten(token.Text(_sheet.Source), 30));
                 return result;
             }
             result.AddRange(ConsumeComponent(allowBraces));

@@ -1,4 +1,7 @@
-﻿namespace Beeline;
+﻿using System.Diagnostics;
+using System.Globalization;
+
+namespace Beeline;
 
 /// <summary>
 /// "spell": the spelling of a file, checked with the spell files of Vim and Neovim (SpellChecker) in the folder "spell"
@@ -23,17 +26,26 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static string SpellDirectory => Path.Combine(FileIo.GetDataDirectoryName(), SpellFolderName);
 
-    // A word that is not in the dictionaries: the file, the line (from 1), where the word starts and ends in it, and the
-    // word. Done: changed, added or skipped (by spell -a), so it is not asked again
-    private sealed class Misspelled(string path, int line, int start, int end, string word)
+    // A word that is not in the dictionaries: the file, the line (from 1), where the word starts in it now (it moves when
+    // a word before it in the line is changed) and where it was found, and the word. Done: changed, added or skipped (by
+    // spell -a), so it is not asked again
+    private sealed class Misspelled(string path, int line, int start, string word)
     {
         internal string Path { get; } = path;
         internal int Line { get; } = line;
         internal int Start { get; set; } = start;
-        internal int End { get; set; } = end;
+        internal int Found { get; } = start;
         internal string Word { get; } = word;
+        internal int End => Start + Word.Length;
         internal bool Done { get; set; }
     }
+
+    // The words of a file that a peek marks, by line, for the text they were found in, and the spell checker
+    private sealed record SpellCache(string Path, int Hash, string Key, Dictionary<int, List<(int Start, int End)>> Lines);
+
+    // How long the list looks for suggestions: a file with very many words not in the dictionaries is listed at once,
+    // and the rows after are without suggestions (spell 3 shows them)
+    private static readonly TimeSpan SuggestionTime = TimeSpan.FromSeconds(2);
 
     // What became of a word asked about
     private enum SpellAnswer
@@ -56,7 +68,7 @@ internal sealed partial class ShellSession
     // The file whose peeks show the words that are not in the dictionaries (null: none), and those words, by line, for
     // the text of the file they were found in
     private string? _spellMarked;
-    private (string Path, int Hash, string Key, Dictionary<int, List<(int Start, int End)>> Lines)? _spellCache;
+    private SpellCache? _spellCache;
 
     // The list of spell is the list a number is a row of: the last list, or no list has been shown since (a command on one
     // file, word or peek, leaves it). Another list shown (ls, find, recent) ends it, for good
@@ -132,9 +144,9 @@ internal sealed partial class ShellSession
     // names of 2 or 3 letters (a language without its spell file is told as that, not as a file not found)
     private bool IsSpellLanguages(string word) =>
         !File.Exists(PathOf(word)) && !System.IO.Directory.Exists(PathOf(word)) &&
-        word.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } names &&
+        SpellChecker.LanguageNamesOf(word) is { Count: > 0 } names &&
         SpellChecker.AvailableLanguages(SpellDirectory) is var available &&
-        names.All(name => available.Contains(name.ToLowerInvariant()) || (name.Length is 2 or 3 && name.All(char.IsAsciiLetter)));
+        names.All(name => available.Contains(name) || (name.Length is 2 or 3 && name.All(char.IsAsciiLetter)));
 
     // The spell checker of languages: the one read before, while its files are as they were; else read (told when a
     // spell file is missing or cannot be read, unless "quiet": a peek shows the file without the marks)
@@ -154,41 +166,20 @@ internal sealed partial class ShellSession
         return speller;
     }
 
-    // What a spell checker is read from: the languages, and when their files were last changed (a word list edited by
-    // hand is read again)
+    // What a spell checker is read from: the languages, and when their files were last changed and how long they are (a
+    // word list edited by hand is read again, also within the 2 seconds a time on a USB stick tells apart)
     private static string SpellerKey(string languages) =>
         languages + "|" + string.Join("|",
-            languages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).SelectMany(name =>
-                new[] { ".utf-8.spl", ".utf-8.add" }.Select(end => Path.Combine(SpellDirectory, name.ToLowerInvariant() + end)))
-                .Select(path => File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0));
+            SpellChecker.LanguageNamesOf(languages).SelectMany(name => SpellFileEnds.Select(end => SpellChecker.SpellFile(SpellDirectory, name + end)))
+                .Select(path => File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks + ":" + new FileInfo(path).Length : "-"));
+
+    private static readonly string[] SpellFileEnds = [".utf-8.spl", ".utf-8.add"];
 
     // The file checked ($file, or the one given) in the languages given (they are then the setting spelllang) or of the
     // setting: the list of the words not in the dictionaries, and with "all" each asked about in turn
     private void CheckSpelling(string? fileWord, string? languages, bool all)
     {
-        string path;
-        if (fileWord is not null)
-        {
-            if (Existing(fileWord) is not { } item) return;
-            if (item.IsDirectory)
-            {
-                Error(Lang.F("{0} is a directory: spell checks a file", item.Path));
-                return;
-            }
-
-            path = item.Path;
-        }
-        else if (_file is not null)
-        {
-            path = _file;
-        }
-        else
-        {
-            Error(Lang.T("No file yet: open, peek, insert, new ... give $file"));
-            return;
-        }
-
-        if (ReadableFile(new Item(path, false)) is not { } file) return;
+        if (FileToWorkOn(fileWord, "spell") is not { } path || ReadableFile(new Item(path, false)) is not { } file) return;
         if (Speller(languages ?? Shell.SpellLanguages) is not { } speller) return;
         // (languages given: the setting, for the next time)
         if (languages is not null && speller.LanguageNames != Shell.SpellLanguages)
@@ -200,10 +191,10 @@ internal sealed partial class ShellSession
         path = Path.GetFullPath(path);
         var lines = LinesOfText(file.Text);
         var found = MisspelledIn(speller, path, lines);
-        _spellCache = (path, file.Text.GetHashCode(), _spellerKey, found);
+        _spellCache = new SpellCache(path, file.Text.GetHashCode(), _spellerKey, found);
         _spellMarked = path;
         _misspelled = [.. found.OrderBy(entry => entry.Key).SelectMany(entry =>
-            entry.Value.Select(word => new Misspelled(path, entry.Key, word.Start, word.End, lines[entry.Key - 1][word.Start..word.End])))];
+            entry.Value.Select(word => new Misspelled(path, entry.Key, word.Start, lines[entry.Key - 1][word.Start..word.End])))];
         var name = Buffers.Shown(Path.GetFileName(path));
         if (_misspelled.Count == 0)
         {
@@ -221,32 +212,40 @@ internal sealed partial class ShellSession
             return;
         }
 
-        var width = _misspelled.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
-        Dictionary<string, List<string>> suggested = new(StringComparer.Ordinal);
-        for (var i = 0; i < _misspelled.Count && !_stopped; i++)
-        {
-            var word = _misspelled[i];
-            var number = WordNumber(lines[word.Line - 1], word.Start);
-            var at = "  " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width) + "  " +
-                     word.Line.ToString(System.Globalization.CultureInfo.InvariantCulture) +
-                     (number > 0 ? " #" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty) + "  ";
-            // (found once for each word: a word misspelled again and again is quick)
-            if (!suggested.TryGetValue(word.Word, out var suggestions))
-            {
-                suggestions = speller.Suggest(word.Word, SuggestionsListed);
-                suggested[word.Word] = suggestions;
-            }
-
-            var text = word.Word + (suggestions.Count > 0 ? "  " + string.Join(", ", suggestions) : string.Empty);
-            var styles = new SyntaxStyle[text.Length];
-            Array.Fill(styles, SyntaxStyle.Misspelled, 0, word.Word.Length);
-            StyledTextLine(new StyledLine(at + text, at.Length, styles));
-        }
-
+        if (!ShowMisspelled(speller, lines)) Line(Lang.T("(the rows after the first have no suggestions, to list them at once: spell 3 shows them)"));
         Line(_misspelled.Count == 1
             ? Lang.F("1 misspelled in {0} ({1}): spell 1 fixes it", name, speller.LanguageNames)
             : Lang.F("{0} misspelled in {1} ({2}): spell 3 fixes row 3, spell -a goes through them", _misspelled.Count, name,
                 speller.LanguageNames));
+    }
+
+    // The rows of the list of spell: the row, the line and the number of the word as words shows it, the word in color, and
+    // the first suggestions (found once for each word). False when the suggestions took so long that the rows after are
+    // without them
+    private bool ShowMisspelled(SpellChecker speller, List<string> lines)
+    {
+        var width = _misspelled.Count.ToString(CultureInfo.InvariantCulture).Length;
+        Dictionary<string, List<string>> suggested = new(StringComparer.Ordinal);
+        var time = Stopwatch.StartNew();
+        var all = true;
+        for (var i = 0; i < _misspelled.Count && !_stopped; i++)
+        {
+            var word = _misspelled[i];
+            var number = WordNumber(lines[word.Line - 1], word.Start);
+            var at = "  " + (i + 1).ToString(CultureInfo.InvariantCulture).PadLeft(width) + "  " + word.Line.ToString(CultureInfo.InvariantCulture) +
+                     (number > 0 ? " #" + number.ToString(CultureInfo.InvariantCulture) : string.Empty) + "  ";
+            if (!suggested.TryGetValue(word.Word, out var suggestions))
+            {
+                all &= time.Elapsed < SuggestionTime;
+                suggestions = all ? speller.Suggest(word.Word, SuggestionsListed) : [];
+                suggested[word.Word] = suggestions;
+            }
+
+            var text = word.Word + (suggestions.Count > 0 ? "  " + string.Join(", ", suggestions) : string.Empty);
+            StyledTextLine(new StyledLine(at + text, at.Length, Painted(text, null, [(0, word.Word.Length)], SyntaxStyle.Misspelled)));
+        }
+
+        return all;
     }
 
     // The number of the word a char is in, as words numbers them (0: none)
@@ -381,20 +380,8 @@ internal sealed partial class ShellSession
         }
 
         var found = MisspelledIn(speller, path, lines);
-        _spellCache = (Path.GetFullPath(path), hash, _spellerKey, found);
+        _spellCache = new SpellCache(Path.GetFullPath(path), hash, _spellerKey, found);
         return found;
-    }
-
-    // The styles of a line with the words not in the dictionaries painted over them, for the window
-    private static SyntaxStyle[] WithMisspelled(string line, SyntaxStyle[]? styles, List<(int Start, int End)> words)
-    {
-        var marked = styles is { } given && given.Length == line.Length ? (SyntaxStyle[])given.Clone() : new SyntaxStyle[line.Length];
-        foreach (var (start, end) in words)
-        {
-            if (end <= line.Length) Array.Fill(marked, SyntaxStyle.Misspelled, start, end - start);
-        }
-
-        return marked;
     }
 
     // "spell 3": row 3 of the list asked about; "spell 3 1": changed to suggestion 1
@@ -440,14 +427,28 @@ internal sealed partial class ShellSession
     // and with "all" "stop". A suggestion given ("spell 3 1") is taken without asking. The word must still be where it was
     private SpellAnswer AskSpelling(SpellChecker speller, Misspelled word, int? pick, bool all)
     {
+        // (the file moved or deleted since the list)
+        if (!File.Exists(word.Path))
+        {
+            Error(Lang.F("{0} is not there now: spell checks a file again as it is now", word.Path));
+            return SpellAnswer.Failed;
+        }
+
         if (EditableFile(word.Path) is not { } editable) return SpellAnswer.Failed;
         var text = editable.File.Text;
         var lines = LinesOfText(text);
-        if (word.Line > lines.Count || word.End > lines[word.Line - 1].Length ||
-            lines[word.Line - 1][word.Start..word.End] != word.Word)
+        // (where the word is now, or where it was found: undo put the line back as it was)
+        bool IsAt(int start) => word.Line <= lines.Count && start + word.Word.Length <= lines[word.Line - 1].Length &&
+                                lines[word.Line - 1].AsSpan(start, word.Word.Length).SequenceEqual(word.Word);
+        if (!IsAt(word.Start))
         {
-            Error(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", word.Word, word.Line));
-            return SpellAnswer.Failed;
+            if (!IsAt(word.Found))
+            {
+                Error(Lang.F("{0} is not in line {1} now: spell checks the file again as it is now", word.Word, word.Line));
+                return SpellAnswer.Failed;
+            }
+
+            word.Start = word.Found;
         }
 
         var suggestions = speller.Suggest(word.Word, SuggestionsAsked);
@@ -467,9 +468,9 @@ internal sealed partial class ShellSession
         else
         {
             // (the line, with the word in color in the window)
-            var width = word.Line.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+            var width = word.Line.ToString(CultureInfo.InvariantCulture).Length;
             StyledTextLine(PeekLine(lines, text, word.Line, width, true, false,
-                WithMisspelled(lines[word.Line - 1], null, [(word.Start, word.End)])));
+                Painted(lines[word.Line - 1], null, [(word.Start, word.End)], SyntaxStyle.Misspelled)));
             // (Enter skips the word; with nothing to pick, "skip" comes first, so a script answered yes changes nothing)
             List<string> choices = [.. suggestions, Lang.T("skip"), Lang.T("add")];
             List<string> keys = [.. suggestions.Select(_ => string.Empty), "s", "a"];
@@ -479,18 +480,22 @@ internal sealed partial class ShellSession
                 keys.Add("q");
             }
 
-            var answer = Pick(Lang.T("Spelling"), Lang.F("{0} in line {1}", word.Word, word.Line), string.Empty, choices, keys,
-                suggestions.Count, false);
-            if (answer < 0 || answer == suggestions.Count + 2) return all ? SpellAnswer.Stopped : SpellAnswer.Skipped;
-            if (answer == suggestions.Count)
+            // (the answers after the suggestions)
+            var (skip, add, stop) = (suggestions.Count, suggestions.Count + 1, suggestions.Count + 2);
+            var answer = Pick(Lang.T("Spelling"), Lang.F("{0} in line {1}", word.Word, word.Line), string.Empty, choices, keys, skip, false);
+            if (answer < 0 || answer == stop) return all ? SpellAnswer.Stopped : SpellAnswer.Skipped;
+            if (answer == skip)
             {
                 word.Done = true;
                 return SpellAnswer.Skipped;
             }
 
-            if (answer == suggestions.Count + 1) return AddSpelling(speller, word.Word) ? SpellAnswer.Added : SpellAnswer.Failed;
+            if (answer == add) return AddSpelling(speller, word.Word) ? SpellAnswer.Added : SpellAnswer.Failed;
             replacement = suggestions[answer];
         }
+
+        // (the suggestions have the plain apostrophe: the one typed is kept, "don’t")
+        if (word.Word.Contains('’')) replacement = replacement.Replace('\'', '’');
 
         var line = lines[word.Line - 1];
         var changed = line[..word.Start] + replacement + line[word.End..];
@@ -505,10 +510,9 @@ internal sealed partial class ShellSession
                                                          FileOperations.SamePath(other.Path, word.Path)))
         {
             other.Start += moved;
-            other.End += moved;
         }
 
-        TextLine(word.Line.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(4) + "  " + TabsShown(changed));
+        ShowChangedLine(word.Line, changed);
         Line(Lang.F("{0}: line {1} changed", word.Path, word.Line));
         return SpellAnswer.Changed;
     }

@@ -465,10 +465,14 @@ internal sealed partial class ShellSession
         LastList = [new(at.Item.Path, false, (at.Line, 1))];
         // (the words are shown numbered again, this way)
         _wordsShown = (Path.GetFullPath(at.Item.Path), at.Line, blanks);
-        TextLine(at.Line.ToString().PadLeft(4) + "  " + TabsShown(changed));
+        ShowChangedLine(at.Line, changed);
         Line(Lang.F("{0}: line {1} changed", at.Item.Path, at.Line));
         if (LineWords.Find(changed, blanks).Count > 0) ShowWords(at.Item.Path, at.Line, changed, blanks);
     }
+
+    // A line a command changed, with the number, as word, spell and clip ... cut show it
+    private void ShowChangedLine(int number, string text) =>
+        TextLine(number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(4) + "  " + TabsShown(text));
 
     // "word notes.md 12 9 break": line 12 broken in two before word 9, which starts the new line 13 (see
     // LineWords.Broken). Both lines are shown, and the words of the new line numbered: it is then $line, so "word @ 5

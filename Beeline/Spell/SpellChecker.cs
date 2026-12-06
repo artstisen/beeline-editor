@@ -17,6 +17,7 @@ internal sealed class SpellChecker
     private const string FileNameEnd = ".utf-8.spl";
     private const string AddFileNameEnd = ".utf-8.add";
     private const int MinWordLength = 2; // Single letters are not checked
+    private const int MaxChecked = 50000; // The words checked before that are kept, at most
 
     private readonly List<SpellDictionary> _dictionaries = [];
     private readonly HashSet<string> _addedWords = new(StringComparer.Ordinal);
@@ -44,7 +45,8 @@ internal sealed class SpellChecker
             if (!Directory.Exists(directory)) return [];
             return
             [
-                .. Directory.GetFiles(directory, "*" + FileNameEnd)
+                .. Directory.GetFiles(directory)
+                    .Where(file => Path.GetFileName(file).EndsWith(FileNameEnd, StringComparison.OrdinalIgnoreCase))
                     .Select(file => Path.GetFileName(file)[..^FileNameEnd.Length].ToLowerInvariant())
                     // Not the files of added words ("en.utf-8.add.spl")
                     .Where(name => name.Length > 0 && !name.Contains('.') && Tools.FileNameProblem(name) is null)
@@ -54,6 +56,34 @@ internal sealed class SpellChecker
         catch (Exception)
         {
             return [];
+        }
+    }
+
+    /// <summary>
+    /// The names of languages written by commas ("da, EN,da"): in lowercase, each once, in the order written
+    /// </summary>
+    internal static List<string> LanguageNamesOf(string languages) =>
+        [
+            .. languages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(name => name.ToLowerInvariant()).Distinct()
+        ];
+
+    /// <summary>
+    /// The path of a spell file in a directory: the name in lowercase, as Vim writes it, or the file of that name in
+    /// another letter case (on Linux "EN.utf-8.spl" is another file; listed as en, it is the one used)
+    /// </summary>
+    internal static string SpellFile(string directory, string fileName)
+    {
+        var path = Path.Combine(directory, fileName);
+        if (File.Exists(path) || !Directory.Exists(directory)) return path;
+        try
+        {
+            return Directory.GetFiles(directory).FirstOrDefault(file =>
+                Path.GetFileName(file).Equals(fileName, StringComparison.OrdinalIgnoreCase)) ?? path;
+        }
+        catch (Exception)
+        {
+            return path;
         }
     }
 
@@ -68,17 +98,15 @@ internal sealed class SpellChecker
         error = string.Empty;
         var checker = new SpellChecker();
         var names = new List<string>();
-        foreach (var part in languages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var name in LanguageNamesOf(languages))
         {
-            var name = part.ToLowerInvariant();
-            if (names.Contains(name)) continue;
             if (Tools.FileNameProblem(name) is not null)
             {
                 error = Lang.F("Spell file not found: {0}", name);
                 return null;
             }
 
-            var path = Path.Combine(directory, name + FileNameEnd);
+            var path = SpellFile(directory, name + FileNameEnd);
             if (!File.Exists(path))
             {
                 error = Lang.F("Spell file not found: {0}", path);
@@ -96,7 +124,7 @@ internal sealed class SpellChecker
             }
 
             names.Add(name);
-            checker.ReadAddedWords(Path.Combine(directory, name + AddFileNameEnd));
+            checker.ReadAddedWords(SpellFile(directory, name + AddFileNameEnd));
         }
 
         if (names.Count == 0)
@@ -199,7 +227,7 @@ internal sealed class SpellChecker
         word = Normalize(word);
         if (_checked.TryGetValue(word, out var known)) return known;
         var correct = CheckWord(word);
-        if (_checked.Count > 50000) _checked.Clear();
+        if (_checked.Count > MaxChecked) _checked.Clear();
         _checked[word] = correct;
         return correct;
     }
@@ -220,7 +248,13 @@ internal sealed class SpellChecker
     }
 
     // The typographic apostrophe is the same as the plain one
-    private static string Normalize(string word) => word.Contains('’') ? word.Replace('’', '\'') : word;
+    // A word as it is checked: with the plain apostrophe, and in the composed form of Unicode ("e" and a combining accent
+    // is "é", as the dictionaries have it)
+    private static string Normalize(string word)
+    {
+        if (word.Contains('’')) word = word.Replace('’', '\'');
+        return word.IsNormalized() ? word : word.Normalize();
+    }
 
     private bool IsMidWordChar(char c) => _midWordChars.Contains(c) || (c == '’' && _midWordChars.Contains('\''));
 

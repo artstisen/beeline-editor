@@ -79,11 +79,20 @@ internal sealed partial class ShellSession
             return styles;
         }
 
-        if (found.Length == 0) return styles;
-        // (a copy: the styles of the highlighter are not changed)
-        var marked = styles is { } given && given.Length == line.Length ? (SyntaxStyle[])given.Clone() : new SyntaxStyle[line.Length];
-        foreach (var match in found) Array.Fill(marked, SyntaxStyle.Match, match.Index, match.Length);
-        return marked;
+        return found.Length == 0 ? styles : Painted(line, styles, found.Select(match => (match.Index, match.Index + match.Length)), SyntaxStyle.Match);
+    }
+
+    // The styles of a line with parts of it (from start to end) painted over them in a style: what a search found, the words
+    // not in the dictionaries of spell. A copy: the styles of the highlighter are not changed. A part past the end is left out
+    private static SyntaxStyle[] Painted(string line, SyntaxStyle[]? styles, IEnumerable<(int Start, int End)> parts, SyntaxStyle style)
+    {
+        var painted = styles is { } given && given.Length == line.Length ? (SyntaxStyle[])given.Clone() : new SyntaxStyle[line.Length];
+        foreach (var (start, end) in parts)
+        {
+            if (start >= 0 && end <= line.Length && end > start) Array.Fill(painted, style, start, end - start);
+        }
+
+        return painted;
     }
 
     // The rows each line of a peek takes in the window ("cut": the rows of the last, when it is cut)

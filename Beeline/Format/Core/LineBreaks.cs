@@ -1,5 +1,4 @@
 ﻿// Taken from Blyant 1.6.3 (Blyant/Format/Core/LineBreaks.cs), which copies it from Blyant Validator 0.6.3 (Blyant.Validator.Core/LineBreaks.cs).
-// English: its messages are technical, and shown inside a translated sentence
 namespace Beeline.Format.Core;
 
 /// <summary>
@@ -24,7 +23,4 @@ internal static class LineBreaks
 
         return count;
     }
-
-    /// <summary>The lines of the text, without the line breaks (a break at the end gives an empty last line).</summary>
-    public static string[] Split(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 }
