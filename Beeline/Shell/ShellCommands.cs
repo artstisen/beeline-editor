@@ -1218,6 +1218,8 @@ internal sealed partial class ShellSession
         var text = file.Text;
         var lines = LinesOfText(text);
         List<int> numbers = [];
+        // (what was searched for, in color in the lines, in the window)
+        System.Text.RegularExpressions.Regex? found = null;
         if (search is not null)
         {
             if (FileSearch.SearchPattern(search, false, out var problem) is not { } pattern)
@@ -1226,6 +1228,7 @@ internal sealed partial class ShellSession
                 return;
             }
 
+            found = ShowStyledLine is not null ? pattern : null;
             numbers = [.. Enumerable.Range(1, lines.Count).Where(i => FileSearch.Matches(pattern, lines[i - 1]))];
             if (numbers.Count == 0)
             {
@@ -1267,6 +1270,7 @@ internal sealed partial class ShellSession
                 next = number + 1;
             }
 
+            if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
         }
     }

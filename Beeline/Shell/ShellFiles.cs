@@ -934,6 +934,8 @@ internal sealed partial class ShellSession
         for (var i = shown.First; i <= shown.Last; i++)
         {
             var styles = syntax != SyntaxType.None ? SyntaxHighlighter.Highlight(syntax, lines[i - 1], state, out state) : null;
+            // (what was searched for, in color in the line: not with the blank space shown, which is gray alone)
+            if (matches is not null && !_blanksShown) styles = WithMatches(lines[i - 1], styles, matches);
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)
             if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))

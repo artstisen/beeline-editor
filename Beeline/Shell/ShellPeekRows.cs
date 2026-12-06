@@ -64,6 +64,28 @@ internal sealed partial class ShellSession
             : StyledLine.Of(margin, line, TabsShown(line), styles, Shell.TabSpaces);
     }
 
+    // The styles of a line with what a search found in it painted over them (SyntaxStyle.Match), each match of the line
+    // in full ("storm*night" from storm to night), for the window. A line without a match, or one the search took too
+    // long on, keeps the styles it has; a match of no chars ("^") colors nothing
+    private static SyntaxStyle[]? WithMatches(string line, SyntaxStyle[]? styles, System.Text.RegularExpressions.Regex pattern)
+    {
+        System.Text.RegularExpressions.Match[] found;
+        try
+        {
+            found = [.. pattern.Matches(line).Where(match => match.Length > 0)];
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return styles;
+        }
+
+        if (found.Length == 0) return styles;
+        // (a copy: the styles of the highlighter are not changed)
+        var marked = styles is { } given && given.Length == line.Length ? (SyntaxStyle[])given.Clone() : new SyntaxStyle[line.Length];
+        foreach (var match in found) Array.Fill(marked, SyntaxStyle.Match, match.Index, match.Length);
+        return marked;
+    }
+
     // The rows each line of a peek takes in the window ("cut": the rows of the last, when it is cut)
     private int[] RowsShown(IReadOnlyList<string> lines, string text, int first, int last, int width, bool numbered, int? cut)
     {

@@ -11055,6 +11055,86 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.6: what a search found, in color in the lines of a peek and of print
+
+    // The parts of each line of a file (by its number) in the color of a match, in the lines shown last for that line
+    private static Dictionary<int, string> MatchesShown(List<StyledLine> shown) =>
+        shown.Where(line => System.Text.RegularExpressions.Regex.IsMatch(line.Text, @"^[ >]\s*\d+  "))
+            .GroupBy(line => int.Parse(line.Text[1..].TrimStart().Split(' ')[0]))
+            .ToDictionary(group => group.Key, group =>
+            {
+                var line = group.Last();
+                return line.Styles is null
+                    ? string.Empty
+                    : string.Concat(line.Text[line.TextStart..].Select((c, i) => line.Styles[i] == SyntaxStyle.Match ? c : '|')).Trim('|');
+            });
+
+    private void WriteStorm() =>
+        File.WriteAllText(In("work", "storm.md"), "# The storm\nCalm sea\nThe storm came, a STORM at night\nNo night\n");
+
+    [Fact]
+    public void ASearch_InTheWindow_ColorsWhatItFound_InEveryLineOfThePeek()
+    {
+        WriteStorm();
+        var (shown, _, _) = InWindow("peek storm.md /storm\n", (80, 30));
+        var found = MatchesShown(shown);
+        // (over the colors of a heading too; every match of a line, in any letter case; a line without one plain)
+        Assert.Equal("storm", found[1]);
+        Assert.Equal("storm|||||||||STORM", found[3]);
+        Assert.Equal(string.Empty, found[2]);
+        Assert.Equal(string.Empty, found[4]);
+        // (the rest of the heading keeps the color of a heading)
+        var heading = shown.Last(line => line.Text.EndsWith("# The storm", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Heading1, heading.Styles![0]);
+        // The text is the same: only the window colors it
+        Assert.Contains(shown, line => line.Text == ">  3  The storm came, a STORM at night" || line.Text.EndsWith("3  The storm came, a STORM at night"));
+        // A wildcard: the whole part it matched; shown again (.), still in color
+        (shown, _, _) = InWindow("peek storm.md /storm*night\n.\n", (80, 30));
+        Assert.Equal("storm came, a STORM at night", MatchesShown(shown)[3]);
+        // A regular expression (-x)
+        (shown, _, _) = InWindow("peek -x storm.md /st.rm\n", (80, 30));
+        Assert.Equal("storm|||||||||STORM", MatchesShown(shown)[3]);
+        // A peek without a search: none
+        (shown, _, _) = InWindow("peek storm.md\n", (80, 30));
+        Assert.All(MatchesShown(shown).Values, Assert.Empty);
+    }
+
+    [Fact]
+    public void ASearch_IsColored_WithSyntaxColorsOff_AndNotWithTheBlankSpaceShown()
+    {
+        WriteStorm();
+        Shell.SyntaxColors = false;
+        try
+        {
+            var (shown, _, _) = InWindow("peek storm.md /storm\n", (80, 30));
+            Assert.Equal("storm", MatchesShown(shown)[1]);
+        }
+        finally
+        {
+            Shell.SyntaxColors = Shell.DefaultSyntaxColors;
+        }
+
+        // (peek -w: the marks gray, and the text without other colors)
+        var (blanks, _, _) = InWindow("peek storm.md /storm\npeek -w\n", (80, 30));
+        var marked = blanks.Where(line => line.Text.Contains("storm", StringComparison.OrdinalIgnoreCase) && line.Text.EndsWith('$')).ToList();
+        Assert.NotEmpty(marked);
+        Assert.All(marked, line => Assert.DoesNotContain(SyntaxStyle.Match, line.Styles ?? []));
+    }
+
+    [Fact]
+    public void PrintAText_InTheWindow_ColorsWhatItFound()
+    {
+        WriteStorm();
+        var (shown, _, _) = InWindow("words storm.md 1\nprint /storm\np/night\n", (80, 30));
+        var lines = shown.Where(line => line.Text.Contains("  3  ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("storm|||||||||STORM", MatchesShown([lines[0]])[3]);
+        Assert.Equal("night", MatchesShown([lines[1]])[3]);
+        // (print of lines, not a search: none)
+        (shown, _, _) = InWindow("words storm.md 1\nprint 1-4\n", (80, 30));
+        Assert.All(MatchesShown(shown).Values, Assert.Empty);
+    }
+
     [Fact]
     public void Words_WithAPhrase_InTheWindow_ColorsTheWords_AndNotTheNumbers()
     {
