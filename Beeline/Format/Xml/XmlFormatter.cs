@@ -23,6 +23,13 @@ internal sealed class XmlFormatter : IFormatter
 
     public string Format(SourceDocument document, FormatOptions options)
     {
+        // How deep first: a file nested very deep is refused at once, without the validator reading it (which takes
+        // long on such a file). The source reader takes any text, well-formed or not
+        var root = XmlSourceReader.Read(document.Content, out var depth);
+        if (depth > MaxDepth)
+            // English: a technical message, shown inside a translated sentence
+            throw new Core.FormatException($"Elements are nested more than {MaxDepth} deep.");
+
         var errors = XmlValidator.Validate(document.Path, document.Content)
             .FirstOrDefault(d => d.Code == "xml.not-well-formed");
         if (errors is not null)
@@ -30,10 +37,6 @@ internal sealed class XmlFormatter : IFormatter
             throw new Core.FormatException($"{errors.Message} (line {errors.Start.Line})");
 
         var newline = options.NewLine ?? document.DetectNewLine();
-        var root = XmlSourceReader.Read(document.Content, out var depth);
-        if (depth > MaxDepth)
-            // English: a technical message, shown inside a translated sentence
-            throw new Core.FormatException($"Elements are nested more than {MaxDepth} deep.");
         List<string> lines = [];
         WriteChildren(document.Content, root.Children, 0, options.IndentUnit, lines, preserveBlankLines: true);
         return lines.Count == 0 ? string.Empty : string.Join(newline, lines.Select(l => LineBreaks.Normalize(l, newline))) + newline;
@@ -82,7 +85,8 @@ internal sealed class XmlFormatter : IFormatter
 
         var elementOnly = !element.KeptAsWritten &&
                           element.Children.Any(c => c is SourceElement) &&
-                          element.Children.All(c => c is SourceElement or SourceComment or SourceInstruction || c is SourceText { IsWhitespace: true });
+                          element.Children.All(c => c is SourceElement or SourceComment or SourceInstruction || c is SourceText { IsWhitespace: true }) &&
+                          !LooksInline(element);
         if (!elementOnly)
         {
             // Text in it (or only whitespace, or text where whitespace between elements shows): kept as written
@@ -93,6 +97,22 @@ internal sealed class XmlFormatter : IFormatter
         lines.Add(indent + start);
         WriteChildren(source, element.Children, depth + 1, indentUnit, lines, preserveBlankLines: true);
         lines.Add(indent + element.EndTag);
+    }
+
+    /// <summary>
+    /// True when the children look like inline markup in a text, where a line break between two of them would show
+    /// as a space: two children written next to each other with no whitespace between them, and child elements that
+    /// hold text only ("&lt;string&gt;&lt;b&gt;Bold&lt;/b&gt;&lt;i&gt;it&lt;/i&gt;&lt;/string&gt;" of Android, "&lt;para&gt;&lt;emphasis&gt;a&lt;/emphasis&gt;&lt;emphasis&gt;b&lt;/emphasis&gt;&lt;/para&gt;" of
+    /// DocBook). Such an element is kept as written. XML does not say whether whitespace matters, so a compact data
+    /// element ("&lt;url&gt;&lt;loc&gt;…&lt;/loc&gt;&lt;lastmod&gt;…&lt;/lastmod&gt;&lt;/url&gt;") is kept on its line too: it cannot be told from
+    /// markup. An element whose children hold elements ("&lt;urlset&gt;&lt;url&gt;&lt;loc&gt;…") is data, and is formatted
+    /// </summary>
+    private static bool LooksInline(SourceElement element)
+    {
+        if (!element.Children.OfType<SourceElement>().All(c => c.Children.All(n => n is not SourceElement))) return false;
+        for (var i = 1; i < element.Children.Count; i++)
+            if (element.Children[i - 1] is not SourceText && element.Children[i] is not SourceText) return true;
+        return false;
     }
 
     // A tag with runs of whitespace outside the attribute values made one space (and none before ">" or "/>" but the
@@ -182,36 +202,35 @@ internal static class XmlSourceReader
                 continue;
             }
 
+            // (the reader also takes text that is not well-formed, to find how deep it is nested before it is validated:
+            // what is never closed runs to the end of the text)
             int close;
             if (At(s, i, "<!--"))
             {
-                close = s.IndexOf("-->", i + 4, StringComparison.Ordinal) + 3;
+                close = After(s, s.IndexOf("-->", i + 4, StringComparison.Ordinal), 3);
                 current.Children.Add(new SourceComment { Raw = s[i..close] });
             }
             else if (At(s, i, "<![CDATA["))
             {
-                close = s.IndexOf("]]>", i, StringComparison.Ordinal) + 3;
+                close = After(s, s.IndexOf("]]>", i, StringComparison.Ordinal), 3);
                 current.Children.Add(new SourceVerbatim { Raw = s[i..close] });
             }
             else if (At(s, i, "<?"))
             {
-                close = s.IndexOf("?>", i, StringComparison.Ordinal) + 2;
+                close = After(s, s.IndexOf("?>", i, StringComparison.Ordinal), 2);
                 current.Children.Add(new SourceInstruction { Raw = s[i..close] });
             }
             else if (At(s, i, "<!"))
             {
-                // A doctype, with an internal subset in [ ] if it has one
-                var bracket = s.IndexOf('[', i);
-                var gt = s.IndexOf('>', i);
-                close = (bracket >= 0 && bracket < gt ? s.IndexOf('>', s.IndexOf(']', bracket)) : gt) + 1;
+                close = DoctypeEnd(s, i);
                 current.Children.Add(new SourceVerbatim { Raw = s[i..close] });
             }
             else if (At(s, i, "</"))
             {
-                close = s.IndexOf('>', i) + 1;
+                close = After(s, s.IndexOf('>', i), 1);
                 current.EndTag = s[i..close];
                 current.ContentEnd = i;
-                stack.Pop();
+                if (stack.Count > 1) stack.Pop();
             }
             else
             {
@@ -246,6 +265,48 @@ internal static class XmlSourceReader
         var name = tag[1..end];
         var colon = name.IndexOf(':');
         return SvgText.Contains(colon < 0 ? name : name[(colon + 1)..], StringComparer.Ordinal);
+    }
+
+    // The offset after a mark found (of the length given), or the end of the text when it was not found
+    private static int After(string s, int found, int length) => found < 0 ? s.Length : found + length;
+
+    /// <summary>
+    /// The offset after the "&gt;" that ends a doctype. A "&gt;" or "]" inside a quoted string (a system id, the value of
+    /// an entity), a comment or a processing instruction of the internal subset does not end it
+    /// </summary>
+    private static int DoctypeEnd(string s, int start)
+    {
+        var inSubset = false;
+        for (var i = start + 2; i < s.Length; i++)
+        {
+            var c = s[i];
+            if (c is '"' or '\'')
+            {
+                i = After(s, s.IndexOf(c, i + 1), 1) - 1;
+            }
+            else if (inSubset && At(s, i, "<!--"))
+            {
+                i = After(s, s.IndexOf("-->", i + 4, StringComparison.Ordinal), 3) - 1;
+            }
+            else if (inSubset && At(s, i, "<?"))
+            {
+                i = After(s, s.IndexOf("?>", i + 2, StringComparison.Ordinal), 2) - 1;
+            }
+            else if (c == '[')
+            {
+                inSubset = true;
+            }
+            else if (c == ']')
+            {
+                inSubset = false;
+            }
+            else if (c == '>' && !inSubset)
+            {
+                return i + 1;
+            }
+        }
+
+        return s.Length;
     }
 
     private static bool At(string s, int i, string text) => string.CompareOrdinal(s, i, text, 0, text.Length) == 0;

@@ -188,7 +188,10 @@ internal sealed class HtmlReader
         }
         if (_s[_pos + 1] is '!' or '?')
         {
-            var end = _s.IndexOf('>', _pos);
+            // "<?" ... "?>" is read as a whole (PHP and the like, whose code can hold a ">": "$o->name"), so it is kept
+            // as written. Browsers end it at the first ">", but what is between is code for a server, not HTML
+            var question = _s[_pos + 1] == '?' ? _s.IndexOf("?>", _pos + 2, StringComparison.Ordinal) : -1;
+            var end = question >= 0 ? question + 1 : _s.IndexOf('>', _pos);
             _pos = end < 0 ? _s.Length : end + 1;
             var raw = _s[start.._pos];
             var isDoctype = raw.StartsWith("<!doctype", StringComparison.OrdinalIgnoreCase);
@@ -473,7 +476,7 @@ internal sealed class HtmlReader
     /// <summary>Reads the text of a script, style, textarea … up to its end tag.</summary>
     private void ReadRawContent(HElement element)
     {
-        var end = FindEndTag(element.Lower, _pos);
+        var end = element.Lower == "script" ? FindScriptEnd(_pos) : FindEndTag(element.Lower, _pos);
         if (end < 0)
         {
             Error(element.Start, "eof-in-element", $"End of file seen when looking for the end tag of “{element.Name}”.");
@@ -506,6 +509,54 @@ internal sealed class HtmlReader
         Error(start, "end-tag-attributes", rest.Contains('<')
             ? $"End tag “{name}” had attributes: “<” seen in it. Probable cause: Missing “>” immediately before, so the tag after it is part of the end tag."
             : $"End tag “{name}” had attributes.");
+    }
+
+    /// <summary>
+    /// The offset of the end tag of a script, as the HTML standard finds it (script data, escaped and double escaped
+    /// states): after "&lt;!--", a "&lt;script" starts a part where "&lt;/script" does not end the script, but ends
+    /// that part, up to "--&gt;". -1 when the script is never closed
+    /// </summary>
+    private int FindScriptEnd(int from)
+    {
+        const int Data = 0, Escaped = 1, DoubleEscaped = 2;
+        var state = Data;
+        for (var i = from; i < _s.Length; i++)
+        {
+            if (_s[i] == '-' && state != Data && string.CompareOrdinal(_s, i, "-->", 0, 3) == 0)
+            {
+                state = Data;
+                i += 2;
+                continue;
+            }
+            if (_s[i] != '<') continue;
+            if (state == Data && string.CompareOrdinal(_s, i, "<!--", 0, 4) == 0)
+            {
+                state = Escaped;
+                // ("<!--" and "-->" can share their dashes: "<!-->" ends the escape at once)
+                i += 1;
+                continue;
+            }
+            if (IsScriptTag(i + 1))
+            {
+                if (state == Escaped) state = DoubleEscaped;
+                continue;
+            }
+            if (_s.Length > i + 1 && _s[i + 1] == '/' && IsScriptTag(i + 2))
+            {
+                if (state == DoubleEscaped) state = Escaped;
+                else return i;
+            }
+        }
+        return -1;
+    }
+
+    // "script" at the offset, followed by a blank, "/" or ">"
+    private bool IsScriptTag(int at)
+    {
+        var after = at + 6;
+        return after < _s.Length &&
+               string.Compare(_s, at, "script", 0, 6, StringComparison.OrdinalIgnoreCase) == 0 &&
+               (IsHtmlSpace(_s[after]) || _s[after] is '>' or '/');
     }
 
     private int FindEndTag(string name, int from)

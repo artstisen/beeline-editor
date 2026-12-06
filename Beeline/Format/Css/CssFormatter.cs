@@ -38,6 +38,13 @@ internal sealed class CssFormatter : IFormatter
                 $"A string is not closed before the end of the line (line {new LineMap(css)[badString.Start].Line}).");
         }
 
+        if (sheet.Errors.FirstOrDefault(e => e.Code == "css.parse.unclosed-comment") is { } comment)
+        {
+            // It runs to the end of the text, and would take in the line break written after it on every run
+            // English: a technical message, shown inside a translated sentence
+            throw new Core.FormatException($"A comment is never closed (line {new LineMap(css)[comment.Offset].Line}).");
+        }
+
         if (sheet.HasStructuralErrors)
         {
             var lines = new LineMap(css);

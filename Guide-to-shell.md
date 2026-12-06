@@ -834,22 +834,6 @@ Peeks:
 - A file with more than one kind of line endings (some lines CRLF, some LF) is left as it is too: saving it would give every line the same kind. This also goes for `insert`, `change`, `shift` and `lines`, as does leaving alone the files Beeline uses
 - A file changed by `trim` is saved at once; `undo` puts it back, while Beeline runs (see [Undo](#undo))
 
-### Formatting HTML, CSS and XML
-`format page.html` formats an HTML, CSS or XML file: the indents (two spaces for each level) and where the lines break. Only blank space changes, never the content, and the whole file is formatted. Beeline asks first, and tells how many lines change (`Enter` is yes, as `undo` puts the file back):
-
-```
-~/site> format page.html
-Format: 38 of 52 lines of page.html change: format it?
-  Only blank space changes, and undo puts the file back
-  Y Yes*  N No: y
-/home/anna/site/page.html: formatted
-```
-
-- `format` alone formats `$file`, and `format 3` the file in row 3 of the last list
-- The kind of file is taken from the name: `.html` and `.htm`, `.css`, and `.xml`, `.svg`, `.rss`, `.atom` and `.xhtml` (XML). Other files (Markdown, Typst, C# ...) are not formatted
-- A file that cannot be formatted safely is left as it is, and Beeline says why, and on which line: a block that is never closed, or XML that is not well-formed. A file already formatted is told so, and not written
-- The file is saved with the line endings and any byte order mark it had, and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not
-
 `insert` puts a line of text in a file, like jotting down a quick note: `insert todo.md bottom Get pencils and paper`, `insert notes.md top # Monday`, `insert 3 +12 A new line` (a row of the last list). In the file you work on, `+12 A new line` does the same (see [Commands that start with a line](#commands-that-start-with-a-line)). The text is all that follows the place, as you type it (blanks and quotes too), and it is one line; `$clip` holding copied lines puts in those lines. `+12` makes it line 12, before the line that was there, and a line past the end puts it after the last. The file keeps the line endings and any byte order mark, and the file is then the last list, at the line put in: `open 1` opens it there. As for `trim`, only a file in UTF-8 is changed, the files Beeline uses are not, and `undo` puts the file back. `insert notes.md +12` without a text puts in a blank line; `insert notes.md +12 ""` puts in the two characters `""`, because `insert` takes all the text as typed. For blank lines, use `insert` without a text, or `blank`.
 
 `blank` puts in blank lines, to make room between paragraphs, or for text to come:
@@ -889,6 +873,25 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 `reset` puts all the settings back to the defaults (`paging` on, `startdir` empty ...): your lists and files are kept, and the language stays as it is. It asks first, and only `y` (or `Yes`) goes ahead: `Enter` alone answers no. The names and values are those of the settings file: [Settings file](Guide-to-settings-file.md) lists them all, with the defaults and what each does.
 
 `reload` reads the settings file again after you have edited it in another program (or with the commands of Beeline after `protect off`: `data`, then `lines settings.ini ...`), and uses it as Beeline does when it starts: `Settings and registers read again`. An invalid value is reported (`paging cannot be often: it is true`), and the setting gets the default, as when Beeline starts. The language changes at once. The directory you are in, the last list and the commands typed before stay as they were. `reload` also reads the registers again.
+
+### Formatting HTML, CSS and XML
+`format page.html` formats an HTML, CSS or XML file: the indents (two spaces for each level) and where the lines break, for the whole file. The text, the tags and the values stay as they are, and so does blank space that shows: in `<pre>` and `<textarea>`, in scripts and strings, and between words and inline elements (`<b>a</b> <i>b</i>`). Beeline asks first, and tells how many lines change (`Enter` is yes, as `undo` puts the file back):
+
+```
+~/site> format page.html
+Format: 38 of 52 lines of page.html change: format it?
+  The indents and line breaks change, and undo puts the file back
+  Y Yes*  N No: y
+/home/anna/site/page.html: formatted
+```
+
+- `format` alone formats `$file`, and `format 3` the file in row 3 of the last list
+- The kind of file is taken from the name: `.html` and `.htm`, `.css`, and `.xml`, `.svg`, `.rss`, `.atom` and `.xhtml` (XML; an XHTML page with the namespace of XHTML is left as it is). Other files (Markdown, Typst, C# ...) are not formatted
+- A file that cannot be formatted safely is left as it is, and Beeline says why, and on which line: a block that is never closed, a `<pre>` or a comment that is never closed, or XML that is not well-formed. A file already formatted is told so, and not written
+- In XML, elements written next to each other with text alone in them (`<b>Bold</b><i>it</i>`) stay on one line, as they can be words of a sentence; in HTML, `<?php ... ?>` is kept as written
+- In CSS a missing `;` at the end of a rule is put in, `;;` becomes `;`, and `<!--` and `-->` are left out: the rules mean the same
+- Blank space that only a style makes show (`white-space: pre` on a `<div>`) is not known to `format`: such a part is formatted as any other
+- The file is saved with the line endings and any byte order mark it had (a file without a line break gets those of the setting `newlineendings`), and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not. A file changed in another program while the question is open is not written over: run `format` again
 
 ### Presets
 A preset keeps settings under a name. Three are built in, and change only the look of the window. Those you save have all the settings, so you can switch between two ways of working:

@@ -32,11 +32,25 @@ internal sealed class HtmlFormatter : IFormatter
             throw new Core.FormatException(
                 $"Elements are nested more than {HtmlReader.MaxDepth} deep (line {new LineMap(document.Content)[result.TooDeepAt].Line}): are end tags missing?");
         var root = result.Root;
+        if (NeverClosed(root) is { } open)
+            // English: a technical message, shown inside a translated sentence
+            throw new Core.FormatException($"<{open.Lower}> is never closed (line {new LineMap(document.Content)[open.Start].Line})");
         var writer = new Writer(document.Content, options, newline);
         writer.FormatChildren(root.Children, 0, container: false, foreign: false);
         var text = writer.ToString();
+        // A plaintext element runs to the end of the file, and its text is kept as written: no line break is added
+        if (root.Descendants().Any(e => e.Lower == "plaintext" && !e.IsForeign)) return text;
         return text.Length == 0 ? "" : text + newline;
     }
+
+    /// <summary>
+    /// An element whose content is kept as written (pre, script, style, textarea, title …) but has no end tag: its
+    /// content would end with the line break the formatter puts after it, and grow on every run. Not plaintext, which
+    /// has no end tag and runs to the end of the file
+    /// </summary>
+    private static HElement? NeverClosed(HElement root) =>
+        root.Descendants().FirstOrDefault(e => !e.IsForeign && e.EndTag is null && !e.SelfClosing && !e.IsVoid && e.Lower != "plaintext" &&
+                                               (e.RawContent is not null || HtmlNames.Preformatted.Contains(e.Lower)));
 
     private sealed class Writer(string source, FormatOptions options, string newline)
     {
@@ -120,7 +134,10 @@ internal sealed class HtmlFormatter : IFormatter
                 var ownLine = child switch
                 {
                     HVerbatim v => v.IsDoctype,
-                    HElement e => container || IsBlock(e, foreign) && !(HtmlNames.Hidden.Contains(e.Lower) && TouchesText(children, index, foreign)),
+                    // (an element that shows nothing, or an inline element holding a block, as a button around a div,
+                    // stays in the line where it touches text: a line of its own would put a space there)
+                    HElement e => container || IsBlock(e, foreign) &&
+                        !((HtmlNames.Hidden.Contains(e.Lower) || !HtmlNames.Block.Contains(e.Lower)) && TouchesText(children, index, foreign)),
                     _ => false,
                 };
 
@@ -231,8 +248,7 @@ internal sealed class HtmlFormatter : IFormatter
                 return;
             }
 
-            var container = HtmlNames.Container.Contains(e.Lower) ||
-                            (childForeign && !HtmlNames.ForeignText.Contains(e.Lower));
+            var container = LaysOutChildren(e, childForeign);
 
             if (e.Children.Count == 0 || e.Children.All(c => c is HText t && IsWhitespace(t.Raw)))
             {
@@ -375,8 +391,7 @@ internal sealed class HtmlFormatter : IFormatter
             }
 
             var childForeign = (foreign || e.Lower is "svg" or "math") && !HtmlNames.IsIntegrationPoint(e);
-            var container = HtmlNames.Container.Contains(e.Lower) ||
-                            (childForeign && !HtmlNames.ForeignText.Contains(e.Lower));
+            var container = LaysOutChildren(e, childForeign);
 
             if (container && e.Children.Any(c => c is HElement))
             {
@@ -391,6 +406,17 @@ internal sealed class HtmlFormatter : IFormatter
 
             RenderInline(e.Children, depth, childForeign);
             Append(e.EndTag ?? "");
+        }
+
+        /// <summary>
+        /// True when the element lays out its children itself (svg, select …), so whitespace between them does not show
+        /// and every element child gets a line. Not an HTML container with text in it (the fallback text of an object,
+        /// video or audio, the links of a map with "|" between them): it shows its text and elements as a line does
+        /// </summary>
+        private static bool LaysOutChildren(HElement e, bool childForeign)
+        {
+            if (childForeign) return !HtmlNames.ForeignText.Contains(e.Lower);
+            return HtmlNames.Container.Contains(e.Lower) && !e.Children.Any(c => c is HText t && !IsWhitespace(t.Raw));
         }
 
         private static string OpenTag(HElement e)

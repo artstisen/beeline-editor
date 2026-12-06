@@ -683,7 +683,8 @@ en: "{0} is not formatted: {1}"
 en: "{0}: already formatted"
 en: "Format"
 en: "{1} of {2} lines of {0} change: format it?"
-en: "Only blank space changes, and undo puts the file back"
+en: "The indents and line breaks change, and undo puts the file back"
+en: "{0} was changed meanwhile: nothing written (run format again)"
 en: "{0}: formatted"
 
 # Shell/ShellLineReader.cs

@@ -11081,6 +11081,50 @@ public class ShellTests : IDisposable
         Assert.Equal(Unformatted, File.ReadAllText(In("work", "page.html")));
     }
 
+    // A reader of lines that runs something before it gives a line: a file changed while a question is open
+    private sealed class ReaderThatChanges(string[] lines, int at, Action change) : TextReader
+    {
+        private int _next;
+
+        public override string? ReadLine()
+        {
+            if (_next == at) change();
+            return _next < lines.Length ? lines[_next++] : null;
+        }
+    }
+
+    [Fact]
+    public void Format_DoesNotWriteOverAChange_MadeWhileAsked_AndNoChangesNothing()
+    {
+        File.WriteAllText(In("work", "page.html"), Unformatted);
+        // (no: told, and the last list and $file stay as they were)
+        var (output, _, _, _) = Run("words plot.md 1\nformat page.html\necho $file\n");
+        Assert.Contains(Lang.T("Nothing was changed"), output);
+        Assert.EndsWith(In("work", "plot.md") + "\n", output);
+        // (the file changed in another program before the answer: not written over)
+        var errors = new StringWriter();
+        Shell.Run(new ShellSession(new ReaderThatChanges(["format page.html", "y"], 1,
+            () => File.WriteAllText(In("work", "page.html"), "<p>Changed</p>\n")), new StringWriter(), errors, In("work"), true));
+        Assert.Contains(Lang.F("{0} was changed meanwhile: nothing written (run format again)", In("work", "page.html")), errors.ToString());
+        Assert.Equal("<p>Changed</p>\n", File.ReadAllText(In("work", "page.html")));
+    }
+
+    [Fact]
+    public void Format_CountsTheLinesTakenOut_AndLeavesAFileOfBlankSpace()
+    {
+        // (only blank lines go: still lines that change)
+        File.WriteAllText(In("work", "c.css"), "a {\n  color: red;\n}\n\n\n\nb {\n  color: blue;\n}\n");
+        var asked = Run("format c.css\n").Errors;
+        Assert.Matches(@"[1-9]\d* of \d+ lines of c\.css change", asked);
+        // A file of blank space: already formatted, and not written empty
+        File.WriteAllText(In("work", "blank.html"), "  \n\n");
+        Assert.Contains(Lang.F("{0}: already formatted", In("work", "blank.html")), Run("format blank.html\n", yes: true).Output);
+        Assert.Equal("  \n\n", File.ReadAllText(In("work", "blank.html")));
+        // $file formatted: its lines are numbered anew, so there is no $line
+        File.WriteAllText(In("work", "page.html"), Unformatted);
+        Assert.Contains(Lang.F("{0} has no line yet: line 3 sets one", "page.html"), Run("words page.html 1\nformat\np\n", yes: true).Errors);
+    }
+
     [Fact]
     public void Format_TakesFileOrRow_KeepsTheLineEndings_AndTellsWhatItCannotFormat()
     {

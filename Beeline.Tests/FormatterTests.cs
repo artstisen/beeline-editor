@@ -94,10 +94,8 @@ public class FormatterTests
                    "<lastmod>2026-11-10</lastmod></url><url><loc>https://example.com/a.html</loc></url></urlset>\n";
         var expected = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
                        "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n" +
-                       "  <url>\n" +
-                       "    <loc>https://example.com/</loc>\n" +
-                       "    <lastmod>2026-11-10</lastmod>\n" +
-                       "  </url>\n" +
+                       // (children written next to each other, with text only, may be markup in a text: kept as written)
+                       "  <url><loc>https://example.com/</loc><lastmod>2026-11-10</lastmod></url>\n" +
                        "  <url>\n" +
                        "    <loc>https://example.com/a.html</loc>\n" +
                        "  </url>\n" +
@@ -174,6 +172,112 @@ public class FormatterTests
         var error = Assert.Throws<Format.Core.FormatException>(() =>
             Formatted(new HtmlFormatter(), "<div>\n<p>One</p>\n<a href=\"x", DocumentKind.Html));
         Assert.Contains("(line 3)", error.Message);
+    }
+
+    // The text formatted, checked to be the same when formatted again
+    private static string FormattedTwice(IFormatter formatter, string text, DocumentKind kind)
+    {
+        var once = Formatted(formatter, text, kind);
+        Assert.Equal(once, Formatted(formatter, once, kind));
+        return once;
+    }
+
+    [Theory]
+    [InlineData("<object data=x.svg>Image of a <b>cat</b>s here</object>")]
+    [InlineData("<video src=a.mp4>Your browser cannot play <a href=a.mp4>the video</a>, sorry</video>")]
+    [InlineData("<map name=m><a href=1>One</a>|<a href=2>Two</a></map>")]
+    public void Html_ContainerWithText_KeepsItsChildrenInTheLine(string element)
+    {
+        Assert.Equal("<div>" + element + "</div>\n", FormattedTwice(new HtmlFormatter(), "<div>" + element + "</div>\n", DocumentKind.Html));
+    }
+
+    [Fact]
+    public void Html_ContainerWithoutText_PutsItsChildrenOnLines()
+    {
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>a <video><source src=a.mp4><source src=a.webm></video> b</div>\n", DocumentKind.Html);
+        Assert.Equal("<div>\n  a <video>\n    <source src=a.mp4>\n    <source src=a.webm>\n  </video> b\n</div>\n", formatted);
+    }
+
+    [Fact]
+    public void Html_InlineElementHoldingABlock_IsKeptInTheLine_WhereItTouchesText()
+    {
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>Click<button><div>x</div></button>now</div>\n", DocumentKind.Html);
+        Assert.Equal("<div>\n  Click<button><div>x</div></button>now\n</div>\n", formatted);
+    }
+
+    [Fact]
+    public void Html_ScriptWithAScriptTagInAComment_EndsAtTheRightEndTag()
+    {
+        var script = "<script><!--\nx(\"<script></script>\"); var a = \"a   b\";\n--></script>";
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>" + script + "<p>One</p></div>\n", DocumentKind.Html);
+        Assert.Equal("<div>\n  " + script + "\n  <p>One</p>\n</div>\n", formatted);
+    }
+
+    [Fact]
+    public void Html_ProcessingInstruction_IsReadToTheQuestionMark_AndKeptAsWritten()
+    {
+        var php = "<?php echo $o->name; $s = \"a    b\"; ?>";
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div><p>" + php + "</p></div>\n", DocumentKind.Html);
+        Assert.Equal("<div>\n  <p>" + php + "</p>\n</div>\n", formatted);
+    }
+
+    [Theory]
+    [InlineData("<div>\n<pre>  one\n  two\n", "pre", 2)]
+    [InlineData("<p>One</p>\n<script>\nvar a = 1;\n", "script", 2)]
+    [InlineData("<style>\na{color:red}\n", "style", 1)]
+    [InlineData("<form>\n\n<textarea>text\n", "textarea", 3)]
+    [InlineData("<title>A page\n", "title", 1)]
+    [InlineData("<div><pre>one\n</div>\n", "pre", 1)]
+    public void Html_ElementKeptAsWritten_ThatIsNeverClosed_IsRefused_WithTheLine(string text, string name, int line)
+    {
+        var error = Assert.Throws<Format.Core.FormatException>(() => Formatted(new HtmlFormatter(), text, DocumentKind.Html));
+        Assert.Contains($"<{name}> is never closed (line {line})", error.Message);
+    }
+
+    [Fact]
+    public void Html_Plaintext_IsKeptAsWritten_ToTheEnd()
+    {
+        var formatted = FormattedTwice(new HtmlFormatter(), "<div>\n<p>One</p>\n<plaintext>  a   b\n\n  c\n", DocumentKind.Html);
+        Assert.Equal("<div>\n  <p>One</p>\n  <plaintext>  a   b\n\n  c\n", formatted);
+    }
+
+    [Fact]
+    public void Css_WithACommentThatIsNeverClosed_IsRefused_WithTheLine()
+    {
+        var error = Assert.Throws<Format.Core.FormatException>(() =>
+            Formatted(new CssFormatter(), "a{color:red;}\n/* open\n", DocumentKind.Css));
+        Assert.Contains("A comment is never closed (line 2)", error.Message);
+    }
+
+    [Fact]
+    public void Xml_DoctypeWithABracketInAString_IsKeptAsWritten()
+    {
+        var doctype = "<!DOCTYPE a [<!ENTITY x \"]>\"><!-- ] > --><!ENTITY y '>'>]>";
+        var formatted = FormattedTwice(new XmlFormatter(), doctype + "<a><b>&x;</b>\n<c>&y;</c></a>\n", DocumentKind.Xml);
+        Assert.Equal(doctype + "\n<a>\n  <b>&x;</b>\n  <c>&y;</c>\n</a>\n", formatted);
+    }
+
+    [Fact]
+    public void Xml_NestedVeryDeep_IsRefused_Fast()
+    {
+        var text = string.Concat(Enumerable.Repeat("<a>", 100_000)) + string.Concat(Enumerable.Repeat("</a>", 100_000));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var error = Assert.Throws<Format.Core.FormatException>(() => Formatted(new XmlFormatter(), text, DocumentKind.Xml));
+        Assert.Contains("nested more than", error.Message);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Took {watch.Elapsed}");
+    }
+
+    [Theory]
+    [InlineData("<resources>\n<string name=\"x\"><b>Bold</b><i>it</i></string>\n</resources>\n",
+        "<resources>\n  <string name=\"x\"><b>Bold</b><i>it</i></string>\n</resources>\n")]
+    [InlineData("<section><para><emphasis>a</emphasis><emphasis>b</emphasis></para></section>\n",
+        "<section>\n  <para><emphasis>a</emphasis><emphasis>b</emphasis></para>\n</section>\n")]
+    [InlineData("<a><b>1</b><c>2</c></a>\n", "<a><b>1</b><c>2</c></a>\n")]
+    [InlineData("<urlset><url><loc>https://x/</loc></url></urlset>\n", "<urlset>\n  <url>\n    <loc>https://x/</loc>\n  </url>\n</urlset>\n")]
+    [InlineData("<a><b>1</b> <c>2</c></a>\n", "<a>\n  <b>1</b>\n  <c>2</c>\n</a>\n")]
+    public void Xml_ChildElementsWrittenNextToEachOther_WithTextOnly_AreKeptAsWritten(string text, string expected)
+    {
+        Assert.Equal(expected, FormattedTwice(new XmlFormatter(), text, DocumentKind.Xml));
     }
 
     [Theory]

@@ -66,8 +66,8 @@ internal sealed partial class ShellSession
             return;
         }
 
-        LastList = [item];
-        if (formatted == file.Text)
+        // (a file of blank space alone is left as it is: never written empty)
+        if (formatted == file.Text || file.Text.Trim().Length == 0)
         {
             Line(Lang.F("{0}: already formatted", item.Path));
             return;
@@ -75,28 +75,39 @@ internal sealed partial class ShellSession
 
         var lines = LinesOfText(formatted).Count;
         if (!ChoiceBox.Confirm(Lang.T("Format"), Lang.F("{1} of {2} lines of {0} change: format it?", name, ChangedLines(file.Text, formatted), lines),
-                Lang.T("Only blank space changes, and undo puts the file back"), false))
+                Lang.T("The indents and line breaks change, and undo puts the file back"), false))
         {
+            Line(Lang.T("Nothing was changed"));
+            return;
+        }
+
+        // (changed by another program while the question was open: not written over)
+        if (Changed(item.Path, file))
+        {
+            Error(Lang.F("{0} was changed meanwhile: nothing written (run format again)", item.Path));
             return;
         }
 
         if (!SavedEdit(file, formatted, "Format", item.Path)) return;
+        // (the file worked on; its lines are numbered anew, so $line is none until a command works on a line)
+        LastList = [item];
+        if (IsFile(item.Path)) _line = null;
         Line(Lang.F("{0}: formatted", item.Path));
     }
 
-    // How many lines of a text changed: the lines of the new text that are not lines of the old one (each line of the old
-    // text counted once)
+    // How many lines of a text change: the lines taken out or put in, whichever are more (each line counted once, so a
+    // line that only moves is not counted). At least 1 when the text changes only at its end (a line break)
     private static int ChangedLines(string before, string after)
     {
         Dictionary<string, int> old = new(StringComparer.Ordinal);
         foreach (var line in LinesOfText(before)) old[line] = old.GetValueOrDefault(line) + 1;
-        var changed = 0;
+        var added = 0;
         foreach (var line in LinesOfText(after))
         {
             if (old.GetValueOrDefault(line) > 0) old[line]--;
-            else changed++;
+            else added++;
         }
 
-        return changed;
+        return Math.Max(1, Math.Max(added, old.Values.Sum()));
     }
 }
