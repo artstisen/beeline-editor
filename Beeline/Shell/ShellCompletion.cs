@@ -560,8 +560,8 @@ internal sealed class ShellCompletion
                     return (Kind.PathOrOptions, new[] { "-y", "-r" }.Except(given));
                 }
             case "macro":
-                // ("macro -" and Tab: -d)
-                return (position == 0 ? Kind.Words : Kind.None, ["-d"]);
+                // ("macro -" and Tab: -d; "macro f": filter)
+                return (position == 0 ? Kind.Words : Kind.None, ["-d", "filter"]);
             case "about":
                 return (position == 0 ? Kind.Words : Kind.None, ["license"]);
             case "help":

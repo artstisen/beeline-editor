@@ -446,8 +446,10 @@ internal sealed class SplitWindow : IDisposable
         {
             if (y >= rows - 1) break;
             var line = _lines[i];
-            // (the info line is the first, when there is one; inverted, setting infolineinvert: the whole row)
-            var style = i == 0 && Shell.InfoLine.Count > 0 && Shell.InfoLineInvert ? InvertedLineStyle : LineStyle;
+            // (the info line is the first, when there is one, and the path line after it; inverted, settings
+            // infolineinvert and pathlineinvert: the whole row)
+            var isInfoLine = i == 0 && Shell.InfoLine.Count > 0;
+            var style = (isInfoLine ? Shell.InfoLineInvert : Shell.PathLineInvert) ? InvertedLineStyle : LineStyle;
             if (style == LineStyle) _canvas.Fill(new CellRect(0, y, columns, 1));
             else _canvas.Fill(new CellRect(0, y, columns, 1), ' ', style);
             if (y == ModeRow())
@@ -465,8 +467,8 @@ internal sealed class SplitWindow : IDisposable
         }
     }
 
-    // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert and
-    // infolineinvert): that color behind, and the color of the background for the text
+    // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert,
+    // infolineinvert and pathlineinvert): that color behind, and the color of the background for the text
     private static readonly CellStyle InvertedLineStyle = LineStyle with { Attributes = CellAttributes.Reverse };
 
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):

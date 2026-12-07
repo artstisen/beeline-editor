@@ -164,6 +164,14 @@ internal static class Shell
     internal const bool DefaultInfoLineInvert = false;
 
     /// <summary>
+    /// The path line inverted: the whole row in the color of the line, with the path in the color of the background
+    /// (setting "pathlineinvert", off unless turned on). Only in the settings file, or with "set"
+    /// </summary>
+    internal static bool PathLineInvert { get; set; } = DefaultPathLineInvert;
+
+    internal const bool DefaultPathLineInvert = false;
+
+    /// <summary>
     /// The window colors the lines a peek shows by the kind of file (Markdown, HTML, C#, Python ...), as the editor of
     /// Blyant does (setting "syntaxcolors", on unless turned off). The text is the same. Only in the settings file, or
     /// with "set"

@@ -57,6 +57,7 @@ What the prompt and the lines above it show, and how long lists are shown (see [
 | `separatorinvert` | **false**, true | The line across the window inverted: a bar in the color of the line, with the last list (`listline`) on it in the color of the background. Changed with `set separatorinvert true`, shown at once |
 | `listline` | **true**, false | The last list, at the right of the line across the window: what a row number is taken from (`list: recent (12)`). Not shown without that line (`separator` false), or in a window too narrow for it. Changed with `set listline false`, shown at once |
 | `pathline` | **false**, true | A line above the prompt shows the whole path of the directory you are in (from `~` in the home directory), below the info line. Changed with `set pathline true` (see [Prompt and lists](Guide-to-shell.md#prompt-and-lists)) |
+| `pathlineinvert` | **false**, true | The path line inverted: the whole row in the color of the line, with the path in the color of the background. Changed with `set pathlineinvert true`, shown at once |
 | `splash` | **true**, false | Beeline starts with the splash screen (the bee and the name in letters of lines, the version, and four commands to start with, in a column), unless the window is narrower than the letters; false: one line with the version, and how to get help (see [Starting Beeline](Guide-to-shell.md#starting-beeline)) |
 | `paging` | **true**, false | Long output is shown a page at a time |
 

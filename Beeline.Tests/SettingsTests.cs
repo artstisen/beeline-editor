@@ -173,22 +173,24 @@ backup=
     {
         try
         {
-            File.WriteAllText(SettingsFile, LegacySettings + "\nseparatorinvert=true\ninfolineinvert=true\n");
+            File.WriteAllText(SettingsFile, LegacySettings + "\nseparatorinvert=true\ninfolineinvert=true\npathlineinvert=true\n");
             Assert.True(FileIo.LoadSettings());
             Assert.True(Shell.SeparatorInvert);
             Assert.True(Shell.InfoLineInvert);
+            Assert.True(Shell.PathLineInvert);
             FileIo.SaveSettings();
             var saved = FileIo.ParseSettings(File.ReadAllText(SettingsFile));
-            Assert.Equal(("true", "true"), (saved["separatorinvert"], saved["infolineinvert"]));
+            Assert.Equal(("true", "true", "true"), (saved["separatorinvert"], saved["infolineinvert"], saved["pathlineinvert"]));
             // (off unless turned on)
             File.WriteAllText(SettingsFile, LegacySettings + "\nseparatorinvert=yes\n");
             Assert.True(FileIo.LoadSettings());
             Assert.False(Shell.SeparatorInvert);
             Assert.False(Shell.InfoLineInvert);
+            Assert.False(Shell.PathLineInvert);
         }
         finally
         {
-            (Shell.SeparatorInvert, Shell.InfoLineInvert) = (false, false);
+            (Shell.SeparatorInvert, Shell.InfoLineInvert, Shell.PathLineInvert) = (false, false, false);
         }
     }
 
@@ -264,7 +266,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(59, settings.Count);
+        Assert.Equal(60, settings.Count);
         Assert.Equal("en", settings["language"]);
         // (spelllang of Blyant is a setting of Beeline too: the languages of spell)
         Assert.Equal("en", settings["spelllang"]);
@@ -297,6 +299,7 @@ backup=
         // (not inverted unless that is turned on)
         Assert.Equal("false", settings["separatorinvert"]);
         Assert.Equal("false", settings["infolineinvert"]);
+        Assert.Equal("false", settings["pathlineinvert"]);
         Assert.Equal("true", settings["peekbar"]);
         // An empty buffer made at the start unless that is turned off
         Assert.Equal("true", settings["startbuffer"]);
@@ -400,7 +403,7 @@ backup=
         [
             "language", "spelllang", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
             "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "infolineinvert", "separator", "separatorinvert", "listline",
-            "prompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
+            "prompt", "pathline", "pathlineinvert", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
             "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode"
         ];

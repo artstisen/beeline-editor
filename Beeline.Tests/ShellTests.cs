@@ -10916,10 +10916,23 @@ public class ShellTests : IDisposable
             window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
             Assert.True(Inverted(0, 6));
             Assert.False(Inverted(9, 7));
+            // The path line: the whole row, apart from the info line; also when it is the only line (no info line)
+            Shell.PathLineInvert = true;
+            window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
+            Assert.False(Inverted(9, 7));
+            Assert.Equal("~/novel", RowOf(canvas, 8));
+            Assert.All(Enumerable.Range(0, 60), x => Assert.True(Inverted(x, 8)));
+            Shell.InfoLine = [];
+            window.ShowLines(["~/novel"]);
+            Assert.Equal("~/novel", RowOf(canvas, 8));
+            Assert.All(Enumerable.Range(0, 60), x => Assert.True(Inverted(x, 8)));
+            Shell.PathLineInvert = false;
+            window.ShowLines(["~/novel"]);
+            Assert.False(Inverted(0, 8));
         }
         finally
         {
-            (Shell.SeparatorInvert, Shell.InfoLineInvert, Shell.InfoLine, Shell.ListLine) = (false, false, [], false);
+            (Shell.SeparatorInvert, Shell.InfoLineInvert, Shell.PathLineInvert, Shell.InfoLine, Shell.ListLine) = (false, false, false, [], false);
             Shell.EditMode = Shell.DefaultEditMode;
         }
     }
@@ -17647,6 +17660,9 @@ public class ShellTests : IDisposable
         Assert.Equal("  12  run Do-Work.txt\n  40  run backup.txt\n", Run("macro filter run *.txt\n").Output);
         Assert.Equal(Lang.F("No macros with {0} in them", "storm") + "\n", Run("macro filter storm\n").Output);
         Assert.Contains(Lang.T("Give a text: macro filter notes (or notes*)"), Run("macro filter\n").Errors);
+        // (Tab: filter, and -d)
+        Assert.Equal("macro filter", Tab(Completion(), "macro f"));
+        Assert.Equal("macro -d", Tab(Completion(), "macro -"));
     }
 
     [Fact]
