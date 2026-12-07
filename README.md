@@ -44,6 +44,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 
 **A file manager**
 - `ls`, `cd`, `find` (by name or by text), `new`, `mkdir`, `rename`, `copy`, `move`, `delete` (to the trash) and `info`
+- `diff` compares two files and shows the lines that differ as `git diff` does, and `diff` alone shows what `write` would change in the file of the buffer
 - `convert` shows how a file is stored, and when you ask, converts it to UTF-8, adds or removes a byte order mark, or makes the line endings LF or CRLF
 - Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown, and `move 1-5 drafts` moves rows 1 to 5 (after asking)
 - The files made or changed last and the places you were reading (`recent`), all files changed (`history`), a directory hotlist (`hotlist`) and tags on files (`tag`)

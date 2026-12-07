@@ -11111,6 +11111,116 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.7: diff, two files compared as git diff compares them
+
+    [Fact]
+    public void Diff_TwoFiles_WritesTheLinesThatDiffer_AsAUnifiedDiff_AndChangesNothing()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\nfour\n");
+        File.WriteAllText(In("work", "b.md"), "one\n2\nfour\nfive\n");
+
+        var (output, errors, _, session) = Run("diff a.md b.md\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("--- a.md\n+++ b.md\n@@ -1,3 +1,4 @@\n one\n-two\n+2\n four\n+five\n" +
+                     Lang.F("Changes: {0}, lines added: {1}, removed: {2}", 2, 2, 1) + "\n", output);
+        // (only shows: the files and $file are as they were)
+        Assert.Equal("one\ntwo\nfour\n", Text("a.md"));
+        Assert.Equal("one\n2\nfour\nfive\n", Text("b.md"));
+        Assert.Null(session.WorkedFile);
+        // (the other way round: "-" and "+" change places; a file in another directory by its path from here)
+        Directory.CreateDirectory(In("work", "old"));
+        File.WriteAllText(In("work", "old", "a.md"), "one\ntwo\nfour\n");
+        Assert.StartsWith("--- b.md\n+++ " + Path.Combine("old", "a.md") + "\n@@ -1,4 +1,3 @@\n one\n-2\n+two\n four\n-five\n" +
+                          Lang.F("Changes: {0}, lines added: {1}, removed: {2}", 2, 1, 2), Run("diff b.md old/a.md\n").Output);
+    }
+
+    [Fact]
+    public void Diff_FilesTheSame_AreTold_AndMinusW_LeavesBlankSpaceOut()
+    {
+        File.WriteAllText(In("work", "a.md"), "if (x)\n    y = 1;\n");
+        File.WriteAllText(In("work", "b.md"), "if  (x)\n\ty = 1;  \n");
+
+        Assert.Equal(Lang.T("The files are the same") + "\n", Run("diff a.md a.md\n").Output);
+        Assert.Contains("-    y = 1;", Run("diff a.md b.md\n").Output);
+        Assert.Equal(Lang.T("The files are the same, except for blank space") + "\n", Run("diff -w a.md b.md\n").Output);
+        // (a change besides the blank space: shown, and told that blank space is not compared)
+        File.WriteAllText(In("work", "b.md"), "if  (x)\n\ty = 2;\n");
+        var output = Run("diff -w a.md b.md\n").Output;
+        Assert.Contains("-    y = 1;\n+\ty = 2;\n", output);
+        Assert.EndsWith(Lang.T("Blank space is not compared (-w)") + "\n", output);
+    }
+
+    [Fact]
+    public void Diff_TellsWhatTheLinesDoNot_LineEndings_Encodings_AndALineBreakAtTheEnd()
+    {
+        File.WriteAllText(In("work", "lf.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "crlf.md"), "one\r\ntwo\r\n");
+        File.WriteAllText(In("work", "bom.md"), "one\ntwo\n", new System.Text.UTF8Encoding(true));
+        File.WriteAllText(In("work", "end.md"), "one\ntwo");
+
+        Assert.Equal(Lang.T("The lines are the same") + "\n" + Lang.F("Line endings: {0} in {1}, {2} in {3}", "LF", "lf.md", "CRLF", "crlf.md") + "\n",
+            Run("diff lf.md crlf.md\n").Output);
+        Assert.Contains(Lang.F("Encodings: {0} in {1}, {2} in {3}", "UTF-8", "lf.md", "UTF-8 (BOM)", "bom.md"), Run("diff lf.md bom.md\n").Output);
+        Assert.Contains(Lang.F("No line break at the end of {0}", "end.md"), Run("diff lf.md end.md\n").Output);
+        Assert.Contains(Lang.F("No line break at the end of {0}", "end.md"), Run("diff end.md lf.md\n").Output);
+    }
+
+    [Fact]
+    public void Diff_Alone_ComparesTheFileOfTheBuffer_WithTheBuffer()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+
+        Assert.Contains(DialogText.NoBuffer, Run("diff\n").Errors);
+        var (output, errors, _, _) = Run("buffer a.md\ninsert $buffer bottom three\ndiff\n", yes: true);
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("--- a.md\n+++ $buffer\n@@ -1,2 +1,3 @@\n one\n two\n+three\n", output);
+        Assert.Contains(Lang.T("$buffer has no file yet: diff old.md new.md compares two files"), Run("drop\nbuffer new\ndiff\n", yes: true).Errors);
+    }
+
+    [Fact]
+    public void Diff_TakesRows_AndRefusesWhatIsNotTwoFiles()
+    {
+        Directory.CreateDirectory(In("work", "cmp"));
+        File.WriteAllText(In("work", "cmp", "a.md"), "one\n");
+        File.WriteAllText(In("work", "cmp", "b.md"), "two\n");
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        File.WriteAllText(In("work", "b.md"), "two\n");
+        Directory.CreateDirectory(In("work", "Draft"));
+
+        // (rows of the last list: ls cmp lists a.md and b.md)
+        Assert.Contains("--- " + Path.Combine("cmp", "a.md") + "\n+++ " + Path.Combine("cmp", "b.md") + "\n", Run("ls cmp\ndiff 1 2\n").Output);
+        var usage = Lang.T("diff takes two files, or nothing for the file of $buffer and the buffer: diff old.md new.md");
+        Assert.Contains(usage, Run("diff a.md\n").Errors);
+        Assert.Contains(usage, Run("diff a.md b.md c.md\n").Errors);
+        Assert.Contains(usage, Run("diff -x a.md\n").Errors);
+        Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "diff"), Run("diff a.md Draft\n").Errors);
+        Assert.NotEqual(string.Empty, Run("diff a.md gone.md\n").Errors);
+        // (Tab: the files, and -w first)
+        Assert.Equal("diff plot.md", Tab(Completion(), "diff plo"));
+        Assert.Equal("diff a.md plot.md", Tab(Completion(), "diff a.md plo"));
+        Assert.Equal("diff -w plot.md", Tab(Completion(), "diff -w plo"));
+        Assert.Equal("diff -w", Tab(Completion(), "diff -"));
+    }
+
+    [Fact]
+    public void Diff_InTheWindow_IsInTheColorsOfADiff()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "one\n2\n");
+        List<StyledLine> styled = [];
+        var session = new ShellSession(new StringReader("diff a.md b.md\n"), new StringWriter(), new StringWriter(), In("work"), false)
+        { ShowStyledLine = styled.Add };
+
+        Shell.Run(session);
+
+        Assert.Equal(SyntaxStyle.DiffFile, Assert.Single(styled, line => line.Text == "--- a.md").Styles![0]);
+        Assert.Equal(SyntaxStyle.DiffPart, Assert.Single(styled, line => line.Text.StartsWith("@@", StringComparison.Ordinal)).Styles![0]);
+        Assert.Equal(SyntaxStyle.DiffRemoved, Assert.Single(styled, line => line.Text == "-two").Styles![0]);
+        Assert.Equal(SyntaxStyle.DiffAdded, Assert.Single(styled, line => line.Text == "+2").Styles![0]);
+    }
+
     // ---- 0.4.6: format, an HTML, CSS or XML file formatted
 
     private const string Unformatted = "<div><p>One</p><ul><li>a</li><li>b</li></ul></div>\n";

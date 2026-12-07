@@ -359,6 +359,14 @@ internal sealed class ShellCompletion
                         return (Kind.Words, ["before", "after"]);
                     return (position == p ? Kind.Path : Kind.None, none);
                 }
+            // ("diff -w", then the two files)
+            case "diff":
+                return position switch
+                {
+                    0 => (Kind.PathThenWords, ["-w"]),
+                    1 or 2 => (Kind.Path, none),
+                    _ => (Kind.None, none)
+                };
             case "copy":
             case "move":
                 return position switch

@@ -76,6 +76,8 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
+        ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
+        ("diff [-w]", Lang.T("Compare the file of $buffer with the buffer: what write would change")),
         ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),
         ("convert file|n utf8", Lang.T("Convert to UTF-8 (from UTF-16, UTF-32, Windows-1252), asked first")),
         ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
@@ -1914,6 +1916,9 @@ internal sealed partial class ShellSession
                 break;
             case "format":
                 FormatFile(argument);
+                break;
+            case "diff":
+                Diff(argument);
                 break;
             case "trim!":
                 ChangeText(argument, "trim!");

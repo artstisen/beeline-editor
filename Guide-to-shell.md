@@ -182,6 +182,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup`. `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
+| `diff [-w] file\|n file\|n` | Compare two files, and show the lines that differ as `git diff` does: `-` a line only in the first file, `+` a line only in the second. `-w` leaves blank space out. See [Comparing files](#comparing-files) |
+| `diff [-w]` | Compare the file of `$buffer` with the buffer: what `write` would change |
 | `convert file\|n [utf8\|bom on\|bom off\|lf\|crlf]` | Show how a file is stored (`convert notes.md`: the encoding, any byte order mark and the line endings), or change it on purpose: `utf8` converts a file in UTF-16, UTF-32 or Windows-1252 to UTF-8, `bom on` and `bom off` add or remove a byte order mark, and `lf` and `crlf` make all the line endings one kind. Asks first. See [Encodings and line endings](#encodings-and-line-endings) |
 | `input [+line\|top\|bottom [text]]` | Type lines into a file: alone, after `$line` (as `insert @` puts a line); each line you type goes in after the one before, and a line with only `.` ends the input. `input +12`: as line 12 of `$file`, and `input top` and `input bottom` at the top or the bottom of `$file`. A text after the place is the first line, at the prompt to change: `a +12 The ferry was late.` `a` for short. `Shift+Enter` breaks the line at the cursor. See [Typing lines in](#typing-lines-in) |
 | `input file\|n [top\|bottom\|+line [text]]` | Type lines into a file at a place: after the last line (a file alone: `input notes.md`), before the first line, or as line 12 (`+12`) |
@@ -1180,6 +1182,36 @@ Format: 38 of 52 lines of page.html change: format it?
 - In CSS a missing `;` at the end of a rule is put in, `;;` becomes `;`, and `<!--` and `-->` are left out: the rules mean the same
 - Blank space that only a style makes show (`white-space: pre` on a `<div>`) is not known to `format`: such a part is formatted as any other
 - The file is saved with the line endings and any byte order mark it had (a file without a line break gets those of the setting `newlineendings`), and `undo` puts it back. As for `trim`, only a file in UTF-8 is changed, and the files Beeline uses are not. A file changed in another program while the question is open is not written over: run `format` again
+
+## Comparing files
+`diff` compares two files line by line, and shows the lines that differ as `git diff` shows them (a unified diff). Nothing is changed:
+
+```
+~/novel> diff chapter-3.md drafts/chapter-3.md
+--- chapter-3.md
++++ drafts/chapter-3.md
+@@ -10,7 +10,8 @@
+ The harbour was empty.
+ Nobody came down to the boats.
+
+-The storm came at night.
++The storm came late at night,
++and the lamps went out one by one.
+ Anna woke at four.
+ She lit the lamp.
+ The wind had turned.
+Changes: 1, lines added: 2, removed: 1
+```
+
+- `---` and `+++` name the two files: the first is the old one, and the second the new one. A line with `-` in front is only in the first file, a line with `+` only in the second, and the lines with a blank in front are in both
+- `@@ -10,7 +10,8 @@` starts each part: the part is lines 10 to 16 of the first file (7 lines), and lines 10 to 17 of the second (8 lines). Each part has the lines that differ, and three lines that are the same before and after them. Parts close together are one
+- At the end Beeline tells how many changes there are, and how many lines were added and removed
+- `diff -w a.md b.md` leaves blank space out: lines that differ only in spaces and tabs are the same
+- `diff` alone compares the file of the buffer with the buffer: what `write` would change in the file (see [Buffer](#buffer))
+- The files can be rows of the last list: after `ls drafts`, `diff 2 3` compares rows 2 and 3
+- Line endings, encodings and a line break at the end of a file are not compared as lines: when they differ, Beeline tells it after the diff. When only they differ, Beeline says `The lines are the same`, and tells which differ
+- In the window the lines are in the colors of a diff file: the names of the files, the parts, the lines removed and the lines added. Only the window adds the colors: `$out` and scripts get the text of the diff
+- Files with more than 2000 lines that differ are not compared
 
 ## Regular expressions
 ![replace -x -n making the chapter titles of an outline bold with two groups, the question answered with y, and the outline peeked](docs/screenshots/shell-regex.png)

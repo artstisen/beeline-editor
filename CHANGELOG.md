@@ -5,6 +5,7 @@
 - **The buffer is `$file` at the start**: with the setting `startbuffer` (on unless set off), the buffer made at the start, or the one kept from the last time, is `$file` and `@`, at the last line, so `a` alone types into it. With `startbuffer` false, `$file` is the file worked on last. See [Buffer](Guide-to-shell.md#buffer)
 - **`a` and `input` alone in an empty file** put the lines at the top, as `input top` does, also when no command has set a line in the file (after `file notes.md`). `insert @` does the same. They were refused with "@ has no line"
 - **`status` lists the languages and the spell files**: each language with how much is translated and where the file is, and the folder of the spell files with each language, any word list and the languages of `spelllang`. See [Values at a glance](Guide-to-shell.md#values-at-a-glance)
+- **`diff a.md b.md`** compares two files line by line, and shows the lines that differ as `git diff` does: a unified diff with `---`, `+++`, `@@` and three lines around each change, in the colors of a diff in the window. `diff -w` leaves blank space out, and `diff` alone compares the file of the buffer with the buffer, what `write` would change. Line endings, encodings and a line break at the end are told when they differ. The comparison is the one of Blyant. See [Comparing files](Guide-to-shell.md#comparing-files)
 - **No spell files found**: the message names the Vim spell file archive (https://ftp.nluug.nl/pub/vim/runtime/spell/) to copy them from
 
 ## v0.4.6 (2026-12-06)
