@@ -586,8 +586,9 @@ internal static class Shell
         }
 
         // (the buffer is not kept: it is $file at every start with the setting startbuffer, and without it $file is the
-        // file worked on last, not the buffer)
-        if (Buffers.IsBufferPath(file)) file = null;
+        // file worked on last. Work in the buffer is work on the file of the buffer, from no line; a buffer without a file
+        // leaves the last file as it was)
+        if (Buffers.IsBufferPath(file)) (file, line) = (Buffers.Of(Buffers.Main)?.Source, null);
         // ($line goes with $file: the line of another file is not kept for this one. Both are written, as another Beeline
         // may have written its own file meanwhile)
         if (file is not null && FileOperations.FitsOnALine(file, false) && (LastFile != file || LastLine != line))

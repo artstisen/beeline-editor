@@ -241,8 +241,10 @@ internal static class CommandLanguage
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
         // ("*": a fresh buffer, and lines typed into it. buffer new asks first when the buffer has changes not written,
         // and the program stops when the question is cancelled, so nothing is typed into the old buffer)
-        if (program == NewBufferSign)
+        if (program.StartsWith(NewBufferSign, StringComparison.Ordinal))
         {
+            // ("*p", "**": * takes nothing, also not another step)
+            if (program != NewBufferSign) return new Reading([], Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", NewBufferSign), false);
             return text.Length == 0
                 ? new Reading(["buffer new", "input"], null, false)
                 : new Reading([], Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", NewBufferSign), false);

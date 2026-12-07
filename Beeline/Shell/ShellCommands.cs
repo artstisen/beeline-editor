@@ -538,7 +538,9 @@ internal sealed partial class ShellSession
         // (a program, or a command typed without blanks, "p2", "o3p1l20", "a%+6": with more than letters in its first word, so
         // a note of words, "do it", is never run; "+1 a note" is told above)
         // (a letter alone as typed: "P 4" is no command)
+        // ("*": a new buffer to type in, a short program of its own)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
+            value.Trim() == CommandLanguage.NewBufferSign ||
             // (a letter of the short language alone, "u", "s" with "$r teh the" typed: never a letter with words, which can be
             // a note, "x 2", "u turn")
             (value.Trim().Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null &&
@@ -600,11 +602,16 @@ internal sealed partial class ShellSession
                 if (!RunLine(commands[i])) return false;
                 if ((Failures > failures || Declined > declined) && i + 1 < commands.Count)
                 {
-                    Error(Lang.F("The program stopped at {0}: {1} not run", commands[i], string.Join(", ", commands.Skip(i + 1))));
-                    // (from a file of commands or a pipe, the lines of text of the last command not run, "*" or "o3a",
-                    // are skipped, so none of them runs as a command)
-                    var last = commands[^1];
-                    _inputExpected = !Terminal && _runNext is null && ReadsLines(CommandLine.Name(last), CommandLine.Argument(last));
+                    // (a question answered no or cancelled is your choice: told as a line, a failure as what went wrong)
+                    var stopped = Lang.F("The program stopped at {0}: {1} not run", commands[i], string.Join(", ", commands.Skip(i + 1)));
+                    if (Failures > failures) Error(stopped);
+                    else Line(stopped);
+                    // (from a file of commands or a pipe, the lines of text of each command that reads them and did not,
+                    // "*" or "o9a1a2", are skipped, so none of them runs as a command: the command that stopped, when it
+                    // was refused before its lines, and each one not run)
+                    var blocks = (_inputExpected ? 1 : 0) +
+                                 commands.Skip(i + 1).Count(command => ReadsLines(CommandLine.Name(command), CommandLine.Argument(command)));
+                    if (!Terminal && _runNext is null && blocks > 0) (_inputExpected, _inputBlocks) = (true, blocks);
                     return true;
                 }
             }
@@ -1934,6 +1941,13 @@ internal sealed partial class ShellSession
                 Preset(argument);
                 break;
             case "reset":
+                // ("reset separatorinvert" would put back all the settings: refused, set changes one)
+                if (argument.Trim().Length > 0)
+                {
+                    Error(Lang.T("reset takes nothing after it: it puts back all the settings (set name value changes one)"));
+                    break;
+                }
+
                 Reset();
                 break;
             case "reload":

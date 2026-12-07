@@ -41,7 +41,8 @@ internal sealed partial class ShellSession
         foreach (var (name, row) in ReservedRows(width)) NamedRow(row, name.Length + 1);
         foreach (var reserved in Listed.Where(reserved => !ShellRegisters.HoldsLines(reserved)))
         {
-            if (ShellRegisters.Get(reserved) is { } value) NamedRow("  $" + reserved.PadRight(width) + value, reserved.Length + 1);
+            // (the buffer as $buffer, not the path of the file Beeline keeps it in)
+            if (ShellRegisters.Get(reserved) is { } value) NamedRow("  $" + reserved.PadRight(width) + Buffers.Shown(value), reserved.Length + 1);
         }
 
         // The tags, each with the files it is on

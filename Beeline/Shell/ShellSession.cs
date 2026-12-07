@@ -505,15 +505,24 @@ internal sealed partial class ShellSession
     // that is not one)
     private bool _inputExpected;
 
+    // How many blocks of lines of text are skipped then, each up to a line with only "." (more than one after a program
+    // stopped before several commands that read lines)
+    private int _inputBlocks = 1;
+
     // The lines of text of an input that was refused, from a file of commands or a pipe, skipped up to the line with
     // only "." (told), so none of them is run as a command. (In a run the script stops at the input refused)
     private void SkipInputText()
     {
         _inputExpected = false;
         Error(Lang.T("The lines of text after it are skipped, up to the line with only ."));
-        while (ReadText(string.Empty) is { } line && !IsInputEnd(line))
+        for (var block = 0; block < _inputBlocks; block++)
         {
+            while (ReadText(string.Empty) is { } line && !IsInputEnd(line))
+            {
+            }
         }
+
+        _inputBlocks = 1;
     }
 
     // The line reader is used: at a terminal, with the setting completion on (followed at once)

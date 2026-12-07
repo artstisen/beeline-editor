@@ -10,6 +10,7 @@
 - **64 macros**: the keys of `macro` go from 1 to 64 (they went to 9), and `12` typed alone runs macro 12. `macro` lists all 64, in pages as a long output is, and **`macro filter text`** lists the macros with the text in the command, so a macro is found by the file it uses: `macro filter Do-Work` finds `macro 12 = run Do-Work.txt`. See [Macros](Guide-to-shell.md#macros)
 - **`*` types lines in a new buffer**: `*` alone makes a new, empty buffer (`buffer new`) and starts `input` in it, for a note typed right away. When the buffer has changes not written, Beeline asks first, as `buffer new` does, and cancel stops before anything is typed. A buffer without a file is told how to write it: cancel, then `write notes.md`. See [Buffer](Guide-to-shell.md#buffer)
 - **A short program stopped before it reads lines**, in a script (`*` with changes not written, `o9a` without row 9), skips the lines of text after it up to the line with only `.`, as `a` refused does: none of them runs as a command
+- **`reset` with a word after it is refused** (`reset separatorinvert`): it puts back all the settings, so a setting named is told to use `set`, where it asked to reset them all
 - **No spell files found**: the message names the Vim spell file archive (https://ftp.nluug.nl/pub/vim/runtime/spell/) to copy them from
 
 ## v0.4.6 (2026-12-06)

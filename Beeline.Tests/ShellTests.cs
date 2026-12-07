@@ -469,6 +469,14 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", "*"), Run("* notes\n").Errors);
         Assert.Contains("* runs:\n  buffer new\n  input\n", Run("explain *\n").Output);
         Assert.Equal("*", HelpCommands("*")[0]);
+        // (*p and ** are told as * with something after it)
+        Assert.Contains(Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", "*"), Run("explain *p\n").Errors);
+        // A register can hold *, as a program; and status shows the buffer as $buffer
+        Run("drop\n", yes: true);
+        (output, errors, _, _) = Run("reg st = *\n$st\nFrom a register\n.\nstatus\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("From a register\n", BufferText());
+        Assert.Matches(@"\n  \$file +\$buffer\n", output);
     }
 
     [Fact]
@@ -1930,11 +1938,16 @@ public class ShellTests : IDisposable
             // (startbuffer off: the next start has n.md as $file)
             Shell.StartBuffer = false;
             Assert.Equal(In("work", "n.md"), Run("exit\n", terminal: true).Session.WorkedFile);
+            // (work in the buffer of a file is work on that file: it is kept, without a line)
+            File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+            (_, _, _, session) = Run("buffer a.md\n");
+            Shell.RememberLast(session.Directory, session.WorkedFile, session.WorkedLine);
+            Assert.Equal((In("work", "a.md"), null), (Shell.LastFile, Shell.LastLine));
         }
         finally
         {
             Shell.StartBuffer = false;
-            Shell.LastFile = string.Empty;
+            (Shell.LastFile, Shell.LastLine, Shell.StartSetting) = (string.Empty, null, string.Empty);
         }
     }
 
@@ -1950,6 +1963,17 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("The lines of text after it are skipped, up to the line with only ."), errors);
         Assert.True(File.Exists(In("work", "n.md")));
         Assert.DoesNotContain(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), errors);
+        // (a command refused before the program stopped: its lines are skipped too, and the next command runs)
+        Directory.CreateDirectory(In("work", "notes"));
+        var (_, _, _, stayed) = Run("a5p1\ncd notes\n.\npwd\n");
+        Assert.Equal(In("work"), stayed.Directory);
+        // (two commands not run that read lines: two blocks of lines skipped)
+        Directory.CreateDirectory(In("work", "Draft"));
+        (_, _, _, stayed) = Run("peek n.md\no9a1a2\ncd Draft\n.\ncd notes\n.\npwd\n");
+        Assert.Equal(In("work"), stayed.Directory);
+        // (the command that stopped was refused before its lines, and one not run reads lines too: two blocks)
+        (_, _, _, stayed) = Run("a5a6\ncd Draft\n.\ncd notes\n.\npwd\n");
+        Assert.Equal(In("work"), stayed.Directory);
         // (a word that starts with * is no program: told as an unknown command alone)
         var (_, unknown, _, _) = Run("*.md\n");
         Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "*.md"), unknown);
@@ -2107,6 +2131,10 @@ public class ShellTests : IDisposable
         // From a file: not asked, and nothing is reset
         var (kept, _, _, _) = Run("reset\n");
         Assert.Contains(Lang.T("Settings unchanged"), kept);
+        Assert.Equal(8, Shell.PeekStep);
+        // A word after it is refused, not taken as all the settings (nothing asked)
+        var (_, refused, _, _) = Run("reset peekstep\ny\n", terminal: true);
+        Assert.Contains(Lang.T("reset takes nothing after it: it puts back all the settings (set name value changes one)"), refused);
         Assert.Equal(8, Shell.PeekStep);
         // In a terminal: No is selected (Enter alone), and "n"
         Run("reset\n\nreset\nn\n", terminal: true);
@@ -17634,7 +17662,7 @@ public class ShellTests : IDisposable
         var row = Run("ls\n").Output.Split('\n').Select(line => line.Trim().Split("  ")).First(words => words[^1] == "b.md")[0];
         var stopped = Run("buffer a.md\n+1 changed\nls\ne" + row + "g1\nC\n", terminal: true);
         Assert.Contains(Lang.T("The buffer is as it was"), stopped.Output);
-        Assert.Contains(Lang.F("The program stopped at {0}: {1} not run", "buffer " + row, "get +1"), stopped.Errors);
+        Assert.Contains(Lang.F("The program stopped at {0}: {1} not run", "buffer " + row, "get +1"), stopped.Output);
         // A register that holds a program runs it
         var (output, errors, _, _) = Run("open a.md\nreg op = p1p3\n$op\n");
         Assert.Equal(string.Empty, errors);

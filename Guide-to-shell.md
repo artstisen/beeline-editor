@@ -244,7 +244,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `preset show name\|n [look]` | Show what loading a preset would change |
 | `preset delete name\|n` | Delete a preset you saved (asks first) |
 | `preset back` | Undo the last load of a preset; again: redo it |
-| `reset` | Put all the settings back to the defaults (asks first). The language stays as it is |
+| `reset` | Put all the settings back to the defaults (asks first). The language stays as it is. It takes nothing after it: `set name value` changes one setting |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
 | `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
 | `reg [name [text\|.\|#n]]` | Keep a text or a path in a register, show one, or list them (see [Registers](#registers)) |
