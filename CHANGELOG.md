@@ -1,5 +1,7 @@
 # Changes
 
+## v0.4.7 (not released)
+
 ## v0.4.6 (2026-12-06)
 
 - **`print` shows more of a file**: `print top`, `print middle` and `print bottom` show as many lines as there is room for in the window, `print all` all lines, and `print /storm` every line with _storm_, with the line numbers. A file first prints from another file, and `$file` stays as it was: `print notes.md 10-25`. In short programs: `p^`, `p:`, `p_`, `p*`, `p/storm`, and `p10-25 notes.md`. A sign right after `p` now goes with `print`: `p^`, `p_` and `p/storm` print the top, the end and the lines with _storm_ of `$file`, where they printed the line you are at and then moved the peek (`p@^` does that). A word after a short program of `p` is a file: `p4 notes.md` prints line 4 of notes.md, where `p4 extra` was refused. A word with `/` first is a path when it has another `/` or is a file, so `p /tmp` searches. `print` takes no `-x`, and `l` goes after a line (`p1l20`), not after a sign. See [Working on one line](Guide-to-shell.md#working-on-one-line)
