@@ -152,9 +152,7 @@ internal sealed partial class ShellSession
 
         if (filter is not null)
         {
-            var found = Macros.All().Where(macro => ShellCompletion.IsPattern(filter)
-                ? ShellCompletion.PatternFits(filter, macro.Command)
-                : macro.Command.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            var found = Macros.All().Where(macro => ShellCompletion.TextFits(filter, macro.Command)).ToList();
             if (found.Count == 0)
             {
                 Line(Lang.F("No macros with {0} in them", filter));

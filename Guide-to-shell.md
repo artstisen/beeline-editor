@@ -107,7 +107,7 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
-- A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` makes the line a bar in the color of the line, `set infolineinvert true` makes the info line a bar too, with the mode of the line typed in the colors of the mode, and `set pathlineinvert true` makes the path line a bar
+- A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` makes the line a bar in the color of the line (with `separator` on), `set infolineinvert true` makes the info line a bar too, with the mode of the line typed in the colors of the mode, and `set pathlineinvert true` makes the path line a bar
 - A line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
@@ -1208,12 +1208,12 @@ Changes: 1, lines added: 2, removed: 1
 - `---` and `+++` name the two files: the first is the old one, and the second the new one. A line with `-` in front is only in the first file, a line with `+` only in the second, and the lines with a blank in front are in both
 - `@@ -10,7 +10,8 @@` starts each part: the part is lines 10 to 16 of the first file (7 lines), and lines 10 to 17 of the second (8 lines). Each part has the lines that differ, and three lines that are the same before and after them. Parts close together are one
 - At the end Beeline tells how many changes there are, and how many lines were added and removed
-- `diff -w a.md b.md` leaves blank space out: lines that differ only in spaces and tabs are the same
+- `diff -w a.md b.md` leaves blank space out of the lines, as `git diff -w` does: lines that differ only in blanks and tabs are the same (`if (x)` and `if(x)`)
 - `diff` alone compares the file of the buffer with the buffer: what `write` would change in the file (see [Buffer](#buffer))
 - The files can be rows of the last list: after `ls drafts`, `diff 2 3` compares rows 2 and 3
 - Line endings, encodings and a line break at the end of a file are not compared as lines: when they differ, Beeline tells it after the diff. When only they differ, Beeline says `The lines are the same`, and tells which differ
 - In the window the lines are in the colors of a diff file: the names of the files, the parts, the lines removed and the lines added. Only the window adds the colors: `$out` and scripts get the text of the diff
-- Files with more than 2000 lines that differ are not compared
+- Files with more than 2000 lines that differ are not compared, unless the lines are only added or only removed (`diff empty.md long.md`)
 
 ## Regular expressions
 ![replace -x -n making the chapter titles of an outline bold with two groups, the question answered with y, and the outline peeked](docs/screenshots/shell-regex.png)

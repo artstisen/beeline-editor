@@ -169,7 +169,7 @@ backup=
     }
 
     [Fact]
-    public void TheInvertedSeparatorAndInfoLine_AreLoadedAndSaved()
+    public void TheInvertedSeparatorInfoLineAndPathLine_AreLoadedAndSaved()
     {
         try
         {

@@ -46,8 +46,10 @@ internal static class Macros
     /// </summary>
     internal static bool IsKey(string text, out int key)
     {
-        key = text is [>= '1' and <= '9', ..] && text.Length <= 2 && text.All(char.IsAsciiDigit) ? int.Parse(text, CultureInfo.InvariantCulture) : 0;
-        if (key > Count) key = 0;
+        key = text is [>= '1' and <= '9', ..] && text.All(char.IsAsciiDigit) &&
+              int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number <= Count
+            ? number
+            : 0;
         return key > 0;
     }
 

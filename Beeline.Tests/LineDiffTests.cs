@@ -111,6 +111,33 @@ public class LineDiffTests
     }
 
     [Fact]
+    public void ChangesWithSixSameLinesBetween_AreOnePart_AsGitDiffMakesThem()
+    {
+        var a = Enumerable.Range(1, 20).Select(i => i.ToString()).ToArray();
+        var b = a.ToArray();
+        (b[3], b[10]) = ("X", "Y");
+        var unified = LineDiff.Format(LineDiff.Compare(a, b, false)!, "a", "b");
+        Assert.Equal("@@ -1,14 +1,14 @@", Assert.Single(unified.Text.Split('\n'), line => line.StartsWith("@@")));
+        // (seven between them: two parts)
+        b = [.. a];
+        (b[3], b[11]) = ("X", "Y");
+        Assert.Equal(2, LineDiff.Format(LineDiff.Compare(a, b, false)!, "a", "b").Text.Split('\n').Count(line => line.StartsWith("@@")));
+    }
+
+    [Fact]
+    public void LinesOnlyAddedOrOnlyRemoved_AreComparedWithoutTheLimit()
+    {
+        var many = Enumerable.Range(0, LineDiff.MaxDifferences + 500).Select(i => "line " + i).ToArray();
+        Assert.Equal(many.Length, LineDiff.Compare([], many, false)!.Count(line => line.Kind == LineDiff.Kind.Added));
+        Assert.Equal(many.Length, LineDiff.Compare(many, [], false)!.Count(line => line.Kind == LineDiff.Kind.Removed));
+        // (lines added in the middle of lines that are the same)
+        string[] around = ["first", .. many, "last"];
+        var lines = LineDiff.Compare(["first", "last"], around, false)!;
+        Assert.Equal(many.Length, lines.Count(line => line.Kind == LineDiff.Kind.Added));
+        Assert.Equal(["first", .. many, "last"], lines.Select(line => line.Text));
+    }
+
+    [Fact]
     public void AComparison_IsColored()
     {
         string Style(string line, int state) =>

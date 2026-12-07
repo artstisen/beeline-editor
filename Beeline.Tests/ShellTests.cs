@@ -1913,6 +1913,50 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Review_TheBuffer_IsNeverKeptAsTheLastFile_SoStartBufferOffStartsAtTheFile()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        try
+        {
+            Shell.StartSetting = string.Empty;
+            Shell.StartBuffer = true;
+            Shell.RememberLast(In("work"), In("work", "n.md"), 1);
+            // (the start buffer is $file, and left at once: n.md is still the last file)
+            var (_, _, _, session) = Run("exit\n", terminal: true);
+            Assert.True(Buffers.IsBufferPath(session.WorkedFile));
+            Shell.RememberLast(session.Directory, session.WorkedFile, session.WorkedLine);
+            Assert.Equal(In("work", "n.md"), Shell.LastFile);
+            Assert.Equal(In("work", "n.md"), FileIo.ParseSettings(SettingsFileText())["lastfile"]);
+            // (startbuffer off: the next start has n.md as $file)
+            Shell.StartBuffer = false;
+            Assert.Equal(In("work", "n.md"), Run("exit\n", terminal: true).Session.WorkedFile);
+        }
+        finally
+        {
+            Shell.StartBuffer = false;
+            Shell.LastFile = string.Empty;
+        }
+    }
+
+    [Fact]
+    public void Review_AProgramStoppedBeforeInput_SkipsTheLinesOfTextInAScript()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+
+        // (buffer new is refused with changes not written: the lines after * are text, never commands)
+        var (_, errors, _, _) = Run("buffer new\ninsert $buffer bottom x\n*\ndelete n.md\npwd\n.\n");
+
+        Assert.Contains(Lang.F("The program stopped at {0}: {1} not run", "buffer new", "input"), errors);
+        Assert.Contains(Lang.T("The lines of text after it are skipped, up to the line with only ."), errors);
+        Assert.True(File.Exists(In("work", "n.md")));
+        Assert.DoesNotContain(Lang.T("No file peeked yet: peek a file first (peek plot.md)"), errors);
+        // (a word that starts with * is no program: told as an unknown command alone)
+        var (_, unknown, _, _) = Run("*.md\n");
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "*.md"), unknown);
+        Assert.DoesNotContain("Read as a short program", unknown);
+    }
+
+    [Fact]
     public void File_IsKeptWhenTheShellIsLeft_AndIsFileAgainInTheNextShellAtATerminal()
     {
         try
@@ -11231,6 +11275,9 @@ public class ShellTests : IDisposable
         Assert.Equal("one\ntwo\nfour\n", Text("a.md"));
         Assert.Equal("one\n2\nfour\nfive\n", Text("b.md"));
         Assert.Null(session.WorkedFile);
+        // (a file whose name starts with "..", in the directory, by its name)
+        File.WriteAllText(In("work", "..a.md"), "one\n");
+        Assert.StartsWith("--- ..a.md\n", Run("diff ..a.md b.md\n").Output);
         // (the other way round: "-" and "+" change places; a file in another directory by its path from here)
         Directory.CreateDirectory(In("work", "old"));
         File.WriteAllText(In("work", "old", "a.md"), "one\ntwo\nfour\n");
@@ -11245,8 +11292,13 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "b.md"), "if  (x)\n\ty = 1;  \n");
 
         Assert.Equal(Lang.T("The files are the same") + "\n", Run("diff a.md a.md\n").Output);
+        // (-w on files with no blank space that differs: the same, with no word of blank space)
+        Assert.Equal(Lang.T("The files are the same") + "\n", Run("diff -w a.md a.md\n").Output);
         Assert.Contains("-    y = 1;", Run("diff a.md b.md\n").Output);
         Assert.Equal(Lang.T("The files are the same, except for blank space") + "\n", Run("diff -w a.md b.md\n").Output);
+        // (as git diff -w: all blank space is left out, also between words)
+        File.WriteAllText(In("work", "c.md"), "if(x)\ny=1;\n");
+        Assert.Equal(Lang.T("The files are the same, except for blank space") + "\n", Run("diff -w a.md c.md\n").Output);
         // (a change besides the blank space: shown, and told that blank space is not compared)
         File.WriteAllText(In("work", "b.md"), "if  (x)\n\ty = 2;\n");
         var output = Run("diff -w a.md b.md\n").Output;

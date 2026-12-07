@@ -95,9 +95,10 @@ internal sealed partial class ShellSession
     // The spell file of a language as status shows it: its name, any word list, and whether spell checks in it
     private static string SpellFilesShown(string name)
     {
-        var shown = File.Exists(SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.add"))
-            ? Lang.F("{0}, word list {1}", name + ".utf-8.spl", name + ".utf-8.add")
-            : name + ".utf-8.spl";
+        // (the names of the files as they are: on Linux "EN.utf-8.spl" is found for en)
+        var spell = Path.GetFileName(SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.spl"));
+        var words = SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.add");
+        var shown = File.Exists(words) ? Lang.F("{0}, word list {1}", spell, Path.GetFileName(words)) : spell;
         return SpellChecker.LanguageNamesOf(Shell.SpellLanguages).Contains(name) ? Lang.F("{0} (spelllang)", shown) : shown;
     }
 

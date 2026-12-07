@@ -235,7 +235,7 @@ internal sealed partial class ShellSession
         ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails or is answered no", MaxRunTimes)),
         ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
         ("macro", Lang.F("List macros: commands kept for the keys 1 to {0}", Macros.Count)),
-        ("macro filter text", Lang.T("Show the macros with a text in the command (or *.txt)")),
+        ("macro filter text", Lang.T("List the macros with a text in the command (or *.txt)")),
         ("macro n = command", Lang.F("Keep a command for the key n, 1 to {0} (macro 1 = pb intro)", Macros.Count)),
         ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
         ("macro -d n", Lang.T("Take the command off the key n")),
@@ -564,7 +564,7 @@ internal sealed partial class ShellSession
     {
         var name = CommandLine.Name(line);
         if (name.Length == 0 || Commands.IsKnown(name) || (name.Length > 1 && Commands.IsKnown(name.ToLowerInvariant())) ||
-            !CommandLanguage.StartsProgram(name[0]))
+            !CommandLanguage.StartsProgram(name))
         {
             return null;
         }
@@ -601,6 +601,10 @@ internal sealed partial class ShellSession
                 if ((Failures > failures || Declined > declined) && i + 1 < commands.Count)
                 {
                     Error(Lang.F("The program stopped at {0}: {1} not run", commands[i], string.Join(", ", commands.Skip(i + 1))));
+                    // (from a file of commands or a pipe, the lines of text of the last command not run, "*" or "o3a",
+                    // are skipped, so none of them runs as a command)
+                    var last = commands[^1];
+                    _inputExpected = !Terminal && _runNext is null && ReadsLines(CommandLine.Name(last), CommandLine.Argument(last));
                     return true;
                 }
             }
@@ -787,9 +791,7 @@ internal sealed partial class ShellSession
         var found = 0;
         for (var i = 0; i < kept.Count; i++)
         {
-            if (filter is not null && !(ShellCompletion.IsPattern(filter)
-                    ? ShellCompletion.PatternFits(filter, kept[i])
-                    : kept[i].Contains(filter, StringComparison.OrdinalIgnoreCase)))
+            if (filter is not null && !ShellCompletion.TextFits(filter, kept[i]))
             {
                 continue;
             }
@@ -867,6 +869,7 @@ internal sealed partial class ShellSession
         }
 
         // (a value of more than one line where one line is taken: "$notes[3]" is one line of it, "$notes[2-4]" more)
+        // (Name: not null is the test of found: a Reference is a struct, and none found is the default, with no name)
         if (oneLine && ShellRegisters.ReferencesIn(argument).FirstOrDefault(reference =>
                 ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: not null } several)
         {

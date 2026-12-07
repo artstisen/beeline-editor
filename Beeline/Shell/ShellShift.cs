@@ -282,7 +282,7 @@ internal sealed partial class ShellSession
     // A program of the short language whose last command reads lines ("a12", "o3c4-6"): the lines after it are its text
     private static bool ProgramReadsLines(string name, string argument)
     {
-        if (name.Length == 0 || Commands.IsKnown(name) || !CommandLanguage.StartsProgram(name[0])) return false;
+        if (name.Length == 0 || Commands.IsKnown(name) || !CommandLanguage.StartsProgram(name)) return false;
         var commands = CommandLanguage.Read(name + " " + argument).Commands;
         return commands is [.., var last] && ReadsLines(CommandLine.Name(last).ToLowerInvariant(), CommandLine.Argument(last));
     }
@@ -405,21 +405,23 @@ internal sealed partial class ShellSession
     // Null (and told) when there is no line to take. (A file that cannot be read is told by the command)
     private int? LineOfFile()
     {
-        // (an empty file or buffer: the top, also when no command has set a line in it, so "a" and "input" alone put
-        // the first line there)
-        if (_file is not null && LineCount(_file).Count == 0) return 0;
-        if (_file is null || FileLine is not { } line)
+        if (_file is null)
         {
-            Error(_file is null
-                ? Lang.T("@ is the file and the line of the last command: none yet (words notes.md 12)")
-                : Lang.F("@ has no line in {0} yet: peek it, or give the line (insert {0} +5 ...)",
-                    Path.GetFileName(_file)));
+            Error(Lang.T("@ is the file and the line of the last command: none yet (words notes.md 12)"));
             return null;
         }
 
-        if (LineCount(_file).Count is not { } count) return line;
-        if (count == 0) return 0;
-        if (line <= count) return line;
+        // (an empty file or buffer: the top, also when no command has set a line in it, so "a" and "input" alone put
+        // the first line there)
+        var lines = LineCount(_file).Count;
+        if (lines == 0) return 0;
+        if (FileLine is not { } line)
+        {
+            Error(Lang.F("@ has no line in {0} yet: peek it, or give the line (insert {0} +5 ...)", Path.GetFileName(_file)));
+            return null;
+        }
+
+        if (lines is not { } count || line <= count) return line;
         Error(count == 1
             ? Lang.F("@ is line {0}, and {1} has one line: line bottom sets the last", line, Path.GetFileName(_file))
             : Lang.F("@ is line {0}, and {1} has {2} lines: line bottom sets the last", line, Path.GetFileName(_file), count));

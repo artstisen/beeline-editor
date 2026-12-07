@@ -681,6 +681,13 @@ internal sealed class ShellCompletion
     internal static bool IsPattern(string name) => name.IndexOfAny(['*', '?']) >= 0;
 
     /// <summary>
+    /// A filter fits a text (a command of again or of a macro): a pattern ("run *.txt") fits the whole text, and another
+    /// filter is in it, letter case alike
+    /// </summary>
+    internal static bool TextFits(string filter, string text) =>
+        IsPattern(filter) ? PatternFits(filter, text) : text.Contains(filter, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// A pattern ("*" any characters, "?" one) fits a whole text, letter case alike. A "\" in it is the character
     /// itself (as in a path on Windows, or a name on Linux), not the escape character of .NET's patterns
     /// </summary>

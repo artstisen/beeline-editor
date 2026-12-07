@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Diagnostics;
+using System.Text;
 
 namespace Beeline;
 
@@ -35,6 +36,9 @@ internal static class LineDiff
     /// The unchanged lines shown before and after the lines that differ
     /// </summary>
     internal const int Context = 3;
+
+    // A diagonal that cannot be reached with the differences so far
+    private const int Unreachable = -1;
 
     /// <summary>
     /// Compare two texts, given as their lines
@@ -88,22 +92,13 @@ internal static class LineDiff
         return lines;
     }
 
-    // Blank space does not count: runs of it are one space, and none at the ends
+    // Blank space does not count, as with git diff -w: the line without it ("if (x)" and "if(x)" are the same)
     private static string Squeeze(string line)
     {
         var result = new StringBuilder(line.Length);
-        var space = false;
-        foreach (var c in line.Trim())
+        foreach (var c in line)
         {
-            if (char.IsWhiteSpace(c))
-            {
-                space = true;
-                continue;
-            }
-
-            if (space) result.Append(' ');
-            space = false;
-            result.Append(c);
+            if (!char.IsWhiteSpace(c)) result.Append(c);
         }
 
         return result.ToString();
@@ -113,6 +108,14 @@ internal static class LineDiff
     // in each text. Null if more than MaxDifferences lines differ
     private static List<(Kind Kind, int Old, int New)>? CompareMiddle(int[] a, int[] b, int start, int n, int m)
     {
+        // (only lines added, or only removed: nothing to search, so no limit; "diff empty.md long.md")
+        if (n == 0 || m == 0)
+        {
+            return n == 0
+                ? [.. Enumerable.Range(start, m).Select(i => (Kind.Added, -1, i))]
+                : [.. Enumerable.Range(start, n).Select(i => (Kind.Removed, i, -1))];
+        }
+
         var limit = Math.Min(n + m, MaxDifferences);
         var offset = limit + 1;
         var v = new int[2 * limit + 3];
@@ -185,7 +188,7 @@ internal static class LineDiff
                 steps.Add((Kind.Removed, start + cx, -1));
             }
 
-            System.Diagnostics.Debug.Assert(cx == xBefore && cy == yBefore);
+            Debug.Assert(cx == xBefore && cy == yBefore);
         }
 
         while (cx > 0 && cy > 0)
@@ -198,9 +201,6 @@ internal static class LineDiff
         steps.Reverse();
         return steps;
     }
-
-    // A diagonal that cannot be reached with the differences so far
-    private const int Unreachable = -1;
 
     // The step onto diagonal k with d differences: down from diagonal k + 1 (a line added) or right from k - 1 (a
     // line removed), the one that gets furthest without leaving the texts. X is where the step ends (before the
@@ -229,7 +229,8 @@ internal static class LineDiff
     }
 
     /// <summary>
-    /// The comparison written as a unified diff, and for each of its lines the place it shows
+    /// The comparison written as a unified diff, and for each of its lines the place it shows (Changes and Places are
+    /// for the view of Blyant, which goes to the changes and opens a line: kept, so the code stays as in Blyant)
     /// </summary>
     /// <param name="Text">The text: the two lines naming the texts, then the parts that differ</param>
     /// <param name="Changes">The lines of the text where the changes start (the first line removed or added)</param>
@@ -293,7 +294,9 @@ internal static class LineDiff
             while (true)
             {
                 var following = lines.FindIndex(last + 1, line => line.Kind != Kind.Same);
-                if (following < 0 || following - last > 2 * Context) break;
+                // (as git diff: the lines that are the same between them are at most twice the context, so the parts
+                // would touch or overlap)
+                if (following < 0 || following - last - 1 > 2 * Context) break;
                 last = following;
             }
 

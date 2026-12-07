@@ -12,7 +12,7 @@ internal sealed partial class ShellSession
     // changed. In the window the lines are in the colors of a diff
     private void Diff(string argument)
     {
-        List<string> words = Words(argument);
+        var words = Words(argument);
         var ignoreSpace = words is ["-w", ..];
         if (ignoreSpace) words = [.. words.Skip(1)];
         string oldPath;
@@ -50,7 +50,8 @@ internal sealed partial class ShellSession
         }
 
         if (ReadableFile(new Item(oldPath, false)) is not { } oldFile || ReadableFile(new Item(newPath, false)) is not { } newFile) return;
-        if (LineDiff.Compare(LinesOfText(oldFile.Text), LinesOfText(newFile.Text), ignoreSpace) is not { } lines)
+        var (oldLines, newLines) = (LinesOfText(oldFile.Text), LinesOfText(newFile.Text));
+        if (LineDiff.Compare(oldLines, newLines, ignoreSpace) is not { } lines)
         {
             Error(Lang.F("Too many differences to show (more than {0} lines)", LineDiff.MaxDifferences));
             return;
@@ -60,9 +61,15 @@ internal sealed partial class ShellSession
         var notes = DiffNotes(oldFile, oldName, newFile, newName);
         if (lines.TrueForAll(line => line.Kind == LineDiff.Kind.Same))
         {
-            Line(notes.Count > 0
-                ? ignoreSpace ? Lang.T("The lines are the same, except for blank space") : Lang.T("The lines are the same")
-                : ignoreSpace ? Lang.T("The files are the same, except for blank space") : Lang.T("The files are the same"));
+            // (with -w, "except for blank space" only when some line differs in it)
+            var spaceDiffers = ignoreSpace && lines.Exists(line => oldLines[line.Old] != newLines[line.New]);
+            Line((notes.Count > 0, spaceDiffers) switch
+            {
+                (true, true) => Lang.T("The lines are the same, except for blank space"),
+                (true, false) => Lang.T("The lines are the same"),
+                (false, true) => Lang.T("The files are the same, except for blank space"),
+                _ => Lang.T("The files are the same")
+            });
             foreach (var note in notes) Line(note);
             return;
         }
@@ -87,7 +94,10 @@ internal sealed partial class ShellSession
     private string DiffName(string path)
     {
         var relative = Path.GetRelativePath(Directory, path);
-        return Buffers.Shown(relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? path : relative);
+        // (".." alone or as the first folder is outside the directory; a file named "..notes.md" is in it)
+        var outside = relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                      relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative);
+        return Buffers.Shown(outside ? path : relative);
     }
 
     // What the lines do not tell: the line endings and the encodings of the files, when they differ, and a line break
@@ -106,7 +116,7 @@ internal sealed partial class ShellSession
             notes.Add(Lang.F("Encodings: {0} in {1}, {2} in {3}", oldFile.EncodingLabel, oldName, newFile.EncodingLabel, newName));
         }
 
-        static bool EndsWithBreak(string text) => text.Length > 0 && TextBuffer.Normalize(text).EndsWith('\n');
+        static bool EndsWithBreak(string text) => text[^1] is '\n' or '\r';
         if (oldFile.Text.Length > 0 && newFile.Text.Length > 0 && EndsWithBreak(oldFile.Text) != EndsWithBreak(newFile.Text))
         {
             notes.Add(Lang.F("No line break at the end of {0}", EndsWithBreak(oldFile.Text) ? newName : oldName));
