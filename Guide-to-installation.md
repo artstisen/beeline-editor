@@ -71,7 +71,7 @@ What is in the data directory:
 - `temp`: the file that `again edit` puts commands in
 - `paste-bin.txt`: the paste bin, when `clip` writes to it
 - `lang`: any language files you add (see [Language files](#language-files))
-- `spell`: the spell files that `spell` checks with (`en.utf-8.spl`, `da.utf-8.spl` ...: the spell files of Vim and Neovim, which do not come with Beeline), and your word list (`en.utf-8.add`). See [Languages and spell files](Guide-to-shell.md#languages-and-spell-files)
+- `spell`: the spell files that `spell` checks with (`en.utf-8.spl`, `da.utf-8.spl` ...: the spell files of Vim and Neovim, which do not come with Beeline), and your word list (`en.utf-8.add`). Download them from the [Vim spell file archive](https://ftp.nluug.nl/pub/vim/runtime/spell/); `status` shows the folder and the spell files found. See [Languages and spell files](Guide-to-shell.md#languages-and-spell-files)
 
 Beeline does not let `rename`, `move` or `delete` touch the data directory, the folders in it (`buffers`, `presets`, `trash`, `temp`, `lang`, `spell`) or the files there, and the commands that change text (`insert`, `input`, `change`, `lines` ...) do not change those files: the settings, the lists and `log.txt`. The same goes for the presets, the file that tells where the buffer came from (`buffers/buffer.info`) and the list of the trash (`trash/trash.txt`), also when reached through a symbolic link. The paste bin is your text, and is not protected, nor are the files in `trash`, `temp`, `lang` and `spell`.
 
@@ -83,7 +83,8 @@ The languages other than English are files in the folder "lang" next to the prog
 Start Beeline, and the window opens with the prompt at the bottom. Everything is typed there, and `exit` (or the close button of the window) leaves it.
 
 - Beeline starts in the directory it was started in (started with a double-click, usually the folder of the program; a shortcut can set another), unless the setting `startdir` names another: `set startdir ~/projects`, or `set startdir last` to go on where you left it (see [Start directory](Guide-to-shell.md#start-directory))
-- `cd`, `open` and `peek` take you to the directory and the file you want, and `open` alone shows the file you worked on last; `recent` and `hot` list the files and directories you used last
+- `cd`, `open` and `peek` take you to the directory and the file you want, and `open` alone shows the file you work on (`$file`); `recent` and `hot` list the files and directories you used last, and `open 1` goes back to the file of row 1
+- At the start the buffer is the file you work on (`$file` and `@`): `a` types a note into it, and `write notes.md` writes it to a file. `set startbuffer false` starts with the file you worked on last instead (see [Buffer](Guide-to-shell.md#buffer))
 - The size of the window, the font, the font size and the colors are settings: `set columns 120`, `set fontsize 22`, `set font 2`, `set colorscheme nord` (see [Window](Guide-to-settings-file.md#window)). `preset lush` changes the whole look at once (see [Presets](Guide-to-shell.md#presets))
 - `Alt+Enter` or `F11` switches the window to full screen and back (on macOS `Ctrl+Cmd+F`)
 
@@ -99,7 +100,7 @@ Beeline a.md b.md c.md      open a.md: the three are the last list, so "open 2" 
 ```
 
 - The file is `$file`, shown as `open` shows it, and Beeline is in the folder of the file, so `ls` and `peek other.md` work at once. `pr` goes back to the line the file was opened at
-- A relative path is taken from the directory Beeline is started in. A file that is not there is told (`new` makes it), and a directory is gone to
+- A relative path is taken from the directory Beeline is started in. Beeline tells when the file is not there (`new` makes it), and goes to a directory given in place of a file
 - Beeline takes only files from the command line, no options: a word that starts with `-` is taken as the name of a file. `+12` is a line, unless a file of that name is there
 - Each file opened from the file manager starts a new window of Beeline. Two windows of Beeline can be open at once: they share the buffer and the lists, and neither loses changes
 
@@ -116,7 +117,7 @@ It writes `~/.local/share/applications/beeline.desktop` with the path of the fol
 **macOS.** Start Beeline with a file in a terminal, in the folder of Beeline: `./Beeline notes.md`. A file opened from the Finder does not reach Beeline: open it at the prompt.
 
 ## Language files
-English is built into Beeline. The other languages are text files in a folder named `lang` next to the Beeline program: `de.txt` (German), `da.txt` (Danish), `nb.txt` (Norwegian), `sv.txt` (Swedish), `es.txt` (Spanish), `fr.txt` (French), `it.txt` (Italian), `pl.txt` (Polish), `nl.txt` (Dutch) and `fi.txt` (Finnish). `set language de` uses one, and `set language en` goes back to English.
+English is built into Beeline. The other languages are text files in a folder named `lang` next to the Beeline program: `de.txt` (German), `da.txt` (Danish), `nb.txt` (Norwegian), `sv.txt` (Swedish), `es.txt` (Spanish), `fr.txt` (French), `it.txt` (Italian), `pl.txt` (Polish), `nl.txt` (Dutch) and `fi.txt` (Finnish). `set language de` uses one, and `set language en` goes back to English. `status` lists the languages, how much of each is translated, and where each file is.
 
 They come with Beeline; keep the folder next to the program when you copy or move the program. If the folder is missing, those languages cannot be used (and if one of them was chosen, Beeline starts in English and keeps the choice for when the file is back).
 

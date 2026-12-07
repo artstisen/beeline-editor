@@ -1,6 +1,6 @@
 # Beeline command language
 
-The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) and [Grammar of short programs](../Guide-to-shell.md#grammar-of-short-programs) of the guide to the line editor. This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into verbose commands before it runs them.
+This document describes a short form language for Beeline: one-letter commands that can be typed together in one word, as `o10p1l20`, and that Beeline turns into verbose commands before it runs them. The choices behind it are in [Decisions](#decisions), and how to use it is in [Short programs](../Guide-to-shell.md#short-programs) and [Grammar of short programs](../Guide-to-shell.md#grammar-of-short-programs) of the guide to the line editor.
 
 ## Why a short language
 Beeline has verbose commands for everything it does: `open 10`, `print 1-20`, `recent`, `input +12`. They are easy to read and to remember, but slow to type when you work on a text for hours. The short language gives the commands used the most one letter each, so that a whole step of work is a few keys: `o10p1l20` opens row 10 of the last list and shows lines 1 to 20.
@@ -9,10 +9,10 @@ The short language is designed for Beeline, and takes no syntax from another edi
 
 ## Principles
 1. **Verbose commands are the base.** Every feature is a verbose command first, with a fixed form for the arguments (the signature of the command). The short language only gives a short way to type a verbose command, and never does anything a verbose command cannot do.
-2. **Every short form has a verbose form.** A letter, a sign or a short name (`p`, `&`, `hist`) is always the short way to type a verbose command with a name (`print`, `repeat`, `history`), so it can be looked up in `help`, written out in a script and shown by `explain`.
-3. **All short forms go one way: through the interpreter.** The short forms (`a`, `hist`, `pb`, `&`, `+12 text`, `!3`, `a%+6` ...) and the short programs are read by the same interpreter, which turns them into verbose commands. The code that runs commands knows only verbose names, so no short form can skip the interpreter, and `explain` can show every one of them.
+2. **Every short form has a verbose form.** A letter, a sign or a short name (`p`, `&`, `hist`) is always the short way to type a verbose command with a name (`print`, `repeat`, `history`), so it can be looked up in `help`, written out in a script and shown by `explain` (`*` is two: `buffer new`, then `input`).
+3. **All short forms go one way: through the interpreter.** The short forms (`a`, `hist`, `pb`, `&`, `+12 text`, `!3`, `a%+6` ...) and the short programs are read by the same interpreter, which turns them into verbose commands. The code that runs commands knows only verbose names, so no short form can skip the interpreter, and `explain` can show every short form.
 4. **Short programs are turned into verbose commands, then run.** `o10p1l20` becomes `open 10` and `print 1-20`, and those run as if typed. So undo, the log, the questions before deleting, `$file` and `$line`, and the protection of Beeline's own files work as always.
-5. **One letter is one command.** A letter is easy to type and to remember; `l` changes the command before it (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 of them; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
+5. **One letter is one command.** A letter is easy to type and to remember; `l` changes the command before it (see [Modifiers](#modifiers)). Lowercase and uppercase letters are different commands, so there are 52 letters; where it fits, a letter and its capital do related things (`u` undo, `U` redo).
 6. **A letter keeps its meaning**, so typing habits and scripts keep working. Letters and signs are added; they are not moved.
 7. **Nothing is guessed.** A program that cannot be read from start to end is not run, and Beeline tells where reading stopped.
 8. **You can see what a program does.** `explain o10p1l20` (or `exp o10p1l20`) shows the verbose commands without running them.
@@ -40,7 +40,9 @@ sign      = "." | "+" | "++" | "-" | "--" | "^" | "_" | "/" [ text ] | "?"
 text      = everything after the first blank: the text of the last step (after p: a file, p10-25 notes.md)
 ```
 
-`=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line of the file of the row, after `o` and `v` alone (`o10+5`).
+`=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line in the file of the row, and comes only after `o` and `v` (`o10+5` opens row 10 at line 5).
+
+Some short forms are typed alone and are not steps of a program: `*`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
 
 | Part | What it is | Example |
 |---|---|---|
@@ -56,7 +58,7 @@ text      = everything after the first blank: the text of the last step (after p
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.
 - **A number is what the verb takes**: after `o` a row of the last list, after `p` a line of `$file`, after `u` how many steps. The interpreter has a table of the letters, with what each takes, and tests check that every letter becomes a verbose command of the table of commands (`Commands.cs`), with a signature.
-- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that is no short form takes the number after a blank too: `u 2` is `u2`.
+- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that has no short form of its own (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`.
 
 ## Verb table
 | Letter | Verbose command | A number is | Example | Runs |

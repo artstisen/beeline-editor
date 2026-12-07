@@ -107,7 +107,7 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
-- A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` makes the line a bar in the color of the line (with `separator` on), `set infolineinvert true` makes the info line a bar too, with the mode of the line typed in the colors of the mode, and `set pathlineinvert true` makes the path line a bar
+- A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
 - A line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
@@ -118,7 +118,7 @@ The last list stays until another command replaces it, however long that takes (
 
 - A list of files or directories replaces it: `ls`, `hist`, `recent`, `hot`, `tag`, `tags -f` and `find` (`tags` alone lists tags, and leaves it as it was), and so does `spell` (the words not in the dictionary: `peek 3` goes to the line of row 3)
 - So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift`, `trim` and `format` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
-- Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
+- Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `diff`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
 - The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
 - `peek saved`, `again`, `changes` and `preset` number the rows too, but the rows are not files, and the last list stays as it was: after `ls` and `again`, `open 1` still opens row 1 of `ls`. Use a row with the command of that list: `peek back 1`, `again 1`, `preset 2`. When the last list has no row of that number, Beeline tells which command takes it
@@ -137,7 +137,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `9` (`macro 1` to `macro 9`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `64` (`macro 1` to `macro 64`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
 
 | Command | What it does |
 |---|---|
@@ -175,6 +175,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `buffer [file\|n\|new]` | Read a file into the buffer, to change it there and write it when you are done, or make an empty one (`e` for short). It is then `$file`. See [Buffer](#buffer) |
 | `write [file]` | Write the buffer to the file it came from, or to another (`w`). See [Buffer](#buffer) |
 | `drop` | Throw the buffer away (asks first when it has changes not written). See [Buffer](#buffer) |
+| `*` | Make a new, empty buffer and type lines into it (`buffer new`, then `input`); asks first when the buffer has changes not written. See [Buffer](#buffer) |
 | `mkdir name` | Make a new directory here |
 | `rename file\|n name` | Give a file or directory a new name. A renamed file is added to the latest files, as with `new`. `Tab` after the file gives the name it has now, to change: `rename chapter-1.md ` and `Tab` gives `rename chapter-1.md chapter-1.md` |
 | `copy file\|n dir\|n` | Copy a file or directory into a directory (`copy notes.md .`: a copy here, `notes-copy.md`). A copied file is added to the latest files, as with `new` |
@@ -1205,15 +1206,15 @@ Format: 38 of 52 lines of page.html change: format it?
 Changes: 1, lines added: 2, removed: 1
 ```
 
-- `---` and `+++` name the two files: the first is the old one, and the second the new one. A line with `-` in front is only in the first file, a line with `+` only in the second, and the lines with a blank in front are in both
+- `---` and `+++` name the two files: the first is the old one, and the second the new one. A file is named by the path from the directory you are in, or by the whole path when it is elsewhere, and the buffer as `$buffer`. A line with `-` in front is only in the first file, a line with `+` only in the second, and the lines with a blank in front are in both
 - `@@ -10,7 +10,8 @@` starts each part: the part is lines 10 to 16 of the first file (7 lines), and lines 10 to 17 of the second (8 lines). Each part has the lines that differ, and three lines that are the same before and after them. Parts close together are one
 - At the end Beeline tells how many changes there are, and how many lines were added and removed
-- `diff -w a.md b.md` leaves blank space out of the lines, as `git diff -w` does: lines that differ only in blanks and tabs are the same (`if (x)` and `if(x)`)
-- `diff` alone compares the file of the buffer with the buffer: what `write` would change in the file (see [Buffer](#buffer))
+- `diff -w a.md b.md` leaves blank space out of the lines, as `git diff -w` does: lines that differ only in blanks and tabs are the same (`if (x)` and `if(x)`). Below the diff Beeline writes `Blank space is not compared (-w)`, and files that differ only in blank space are told as `The files are the same, except for blank space`
+- `diff` alone compares the file of the buffer with the buffer: what `write` would change in the file. The file is the first (`---`) and `$buffer` the second (`+++`). A buffer with no file yet is refused (`diff old.md new.md` compares two files), and so is a file that is gone (`write` makes it again). See [Buffer](#buffer)
 - The files can be rows of the last list: after `ls drafts`, `diff 2 3` compares rows 2 and 3
-- Line endings, encodings and a line break at the end of a file are not compared as lines: when they differ, Beeline tells it after the diff. When only they differ, Beeline says `The lines are the same`, and tells which differ
+- Two files that are alike are told as `The files are the same`. Line endings, encodings and a line break at the end of a file are not compared as lines: when they differ, Beeline names them below the diff (`Line endings: CRLF in a.md, LF in b.md`, `No line break at the end of b.md`). When only they differ, Beeline says `The lines are the same`, then names them
 - In the window the lines are in the colors of a diff file: the names of the files, the parts, the lines removed and the lines added. Only the window adds the colors: `$out` and scripts get the text of the diff
-- Files with more than 2000 lines that differ are not compared, unless the lines are only added or only removed (`diff empty.md long.md`)
+- When more than 2000 lines differ (removed and added together), Beeline says `Too many differences to show (more than 2000 lines)` and shows nothing. Lines that are only added, or only removed, have no limit: `diff empty.md long.md` shows them all
 
 ## Regular expressions
 ![replace -x -n making the chapter titles of an outline bold with two groups, the question answered with y, and the outline peeked](docs/screenshots/shell-regex.png)
@@ -1413,7 +1414,7 @@ Spelling: teh in line 12
 
 - `spell da` checks in Danish, and `spell da,en` in Danish and English: a word is right when one of the languages has it. The languages are kept in the setting `spelllang` for the next time (`en` until you change it)
 - `spell notes.md da` checks another file in Danish
-- A language without a spell file is told, with the folder the file goes in
+- A language without a spell file is told, with the folder the file goes in and the address of the Vim spell file archive to copy it from
 
 ## Typing lines in
 ![The outline peeked, two lines typed in at the end with input and a line with a dot, and the outline peeked again](docs/screenshots/shell-input.png)
@@ -1713,7 +1714,7 @@ shift @ up                                   ... and up again
   43  The harbour lights went out one by one.
 ```
 
-- `p top`, `p middle` and `p bottom` (`p^`, `p:`, `p_`) show as many lines of `$file` as there is room for in the upper part of the window, below the command, and `p all` (`p*`) shows all of them (a page at a time, with the setting `paging`). In a script they show as many lines as the setting `peeklines`
+- `p top`, `p middle` and `p bottom` (`p^`, `p:`, `p_`) show as many lines of `$file` as there is room for in the upper part of the window, below the command, and `p all` (`p*`) shows all the lines (a page at a time, with the setting `paging`). In a script they show as many lines as the setting `peeklines`
 - `p /storm` (`p/storm`) shows every line with _storm_, with the line numbers, and in the window _storm_ in color, as a search with `peek` shows it. The text is found as `peek` finds it: in any letter case, with `*` and `?` as wildcards. It can have blanks (`p /chapter 3`). A word with `/` first is a path when it has another `/` in it (`p /home/anna/notes.md 4-6`) or is a file that is there; else it is the text, also where a folder has the name (`p /tmp` searches _tmp_). To search for a text with `/` in it, put a blank after the first `/` (`p / and/or`). A search with a regular expression is for `peek -x`
 - A file first prints from another file, and `$file` stays as it was: `p notes.md 10-25`, `p notes.md bottom`, `p $draft /storm`. In a short program the file comes after a blank, in quotes when the name has blanks: `p10-25 notes.md`, `p_ "my notes.md"`. A file alone is refused: give the lines or a place after it
 - `line` only sets the line, and `lines` changes the text in lines. As the names are a letter apart, `line` given a file or a word of `lines` (`line $file +4 replace old new`) does nothing, and tells you to use `lines`
@@ -1721,7 +1722,7 @@ shift @ up                                   ... and up again
 - `%` alone, in the place of a file, is `$file`, as in Vim: `peek %`, `copy % backup`, `lines % 4-6 dup`, `tag add % draft`, `cd %` (the directory of the file). Where a command takes a line too, `@` is still the file and the line together. In a text `%` stays as it is (`insert notes.md bottom 100% done`), and so does `peek notes.md 50%`; a file named `%` is written `./%`
 - When you leave Beeline, `$line` is kept with `$file`, so Beeline goes on at that line the next time you start it: `input` and `insert @` put lines in after it. If the file has fewer lines by then, there is no `$line` until a command works on one
 - After `new`, `@` is the top of the empty file (`$line` is 0), as in any empty file: `new scene` and `insert @ The ferry was late.` writes the first line, and each `insert @` after it adds a line below the last. Until then `insert` puts a line there, and `open` and `peek` show the file from line 1; `word` and the other commands have no line to work on
-- The top of a new file is `@` only while the file is still `$file`. After a command has worked on another file, or the next time you start Beeline, `file scene.md` picks the empty file without a line, as any file picked with `file` (`@ has no line in scene.md yet`). Then `file scene.md top` (or `line top`) makes the top `@` again, or `insert scene.md top The ferry was late.` writes the first line
+- In an empty file, `@` is always the top, also when no command has set a line in it (after `file scene.md`, or the next time you start Beeline): `a`, `input` and `insert @` put the first line there. A file with lines that you pick with `file` has no line until a command works on one (`@ has no line in plot.md yet`): `line 12` or `file plot.md 12` gives one
 - `Tab` after `@` goes on as after a file and a line: `word @ 2 re` and `Tab` gives `replace`, and `lines @ st` gives `start`
 - `@` counts only alone in the place of the file. In a text it stays as it is (`insert @ Ask @anna`), and a file named _@_ is written in quotes (`peek "@"`)
 
@@ -1868,7 +1869,7 @@ $buffer:2> .
 ```
 
 - `*` is a short program of `buffer new` and `input` (`explain *` shows them). When the buffer has changes not written, Beeline asks first: write them to the file of the buffer, throw them away, or cancel. A buffer without a file has no file to write to: cancel, write it with `write notes.md`, and type `*` again. After cancel nothing is typed, and the buffer is as it was
-- From a script, `*` is refused while the buffer has changes not written, as `buffer new` is
+- From a script, `*` is refused while the buffer has changes not written, as `buffer new` is, and none of the lines of text after it, up to the line with only `.`, runs as a command
 - `buffer notes.md` (`e notes.md` for short) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
 - The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))
@@ -1877,7 +1878,7 @@ $buffer:2> .
 - `write chapter.md` writes to another file: a new one is made, and one that is there is replaced only after you type `yes`. `undo` can take back a write over a file (see [Undo](#undo))
 - After `write` the buffer goes on, with that file, and is still `$file`: the next `a` or `c` changes the buffer, not the file written
 - `drop` throws the buffer away. With changes not written it asks first, and only `yes` typed in full throws them away
-- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. A buffer that is already there is kept as it is. Either way the buffer is `$file` and `@` when Beeline starts, at the last line, so `a` alone types lines into it, `insert @ ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. `file plot.md` makes a file `@` instead (`set startbuffer false` starts without a buffer, and `$file` is the file you worked on last). Right after the start:
+- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. A buffer that is already there is kept as it is. Either way the buffer is `$file` and `@` when Beeline starts, at the last line, so `a` alone types lines into it, `insert @ ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. `file plot.md` makes a file `@` instead. Started with a file (`Beeline notes.md`), that file is `$file`. `set startbuffer false` makes no buffer at the start, and `$file` is the file you worked on last; a buffer kept from the last time stays, but is not `$file`. Right after the start:
 
 ```
 ~/novel> a
@@ -2214,7 +2215,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$cmd` | the file of `again edit`, with the commands to fix and run (`replace $cmd insrt insert`, `run $cmd`). There while Beeline runs, after `again edit` |
   | `$buffer` | the buffer, in the place of a file (`peek $buffer`), and `$buffer[3]` line 3 of the buffer (see [Buffer](#buffer)) |
   | `%` | `$file`, written short, in the place of a file: `peek %`, `copy % backup` (see [Working on one line](#working-on-one-line)) |
-  | `$file` | the file the last command worked on: opened, peeked, put lines in, made with `new` ... (`peek plot.md`, then `insert $file bottom Done`). It is kept when you leave Beeline, and is `$file` again the next time you start it, while the file is there (setting `lastfile`), and `$line` with it (setting `lastline`, while the file has that line). A list shown (`ls`, `hist`) does not change it. `file 3` makes row 3 of a list `$file` without peeking it, and `open 3` makes it `$file` and shows the lines |
+  | `$file` | the file the last command worked on: opened, peeked, put lines in, made with `new` ... (`peek plot.md`, then `insert $file bottom Done`). It is kept when you leave Beeline, and with `startbuffer` false it is `$file` again the next time you start it, while the file is there (setting `lastfile`), and `$line` with it (setting `lastline`, while the file has that line). A list shown (`ls`, `hist`) does not change it. `file 3` makes row 3 of a list `$file` without peeking it, and `open 3` makes it `$file` and shows the lines |
   | `$line` | the line of `$file` the last command worked on (`words notes.md 12` makes it 12), or the line set with `line 12`. `$file` and `$line` together are `@` (see [Working on one line](#working-on-one-line)). Before there is a line, Beeline says that there is none yet |
   | `$tag` | the tag you work with: set by `tag add` and `tag draft`, and by a file with tags you work on (see [$tag: the tag you work with](#tag-the-tag-you-work-with)) |
   | `$date` | today, as `2026-11-15` |
@@ -2338,7 +2339,7 @@ Spell files:
 - Your own registers and the values Beeline sets (`$file`, `$line`, `$peek`, `$out`, `$clip`, `$date` ...) are in separate sections, so you can tell them apart
 - A value with several lines shows the first line and how many there are: `reg plan` shows it all. `tags -f`, `peek saved` and `hotlist` show each list in full, numbered
 - A section with nothing in it says `(none)`
-- Languages lists the languages you can pick with `set language`: English, built in, and each language file, with how much of it is translated and where the file is (next to the program, or in the data directory). Spell files lists the folder of the spell files and each language `spell` can check in, with any word list; `(spelllang)` marks the languages of the setting `spelllang`
+- Languages lists the languages you can pick with `set language`: English, built in, and each language file, with how much is translated and where the file is (next to the program, or in the data directory). Spell files lists the folder of the spell files and each language `spell` can check in, with any word list; `(spelllang)` marks the languages of the setting `spelllang`
 - In the window the headings are in the color of the headings of `help`, and the names of the rows in another color, so the sections and the values are easy to tell apart
 - `status` only shows: the rows are not numbered, and `open 3` still takes a row of the list shown before it
 
@@ -2447,7 +2448,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number can be a register (`run -r $n $tidy`), and a `run -r` in a script that runs with `-r` is refused, as the rounds would multiply. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
 
 ### Macros
-`macro` keeps a command for each of the keys 1 to 64, and the number typed alone at the prompt runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
+`macro` keeps a command under a number from 1 to 64, and that number typed alone at the prompt, then `Enter`, runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
 
 ```
 ~/novel> ps intro                         keep the window of a peek
@@ -2456,7 +2457,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 ~/novel> macro 3 = run -r 3 $tidy
 ~/novel> macro 12 = run Do-Work.txt
 ~/novel> macro                            lists each key and the command kept for it
-~/novel> macro filter do-work              lists the macros with do-work in the command
+~/novel> macro filter do-work             lists the macros with do-work in the command
 ~/novel> 2                                runs macro 2: peek chapter-3.md +40
 ~/novel> macro -d 3                       takes the command off the key 3
 ```
@@ -2465,7 +2466,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - The command is kept as typed: a `$name` in it is put in each time it runs, so `macro 4 = peek $file +1` peeks the top of the file you work on
 - The command is written out, then runs as if you typed it: `undo` takes back what it changed, questions are asked, and `again` keeps the number you typed
 - `explain 2` shows the command of the key 2, and `status` shows the macros too
-- `macro` lists all 64 keys, with `-` for a key without a command. The list is longer than most windows, so it comes in pages, as any long output does (setting `paging`): `Enter` or `Space` shows the next page, and `q` stops
+- `macro` lists all 64 keys, with `-` for a key without a command. The list is longer than most windows, so it comes in pages, as any long output does (setting `paging`): `Enter` or `Space` shows the next page, and `q` stops. Before any macro is kept, `macro` says `No macros yet` instead of the list. `Tab` after `macro` offers `filter` and `-d`
 - `macro filter text` lists only the macros with the text in the command, in any letter case, so a macro is easy to find by the file it uses: `macro filter Do-Work` finds `macro 12 = run Do-Work.txt`. A text with `*` or `?` is a pattern for the whole command: `macro filter run *.txt`
 - The number takes nothing after it: `2 notes.md` is refused. Put `$file` or another `$name` in the command kept, and it is put in when the macro runs
 - A macro cannot run another macro, so none runs itself, and `!!`, `!3` and `again` are refused in a macro (they would run the macro itself). `exit` in a macro does not leave Beeline, and says so. There is no macro `0`, `07` or `65`: the keys are 1 to 64, written without a `0` first

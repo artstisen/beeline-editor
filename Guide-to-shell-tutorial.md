@@ -281,7 +281,7 @@ After working on other things, `find` alone shows the last search again, from wh
 
 `+3` shows the file from line 3, and makes line 3 the line you are at (`@`). In a file with fewer lines, it is the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
 
-Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alone takes you back to where you were:
+`open` alone shows the file you work on, from the line you are at:
 
 ```
 ~/novel> insert chapters/02-storm.md bottom She opened the letter.
@@ -292,7 +292,7 @@ Beeline keeps `$file` and `$line` when you leave it, so the next day `open` alon
 <- lines 5-5 of 5
 ```
 
-Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2.
+Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it from line 2. The next day, `recent` lists the files you changed and the peeks you read last: `open 1` takes you back.
 
 After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `p_` (`print bottom`) shows the end of `$file`, as many lines as fit in the window, `p*` (`print all`) all lines, and `p/storm` (`print /storm`) every line with _storm_.
 
@@ -510,6 +510,7 @@ $buffer written to /home/anna/novel/plot.md (7 lines)
 - While you work on the buffer it is `$file`, so `%`, `@`, `a`, `c` and `&` work on it, and `plot.md` is not touched before `write`
 - The prompt shows `[$buffer*]` while the buffer has changes not written, and `exit` asks before leaving (the close button of the window does not ask). Nothing is lost: the buffer is kept for the next start
 - `undo` after `write` takes back the typing in the buffer first, and then the write: the file is as it was
+- `diff` alone shows what `write` would change in the file, as `git diff` does, before you write it, and `diff plot.md old/plot.md` shows the lines that differ between two files
 - `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file. `*` alone starts an empty buffer and types lines into it at once
 - When Beeline starts and there is no buffer, it makes an empty one, as a scratchpad for a quick note. The buffer is `$file` at the start: `a` types lines into it, and `write notes.md` writes them to a file
 - `e` and `w` are short for `buffer` and `write`
@@ -697,7 +698,7 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 - `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek`, the last peek and the recent peeks, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
-- `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks, the macros and the hotlist
+- `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks, the macros, the hotlist, and the languages and spell files
 - A register of several lines gives one line with an index: `find -t storm > $hits` keeps the paths of the files found, and `open $hits[2]` opens the second, also after other lists. `$notes[2-4]` is lines 2 to 4
 - A register makes a scratchpad for quick notes: `reg scratch += Call Anna` adds a line each time, and `reg scratch` shows them. The registers are kept in `registers.txt` in the data directory, so the notes are there the next day
 - A register can collect lines from several places: `peek plot.md 3-4`, then `reg notes += $peek`, and `lines todo.md 6 >> $notes` adds a line from another file. `insert ideas.md bottom $notes` puts all the lines in a file

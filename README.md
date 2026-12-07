@@ -29,7 +29,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `print` shows lines of a file without moving the peek: `print top`, `print bottom`, `print all`, `print /storm` (every line with _storm_), and `print notes.md 10-25` from another file (`p^`, `p_`, `p*`, `p/storm`)
 - `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim, put in the folder `spell` of the data directory), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
 - `+12 text` puts in a line as line 12, `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
-- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done. `*` starts a new buffer and types lines into it, for a quick note
+- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done. `*` starts a new buffer and types lines into it, for a quick note, and when Beeline starts, the buffer is the file you work on, so `a` alone types into it
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
 - Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
@@ -53,15 +53,15 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
 - `run` takes commands from a register or a file, with words for `$1`, `$2` ..., and `run -r 3 $tidy` runs a script three times; `again edit` puts a command in a file to fix it before it runs
 - Make your own commands with macros: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt, then `Enter`, runs it. The keys 1 to 64 can each hold a command, a short program, or `run $tidy` for a whole script, and `macro filter` finds a macro by a text in the command. See [Macros](Guide-to-shell.md#macros)
-- `status` shows everything Beeline keeps for you: registers, tags, saved peeks, macros and the hotlist
+- `status` shows everything Beeline keeps for you: registers, tags, saved peeks, macros, the hotlist, and the languages and spell files
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
 **Window**
-- The size of the window, the font (two built in), the font size, the colors and the shape of the cursor and the texture (eleven colors and five mixes of two) are settings; `Alt+Enter` or `F11` gives full screen
+- The size of the window, the font (two built in), the font size, the colors and the shape of the cursor, and the color of the texture (eleven colors, and five mixes of two) are settings; `Alt+Enter` or `F11` gives full screen
 - A frame drawn in the cells of the window, in place of the frame of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
 - Six color schemes: the classic colors, and schemes after Dracula, Tokyo Night, Nord, Monokai and ayu (`set colorscheme nord`)
 - Presets: three built-in looks to pick from (`preset lush`), and your own settings saved under a name (`preset save mine`)
-- The line across the window tells what the last list is, so you know what a row number takes (`open 3`)
+- The line across the window tells what the last list is, so you know what a row number takes (`open 3`). The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
 - 1000 rows to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install
