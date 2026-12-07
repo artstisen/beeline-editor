@@ -461,6 +461,7 @@ o3x6-7 runs:
 | `b` | `peek back` | a row of the saved windows (`b2`) |
 | `.`, `+`, `++`, `-`, `--` | `peek`, and the window moved | |
 | `^`, `_` | `peek top`, `peek bottom` | |
+| `*` | `buffer new`, then `input`: lines typed in a new buffer | (alone, nothing after it) |
 | `/text`, `/`, `?` | `peek / text`, and the next match or the one before (`peek /`, `peek ?`) | (the rest of the line) |
 | `&` | `repeat` | (the text after a blank) |
 
@@ -1856,6 +1857,18 @@ a                                 $buffer:1> The first line
 write chapter-4                   written to a new file, chapter-4.md
 ```
 
+`*` alone does both at once: it makes a new, empty buffer and starts `input` in it, so you can type a note right away and write it to a file when you know where it belongs:
+
+```
+~/novel> *
+$buffer: an empty buffer, with no file yet (write notes.md gives it one)
+$buffer:1> Ask Anna about the ferry times
+$buffer:2> .
+~/novel [$buffer*]> write notes/ferry
+```
+
+- `*` is a short program of `buffer new` and `input` (`explain *` shows them). When the buffer has changes not written, Beeline asks first: write them to the file of the buffer, throw them away, or cancel. A buffer without a file has no file to write to: cancel, write it with `write notes.md`, and type `*` again. After cancel nothing is typed, and the buffer is as it was
+- From a script, `*` is refused while the buffer has changes not written, as `buffer new` is
 - `buffer notes.md` (`e notes.md` for short) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
 - The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))

@@ -174,6 +174,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+`, `++`, `-`, `--` | `peek +`, `peek ++`, `peek -`, `peek --` |
 | `.` | `peek` (the last window again) |
 | `/text`, `/`, `?` | `peek / text`, `peek /`, `peek ?` |
+| `*` | `buffer new`, then `input` (alone) |
 | `+12`, `+4-6` | `open $file +12`, `peek $file 4-6` |
 | `+12 text` | `insert $file +12 text` |
 | `+12! text` | `change $file +12 text` |

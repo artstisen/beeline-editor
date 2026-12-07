@@ -435,6 +435,43 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Star_StartsANewBuffer_AndTypesLinesInIt_AfterAskingWhenTheBufferHasChanges()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        string BufferText() => File.ReadAllText(Buffers.Of(Buffers.Main)!.Path).ReplaceLineEndings("\n");
+
+        // No buffer: one is made, and the lines typed go in it
+        var (output, errors, _, session) = Run("*\nFirst\nSecond\n.\n", terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.T("$buffer: an empty buffer, with no file yet (write notes.md gives it one)"), output);
+        Assert.Equal("First\nSecond\n", BufferText());
+        Assert.Equal(Buffers.Of(Buffers.Main)!.Path, session.WorkedFile);
+        // Changes not written: asked; C keeps the buffer, and nothing is typed (the line after it is a command)
+        (output, errors, _, _) = Run("*\nC\npwd\n", terminal: true);
+        Assert.Contains(Lang.T("$buffer has changes not written"), output);
+        Assert.Contains(Lang.T("It has no file yet: cancel, then write notes.md writes it to a file"), output);
+        Assert.Contains(Lang.T("The buffer is as it was"), output);
+        Assert.Contains(In("work"), output);
+        Assert.Equal("First\nSecond\n", BufferText());
+        // D throws them away, and the lines go in a new buffer
+        Assert.Equal(string.Empty, Run("*\nD\nAnew\n.\n", terminal: true).Errors);
+        Assert.Equal("Anew\n", BufferText());
+        // A buffer of a file: W writes the changes to it first
+        Run("buffer n.md\nD\ninsert $buffer bottom two\n", terminal: true);
+        Run("*\nW\nFresh\n.\n", terminal: true);
+        Assert.Equal("one\ntwo\n", Text("n.md").ReplaceLineEndings("\n"));
+        Assert.Equal("Fresh\n", BufferText());
+        // From a script: refused, nothing asked, and nothing typed in the buffer
+        (_, errors, _, _) = Run("*\n");
+        Assert.Contains(Lang.T("$buffer has changes not written: write or drop them first"), errors);
+        Assert.Equal("Fresh\n", BufferText());
+        // * takes nothing after it; explain and help tell what it runs
+        Assert.Contains(Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", "*"), Run("* notes\n").Errors);
+        Assert.Contains("* runs:\n  buffer new\n  input\n", Run("explain *\n").Output);
+        Assert.Equal("*", HelpCommands("*")[0]);
+    }
+
+    [Fact]
     public void Buffer_IsRefusedByTheCommandsOnWholeFiles()
     {
         Run("buffer new\ninsert $buffer bottom x\n");

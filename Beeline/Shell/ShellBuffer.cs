@@ -126,7 +126,9 @@ internal sealed partial class ShellSession
         }
 
         var picked = ChoiceBox.Pick(DialogText.CaptionBuffer, Lang.T("$buffer has changes not written"),
-            Lang.T("Write them, throw them away, or keep the buffer as it is"), choices, keys, choices.Count - 1);
+            buffer.Source is not null
+                ? Lang.T("Write them, throw them away, or keep the buffer as it is")
+                : Lang.T("It has no file yet: cancel, then write notes.md writes it to a file"), choices, keys, choices.Count - 1);
         var choice = picked < 0 ? "C" : keys[picked];
         if (choice == "W") return WriteBuffer(buffer, null);
         if (choice == "D") return true;

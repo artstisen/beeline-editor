@@ -79,6 +79,11 @@ internal static class CommandLanguage
     // The signs right after p: the place of the file print shows ("p^"), or the lines with a text ("p/storm")
     private static readonly (char Sign, string Place)[] PrintPlaces = [('*', "all"), ('^', "top"), (':', "middle"), ('_', "bottom"), ('/', "/")];
 
+    /// <summary>
+    /// The sign alone that starts a new buffer and types lines into it ("*": buffer new, then input)
+    /// </summary>
+    internal const string NewBufferSign = "*";
+
     // The signs that move the window of peek: a step of their own, which takes nothing (the longest first)
     private static readonly (string Sign, string Command)[] Signs =
     [
@@ -186,7 +191,7 @@ internal static class CommandLanguage
     /// window ("/" and "?" alone or with a text are the searches of peek, and are read by the shell as before)
     /// </summary>
     internal static bool StartsProgram(char first) =>
-        Letters.ContainsKey(first) || Signs.Any(sign => sign.Sign[0] == first);
+        Letters.ContainsKey(first) || Signs.Any(sign => sign.Sign[0] == first) || first == NewBufferSign[0];
 
     /// <summary>
     /// The verbose command a letter of the language runs, by its name alone ("clip" for x, "ls" for d), or null for a
@@ -228,6 +233,15 @@ internal static class CommandLanguage
         var program = blank < 0 ? line : line[..blank];
         var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
+        // ("*": a fresh buffer, and lines typed into it. buffer new asks first when the buffer has changes not written,
+        // and the program stops when the question is cancelled, so nothing is typed into the old buffer)
+        if (program == NewBufferSign)
+        {
+            return text.Length == 0
+                ? new Reading(["buffer new", "input"], null, false)
+                : new Reading([], Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", NewBufferSign), false);
+        }
+
         // ("u 2", "x 3-4": a letter with the number after a blank is the letter with the number, as "u2" and "x3-4")
         // (only a number of the kind the letter takes: "d 2024-05" is a folder, cd 2024-05)
         if (program.Length == 1 && Letters.TryGetValue(program[0], out var alone) && text.Length > 0 && char.IsAsciiDigit(text[0]) &&

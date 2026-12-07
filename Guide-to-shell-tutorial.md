@@ -510,7 +510,7 @@ $buffer written to /home/anna/novel/plot.md (7 lines)
 - While you work on the buffer it is `$file`, so `%`, `@`, `a`, `c` and `&` work on it, and `plot.md` is not touched before `write`
 - The prompt shows `[$buffer*]` while the buffer has changes not written, and `exit` asks before leaving (the close button of the window does not ask). Nothing is lost: the buffer is kept for the next start
 - `undo` after `write` takes back the typing in the buffer first, and then the write: the file is as it was
-- `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file
+- `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file. `*` alone starts an empty buffer and types lines into it at once
 - When Beeline starts and there is no buffer, it makes an empty one, as a scratchpad for a quick note. The buffer is `$file` at the start: `a` types lines into it, and `write notes.md` writes them to a file
 - `e` and `w` are short for `buffer` and `write`
 

@@ -2710,6 +2710,8 @@ internal sealed partial class ShellSession
         .. Plain(rows.Where(row => row.Command.StartsWith("+ ", StringComparison.Ordinal))),
         Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
+        Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
+            Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),
         .. Plain(rows.Where(row => row.Command[0] == '/')),
         Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
         Verbose(MacroKeys, "macro " + MacroKeys, Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
