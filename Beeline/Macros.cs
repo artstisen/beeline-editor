@@ -4,7 +4,7 @@ using System.Text;
 namespace Beeline;
 
 /// <summary>
-/// The macros: a command kept for each of the keys 1 to 9 ("macro 3 = peek notes.md +40"), run by typing the number
+/// The macros: a command kept for each of the keys 1 to 64 ("macro 3 = peek notes.md +40"), run by typing the number
 /// alone at the prompt ("3"). The command is kept as typed, so a $name in it is put in each time it runs.
 ///
 /// The macros are kept in the file "macros.txt" in the data directory, one on each line: the number, a tab character,
@@ -21,7 +21,7 @@ internal static class Macros
     /// <summary>
     /// The keys: 1 to Count
     /// </summary>
-    internal const int Count = 9;
+    internal const int Count = 64;
 
     private static readonly string?[] Kept = new string?[Count];
 
@@ -42,12 +42,23 @@ internal static class Macros
     internal static bool IsUnreadable { get; private set; }
 
     /// <summary>
-    /// A key of a macro: a number from 1 to 9, typed as one digit
+    /// A key of a macro: a number from 1 to 64, typed as digits without a 0 first ("7", "12"; not "07")
     /// </summary>
     internal static bool IsKey(string text, out int key)
     {
-        key = text is [>= '1' and <= '9'] ? text[0] - '0' : 0;
+        key = text is [>= '1' and <= '9', ..] && text.Length <= 2 && text.All(char.IsAsciiDigit) ? int.Parse(text, CultureInfo.InvariantCulture) : 0;
+        if (key > Count) key = 0;
         return key > 0;
+    }
+
+    // The key a line of the file starts with, and the command after it: "12<tab>peek notes.md" (blanks after the number
+    // are taken as the tab). Null for a line that is no macro
+    private static (int Key, string Command)? MacroOf(string line)
+    {
+        var digits = line.TakeWhile(char.IsAsciiDigit).Count();
+        if (digits == 0 || digits >= line.Length || !char.IsWhiteSpace(line[digits]) || !IsKey(line[..digits], out var key)) return null;
+        var command = line[digits..].Trim();
+        return command.Length > 0 ? (key, command) : null;
     }
 
     /// <summary>
@@ -71,8 +82,7 @@ internal static class Macros
         {
             var line = rawLine.TrimEnd('\r');
             // ("3<tab>peek notes.md", also "3  peek notes.md" from an editor that turns a tab into blanks)
-            var command = line.Length > 1 && char.IsWhiteSpace(line[1]) ? line[1..].Trim() : string.Empty;
-            if (IsKey(line[..Math.Min(1, line.Length)], out var key) && command.Length > 0 && Kept[key - 1] is null) Kept[key - 1] = command;
+            if (MacroOf(line) is { } macro && Kept[macro.Key - 1] is null) Kept[macro.Key - 1] = macro.Command;
             else if (line.Trim().Length > 0) Other.Add(line);
         }
     }
@@ -96,19 +106,19 @@ internal static class Macros
     internal static string Save() => IsUnreadable ? DialogText.ListNotRead : FileIo.SaveList(FilePath, Serialize());
 
     /// <summary>
-    /// The command of a key (1 to 9), or null when it has none
+    /// The command of a key (1 to 64), or null when it has none
     /// </summary>
     internal static string? Get(int key) => key is >= 1 and <= Count ? Kept[key - 1] : null;
 
     /// <summary>
-    /// Keep a command for a key (1 to 9), in the place of the one it had; null takes it off
+    /// Keep a command for a key (1 to 64), in the place of the one it had; null takes it off
     /// </summary>
     internal static void Set(int key, string? command)
     {
         if (key is < 1 or > Count) return;
         Kept[key - 1] = command is { Length: > 0 } ? command : null;
         // (a second line of the key, edited by hand, goes too: else it would come back as the key when read again)
-        Other.RemoveAll(line => line.Length > 1 && line[0] == (char)('0' + key) && char.IsWhiteSpace(line[1]));
+        Other.RemoveAll(line => MacroOf(line)?.Key == key);
     }
 
     /// <summary>

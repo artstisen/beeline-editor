@@ -234,8 +234,9 @@ internal sealed partial class ShellSession
         ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
         ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails or is answered no", MaxRunTimes)),
         ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
-        ("macro", Lang.T("List macros: commands kept for the keys 1 to 9")),
-        ("macro n = command", Lang.T("Keep a command for the key n, 1 to 9 (macro 1 = pb intro)")),
+        ("macro", Lang.F("List macros: commands kept for the keys 1 to {0}", Macros.Count)),
+        ("macro filter text", Lang.T("Show the macros with a text in the command (or *.txt)")),
+        ("macro n = command", Lang.F("Keep a command for the key n, 1 to {0} (macro 1 = pb intro)", Macros.Count)),
         ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
         ("macro -d n", Lang.T("Take the command off the key n")),
         ("$name words", Lang.T("A register of one line as the start of a command")),
@@ -2711,7 +2712,7 @@ internal sealed partial class ShellSession
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
         .. Plain(rows.Where(row => row.Command[0] == '/')),
         Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
-        Verbose("1 ... 9", "macro 1 ... 9", Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
+        Verbose(MacroKeys, "macro " + MacroKeys, Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
         .. ShortNameRows(rows),
         .. Plain(rows.Where(row => row.Command == "o10p1l20")),
         ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0),
@@ -2719,13 +2720,16 @@ internal sealed partial class ShellSession
         Verbose("p/text", "print /text", Lang.T("Print every line of $file with the text, with the numbers"))
     ];
 
+    // The keys of the macros, as help lists them: "1 ... 64"
+    private static string MacroKeys => "1 ... " + Macros.Count.ToString(CultureInfo.InvariantCulture);
+
     // The row of the short forms with a short form in it ("h" and "hist" are in "h, hist", "!3" in "!!, !n"), or null
     private static (string Command, string Text, int Code)? ShortFormRowOf(List<(string Command, string Text)> rows, string form)
     {
         // ("p/" and "p/storm": the row of p/text)
         var again = form.StartsWith('!') && AgainNumber(form) is not null ? "!n"
             : form.StartsWith("p/", StringComparison.Ordinal) ? "p/text"
-            : Macros.IsKey(form, out _) ? "1 ... 9"
+            : Macros.IsKey(form, out _) ? MacroKeys
             : form;
         foreach (var row in ShortFormRows(rows))
         {

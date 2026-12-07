@@ -63,7 +63,7 @@ What is in the data directory:
 - `hotlist.txt`, `tags.txt` and `registers.txt`: the hotlist, the tags and the registers
 - `peeks.txt`: the windows of `peek` kept to come back to, and the recent peeks
 - `commandhistory.txt`: the commands typed, for `Up` and `again` at the next start
-- `macros.txt`: the commands kept for the keys 1 to 9 (`macro`)
+- `macros.txt`: the commands kept for the keys 1 to 64 (`macro`)
 - `presets`: the presets you saved, and the settings `preset back` goes back to
 - `log.txt`: the log, with what Beeline did with files (never what is in them)
 - `buffers`: the buffer, `$buffer`, and where it came from

@@ -3,7 +3,7 @@
 namespace Beeline;
 
 /// <summary>
-/// "macro": a command kept for each of the keys 1 to 9 (Macros), set, listed, taken off and run. A number alone at the
+/// "macro": a command kept for each of the keys 1 to 64 (Macros), set, listed, searched, taken off and run. A number alone at the
 /// prompt ("3") is the short form of "macro 3"
 /// </summary>
 internal sealed partial class ShellSession
@@ -22,7 +22,20 @@ internal sealed partial class ShellSession
         var words = Words(typed);
         if (words.Count == 0)
         {
-            ListMacros();
+            ListMacros(null);
+            return;
+        }
+
+        // "macro filter run": the macros with the text in the command (or a pattern: "run *.txt")
+        if (FilterOf(typed) is { Full: false } asked)
+        {
+            if (asked.Text.Length == 0)
+            {
+                Error(Lang.T("Give a text: macro filter notes (or notes*)"));
+                return;
+            }
+
+            ListMacros(asked.Text);
             return;
         }
 
@@ -30,7 +43,7 @@ internal sealed partial class ShellSession
         {
             if (words.Count != 2 || !Macros.IsKey(words[1], out var removed))
             {
-                Error(Lang.T("Give a key from 1 to 9: macro 3 = peek notes.md, macro 3, macro -d 3"));
+                Error(KeyRefused);
                 return;
             }
 
@@ -53,7 +66,7 @@ internal sealed partial class ShellSession
         var keyText = (equals < 0 ? words[0] : typed[..equals]).Trim();
         if (!Macros.IsKey(keyText, out var key))
         {
-            Error(Lang.T("Give a key from 1 to 9: macro 3 = peek notes.md, macro 3, macro -d 3"));
+            Error(KeyRefused);
             return;
         }
 
@@ -122,13 +135,33 @@ internal sealed partial class ShellSession
         }
     }
 
-    // "macro": the keys 1 to 9 and the command of each ("-" for none), as the rows of help
-    private void ListMacros()
+    // What is told for a key that is no key of a macro
+    private static string KeyRefused =>
+        Lang.F("Give a key from 1 to {0}: macro 3 = peek notes.md, macro 3, macro -d 3", Macros.Count);
+
+    // "macro": the keys 1 to 64 and the command of each ("-" for none), as the rows of help, in pages as a long output
+    // is. "macro filter text": only the macros with the text in the command (a pattern with * and ?: the whole command)
+    private void ListMacros(string? filter)
     {
         if (!MacrosRead()) return;
         if (Macros.All().Count == 0)
         {
             Line(Lang.T("No macros yet: macro 1 = pb intro keeps a command for the key 1"));
+            return;
+        }
+
+        if (filter is not null)
+        {
+            var found = Macros.All().Where(macro => ShellCompletion.IsPattern(filter)
+                ? ShellCompletion.PatternFits(filter, macro.Command)
+                : macro.Command.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (found.Count == 0)
+            {
+                Line(Lang.F("No macros with {0} in them", filter));
+                return;
+            }
+
+            CommandRows([.. found.Select(macro => (macro.Key.ToString(CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))], "  ");
             return;
         }
 

@@ -17574,7 +17574,7 @@ public class ShellTests : IDisposable
         var (output, errors, _, _) = Run("macro 1 = peek m.md 2\nmacro 2=insert $file bottom four\nmacro\n1\n2\n");
         Assert.Equal(string.Empty, errors);
         Assert.Contains(Lang.F("Macro {0} = {1}", 1, "peek m.md 2"), output);
-        Assert.Matches(@"\n  1  peek m\.md 2\n  2  insert \$file bottom four\n  3  -\n", output);
+        Assert.Matches(@"\n  1   peek m\.md 2\n  2   insert \$file bottom four\n  3   -\n", output);
         Assert.Contains("\npeek m.md 2\n", output);
         Assert.Contains("  1  one\n  2  two\n", output);
         Assert.Equal("one\ntwo\nthree\nfour\n", Text("m.md"));
@@ -17587,7 +17587,7 @@ public class ShellTests : IDisposable
         Assert.Equal("one\ntwo\nthree\nfour\n", Text("m.md"));
         // explain and help tell it
         Assert.Contains("  macro 1\n    peek m.md 2\n", Run("explain 1\n").Output);
-        Assert.Equal("1 ... 9", HelpCommands("3")[0]);
+        Assert.Equal("1 ... 64", HelpCommands("3")[0]);
         Assert.Contains("macro n = command", HelpCommands("3"));
         Assert.Contains("  1  peek m.md 2", Run("status\n").Output);
         // Taken off; a key without a command, and the ways it is refused
@@ -17597,18 +17597,70 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} takes nothing after it: {0} alone runs macro {0}", "1"), Run("1 x\n").Errors);
         Assert.Contains(Lang.T("Give = before the command: macro 3 = peek notes.md"), Run("macro 3 pwd\n").Errors);
         Assert.Contains(Lang.T("Give a command after =: macro 3 = peek notes.md"), Run("macro 3 =\n").Errors);
-        foreach (var wrong in new[] { "macro 0 = pwd", "macro 10 = pwd", "macro -d", "macro -d x" })
+        foreach (var wrong in new[] { "macro 0 = pwd", "macro 65 = pwd", "macro 07 = pwd", "macro 100 = pwd", "macro -d", "macro -d x" })
         {
-            Assert.Contains(Lang.T("Give a key from 1 to 9: macro 3 = peek notes.md, macro 3, macro -d 3"), Run(wrong + "\n").Errors);
+            Assert.Contains(Lang.F("Give a key from 1 to {0}: macro 3 = peek notes.md, macro 3, macro -d 3", 64), Run(wrong + "\n").Errors);
         }
 
-        // A macro in a macro is refused, so none runs itself; 0 and 10 are no macros
+        // A macro in a macro is refused, so none runs itself; 0, 65 and 07 are no macros
         Assert.Contains(Lang.T("A macro cannot run a macro: it could run itself"), Run("macro 5 = 5\n5\n").Errors);
         Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "0"), Run("0\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "10"), Run("10\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "65"), Run("65\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "07"), Run("07\n").Errors);
         // No macros: told
         Run("macro -d 1\nmacro -d 5\n");
         Assert.Contains(Lang.T("No macros yet: macro 1 = pb intro keeps a command for the key 1"), Run("macro\n").Output);
+    }
+
+    [Fact]
+    public void Macro_KeysGoTo64_TheListHasAllOfThem_AndFilterFindsATextInTheCommands()
+    {
+        File.WriteAllText(In("work", "m.md"), "one\n");
+
+        // Two digits: kept, run by the number alone, and in the file
+        var (output, errors, _, _) = Run("macro 12 = run Do-Work.txt\nmacro 64 = peek m.md\nmacro 3 = pb intro\n64\nmacro\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  1  one\n", output);
+        Assert.Equal("3\tpb intro\n12\trun Do-Work.txt\n64\tpeek m.md\n", File.ReadAllText(Macros.FilePath));
+        // (macro lists every key, with "-" for one without a command: 64 rows, the commands lined up)
+        var list = output[output.IndexOf("  1   -", StringComparison.Ordinal)..].Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(64, list.Length);
+        Assert.Equal("  12  run Do-Work.txt", list[11]);
+        Assert.Equal("  64  peek m.md", list[63]);
+        // (read again from the file, also a key of two digits written with blanks by an editor)
+        File.WriteAllText(Macros.FilePath, "12   run Do-Work.txt\n33\tpwd\n");
+        Assert.Contains(In("work"), Run("33\n").Output);
+        Assert.Contains("  12  run Do-Work.txt", Run("macro\n").Output);
+        // (a number with a letter after it is no key: the line is kept, but no macro)
+        Macros.Parse("4x\tpwd\n12x ls\n");
+        Assert.Null(Macros.Get(4));
+        Assert.Null(Macros.Get(12));
+        Assert.Equal("4x\tpwd\n12x ls\n", Macros.Serialize());
+        // (set again, the line of the file edited by hand goes, not another key that starts with the same digit)
+        File.WriteAllText(Macros.FilePath, "1\tpwd\n12\tls\n12\tsecond\n");
+        Run("macro 12 = echo x\n");
+        Assert.Equal("1\tpwd\n12\techo x\n", File.ReadAllText(Macros.FilePath));
+
+        // filter: the macros with the text in the command, also as a pattern; told when there is none
+        File.WriteAllText(Macros.FilePath, "3\tpb intro\n12\trun Do-Work.txt\n40\trun backup.txt\n");
+        Assert.Equal("  12  run Do-Work.txt\n", Run("macro filter do-work\n").Output);
+        Assert.Equal("  12  run Do-Work.txt\n  40  run backup.txt\n", Run("macro filter run *.txt\n").Output);
+        Assert.Equal(Lang.F("No macros with {0} in them", "storm") + "\n", Run("macro filter storm\n").Output);
+        Assert.Contains(Lang.T("Give a text: macro filter notes (or notes*)"), Run("macro filter\n").Errors);
+    }
+
+    [Fact]
+    public void Macro_TheListOf64_ComesInPages()
+    {
+        File.WriteAllText(Macros.FilePath, "1\tpwd\n");
+
+        // (a window of 10 rows: the list stops at the pause, and q ends it)
+        var (output, read) = Paged("macro\n", (80, 10), ConsoleKey.Q);
+
+        Assert.Equal(1, read);
+        Assert.Contains("  1   pwd", output);
+        Assert.Single(output.Split(Lang.T("-- More: Enter or Space next page, q stop --")).Skip(1));
+        Assert.DoesNotContain("  64  -", output);
     }
 
     [Fact]
@@ -17641,7 +17693,7 @@ public class ShellTests : IDisposable
     public void Review_MacrosEditedByHand_KeepBlanksAsTheTab_AndLinesThatAreNoMacro()
     {
         File.WriteAllText(Macros.FilePath, "3    peek notes.md +40\r\n# my keys\r\n3\tpwd\r\nx\ty\r\n");
-        Assert.Contains("  3  peek notes.md +40", Run("macro\n").Output);
+        Assert.Contains("  3   peek notes.md +40", Run("macro\n").Output);
         // (written again: the macro with a tab, and the other lines as they were)
         Run("macro 5 = ls\n");
         Assert.Equal("3\tpeek notes.md +40\n5\tls\n# my keys\n3\tpwd\nx\ty\n", File.ReadAllText(Macros.FilePath));

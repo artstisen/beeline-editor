@@ -302,8 +302,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `run -r n $name\|file` | Run it n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
-| `macro` | List the macros: the command kept for each of the keys 1 to 9. See [Macros](#macros) |
-| `macro n = command` | Keep a command for the key n (1 to 9): `macro 1 = pb intro`. The number typed alone runs it: `1` |
+| `macro` | List the macros: the command kept for each of the keys 1 to 64, in pages. See [Macros](#macros) |
+| `macro filter text` | List the macros with a text in the command: `macro filter Do-Work` (or a pattern: `macro filter run *.txt`) |
+| `macro n = command` | Keep a command for the key n (1 to 64): `macro 1 = pb intro`. The number typed alone runs it: `1` |
 | `macro n` | Run the command of the key n: `3` alone does the same |
 | `macro -d n` | Take the command off the key n |
 | `$name words` | A register of one line as the start of a command: after `reg w words`, `$w $file 12` runs `words` with the file and the line. See [Script with words](#script-with-words) |
@@ -2433,14 +2434,16 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - `run -r 3 $tidy` runs the script 3 times in a row, from the first line each time, with the same words for `$1`, `$2` ... (`run -r 3 $check notes.md`). A command that fails stops all the rounds, and Beeline tells the line and the round (`run stopped at line 2 of $tidy, round 2 of 3`); a question answered no stops the rounds after it. The number can be a register (`run -r $n $tidy`), and a `run -r` in a script that runs with `-r` is refused, as the rounds would multiply. The number goes from 1 to 1000, as a script that runs cannot be stopped from the keyboard, and the options go before the register or the file, in any order (`run -r 3 -y $cmd`)
 
 ### Macros
-`macro` keeps a command for each of the keys 1 to 9, and the number typed alone at the prompt runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
+`macro` keeps a command for each of the keys 1 to 64, and the number typed alone at the prompt runs it: a quick way to go back to a place in a file, or to repeat a change you make often.
 
 ```
 ~/novel> ps intro                         keep the window of a peek
 ~/novel> macro 1 = pb intro               the key 1 brings it back
 ~/novel> macro 2 = peek chapter-3.md +40
 ~/novel> macro 3 = run -r 3 $tidy
+~/novel> macro 12 = run Do-Work.txt
 ~/novel> macro                            lists each key and the command kept for it
+~/novel> macro filter do-work              lists the macros with do-work in the command
 ~/novel> 2                                runs macro 2: peek chapter-3.md +40
 ~/novel> macro -d 3                       takes the command off the key 3
 ```
@@ -2448,9 +2451,11 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 - A key holds one command line, any command: a verbose command, a short form, a short program (`o3p1l20`), or `run $tidy` for a script of several commands
 - The command is kept as typed: a `$name` in it is put in each time it runs, so `macro 4 = peek $file +1` peeks the top of the file you work on
 - The command is written out, then runs as if you typed it: `undo` takes back what it changed, questions are asked, and `again` keeps the number you typed
-- `explain 2` shows the command of the key 2, `macro` lists all the macros, and `status` shows them too
+- `explain 2` shows the command of the key 2, and `status` shows the macros too
+- `macro` lists all 64 keys, with `-` for a key without a command. The list is longer than most windows, so it comes in pages, as any long output does (setting `paging`): `Enter` or `Space` shows the next page, and `q` stops
+- `macro filter text` lists only the macros with the text in the command, in any letter case, so a macro is easy to find by the file it uses: `macro filter Do-Work` finds `macro 12 = run Do-Work.txt`. A text with `*` or `?` is a pattern for the whole command: `macro filter run *.txt`
 - The number takes nothing after it: `2 notes.md` is refused. Put `$file` or another `$name` in the command kept, and it is put in when the macro runs
-- A macro cannot run another macro, so none runs itself, and `!!`, `!3` and `again` are refused in a macro (they would run the macro itself). `exit` in a macro does not leave Beeline, and says so. There is no macro `0` or `10`: the keys are 1 to 9
+- A macro cannot run another macro, so none runs itself, and `!!`, `!3` and `again` are refused in a macro (they would run the macro itself). `exit` in a macro does not leave Beeline, and says so. There is no macro `0`, `07` or `65`: the keys are 1 to 64, written without a `0` first
 - A macro run in a script stays in the script: `get` and `input -e` are refused there, and the lines after it are commands of the script, not text for `input`. `exit` in a script that a macro runs ends that script, as in any run
 - The macros are kept in `macros.txt` in the data directory, one on each line: the number, a tab and the command. `forget` leaves them. The file can be edited by hand: blanks after the number do as the tab, and lines that are no macro are kept as they are. When a key has two lines, the first is used, and `macro 3 = ...` or `macro -d 3` takes both
 

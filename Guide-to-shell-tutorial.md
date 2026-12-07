@@ -954,7 +954,7 @@ Macro 1 = run $tidy
 peek plot.md +4
 ```
 
-- `macro` lists the numbers 1 to 9 and the command kept for each, and `macro -d 1` takes one off
+- `macro` lists the numbers 1 to 64 and the command kept for each, in pages, `macro filter pb` lists the macros with `pb` in the command, and `macro -d 1` takes one off
 - The command is kept as typed: a `$name` in it is put in each time it runs (see [Macros](Guide-to-shell.md#macros))
 
 ## Practice
