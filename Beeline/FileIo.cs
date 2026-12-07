@@ -472,8 +472,12 @@ internal static class FileIo
         settings += "prompt=" + Shell.PromptForm + '\n';
         // The parts of the line above the prompt: @, &, pb, tag ("false": no line)
         settings += "infoline=" + Shell.InfoLineText(Shell.InfoLine) + '\n';
+        // The info line inverted: the color of the line behind the text
+        settings += "infolineinvert=" + (Shell.InfoLineInvert ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A line of "_" above the lines above the prompt (off: none)
         settings += "separator=" + (Shell.Separator ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // That line inverted: a bar in the color of the line
+        settings += "separatorinvert=" + (Shell.SeparatorInvert ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The last list told at the right of that line
         settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
@@ -584,6 +588,8 @@ internal static class FileIo
         Shell.SpellLanguages = Shell.DefaultSpellLanguages;
         Shell.PathLine = Shell.DefaultPathLine;
         Shell.Separator = Shell.DefaultSeparator;
+        Shell.SeparatorInvert = Shell.DefaultSeparatorInvert;
+        Shell.InfoLineInvert = Shell.DefaultInfoLineInvert;
         Shell.ListLine = Shell.DefaultListLine;
         Shell.StartBuffer = Shell.DefaultStartBuffer;
         Shell.Markers = Shell.DefaultMarkers;
@@ -808,6 +814,8 @@ internal static class FileIo
         Shell.PromptForm = Shell.ParsePromptForm(settings.GetValueOrDefault("prompt"), settings.GetValueOrDefault("shortprompt"));
         Shell.PathLine = OffUnlessOn("pathline");
         Shell.Separator = OnUnlessOff("separator");
+        Shell.SeparatorInvert = OffUnlessOn("separatorinvert");
+        Shell.InfoLineInvert = OffUnlessOn("infolineinvert");
         Shell.ListLine = OnUnlessOff("listline");
         Shell.StartBuffer = OnUnlessOff("startbuffer");
         Shell.Markers = OnUnlessOff("markers");

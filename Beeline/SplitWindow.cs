@@ -302,7 +302,7 @@ internal sealed class SplitWindow : IDisposable
         if (mode != _mode)
         {
             _mode = mode;
-            if (ModeRow() is { } modeRow) DrawMode(modeRow);
+            if (ModeRow() is { } modeRow) DrawMode(modeRow, Shell.InfoLineInvert ? InvertedLineStyle : LineStyle);
         }
 
         if (selected is { } part)
@@ -429,33 +429,45 @@ internal sealed class SplitWindow : IDisposable
         var y = Math.Max(0, rows - _height);
         if (Shell.Separator && y < rows - 1)
         {
-            _canvas.HLine(0, y, columns, BoxStyle.SingleLine, LineStyle);
+            // (inverted, setting separatorinvert: a bar in the color of the line, the list on it in the color of the
+            // background)
+            var lineStyle = Shell.SeparatorInvert ? InvertedLineStyle : LineStyle;
+            if (Shell.SeparatorInvert) _canvas.Fill(new CellRect(0, y, columns, 1), ' ', lineStyle);
+            else _canvas.HLine(0, y, columns, BoxStyle.SingleLine, lineStyle);
             if (Shell.ListLine && ListPart(_list, columns) is { Length: > 0 } list)
             {
-                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(list), y, list, LineStyle);
+                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(list), y, list, lineStyle);
             }
 
             y++;
         }
 
-        foreach (var line in _lines)
+        for (var i = 0; i < _lines.Count; i++)
         {
             if (y >= rows - 1) break;
-            _canvas.Fill(new CellRect(0, y, columns, 1));
+            var line = _lines[i];
+            // (the info line is the first, when there is one; inverted, setting infolineinvert: the whole row)
+            var style = i == 0 && Shell.InfoLine.Count > 0 && Shell.InfoLineInvert ? InvertedLineStyle : LineStyle;
+            if (style == LineStyle) _canvas.Fill(new CellRect(0, y, columns, 1));
+            else _canvas.Fill(new CellRect(0, y, columns, 1), ' ', style);
             if (y == ModeRow())
             {
                 // (the mode first, then the info line, cut to the room left)
-                var x = DrawMode(y);
-                _canvas.Write(x, y, TextMetrics.StartPart(line, Math.Max(0, columns - x)), LineStyle);
+                var x = DrawMode(y, style);
+                _canvas.Write(x, y, TextMetrics.StartPart(line, Math.Max(0, columns - x)), style);
             }
             else
             {
-                _canvas.Write(0, y, line, LineStyle);
+                _canvas.Write(0, y, line, style);
             }
 
             y++;
         }
     }
+
+    // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert and
+    // infolineinvert): that color behind, and the color of the background for the text
+    private static readonly CellStyle InvertedLineStyle = LineStyle with { Attributes = CellAttributes.Reverse };
 
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):
     // null without the keys of Vim (also with the setting completion off) or the info line, or when the window has no room for
@@ -468,11 +480,11 @@ internal sealed class SplitWindow : IDisposable
     }
 
     // The mode at the start of a row, in its colors, and a blank after it: where the rest of the row starts
-    private int DrawMode(int row)
+    private int DrawMode(int row, CellStyle lineStyle)
     {
         var (label, style) = ModeLabel(_mode);
         _canvas.Write(0, row, label, style);
-        _canvas.Write(label.Length, row, " ", LineStyle);
+        _canvas.Write(label.Length, row, " ", lineStyle);
         return label.Length + 1;
     }
 

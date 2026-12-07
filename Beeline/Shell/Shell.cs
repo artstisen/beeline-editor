@@ -147,6 +147,23 @@ internal static class Shell
     internal const bool DefaultSeparator = true;
 
     /// <summary>
+    /// The line across the window inverted: a bar in the color of the line, with the list told on it in the color of the
+    /// background (setting "separatorinvert", off unless turned on). Only in the settings file, or with "set"
+    /// </summary>
+    internal static bool SeparatorInvert { get; set; } = DefaultSeparatorInvert;
+
+    internal const bool DefaultSeparatorInvert = false;
+
+    /// <summary>
+    /// The info line inverted: the whole row in the color of the line, with the text in the color of the background, as
+    /// the mode of the line typed is (setting "infolineinvert", off unless turned on). Only in the settings file, or
+    /// with "set"
+    /// </summary>
+    internal static bool InfoLineInvert { get; set; } = DefaultInfoLineInvert;
+
+    internal const bool DefaultInfoLineInvert = false;
+
+    /// <summary>
     /// The window colors the lines a peek shows by the kind of file (Markdown, HTML, C#, Python ...), as the editor of
     /// Blyant does (setting "syntaxcolors", on unless turned off). The text is the same. Only in the settings file, or
     /// with "set"

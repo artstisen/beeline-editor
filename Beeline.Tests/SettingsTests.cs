@@ -169,6 +169,30 @@ backup=
     }
 
     [Fact]
+    public void TheInvertedSeparatorAndInfoLine_AreLoadedAndSaved()
+    {
+        try
+        {
+            File.WriteAllText(SettingsFile, LegacySettings + "\nseparatorinvert=true\ninfolineinvert=true\n");
+            Assert.True(FileIo.LoadSettings());
+            Assert.True(Shell.SeparatorInvert);
+            Assert.True(Shell.InfoLineInvert);
+            FileIo.SaveSettings();
+            var saved = FileIo.ParseSettings(File.ReadAllText(SettingsFile));
+            Assert.Equal(("true", "true"), (saved["separatorinvert"], saved["infolineinvert"]));
+            // (off unless turned on)
+            File.WriteAllText(SettingsFile, LegacySettings + "\nseparatorinvert=yes\n");
+            Assert.True(FileIo.LoadSettings());
+            Assert.False(Shell.SeparatorInvert);
+            Assert.False(Shell.InfoLineInvert);
+        }
+        finally
+        {
+            (Shell.SeparatorInvert, Shell.InfoLineInvert) = (false, false);
+        }
+    }
+
+    [Fact]
     public void TheKindOfNewFiles_IsLoadedAndSaved()
     {
         File.WriteAllText(SettingsFile, LegacySettings + "\nfiletype=txt\n");
@@ -240,7 +264,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(57, settings.Count);
+        Assert.Equal(59, settings.Count);
         Assert.Equal("en", settings["language"]);
         // (spelllang of Blyant is a setting of Beeline too: the languages of spell)
         Assert.Equal("en", settings["spelllang"]);
@@ -270,6 +294,9 @@ backup=
         // The line of "_" above them unless it is turned off
         Assert.Equal("true", settings["separator"]);
         Assert.Equal("true", settings["listline"]);
+        // (not inverted unless that is turned on)
+        Assert.Equal("false", settings["separatorinvert"]);
+        Assert.Equal("false", settings["infolineinvert"]);
         Assert.Equal("true", settings["peekbar"]);
         // An empty buffer made at the start unless that is turned off
         Assert.Equal("true", settings["startbuffer"]);
@@ -372,7 +399,7 @@ backup=
         string[] saved =
         [
             "language", "spelllang", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
-            "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "separator", "listline",
+            "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "infolineinvert", "separator", "separatorinvert", "listline",
             "prompt", "pathline", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
             "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode"

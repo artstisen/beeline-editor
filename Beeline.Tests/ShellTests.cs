@@ -10871,6 +10871,59 @@ public class ShellTests : IDisposable
         Assert.Equal(new string('─', 60), RowOf(canvas, 8));
     }
 
+    [Fact]
+    public void SeparatorInvert_AndInfoLineInvert_DrawTheRowsInverted_AndTheModeInItsColors()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.Completion) = (true, true, Shell.DefaultInfoLine, true);
+        using var canvas = new AsciiCanvas.CellCanvas(60, 10);
+        using var window = new SplitWindow(canvas);
+        window.ShowList("list: none");
+        AsciiCanvas.Cell Cell(int x, int y)
+        {
+            var frame = new AsciiCanvas.CellGrid(1, 1);
+            canvas.CopyFrame(frame);
+            return frame[x, y];
+        }
+
+        bool Inverted(int x, int y) => (Cell(x, y).Style.Attributes & AsciiCanvas.CellAttributes.Reverse) != 0;
+        try
+        {
+            // Off: the line of "─" and the info line as they are
+            Shell.EditMode = Shell.PlainEditMode;
+            window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
+            Assert.Equal('─', (char)Cell(0, 6).Rune.Value);
+            Assert.False(Inverted(0, 6));
+            Assert.False(Inverted(0, 7));
+            // On: a bar of blanks with the list on it, and the whole row of the info line (to the last column), not the
+            // path line
+            (Shell.SeparatorInvert, Shell.InfoLineInvert) = (true, true);
+            window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
+            Assert.Equal(new string(' ', 46) + " list: none", RowOf(canvas, 6));
+            Assert.All(Enumerable.Range(0, 60), x => Assert.True(Inverted(x, 6)));
+            Assert.Equal("@ notes.md:3 | pb -- | & --", RowOf(canvas, 7));
+            Assert.All(Enumerable.Range(0, 60), x => Assert.True(Inverted(x, 7)));
+            Assert.False(Inverted(0, 8));
+            // (with the keys of Vim the mode keeps its colors, and the rest of the row is inverted)
+            Shell.EditMode = Shell.VimEditMode;
+            window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
+            Assert.StartsWith(" INSERT  @ notes.md:3", RowOf(canvas, 7));
+            Assert.False(Inverted(1, 7));
+            Assert.True(Inverted(8, 7));
+            Assert.True(Inverted(9, 7));
+            Assert.True(Inverted(59, 7));
+            // (only the separator: the info line as it is)
+            Shell.InfoLineInvert = false;
+            window.ShowLines(["@ notes.md:3 | pb -- | & --", "~/novel"]);
+            Assert.True(Inverted(0, 6));
+            Assert.False(Inverted(9, 7));
+        }
+        finally
+        {
+            (Shell.SeparatorInvert, Shell.InfoLineInvert, Shell.InfoLine, Shell.ListLine) = (false, false, [], false);
+            Shell.EditMode = Shell.DefaultEditMode;
+        }
+    }
+
     [Theory]
     [InlineData(7, 47, 53, 60, true, "│││││┃│")]
     [InlineData(10, 1, 10, 20, true, "┃┃┃┃┃│││││")]
