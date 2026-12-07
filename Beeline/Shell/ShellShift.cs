@@ -405,6 +405,9 @@ internal sealed partial class ShellSession
     // Null (and told) when there is no line to take. (A file that cannot be read is told by the command)
     private int? LineOfFile()
     {
+        // (an empty file or buffer: the top, also when no command has set a line in it, so "a" and "input" alone put
+        // the first line there)
+        if (_file is not null && LineCount(_file).Count == 0) return 0;
         if (_file is null || FileLine is not { } line)
         {
             Error(_file is null

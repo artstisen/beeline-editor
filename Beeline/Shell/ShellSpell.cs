@@ -164,7 +164,8 @@ internal sealed partial class ShellSession
         {
             if (quiet) return null;
             Error(error);
-            Error(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from Vim or Neovim (see the guide)", SpellDirectory));
+            Error(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from the Vim spell file archive, {1}", SpellDirectory,
+                SpellFileArchive));
             return null;
         }
 
@@ -180,6 +181,9 @@ internal sealed partial class ShellSession
                 .Select(path => File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks + ":" + new FileInfo(path).Length : "-"));
 
     private static readonly string[] SpellFileEnds = [".utf-8.spl", ".utf-8.add"];
+
+    // Where the spell files of Vim are kept (the guide names it too)
+    internal const string SpellFileArchive = "https://ftp.nluug.nl/pub/vim/runtime/spell/";
 
     // The file checked ($file, or the one given) in the languages given (they are then the setting spelllang) or of the
     // setting: the list of the words not in the dictionaries, and with "all" each asked about in turn

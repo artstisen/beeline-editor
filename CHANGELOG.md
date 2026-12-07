@@ -2,6 +2,11 @@
 
 ## v0.4.7 (not released)
 
+- **The buffer is `$file` at the start**: with the setting `startbuffer` (on unless set off), the buffer made at the start, or the one kept from the last time, is `$file` and `@`, at the last line, so `a` alone types into it. With `startbuffer` false, `$file` is the file worked on last. See [Buffer](Guide-to-shell.md#buffer)
+- **`a` and `input` alone in an empty file** put the lines at the top, as `input top` does, also when no command has set a line in the file (after `file notes.md`). `insert @` does the same. They were refused with "@ has no line"
+- **`status` lists the languages and the spell files**: each language with how much is translated and where the file is, and the folder of the spell files with each language, any word list and the languages of `spelllang`. See [Values at a glance](Guide-to-shell.md#values-at-a-glance)
+- **No spell files found**: the message names the Vim spell file archive (https://ftp.nluug.nl/pub/vim/runtime/spell/) to copy them from
+
 ## v0.4.6 (2026-12-06)
 
 - **`print` shows more of a file**: `print top`, `print middle` and `print bottom` show as many lines as there is room for in the window, `print all` all lines, and `print /storm` every line with _storm_, with the line numbers. A file first prints from another file, and `$file` stays as it was: `print notes.md 10-25`. In short programs: `p^`, `p:`, `p_`, `p*`, `p/storm`, and `p10-25 notes.md`. A sign right after `p` now goes with `print`: `p^`, `p_` and `p/storm` print the top, the end and the lines with _storm_ of `$file`, where they printed the line you are at and then moved the peek (`p@^` does that). A word after a short program of `p` is a file: `p4 notes.md` prints line 4 of notes.md, where `p4 extra` was refused. A word with `/` first is a path when it has another `/` or is a file, so `p /tmp` searches. `print` takes no `-x`, and `l` goes after a line (`p1l20`), not after a sign. See [Working on one line](Guide-to-shell.md#working-on-one-line)

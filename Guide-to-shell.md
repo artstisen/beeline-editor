@@ -286,7 +286,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take it off |
 | `log [n]` | Show the last lines of the log (20, or as many as you give): what Beeline did with files, and the commands by name, never the text of a file. It is also `log.txt` in the data directory |
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
-| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros and the hotlist. See [Values at a glance](#values-at-a-glance) |
+| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros, the hotlist, the languages and the spell files. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
 | `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `spell`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
@@ -1399,7 +1399,7 @@ $file:16> .
 /home/anna/novel/notes.md: lines 13-15 put in
 ```
 
-- `input` alone puts the lines in after `$line`, as `insert @` puts a line (see [Working on one line](#working-on-one-line)). In an empty file (after `new`) they go at the top
+- `input` alone puts the lines in after `$line`, as `insert @` puts a line (see [Working on one line](#working-on-one-line)). In a file or buffer with no lines they go at the top, as `input top` puts them
 - A peek of the file you work on leaves `$line` where it was. To go on after line 12 in any case, use `line 12` first, or `input notes.md +13`
 - A file can be given, with a place: `input notes.md top`, `input notes.md +12`, `input notes.md bottom`. Without a place, the lines go at the bottom: `input notes.md`
 - `input top` and `input bottom` are the top and the bottom of `$file` (unless a file of that name is in the directory)
@@ -1831,11 +1831,10 @@ write chapter-4                   written to a new file, chapter-4.md
 - `write chapter.md` writes to another file: a new one is made, and one that is there is replaced only after you type `yes`. `undo` can take back a write over a file (see [Undo](#undo))
 - After `write` the buffer goes on, with that file, and is still `$file`: the next `a` or `c` changes the buffer, not the file written
 - `drop` throws the buffer away. With changes not written it asks first, and only `yes` typed in full throws them away
-- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. Name the buffer to use it: `input $buffer` (or `a $buffer`) types lines into it, `insert $buffer bottom ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. A buffer that is already there is kept as it is. `set startbuffer false` starts without one
-- The buffer made at the start is not `@`: `a` alone types after the line you worked on last, in that file. Name the buffer once (`a $buffer`), and the buffer is `@` from then on, so `a` alone goes on in the buffer. `file plot.md` makes the file `@` again:
+- When Beeline starts and there is no buffer, it makes an empty one, ready as a scratchpad. A buffer that is already there is kept as it is. Either way the buffer is `$file` and `@` when Beeline starts, at the last line, so `a` alone types lines into it, `insert @ ...` puts in one, and `write notes.md` writes it to a file when you know where the text belongs. `file plot.md` makes a file `@` instead (`set startbuffer false` starts without a buffer, and `$file` is the file you worked on last). Right after the start:
 
 ```
-~/novel> a $buffer
+~/novel> a
 $buffer:1> Call the printer about the proofs
 $buffer:2> .
 $buffer: line 1 put in
@@ -2279,11 +2278,21 @@ Macros:
   1  pb storm
 Hotlist:
   -  /home/anna/novel/
+Languages:
+  en  English, built in (in use)
+  da  Dansk, 100% translated, next to the program
+  de  Deutsch, 100% translated, next to the program
+  ...
+Spell files:
+  dir  /home/anna/.local/share/Beeline/data/spell
+  da   da.utf-8.spl
+  en   en.utf-8.spl, word list en.utf-8.add (spelllang)
 ```
 
 - Your own registers and the values Beeline sets (`$file`, `$line`, `$peek`, `$out`, `$clip`, `$date` ...) are in separate sections, so you can tell them apart
 - A value with several lines shows the first line and how many there are: `reg plan` shows it all. `tags -f`, `peek saved` and `hotlist` show each list in full, numbered
 - A section with nothing in it says `(none)`
+- Languages lists the languages you can pick with `set language`: English, built in, and each language file, with how much of it is translated and where the file is (next to the program, or in the data directory). Spell files lists the folder of the spell files and each language `spell` can check in, with any word list; `(spelllang)` marks the languages of the setting `spelllang`
 - In the window the headings are in the color of the headings of `help`, and the names of the rows in another color, so the sections and the values are easy to tell apart
 - `status` only shows: the rows are not numbered, and `open 3` still takes a row of the list shown before it
 

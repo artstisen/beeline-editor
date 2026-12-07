@@ -655,35 +655,65 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void StartBuffer_MakesAnEmptyBuffer_AtATerminal_WhenThereIsNone_AndLeavesFileAsItWas()
+    public void StartBuffer_MakesAnEmptyBuffer_AtATerminal_WhenThereIsNone_AndMakesItFile()
     {
         File.WriteAllText(In("work", "n.md"), "one\n");
         try
         {
             Shell.StartBuffer = true;
+            Shell.LastFile = In("work", "n.md");
             // From a file or a pipe: none made
             Run("pwd\n");
             Assert.Null(Buffers.Of(Buffers.Main));
-            // At a terminal: an empty buffer, with no changes; $file stays the file worked on before
-            var (_, _, _, session) = Run("file n.md\nexit\n", terminal: true);
+            // At a terminal: an empty buffer, with no changes, and it is $file, at the top (not the file worked on last)
+            var (_, _, _, session) = Run("exit\n", terminal: true);
             Assert.NotNull(Buffers.Of(Buffers.Main));
             Assert.False(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
             Assert.DoesNotContain("[$buffer*]", session.Prompt());
-            Assert.Equal(In("work", "n.md"), session.WorkedFile);
-            // A buffer there is left as it is, also with changes not written
+            Assert.Equal(Buffers.Of(Buffers.Main)!.Path, session.WorkedFile);
+            Assert.Equal(0, session.WorkedLine);
+            // (so "a" alone types into it)
+            Run("a\nFirst\n.\n", terminal: true);
+            Assert.Equal("First\n", File.ReadAllText(Buffers.Of(Buffers.Main)!.Path).ReplaceLineEndings("\n"));
+            // A buffer there is left as it is, also with changes not written, and is $file at the last line
             Run("insert $buffer bottom Kept\n");
-            Run("exit\n", terminal: true);
+            (_, _, _, session) = Run("exit\n", terminal: true);
             Assert.True(Buffers.HasChanges(Buffers.Of(Buffers.Main)!));
-            // Off: none made after drop
+            Assert.Equal(Buffers.Of(Buffers.Main)!.Path, session.WorkedFile);
+            Assert.Equal(2, session.WorkedLine);
+            // Off: $file is the file worked on last, and no buffer is made after drop
             Shell.StartBuffer = false;
             Run("drop\n", yes: true);
-            Run("exit\n", terminal: true);
+            (_, _, _, session) = Run("exit\n", terminal: true);
             Assert.Null(Buffers.Of(Buffers.Main));
+            Assert.Equal(In("work", "n.md"), session.WorkedFile);
         }
         finally
         {
             Shell.StartBuffer = false;
+            Shell.LastFile = string.Empty;
         }
+    }
+
+    [Fact]
+    public void Input_Alone_InAFileWithNoLines_PutsTheLinesAtTheTop_AsInputTopDoes()
+    {
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+
+        // (file e.md sets no line: in an empty file "a" and "input" alone are at the top all the same)
+        var (_, errors, _, session) = Run("file e.md\na\nFirst\n.\n", terminal: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("First\n", Text("e.md").ReplaceLineEndings("\n"));
+        Assert.Equal(1, session.WorkedLine);
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+        Assert.Equal(string.Empty, Run("file e.md\ninput\nOne\nTwo\n.\n", terminal: true).Errors);
+        Assert.Equal("One\nTwo\n", Text("e.md").ReplaceLineEndings("\n"));
+        // (insert @ too; a file with lines and no line set still needs one)
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+        Assert.Equal(string.Empty, Run("file e.md\ninsert @ Only\n").Errors);
+        Assert.Equal("Only\n", Text("e.md").ReplaceLineEndings("\n"));
+        Assert.Contains(Lang.F("@ has no line in {0} yet: peek it, or give the line (insert {0} +5 ...)", "e.md"),
+            Run("file e.md\na\nMore\n.\n", terminal: true).Errors);
     }
 
     [Fact]
@@ -10666,8 +10696,8 @@ public class ShellTests : IDisposable
     {
         var (output, _, _, session) = Run("ls\nstatus\n");
 
-        // (registers, tags, saved peeks, macros and the hotlist)
-        Assert.Equal(5, output.Split('\n').Count(line => line == "  " + Lang.T("(none)")));
+        // (registers, tags, saved peeks, macros, the hotlist and the spell files)
+        Assert.Equal(6, output.Split('\n').Count(line => line == "  " + Lang.T("(none)")));
         // (ls made the last list: status only shows, and open 3 still takes a row of ls)
         Assert.Equal(4, session.LastList.Count);
     }
@@ -10689,6 +10719,32 @@ public class ShellTests : IDisposable
         Assert.Equal(SyntaxStyle.Name, row.Styles[4]);
         Assert.Equal(SyntaxStyle.None, row.Styles[^1]);
         Assert.Contains(styled, line => line.Text == "  " + Lang.T("(none)") && line.Styles![0] == SyntaxStyle.Comment);
+    }
+
+    [Fact]
+    public void Status_ListsTheLanguages_AndTheSpellFiles()
+    {
+        var folder = Path.Combine(_data, ShellSession.SpellFolderName);
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "en.utf-8.spl"), new SpellFileBuilder().Word("storm").Build());
+        File.WriteAllBytes(Path.Combine(folder, "da.utf-8.spl"), new SpellFileBuilder().Word("storm").Build());
+        File.WriteAllText(Path.Combine(folder, "en.utf-8.add"), "Anna\n");
+
+        var (output, errors, _, _) = Run("status\n");
+
+        Assert.Equal(string.Empty, errors);
+        var languages = output[output.IndexOf(Lang.T("Languages:"), StringComparison.Ordinal)..];
+        var spell = languages[languages.IndexOf(Lang.T("Spell files:"), StringComparison.Ordinal)..];
+        languages = languages[..languages.IndexOf(Lang.T("Spell files:"), StringComparison.Ordinal)];
+        // (English built in, and the language files next to the program, each with how much is translated)
+        Assert.Contains(Lang.F("{0}, built in", "English"), languages);
+        Assert.Contains("  de", languages);
+        Assert.Matches(@"  de +Deutsch, \d+% translated, next to the program", languages);
+        Assert.Contains(Lang.F("{0} (in use)", Lang.F("{0}, built in", "English")), languages);
+        // (the folder, then each language with a spell file, any word list, and the languages of spelllang)
+        Assert.Contains("  dir  " + folder, spell.ReplaceLineEndings(string.Empty));
+        Assert.Matches(@"\n  da +da\.utf-8\.spl\n", spell);
+        Assert.Matches(@"\n  en +" + System.Text.RegularExpressions.Regex.Escape(Lang.F("{0} (spelllang)", Lang.F("{0}, word list {1}", "en.utf-8.spl", "en.utf-8.add"))), spell);
     }
 
     [Fact]
@@ -11234,8 +11290,8 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("spell\n").Errors);
         Assert.Contains(Lang.F("{0} is a directory: {1} works on a file", In("work", "Draft"), "spell"), Run("spell Draft\n").Errors);
         File.Delete(Path.Combine(_data, ShellSession.SpellFolderName, "en.utf-8.spl"));
-        Assert.Contains(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from Vim or Neovim (see the guide)",
-            Path.Combine(_data, ShellSession.SpellFolderName)), Run(SpellFile + "spell\n").Errors);
+        Assert.Contains(Lang.F("The spell files are in {0}: copy the .utf-8.spl files there from the Vim spell file archive, {1}",
+            Path.Combine(_data, ShellSession.SpellFolderName), "https://ftp.nluug.nl/pub/vim/runtime/spell/"), Run(SpellFile + "spell\n").Errors);
     }
 
     [Fact]

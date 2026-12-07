@@ -218,7 +218,7 @@ internal sealed partial class ShellSession
         ("hotlist add|remove [dir|n]", Lang.T("Add a directory to the hotlist (this one), or take it off")),
         ("log [n]", Lang.T("Show the last lines of the log (20)")),
         ("clear", Lang.T("Clear the screen and the rows to scroll back to (also cls)")),
-        ("status", Lang.T("Show the values kept: registers, tags, saved peeks, macros, hotlist")),
+        ("status", Lang.T("Show the values kept: registers, tags, saved peeks, macros, hotlist, languages, spell files")),
         ("version", Lang.T("Show the version of Beeline")),
         ("about [license]", Lang.T("Show the version and where to read more, or the license")),
         ("again [n]", Lang.T("List the commands typed, or run one again (!n, !!)")),

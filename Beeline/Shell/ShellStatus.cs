@@ -4,7 +4,8 @@ namespace Beeline;
 
 /// <summary>
 /// "status": the values Beeline keeps, at a glance: where you are (the directory, @, &amp;, pb and the buffer), the
-/// registers, the values set by Beeline, the tags and their files, the saved peeks, the macros and the hotlist
+/// registers, the values set by Beeline, the tags and their files, the saved peeks, the macros, the hotlist, the
+/// languages and the spell files
 /// </summary>
 internal sealed partial class ShellSession
 {
@@ -65,6 +66,39 @@ internal sealed partial class ShellSession
         DirectoryHotlist.Load();
         StatusRows([.. DirectoryHotlist.Items.Select(entry =>
             (entry.Name.Length > 0 ? entry.Name : "-", Shown(entry.Path, true)))]);
+
+        // The languages: English, and those with a file in a folder "lang" (found again: a file may have come since)
+        HeadingLine(Lang.T("Languages:"));
+        Lang.Refresh();
+        StatusRows([.. Lang.Available.Select(language => (language.Code, LanguageShown(language)))]);
+
+        // The spell files: the folder spell of the data directory, then each language with any word list
+        HeadingLine(Lang.T("Spell files:"));
+        var spellLanguages = SpellChecker.AvailableLanguages(SpellDirectory);
+        // (English: the name of the value is the same in all languages)
+        StatusRows([("dir", SpellDirectory), .. spellLanguages.Select(name => (name, SpellFilesShown(name)))]);
+        if (spellLanguages.Count == 0) StatusNone();
+    }
+
+    // A language as status shows it: the name, how much is translated and where the file is, and whether it is used
+    private static string LanguageShown(Lang.Language language)
+    {
+        var shown = language.From switch
+        {
+            Lang.Source.BuiltIn => Lang.F("{0}, built in", language.Name),
+            Lang.Source.DataFolder => Lang.F("{0}, {1}% translated, in the data directory", language.Name, language.Percent ?? 0),
+            _ => Lang.F("{0}, {1}% translated, next to the program", language.Name, language.Percent ?? 0)
+        };
+        return language.Code == Lang.Current ? Lang.F("{0} (in use)", shown) : shown;
+    }
+
+    // The spell file of a language as status shows it: its name, any word list, and whether spell checks in it
+    private static string SpellFilesShown(string name)
+    {
+        var shown = File.Exists(SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.add"))
+            ? Lang.F("{0}, word list {1}", name + ".utf-8.spl", name + ".utf-8.add")
+            : name + ".utf-8.spl";
+        return SpellChecker.LanguageNamesOf(Shell.SpellLanguages).Contains(name) ? Lang.F("{0} (spelllang)", shown) : shown;
     }
 
     // The rows of a section: a name and a value, the values lined up; "(none)" for a section with none

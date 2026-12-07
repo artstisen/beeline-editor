@@ -349,14 +349,22 @@ internal sealed partial class ShellSession
             Lang.T("They are kept for the next start: write writes them, drop throws them away"), true);
     }
 
-    // At the start, with the setting startbuffer: an empty buffer when there is none, ready as a scratchpad. $file
-    // and @ stay as they were (the file worked on last); a buffer there is left as it is
+    // At the start, with the setting startbuffer: an empty buffer when there is none, ready as a scratchpad (a buffer
+    // there is left as it is). The buffer is $file, at the last line, so "a" alone goes on in it (in an empty buffer at
+    // the top). Without the setting, $file stays the file worked on last
     private void StartBuffer()
     {
-        if (!Shell.StartBuffer || Buffers.Of(Buffers.Main) is not null) return;
-        var result = Buffers.Make(Buffers.Main, FileOperations.DefaultExtension, [], null);
-        FileRules.LogFileOperation("Buffer", "(new, at the start)", result);
-        Failed(result);
+        if (!Shell.StartBuffer) return;
+        if (Buffers.Of(Buffers.Main) is null)
+        {
+            var result = Buffers.Make(Buffers.Main, FileOperations.DefaultExtension, [], null);
+            FileRules.LogFileOperation("Buffer", "(new, at the start)", result);
+            if (Failed(result)) return;
+        }
+
+        if (Buffers.Of(Buffers.Main) is not { } buffer) return;
+        _file = buffer.Path;
+        _line = LineCount(buffer.Path).Count ?? 0;
     }
 
     // At the start: a buffer with changes not written, from the last time
