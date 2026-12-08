@@ -419,7 +419,12 @@ internal sealed class SplitWindow : IDisposable
     private void Draw()
     {
         ApplySettings();
-        _canvas.Update(DrawLower);
+        // (the height again: a window made lower than the lower part cut it, and made higher it has room for it all)
+        _canvas.Update(() =>
+        {
+            SetHeight();
+            DrawLower();
+        });
         Present();
     }
 

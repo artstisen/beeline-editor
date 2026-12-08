@@ -1165,9 +1165,9 @@ internal sealed partial class ShellSession
         var promptOutput = PromptOutput ?? _output;
         promptOutput.Write("  " + shown + ": ");
         promptOutput.Flush();
-        // (where the lines are read by keys, as in the window: through the reader of the pauses, so what was typed ahead
-        // at a pause goes to the answer)
-        var reply = ReadKey is null || _lineReader is null ? _input.ReadLine() : ReadAnswer(promptOutput);
+        // (in the window, text typed ahead at a pause is in the same queue as the line: AsciiCanvas puts back what a key read
+        // did not take, so the answer gets it)
+        var reply = _input.ReadLine();
         if (reply is not null) ShowTyped?.Invoke("  " + shown + ": " + reply);
         var typed = reply?.Trim();
         NewPage();
@@ -1191,51 +1191,6 @@ internal sealed partial class ShellSession
         }
 
         return -1;
-    }
-
-    // The answer to a question, read key by key (the keys of the pauses come from the same reader, so text typed ahead
-    // at a pause, as "yy" from an IME, is not split between the pause and another reader): typed text and pasted text
-    // go in, Backspace takes back the last char, Esc empties it, and Enter ends it
-    private string ReadAnswer(TextWriter output)
-    {
-        var answer = string.Empty;
-        while (true)
-        {
-            var key = ReadKey!();
-            if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')
-            {
-                output.WriteLine();
-                output.Flush();
-                return answer;
-            }
-
-            if (key.Key == ConsoleKey.Backspace || key.KeyChar is '\b' or '\u007f')
-            {
-                if (answer.Length == 0) continue;
-                var back = TextMetrics.PreviousElementLength(answer, answer.Length);
-                Erase(answer[^back..]);
-                answer = answer[..^back];
-            }
-            else if (key.Key == ConsoleKey.Escape)
-            {
-                Erase(answer);
-                answer = string.Empty;
-            }
-            else if (!char.IsControl(key.KeyChar))
-            {
-                answer += key.KeyChar;
-                // (a char of two halves is written when the second has come)
-                if (!char.IsHighSurrogate(key.KeyChar)) output.Write(char.IsLowSurrogate(key.KeyChar) ? answer[^2..] : answer[^1..]);
-            }
-
-            output.Flush();
-        }
-
-        void Erase(string text)
-        {
-            var width = TextMetrics.WidthOf(text);
-            output.Write(new string('\b', width) + new string(' ', width) + new string('\b', width));
-        }
     }
 
     // The question (or message) with the caption of its box in front

@@ -13839,11 +13839,15 @@ public class ShellTests : IDisposable
         Assert.Equal("one\ntwo\n", Text("n.md"));
     }
 
-    [Fact]
-    public async Task TheWindow_GivesTextTypedAheadAtAPause_ToTheQuestionAfterIt()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheWindow_GivesTextTypedAheadAtAPause_ToTheQuestionAfterIt(bool completion)
     {
         Shell.Paging = true;
         (Shell.Separator, Shell.InfoLine) = (true, Shell.DefaultInfoLine);
+        // (with the setting completion off the prompt is read as a line too, from the same queue)
+        Shell.Completion = completion;
         try
         {
             // (a small window: the question comes after a pause; "yy" as one text, from an IME or typed fast)
@@ -13869,6 +13873,7 @@ public class ShellTests : IDisposable
         finally
         {
             FileRules.Unprotected = false;
+            Shell.Completion = true;
         }
     }
 
@@ -19355,12 +19360,43 @@ public class ShellTests : IDisposable
     }
 
     [Theory]
-    [InlineData(4, true)]
-    [InlineData(4, false)]
-    [InlineData(3, true)]
-    [InlineData(1, true)]
-    [InlineData(1, false)]
-    public async Task SplitWindow_MadeLowerThanTheLowerPart_AndHigherAgain_ShowsTheLowerPartOnce_AtTheBottom(int rows, bool waited)
+    [InlineData(3)]
+    [InlineData(2)]
+    public async Task SplitWindow_MadeAsLowAsTheLowerPart_WritesNoCommandOverTheSeparator(int rows)
+    {
+        (Shell.InfoLine, Shell.Separator, Shell.PathLine) = (Shell.DefaultInfoLine, true, false);
+        await InTheWindow(60, 12, async (canvas, _, shell) =>
+        {
+            TypeLine(canvas, "echo one");
+            Assert.True(await Until(() => RowsOf(canvas).Contains(" one\n")), RowsOf(canvas));
+
+            canvas.Resize(60, rows);
+            await Task.Delay(200);
+            TypeLine(canvas, "echo two");
+            Assert.True(await Until(() => canvas.ScrollbackCount > 0 && RowsOf(canvas).Contains("work>")), RowsOf(canvas));
+            await Task.Delay(200);
+
+            // (no row with the line across and text on it, in the view or in the scrollback)
+            var scrolledBack = Enumerable.Range(1, canvas.ScrollbackCount).Select(offset =>
+            {
+                canvas.ScrollbackOffset = offset;
+                return RowOf(canvas, 0);
+            }).ToList();
+            canvas.ScrollbackOffset = 0;
+            Assert.All(scrolledBack, row => Assert.False(row.Contains('─') && row.Any(c => c is not ('─' or ' ')), row));
+            TypeLine(canvas, "exit");
+            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+        });
+    }
+
+    [Theory]
+    [InlineData(4, true, false)]
+    [InlineData(4, false, false)]
+    [InlineData(3, true, false)]
+    [InlineData(1, true, false)]
+    [InlineData(1, false, false)]
+    [InlineData(2, true, true)]
+    public async Task SplitWindow_MadeLowerThanTheLowerPart_AndHigherAgain_ShowsTheLowerPartOnce_AtTheBottom(int rows, bool waited, bool entered)
     {
         // (the separator, the info line, the path line and the prompt: a lower part of 4 rows)
         Shell.InfoLine = Shell.DefaultInfoLine;
@@ -19376,6 +19412,14 @@ public class ShellTests : IDisposable
             canvas.Resize(60, rows);
             // (made larger again before the shell has drawn the lower part for the small window, or after)
             if (waited) Assert.True(await Until(() => RowOf(canvas, rows - 1).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            // (a prompt shown in the low window: the lower part made as low as the window, and all of it back when it is
+            // made higher, before the next prompt)
+            if (entered)
+            {
+                TypeLine(canvas, "echo low");
+                await Task.Delay(300);
+            }
+
             canvas.Resize(60, 12);
 
             Assert.True(await Until(() => RowOf(canvas, 11).EndsWith("work>", StringComparison.Ordinal) &&
