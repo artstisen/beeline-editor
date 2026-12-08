@@ -699,16 +699,24 @@ internal sealed partial class ShellSession
 
     // The lines above the prompt, at a terminal (the settings separator, infoline and pathline): a line of "_", what
     // @ and & stand for, and the whole path of the directory you are in. Each cut to the width of the window, so it
-    // takes one row
+    // takes one row; the window of Beeline gets them whole and cuts them each time it draws them, so a window made
+    // narrower or wider shows them at its width at once
     private void PromptLines()
     {
         var width = WindowColumns(DefaultColumns);
+        var whole = ShowPromptLines is not null;
         List<string> lines = [];
         // (the parts of the setting infoline, in its order: "@ notes.md:43 | pb intro | & insert todo.md +7")
-        if (Shell.InfoLine.Count > 0) lines.Add(TextMetrics.StartPart(string.Join(" | ", Shell.InfoLine.Select(InfoPart)), width));
+        if (Shell.InfoLine.Count > 0)
+        {
+            var info = string.Join(" | ", Shell.InfoLine.Select(InfoPart));
+            lines.Add(whole ? info : TextMetrics.StartPart(info, width));
+        }
+
         if (Shell.PathLine)
         {
-            lines.Add(PathLineOf(FromHome(Directory), width));
+            var path = FromHome(Directory);
+            lines.Add(whole ? path : PathLineOf(path, width));
         }
 
         ShowList?.Invoke(ListShown());

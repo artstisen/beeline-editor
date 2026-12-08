@@ -19411,6 +19411,28 @@ public class ShellTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task SplitWindow_MadeNarrower_AndWiderAgain_ShowsThePathLineAtTheWidth_BeforeTheNextPrompt()
+    {
+        Shell.PathLine = true;
+        await InTheWindow(200, 10, async (canvas, _, shell) =>
+        {
+            var whole = RowOf(canvas, 8);
+            Assert.EndsWith("work", whole);
+            Assert.True(TextMetrics.WidthOf(whole) > 24, whole);
+
+            // (cut at the start, so the folder you are in stays)
+            canvas.Resize(24, 10);
+            Assert.True(await Until(() => RowOf(canvas, 8) == ShellSession.PathLineOf(whole, 24)), RowOf(canvas, 8));
+            Assert.StartsWith("...", RowOf(canvas, 8));
+            canvas.Resize(200, 10);
+            Assert.True(await Until(() => RowOf(canvas, 8) == whole), RowOf(canvas, 8));
+
+            TypeLine(canvas, "exit");
+            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+        });
+    }
+
     // Waits (at most 20 seconds, for a busy computer) for what the shell in the window shows
     private static async Task<bool> Until(Func<bool> shown)
     {

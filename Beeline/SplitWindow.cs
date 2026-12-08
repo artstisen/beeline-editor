@@ -128,7 +128,8 @@ internal sealed class SplitWindow : IDisposable
 
     /// <summary>
     /// The lines above the prompt (the info line, the path line), shown under the line across the window. The lower part
-    /// grows or shrinks with them: what the upper part shows moves up, so nothing of it is covered
+    /// grows or shrinks with them: what the upper part shows moves up, so nothing of it is covered. They come whole, and
+    /// are cut to the width of the window each time they are drawn
     /// </summary>
     internal void ShowLines(IReadOnlyList<string> lines)
     {
@@ -460,7 +461,8 @@ internal sealed class SplitWindow : IDisposable
             }
             else
             {
-                _canvas.Write(0, y, line, style);
+                // (cut here, to the width the window has now: the path at the start, so the folder you are in stays)
+                _canvas.Write(0, y, isInfoLine ? TextMetrics.StartPart(line, columns) : ShellSession.PathLineOf(line, columns), style);
             }
 
             y++;

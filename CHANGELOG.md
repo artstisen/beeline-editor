@@ -13,6 +13,8 @@
 - **`reset` with a word after it is refused** (`reset separatorinvert`): it puts back all the settings, so a setting named is told to use `set`, where it asked to reset them all
 - **A window made very low and then higher** keeps the line across, the info line, the path line and the prompt at the bottom. When the window was lower than these lines (4 rows with all of them on, or 1 row), they were left at the top among the text, in the scrollback too, and the prompt row stayed empty until a key was pressed (a fix in AsciiCanvas)
 - **Text typed ahead at a pause goes to the question after it**: when a long output pauses (`-- More`) before a question, and more than one key comes at once (typed fast, or from an input method), the first goes on from the pause and the rest is the answer. The rest stayed behind, so the question got an empty answer (no), and the keys turned up at the next prompt
+- **The path line follows the width of the window**: a window made narrower cuts the path at the start at once, so the folder you are in stays, and a wider one shows more of it. It waited for the next prompt
+- **A window made lower than the lower part** keeps a line written in part whole, and puts no blank row in the scrollback. Scrolled back in a window that low, the lower part stays in place of the text (a fix in AsciiCanvas)
 - **No spell files found**: the message names the Vim spell file archive (https://ftp.nluug.nl/pub/vim/runtime/spell/) to copy them from
 
 ## v0.4.6 (2026-12-06)
