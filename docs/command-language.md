@@ -58,7 +58,7 @@ Some short forms are typed alone and are not steps of a program: `*`, the macro 
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.
 - **A number is what the verb takes**: after `o` a row of the last list, after `p` a line of `$file`, after `u` how many steps. The interpreter has a table of the letters, with what each takes, and tests check that every letter becomes a verbose command of the table of commands (`Commands.cs`), with a signature.
-- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that has no short form of its own (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`.
+- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that is not a short form (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`.
 
 ## Verb table
 | Letter | Verbose command | A number is | Example | Runs |
@@ -111,12 +111,12 @@ A modifier changes the step before it:
 ## Running a program
 - The steps run from left to right, as the verbose commands they are turned into.
 - The program stops at the first step that fails, and says which one.
-- A step that asks (deleting, writing over a file) asks as the verbose command does. A no stops the program, as a step that fails does.
+- A step that asks (deleting, writing over a file) asks as the verbose command does. A no, or cancel, stops the program too: Beeline tells the steps not run as a line, not as an error.
 - Each step is a step of `undo`, as each verbose command is: `u` after `o3x4-6` puts the lines back, and `u2` would undo the step before too.
 - `Up` and `again` bring back the program as typed. The log names the verbose commands, by name only.
 
 ## Safe by design
-- Commands that change or remove whole files (`delete`, `rename`, `move`, `drop`) get no letter: they stay verbose. If one ever gets a letter, it still asks first, as the verbose command does.
+- Commands that change or remove whole files (`delete`, `rename`, `move`, `drop`) get no letter: they stay verbose, and ask first.
 - A word of two or more letters alone (`dir`, `head`, `grep`) is no program: a program has a number or a sign in it. So a command of another program, typed by habit, never runs letters that edit lines (`dir` would be `ls`, `input before`, `recent`).
 - The short language reads only what it knows. A letter that is not in the table, a number where the verb takes none, a text in the middle of a program, or a text after a step that takes none (`v3_ notes`), stops reading, and nothing runs. So does a range that is no lines (`p3-1`, `p1-2-3`).
 
@@ -141,7 +141,7 @@ A modifier changes the step before it:
 5. **Undo takes back one step of a program at a time**, as each step is a verbose command.
 6. **`explain`**, with the short form `exp`, shows what a program runs, without running it.
 7. **`^` and `_` are the top and the bottom of a peek**, alone or after `v` (`v3_` peeks row 3 at the bottom).
-8. **The peek has no keys from Vim**: `j`, `jj`, `k`, `kk`, `gg` and `G` are no commands. A sign or a verbose command does each of them, so the letters are free for the language:
+8. **Signs move the peek, not letters**: `+`, `++`, `-`, `--`, `^` and `_` move it, so the letters stay free for the language. For Vim users:
 
 | Keys | Use |
 |---|---|

@@ -104,7 +104,7 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
 - The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` the parts it starts with (`@ pb &`), and `set infoline false` leaves the line out
-- `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
+- `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line; in a narrow window the start of the path is cut (`...`), so the folder you are in stays. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
 - A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
@@ -131,6 +131,7 @@ Output longer than the upper part of the window is shown in pages: when it is fu
 - `Enter` or `Space` (or another key) shows the next page
 - `q`, `Esc` or `Ctrl+C` stops: the rest is not shown, and the prompt comes back
 - A line wider than the window takes the rows it needs, and the window size is checked again for each page
+- Keys typed while Beeline waits are kept: the first shows the next page (or stops), and the rest goes to a question that follows, or to the prompt
 
 To get all output at once, turn the pages off: `set paging false`, or `paging=false` in the settings file (`settings.ini` in the data directory).
 
@@ -918,7 +919,7 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 
 `set` shows the settings as they are in the settings file (`settings.ini` in the data directory), under the same headings (General, Clipboard and paste bin, Prompt and lists, Typing, Peek, Window, Texture, Kept by Beeline), with the values in colors, and changes one: `set peeklines 30`, `set paging false`, `set language de`. The setting is read again at once, as Beeline reads it when it starts, and `set startdir ""` empties a setting. An invalid value is reported, and the setting stays as it was: `peekstep cannot be 0: it stays 1`. When settings are missing from the file, `set` writes the file whole first, so every setting can be shown and changed.
 
-`reset` puts all the settings back to the defaults (`paging` on, `startdir` empty ...): your lists and files are kept, and the language stays as it is. It asks first, and only `y` (or `Yes`) goes ahead: `Enter` alone answers no. The names and values are those of the settings file: [Settings file](Guide-to-settings-file.md) lists them all, with the defaults and what each does.
+`reset` puts all the settings back to the defaults (`paging` on, `startdir` empty ...): your lists and files are kept, and the language stays as it is. It asks first, and only `y` (or `Yes`) goes ahead: `Enter` alone answers no. `reset` takes nothing after it: `set name value` changes one setting. The names and values are those of the settings file: [Settings file](Guide-to-settings-file.md) lists them all, with the defaults and what each does.
 
 `reload` reads the settings file again after you have edited it in another program (or with the commands of Beeline after `protect off`: `data`, then `lines settings.ini ...`), and uses it as Beeline does when it starts: `Settings and registers read again`. An invalid value is reported (`paging cannot be often: it is true`), and the setting gets the default, as when Beeline starts. The language changes at once. The directory you are in, the last list and the commands typed before stay as they were. `reload` also reads the registers again.
 
@@ -1869,7 +1870,7 @@ $buffer:2> .
 ```
 
 - `*` is a short program of `buffer new` and `input` (`explain *` shows them). When the buffer has changes not written, Beeline asks first: write them to the file of the buffer, throw them away, or cancel. A buffer without a file has no file to write to: cancel, write it with `write notes.md`, and type `*` again. After cancel nothing is typed, and the buffer is as it was
-- From a script, `*` is refused while the buffer has changes not written, as `buffer new` is, and none of the lines of text after it, up to the line with only `.`, runs as a command
+- In a script for `run`, `*` is refused while the buffer has changes not written, as `buffer new` is, and the run stops there: none of the lines of text after it runs as a command
 - `buffer notes.md` (`e notes.md` for short) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
 - The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))
@@ -2215,7 +2216,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$cmd` | the file of `again edit`, with the commands to fix and run (`replace $cmd insrt insert`, `run $cmd`). There while Beeline runs, after `again edit` |
   | `$buffer` | the buffer, in the place of a file (`peek $buffer`), and `$buffer[3]` line 3 of the buffer (see [Buffer](#buffer)) |
   | `%` | `$file`, written short, in the place of a file: `peek %`, `copy % backup` (see [Working on one line](#working-on-one-line)) |
-  | `$file` | the file the last command worked on: opened, peeked, put lines in, made with `new` ... (`peek plot.md`, then `insert $file bottom Done`). It is kept when you leave Beeline, and with `startbuffer` false it is `$file` again the next time you start it, while the file is there (setting `lastfile`), and `$line` with it (setting `lastline`, while the file has that line). A list shown (`ls`, `hist`) does not change it. `file 3` makes row 3 of a list `$file` without peeking it, and `open 3` makes it `$file` and shows the lines |
+  | `$file` | the file the last command worked on: opened, peeked, put lines in, made with `new` ... (`peek plot.md`, then `insert $file bottom Done`). It is kept when you leave Beeline, and with `startbuffer` false it is `$file` again the next time you start it, while the file is there (setting `lastfile`), and `$line` with it (setting `lastline`, while the file has that line). Work in the buffer counts as work on the file the buffer is written to. A list shown (`ls`, `hist`) does not change it. `file 3` makes row 3 of a list `$file` without peeking it, and `open 3` makes it `$file` and shows the lines |
   | `$line` | the line of `$file` the last command worked on (`words notes.md 12` makes it 12), or the line set with `line 12`. `$file` and `$line` together are `@` (see [Working on one line](#working-on-one-line)). Before there is a line, Beeline says that there is none yet |
   | `$tag` | the tag you work with: set by `tag add` and `tag draft`, and by a file with tags you work on (see [$tag: the tag you work with](#tag-the-tag-you-work-with)) |
   | `$date` | today, as `2026-11-15` |
@@ -2341,6 +2342,7 @@ Spell files:
 - A section with nothing in it says `(none)`
 - Languages lists the languages you can pick with `set language`: English, built in, and each language file, with how much is translated and where the file is (next to the program, or in the data directory). Spell files lists the folder of the spell files and each language `spell` can check in, with any word list; `(spelllang)` marks the languages of the setting `spelllang`
 - In the window the headings are in the color of the headings of `help`, and the names of the rows in another color, so the sections and the values are easy to tell apart
+- While the buffer is `$file`, `status` shows `$file  $buffer`, not the path where Beeline keeps the buffer
 - `status` only shows: the rows are not numbered, and `open 3` still takes a row of the list shown before it
 
 ## Calculating
@@ -2437,7 +2439,7 @@ Commands you have typed can go in a register as they are: `again` lists them, th
 
 - One command on each line: each is done before the next one starts, so `info 1` after `recent -s` takes row 1 of that list. Two commands typed on one line are one command (`reg check recent -s info 1` gives `recent` the words `info 1`): add each with `reg check += ...`, or keep them with `again 1-2 > $check`. See [Make your own script](Guide-to-shell-tutorial.md#make-your-own-script) in the tutorial
 - Each command is written out before it runs, as `again` does, so you see what is done. `run` stops at the first command that fails, and tells at which line: the commands after it are not run
-- Questions are asked as for any command: `delete` and `change` without a text ask first
+- Questions are asked as for any command, except where a command says otherwise (`move` of rows is answered no in a script): `delete` and `change` without a text ask first
 - A `$name` in a command is put in when that command runs. When you set the register, a `$name` is put in at once: write `$$date` to keep `$date` in the register, so that it is the date of each run (`reg tidy` shows what the register holds)
 - A line starting with `#` is a comment, and blank lines are left out, in a register and in a file for `run`. The lines of text after `input` are the exception: they are put in as they are (see [Typing lines in](#typing-lines-in))
 - `echo` in a register or file writes a line while it runs (`echo Tidied on $date`), to tell what was done

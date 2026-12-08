@@ -116,6 +116,74 @@ It writes `~/.local/share/applications/beeline.desktop` with the path of the fol
 
 **macOS.** Start Beeline with a file in a terminal, in the folder of Beeline: `./Beeline notes.md`. A file opened from the Finder does not reach Beeline: open it at the prompt.
 
+## Specifications
+The numbers and limits of Beeline 0.4.7, in one place. A value that a setting changes is given with the name of the setting, the default and the range (see the [guide to the settings file](Guide-to-settings-file.md)); the others are fixed.
+
+### Program
+| | |
+|---|---|
+| Builds | Windows (x64, ARM64), Linux (x64, ARM64, ARM) and macOS (Intel, Apple silicon) |
+| Requirements | None: each build is self-contained, with the .NET 10 runtime in the program file |
+| Downloads | A zip for Windows, with an installer next to it, and a tar.gz for Linux and macOS. Each download has a SHA256 checksum (see [Check the download](#check-the-download)) |
+| Data directory | `data` in the directory Beeline is started in, when that has a `settings.ini`; else `data` next to the program; else "Beeline/data" in your application data, when the program folder cannot be written to |
+| Languages | English built in, and ten languages as files in the folder `lang` (see [Language files](#language-files)) |
+| Settings | 60 settings in `settings.ini`. A settings file that cannot be read is kept as `settings.ini.bad`, and Beeline starts with the defaults |
+
+### Files
+| | |
+|---|---|
+| Largest file | 10 MB. A larger file is not opened or changed, and Beeline says so |
+| Encodings read | UTF-8 (with or without a byte order mark), UTF-16 and UTF-32 (by the byte order mark), and Windows-1252 for anything else. A file with a NUL byte and no byte order mark is not a text file, and is refused |
+| Encoding written | UTF-8. A byte order mark is kept when the file had one. A file read as UTF-16, UTF-32 or Windows-1252 is written as UTF-8 (`convert` shows how a file is stored before you change it) |
+| Line endings | A file keeps the kind of line endings it has. New files get the setting `newlineendings` (**system**: CRLF on Windows, LF on Linux and macOS; or lf, crlf). A file with mixed line endings is refused by the commands that change lines, until `convert notes.md lf` (or crlf) makes them one kind |
+| Safe writing | A file is never left empty or half written. A file that is there is written to a temporary file next to it (`notes.md.1a2b3c4d.tmp`), which is flushed to the disk and then put in the place of the file in one step; if anything fails, the file is as it was. A new file is made only if no file of that name is there. The lists that only grow (the log, the list of the trash, the paste bin when added to) are added to at the end. The creation time, and the hidden attribute on Windows or the permissions on Linux and macOS, are kept. A read-only file is not written |
+| Trash | `delete` moves files and directories to the folder `trash` in the data directory (setting `deletetotrash`, **true**), with the date and time in front of the name, and only after "yes" typed in full. Beeline never empties the trash: delete what is in it yourself when you no longer need it |
+| Buffer | One buffer, `$buffer`, kept in the folder `buffers` of the data directory with the file it is written to, so nothing typed in it is lost when Beeline is closed |
+
+### Log
+| | |
+|---|---|
+| What is logged | Each command by name, and each file operation by path, with the date and time. Never the text of a file, and never a text searched for. `log` shows the last 20 lines, and `log 50` the last 50 |
+| Lines | The last 1000 lines are kept while Beeline runs. A line longer than 400 characters is cut |
+| Log files | `log.txt` in the data directory, added to at the end. When Beeline starts and `log.txt` is larger than 1 MB, it becomes `log.old.txt` (in place of an older one), and a new `log.txt` is begun. So the log takes at most about 2 MB, also over a long time |
+
+### Undo
+| | |
+|---|---|
+| Steps | 50 commands back (setting `undosteps`, **50**, 10 to 200). One command is one step, also a short program of several commands each one |
+| Largest file | 2 MB: a command that changes a larger file cannot be undone, and Beeline says so |
+| All steps together | At most 32 MB of text; past that, the oldest steps go |
+| What is undone | The text of files: the commands that put in, change, move and take out lines and words, `format`, `trim`, `spell`, `convert`, and `write` over a file. Not `new`, `copy`, `rename`, `move` and `delete` (`delete` moves to the trash, so a file can be taken back from there) |
+| Kept | While Beeline runs. A step is not undone when the file was changed since by another program |
+
+### Lists
+| What | How many | File in the data directory |
+|---|---|---|
+| Commands typed (`Up`, `again`) | 50 (setting `commandhistory`, **50**, 0 to 200; 0 keeps none on disk) | `commandhistory.txt` |
+| Files made or changed (`history`) | 100, the newest first | `history.txt` |
+| Files changed last (`recent`) | 9 | `history.txt` |
+| Peeks read last (`recent`) | 10 | `peeks.txt` |
+| Saved peeks (`peek save`) | No limit (a name of at most 40 characters) | `peeks.txt` |
+| Directories of the hotlist | 100 | `hotlist.txt` |
+| Tags | No limit (a name of at most 40 characters) | `tags.txt` |
+| Registers | No limit | `registers.txt` |
+| Macros | 64, the numbers 1 to 64 | `macros.txt` |
+| What a command wrote (`$out`) | The last 10,000 lines | (kept while Beeline runs) |
+| Scrollback of the window | 1000 rows (setting `scrollback`, **1000**, 0 to 10000) | (kept while Beeline runs) |
+
+### Commands
+| | |
+|---|---|
+| `diff` | At most 2000 lines that differ (removed and added together); lines that are only added or only removed have no limit. Three lines that are the same around each change |
+| `find` | At most 5000 results. A line found is shown cut to 200 characters. Hidden files and directories are skipped, and links to directories are not followed. `find -t` reads text files up to 10 MB. A pattern gets at most 1 second for each line |
+| `run` | At most 10 runs inside each other, so a script that runs itself stops. `run -r` runs a script 1 to 1000 times |
+| `lines ... dup`, `blank` | 1 to 500 copies |
+| `format` | HTML, CSS and XML (also SVG), with an indent of two spaces. A file nested deeper than 512 levels (256 in CSS) is left as it is |
+| `spell` | The spell files of Vim and Neovim (`en.utf-8.spl` ...) in the folder `spell` of the data directory; Beeline does not come with them. Three suggestions in the list, six in the question. Suggestions are looked for during 2 seconds; the rows after that have none, and `spell 40` finds them for row 40 |
+| `calc` | At most 10 decimals in a result |
+| `clip` | Beeline waits up to 5 seconds for the clipboard of the system |
+| `autopeek` | A file up to 4 MB is read again to see whether it has changed |
+
 ## Language files
 English is built into Beeline. The other languages are text files in a folder named `lang` next to the Beeline program: `de.txt` (German), `da.txt` (Danish), `nb.txt` (Norwegian), `sv.txt` (Swedish), `es.txt` (Spanish), `fr.txt` (French), `it.txt` (Italian), `pl.txt` (Polish), `nl.txt` (Dutch) and `fi.txt` (Finnish). `set language de` uses one, and `set language en` goes back to English. `status` lists the languages, how much of each is translated, and where each file is.
 

@@ -129,6 +129,7 @@ The guides are also put together as a **user manual**, in two forms:
 | Syntax highlighting | Markdown, Typst, HTML, CSS, JavaScript, C#, C/C++, Rust, PHP, Python, PowerShell, shell scripts, batch files, JSON, XML, INI and diffs |
 | Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.4.7.zip`) |
 | Date/time format | ISO 8601 |
+| Limits | Files up to 10 MB, 50 steps of `undo` (up to 200), 64 macros, a log of at most about 2 MB, and every file written safely: all the numbers are in [Specifications](Guide-to-installation.md#specifications) |
 | Software license | [MIT](LICENSE). The licenses of the software that comes with Beeline are in `THIRD-PARTY-NOTICES.txt`, next to the program |
 
 ## Building from source

@@ -46,6 +46,7 @@ CHAPTERS = [
     ]),
     ('Appendix', [
         (SETTINGS, 'Settings file', 'all', None),
+        (INSTALL, 'Specifications', 'all', None),
         (INSTALL, 'Language files', 'all', None),
         (INSTALL, 'Building from source', 'all', None),
     ]),

@@ -486,7 +486,7 @@ o4x2-3 runs:
 ~/novel> u                       undo
 ```
 
-- Each command of a program is a step of `undo`, and the first that fails stops the program
+- Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program
 - A program has a number or a sign in it: a word of letters alone (`dir`) is no program, so a command of another program typed by habit runs nothing
 - `help` lists the letters first, with the commands they run (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
 
@@ -829,7 +829,7 @@ Spelling: nigth in line 1
   startdir = ~/novel
 ```
 
-`reset` puts all the settings back to the defaults (it asks first). Your files and lists are kept.
+`reset` puts all the settings back to the defaults (it asks first). Your files and lists are kept. `set name value` changes one setting.
 
 The window has settings too:
 
