@@ -12,6 +12,7 @@
 - **A short program stopped before it reads lines**, in a script (`*` with changes not written, `o9a` without row 9), skips the lines of text after it up to the line with only `.`, as `a` refused does: none of them runs as a command
 - **`reset` with a word after it is refused** (`reset separatorinvert`): it puts back all the settings, so a setting named is told to use `set`, where it asked to reset them all
 - **A window made very low and then higher** keeps the line across, the info line, the path line and the prompt at the bottom. When the window was lower than these lines (4 rows with all of them on, or 1 row), they were left at the top among the text, in the scrollback too, and the prompt row stayed empty until a key was pressed (a fix in AsciiCanvas)
+- **Text typed ahead at a pause goes to the question after it**: when a long output pauses (`-- More`) before a question, and more than one key comes at once (typed fast, or from an input method), the first goes on from the pause and the rest is the answer. The rest stayed behind, so the question got an empty answer (no), and the keys turned up at the next prompt
 - **No spell files found**: the message names the Vim spell file archive (https://ftp.nluug.nl/pub/vim/runtime/spell/) to copy them from
 
 ## v0.4.6 (2026-12-06)

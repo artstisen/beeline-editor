@@ -13840,6 +13840,39 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public async Task TheWindow_GivesTextTypedAheadAtAPause_ToTheQuestionAfterIt()
+    {
+        Shell.Paging = true;
+        (Shell.Separator, Shell.InfoLine) = (true, Shell.DefaultInfoLine);
+        try
+        {
+            // (a small window: the question comes after a pause; "yy" as one text, from an IME or typed fast)
+            await InTheWindow(44, 7, async (canvas, _, shell) =>
+            {
+                TypeLine(canvas, "protect off");
+                Assert.True(await Until(() => RowsOf(canvas).Contains("-- More")), RowsOf(canvas));
+                canvas.Input.Post(new AsciiCanvas.TextEvent("yy"));
+                Assert.True(await Until(() => RowOf(canvas, canvas.Rows - 1).EndsWith(": y", StringComparison.Ordinal)),
+                    RowsOf(canvas));
+                canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+                Assert.True(await Until(() => FileRules.Unprotected), RowsOf(canvas));
+                // (what is told after the answer fills the page too)
+                bool Prompted() => RowOf(canvas, canvas.Rows - 1).EndsWith("work [unprotected]>", StringComparison.Ordinal);
+                Assert.True(await Until(() => RowsOf(canvas).Contains("-- More") || Prompted()), RowsOf(canvas));
+                if (!Prompted()) canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Enter));
+                // (and nothing of it is left for the prompt)
+                Assert.True(await Until(Prompted), RowsOf(canvas));
+                TypeLine(canvas, "exit");
+                await shell.WaitAsync(TimeSpan.FromSeconds(20));
+            });
+        }
+        finally
+        {
+            FileRules.Unprotected = false;
+        }
+    }
+
+    [Fact]
     public async Task TheWindow_ShowsAllOfIt_WhenBeelineEnds()
     {
         await InTheWindow(90, 30, async (canvas, window, shell) =>
