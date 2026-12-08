@@ -1,6 +1,6 @@
 # Changes
 
-## v0.4.7 (not released)
+## v0.4.7 (2026-12-08)
 
 - **The buffer is `$file` at the start**: with the setting `startbuffer` (on unless set off), the buffer made at the start, or the one kept from the last time, is `$file` and `@`, at the last line, so `a` alone types into it. With `startbuffer` false, `$file` is the file worked on last. See [Buffer](Guide-to-shell.md#buffer)
 - **`a` and `input` alone in an empty file** put the lines at the top, as `input top` does, also when no command has set a line in the file (after `file notes.md`). `insert @` does the same. They were refused with "@ has no line"
