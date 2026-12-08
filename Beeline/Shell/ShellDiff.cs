@@ -32,7 +32,8 @@ internal sealed partial class ShellSession
                     return;
                 }
 
-                if (!File.Exists(source))
+                // (also a link to a file that is gone: on Linux and macOS File.Exists is true for it)
+                if (!FileOperations.IsFileThere(source))
                 {
                     Error(Lang.F("{0} is not there: write makes it again from $buffer", source));
                     return;
@@ -81,7 +82,9 @@ internal sealed partial class ShellSession
         foreach (var row in unified.Text.Split('\n'))
         {
             var styles = colored ? SyntaxHighlighter.Highlight(SyntaxType.Diff, row, state, out state) : null;
-            StyledTextLine(new StyledLine(row, 0, styles));
+            // (a tab as blanks up to the next tab stop at a terminal, as a peek shows it: the window breaks the row and
+            // counts it for the pages as it is drawn; to a file and $out the tab stays)
+            StyledTextLine(StyledLine.Of(string.Empty, row, TabsShown(row), styles, Shell.TabSpaces));
         }
 
         Line(Lang.F("Changes: {0}, lines added: {1}, removed: {2}", unified.Changes.Count, unified.Added, unified.Removed));
@@ -97,7 +100,8 @@ internal sealed partial class ShellSession
         // (".." alone or as the first folder is outside the directory; a file named "..notes.md" is in it)
         var outside = relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                       relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative);
-        return Buffers.Shown(outside ? path : relative);
+        // (a name with a line break, as Linux and macOS allow, is one line: the break shown as "?")
+        return Buffers.Shown(outside ? path : relative).Replace('\n', '?');
     }
 
     // What the lines do not tell: the line endings and the encodings of the files, when they differ, and a line break

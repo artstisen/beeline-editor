@@ -99,7 +99,7 @@ internal sealed partial class ShellSession
         // (the names of the files as they are: on Linux "EN.utf-8.spl" is found for en)
         var spell = Path.GetFileName(SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.spl"));
         var words = SpellChecker.SpellFile(SpellDirectory, name + ".utf-8.add");
-        var shown = File.Exists(words) ? Lang.F("{0}, word list {1}", spell, Path.GetFileName(words)) : spell;
+        var shown = FileOperations.IsFileThere(words) ? Lang.F("{0}, word list {1}", spell, Path.GetFileName(words)) : spell;
         return SpellChecker.LanguageNamesOf(Shell.SpellLanguages).Contains(name) ? Lang.F("{0} (spelllang)", shown) : shown;
     }
 

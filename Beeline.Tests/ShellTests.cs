@@ -11387,6 +11387,39 @@ public class ShellTests : IDisposable
         Assert.Equal("diff -w", Tab(Completion(), "diff -"));
     }
 
+    [UnixFact]
+    public void Diff_OnLinuxAndMacOS_NamesAFileWithALineBreakOnOneLine_AndTellsALinkThatIsGone()
+    {
+        Directory.CreateDirectory(In("work", "nl"));
+        File.WriteAllText(In("work", "nl", "a\nb.md"), "one\n");
+        File.WriteAllText(In("work", "nl", "c.md"), "two\n");
+
+        // (the name with the line break, a row of ls, is one line of the diff)
+        Assert.Contains("--- " + Path.Combine("nl", "a?b.md") + "\n+++ " + Path.Combine("nl", "c.md") + "\n", Run("ls nl\ndiff 1 2\n").Output);
+        // (the file of the buffer made a link to a file that is gone: told as not there, write makes it again)
+        File.WriteAllText(In("work", "s.md"), "one\n");
+        Run("buffer s.md\n");
+        File.Delete(In("work", "s.md"));
+        File.CreateSymbolicLink(In("work", "s.md"), In("work", "gone.md"));
+        Assert.Contains(Lang.F("{0} is not there: write makes it again from $buffer", In("work", "s.md")), Run("diff\n").Errors);
+    }
+
+    [UnixFact]
+    public void Status_OnLinux_NamesTheSpellFilesAsTheyAre()
+    {
+        var folder = Path.Combine(_data, ShellSession.SpellFolderName);
+        Directory.CreateDirectory(folder);
+        // (a file system that tells EN from en: on macOS it usually does not)
+        File.WriteAllText(Path.Combine(folder, "case.txt"), string.Empty);
+        if (File.Exists(Path.Combine(folder, "CASE.txt"))) return;
+        File.WriteAllBytes(Path.Combine(folder, "EN.utf-8.spl"), new SpellFileBuilder().Word("storm").Build());
+        File.WriteAllText(Path.Combine(folder, "EN.utf-8.add"), "Anna\n");
+
+        var output = Run("status\n").Output;
+
+        Assert.Matches(@"\n  en +EN\.utf-8\.spl, word list EN\.utf-8\.add", output);
+    }
+
     [Fact]
     public void Diff_InTheWindow_IsInTheColorsOfADiff()
     {
@@ -11402,6 +11435,15 @@ public class ShellTests : IDisposable
         Assert.Equal(SyntaxStyle.DiffPart, Assert.Single(styled, line => line.Text.StartsWith("@@", StringComparison.Ordinal)).Styles![0]);
         Assert.Equal(SyntaxStyle.DiffRemoved, Assert.Single(styled, line => line.Text == "-two").Styles![0]);
         Assert.Equal(SyntaxStyle.DiffAdded, Assert.Single(styled, line => line.Text == "+2").Styles![0]);
+        // (a tab is blanks up to the next tab stop in the window, as in a peek, with the style of the line)
+        File.WriteAllText(In("work", "t.md"), "one\n\tx\n");
+        styled.Clear();
+        session = new ShellSession(new StringReader("diff a.md t.md\n"), new StringWriter(), new StringWriter(), In("work"), true)
+        { ShowStyledLine = styled.Add };
+        Shell.Run(session);
+        var tabbed = Assert.Single(styled, line => line.Text.StartsWith("+ ", StringComparison.Ordinal));
+        Assert.Equal("+" + new string(' ', Shell.TabSpaces - 1) + "x", tabbed.Text);
+        Assert.All(tabbed.Styles!, style => Assert.Equal(SyntaxStyle.DiffAdded, style));
     }
 
     // ---- 0.4.6: format, an HTML, CSS or XML file formatted

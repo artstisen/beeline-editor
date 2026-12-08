@@ -78,6 +78,7 @@ public class CommandLanguageTests
 
     [Theory]
     [InlineData("o10y3", "{0} is not a command letter (at {1})", "y", 4)]
+    [InlineData("p😀", "{0} is not a command letter (at {1})", "😀", 2)]
     [InlineData("pl20", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]
     [InlineData("p1l", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 3, null)]
     [InlineData("p4-6l2", "l takes the number of lines: p1l20 prints 20 lines from line 1 (at {0})", 1, null)]

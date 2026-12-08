@@ -305,7 +305,8 @@ internal static class CommandLanguage
 
             if (!Letters.TryGetValue(program[at], out var letter))
             {
-                return Stopped(Lang.F("{0} is not a command letter (at {1})", program[at], at + 1));
+                // (the whole char: an emoji is two chars of a string, and half of one is shown as "?")
+                return Stopped(Lang.F("{0} is not a command letter (at {1})", System.Text.Rune.GetRuneAt(program, at), at + 1));
             }
 
             at++;
