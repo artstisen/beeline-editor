@@ -19321,6 +19321,63 @@ public class ShellTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(4, false)]
+    [InlineData(3, true)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    public async Task SplitWindow_MadeLowerThanTheLowerPart_AndHigherAgain_ShowsTheLowerPartOnce_AtTheBottom(int rows, bool waited)
+    {
+        // (the separator, the info line, the path line and the prompt: a lower part of 4 rows)
+        Shell.InfoLine = Shell.DefaultInfoLine;
+        Shell.Separator = true;
+        Shell.PathLine = true;
+        await InTheWindow(60, 10, async (canvas, _, shell) =>
+        {
+            TypeLine(canvas, "echo one");
+            TypeLine(canvas, "echo two");
+            Assert.True(await Until(() => RowsOf(canvas).Contains(" two\n")), RowsOf(canvas));
+            var separator = new string('─', 60);
+
+            canvas.Resize(60, rows);
+            // (made larger again before the shell has drawn the lower part for the small window, or after)
+            if (waited) Assert.True(await Until(() => RowOf(canvas, rows - 1).EndsWith("work>", StringComparison.Ordinal)), RowsOf(canvas));
+            canvas.Resize(60, 12);
+
+            Assert.True(await Until(() => RowOf(canvas, 11).EndsWith("work>", StringComparison.Ordinal) &&
+                                          RowOf(canvas, 8) == separator), RowsOf(canvas));
+            Assert.StartsWith(" INSERT  @ ", RowOf(canvas, 9));
+            Assert.EndsWith("work", RowOf(canvas, 10));
+            // (no copy of the lower part in the upper part, nor in the scrollback)
+            Assert.All(Enumerable.Range(0, 8), y =>
+            {
+                Assert.NotEqual(separator, RowOf(canvas, y));
+                Assert.DoesNotContain("INSERT", RowOf(canvas, y));
+                // (the path line and the prompt; a command shown after the prompt is text of the upper part)
+                Assert.False(RowOf(canvas, y).EndsWith("work", StringComparison.Ordinal) ||
+                             RowOf(canvas, y).EndsWith("work>", StringComparison.Ordinal), RowOf(canvas, y));
+            });
+            // (each row of the scrollback, at the top of the view scrolled back)
+            var scrolledBack = Enumerable.Range(1, canvas.ScrollbackCount).Select(offset =>
+            {
+                canvas.ScrollbackOffset = offset;
+                return RowOf(canvas, 0);
+            }).ToList();
+            canvas.ScrollbackOffset = 0;
+            Assert.All(scrolledBack, row =>
+            {
+                Assert.NotEqual(separator, row);
+                Assert.DoesNotContain("INSERT", row);
+                Assert.False(row.EndsWith("work", StringComparison.Ordinal) || row.EndsWith("work>", StringComparison.Ordinal), row);
+            });
+
+            TypeLine(canvas, "exit");
+            // (exit ends the shell)
+            await shell.WaitAsync(TimeSpan.FromSeconds(10));
+        });
+    }
+
     // Waits (at most 20 seconds, for a busy computer) for what the shell in the window shows
     private static async Task<bool> Until(Func<bool> shown)
     {
