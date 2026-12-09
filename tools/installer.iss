@@ -1,6 +1,6 @@
 ; The Windows installer of Beeline, made with Inno Setup 6 by publish.ps1 from a build of win-x64 or win-arm64:
 ;
-;   ISCC.exe /DAppVersion=0.4.7 /DArch=x64 /DSourceDir=publish\win-x64 /DOutputDir=publish\release tools\installer.iss
+;   ISCC.exe /DAppVersion=0.4.8 /DArch=x64 /DSourceDir=publish\win-x64 /DOutputDir=publish\release tools\installer.iss
 ;
 ; It installs the program and the files next to it (lang, the user manual, the licenses) for the user who runs it, or, when asked
 ; for, for all users (in Program Files, where the program folder cannot be written to: the data then goes to
@@ -12,7 +12,7 @@
 ; and lists of the user
 
 #ifndef AppVersion
-  #error Give the version: /DAppVersion=0.4.7
+  #error Give the version: /DAppVersion=0.4.8
 #endif
 #ifndef Arch
   #error Give the architecture: /DArch=x64 or /DArch=arm64

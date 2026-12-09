@@ -1,5 +1,7 @@
 # Changes
 
+## v0.4.8 (not released)
+
 ## v0.4.7 (2026-12-08)
 
 - **The buffer is `$file` at the start**: with the setting `startbuffer` (on unless set off), the buffer made at the start, or the one kept from the last time, is `$file` and `@`, at the last line, so `a` alone types into it. With `startbuffer` false, `$file` is the file worked on last. See [Buffer](Guide-to-shell.md#buffer)

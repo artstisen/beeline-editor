@@ -26,7 +26,7 @@ Start Beeline (`Beeline.exe` on Windows, `./Beeline` on Linux and macOS): the wi
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.4.7
+Line Editor v0.4.8
 help             List commands
 set              List settings
 set prompt mode  Change a setting
