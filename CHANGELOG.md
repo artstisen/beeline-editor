@@ -6,7 +6,6 @@
 
 - **`cursorblink`**: a setting to keep the cursor lit (`set cursorblink false`); it blinks unless turned off. A built-in look leaves it as it is
 
-
 - **Fixes**: `$file` follows a directory renamed or moved, so `@` goes on in the file (it was left at the old path). `write` over `$file` with fewer lines leaves no `$line` past the end. `copy`, `move` and `tag add` take rows with a blank after a comma (`copy 1, 3 backup`). With `set completion false`, the cursor takes the settings `cursorbar`, `cursorinsert` and `cursorblink` too
 
 - **`grab`, a quick list of files**: `grab 1,3` grabs rows of the last list (or files) for a list kept while Beeline runs, `grab` lists them numbered (`open 2`, `split 1,2`), `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. `grab` always adds, so `grab += 1,3`, as for a register, is the same as `grab 1,3`, and you can grab from lists in several directories. It follows a file renamed or moved, and is not kept on the disk: tags are for the lists you keep
