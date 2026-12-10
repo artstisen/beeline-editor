@@ -48,7 +48,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - `convert` shows how a file is stored, and when you ask, converts it to UTF-8, adds or removes a byte order mark, or makes the line endings LF or CRLF
 - Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown, and `move 1-5 drafts` moves rows 1 to 5 (after asking)
 - The files made or changed last and the places you were reading (`recent`), all files changed (`history`), a directory hotlist (`hotlist`) and tags on files (`tag`)
-- Back and forward between the files you work on, at the line you were at (`<` and `>`), and the list of them (`nav`, `$nav`)
+- Back and forward between the files you work on, at the line you were at (`<` and `>`), and a list of those files (`nav`, `$nav`)
 - A quick list of files while Beeline runs (`grab 1,3` from a list, then `grab` to list them and `open 2`), next to tags for the lists you keep
 - Two files at once, one above the other (`split`): the file you are at and the one before it, or any two files at the lines you give (`split notes.md 4-40 plan.md +12`)
 
@@ -119,7 +119,7 @@ The short forms change lines of the file you work on with a few keys: a `+`, the
 ~/trip> +2-3> (check)              "(check)" at the end of lines 2 and 3
 ~/trip> +1,4< NOTE:                "NOTE:" at the start of lines 1 and 4
 ~/trip> +4= storm rain             "storm" replaced with "rain" in line 4
-~/trip> +5! Everyone sleeps well.  line 5 changed into that line
+~/trip> +5! Everyone sleeps well.  line 5 replaced with that text
 ~/trip> +6 They leave at dawn.     a new line 6
 ~/trip> undo                       the last change taken back
 ```

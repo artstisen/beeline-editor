@@ -165,7 +165,7 @@ The numbers and limits of Beeline 0.4.8, in one place. A value that a setting ch
 | Files changed last (`recent`) | 9 | `history.txt` |
 | Peeks read last (`recent`) | 10 | `peeks.txt` |
 | Files worked on (`nav`, `<` and `>`) | 50, the oldest go first | `nav.txt` |
-| Files grabbed (`grab`) | No limit, while Beeline runs | Not kept |
+| Files grabbed (`grab`) | No limit | Kept while Beeline runs |
 | Saved peeks (`peek save`) | No limit (a name of at most 40 characters) | `peeks.txt` |
 | Directories of the hotlist | 100 | `hotlist.txt` |
 | Tags | No limit (a name of at most 40 characters) | `tags.txt` |

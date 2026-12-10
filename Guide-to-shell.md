@@ -168,7 +168,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `peek [file\|n] +\|++\|-\|--` | Move the window of the last peek: `+` 1 line further down, `++` 5, `-` and `--` up again (the settings `peekstep` and `peekbigstep`: `set peekstep 2`; 1 to 1000, and `reset` puts back 1 and 5), with the same number of lines (`peek plot.md +`, then `peek +`: the file peeked last; `+`, `++`, `-` or `--` alone on the line do the same, also after other commands; a number after them is a count of steps: `+ 20`). The lines shown are `$peek`. A file other than the one peeked last starts from the top (`peek other.md +`: from line 2); at the end the last lines are shown |
 | `Shift+Enter` | While you type lines with `input` (`a`, `i`) or `retype` (`c`), or edit lines with `get`: break the line in two at the cursor. See [Breaking a line](#breaking-a-line) |
 | `Enter`, `Shift+Enter` | On an empty line right after a peek: move the window down or up, 2 lines (the setting `enterstep`; `set peekenter false` turns it off). See [Peeking into a file](#peeking-into-a-file) |
-| `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
+| `find [-l\|-f\|-b\|-d\|-h] [name] [-t text]` | Find files here and in the directories below, by name and by text they contain (see [Files](#files)). `Esc` stops a long search. The rows show the path from here; `find -l` gives the full paths, `find -f` the folder and the name, and `find -b` the name only. `find -d` shows when each file was last changed. `find -h` searches here only, not in the directories below: `find -h *.md`, `find -h -t TODO` |
 | `find -x [pattern] [-t pattern]` | Find files by regular expressions: the name (`find -x "^chapter-\d+\.md$"`, the whole name), the text in them (`find -x -t "^- \[ \]"`), or both. See [Regular expressions](#regular-expressions) |
 | `find [-l\|-f\|-b\|-d]`, `find -r` | `find` alone shows the last search again, as it was found, from wherever you are (`find -b`: with the names only); `find -r` searches again for the same, in the directory where it was searched |
 | `find\|recent\|hist ... > $name` | Show the list, and keep the full paths of the rows shown (of `recent` those of the files) in a register, one per line (`find -t TODO > $open`); `>> $name` adds them. See [Results in a register](#results-in-a-register) |
@@ -181,10 +181,10 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `rename file\|n name` | Give a file or directory a new name. A renamed file is added to the latest files, as with `new`. `Tab` after the file gives the name it has now, to change: `rename chapter-1.md ` and `Tab` gives `rename chapter-1.md chapter-1.md` |
 | `copy file\|n dir\|n` | Copy a file or directory into a directory (`copy notes.md .`: a copy here, `notes-copy.md`). A copied file is added to the latest files, as with `new` |
 | `move file\|n dir\|n` | Move a file or directory into a directory. A moved file is added to the latest files, as with `new` |
-| `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup`. `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
+| `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup` (also `copy 2, 4 backup`). `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
-| `split` | Show the file you are at and the one you worked on before it, one above the other, each around the line you were at; after a split of files you gave, those files again. See [Two files at once](#two-files-at-once) |
+| `split` | Show the file you are at and the one you worked on before it, one above the other, each around the line you were at; after `split` with two files, the same two files again. See [Two files at once](#two-files-at-once) |
 | `split file\|n [lines] [file\|n [lines]]` | Show two files one above the other, each in half the window: `split notes.md 4-40 plan.md +12`. A file alone goes under the file you are at |
 | `diff [-w] file\|n file\|n` | Compare two files, and show the lines that differ as `git diff` does: `-` a line only in the first file, `+` a line only in the second. `-w` leaves blank space out. See [Comparing files](#comparing-files) |
 | `diff [-w]` | Compare the file of `$buffer` with the buffer: what `write` would change |
@@ -202,7 +202,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
 | `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start` |
-| `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. `=` takes them too (`+4,7= old new`) |
+| `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. `=` takes ranges and lists too (`+4,7= old new`) |
 | `+12#` | Show the words of the line, numbered, as `words +12` |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
@@ -250,7 +250,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `preset back` | Undo the last load of a preset; again: redo it |
 | `reset` | Put all the settings back to the defaults (asks first). The language stays as it is. It takes nothing after it: `set name value` changes one setting |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
-| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file` and `$tag` stay |
+| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file`, `$tag`, the list of `nav` and the files grabbed stay |
 | `reg [name [text\|.\|#n]]` | Keep a text or a path in a register, show one, or list them (see [Registers](#registers)) |
 | `$name[n]`, `$name[n-m]` | Line n of a register, or lines n to m, numbered from 1: `open $hits[3]`, `echo $notes[2-4]`. An index past the end is refused. See [Lines of a register](#lines-of-a-register) |
 | `reg -t text` | Find the registers with a text in the name or in the value (`reg -t storm`, `reg -t chap*`), the names set by Beeline too |
@@ -279,9 +279,9 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `history [-l] filter text` | Show the files of the history with a text in the path (`hist filter chapter`), or whose name fits a pattern (`hist filter *.typ`), numbered as in the whole history, so `open 7` is row 7 of `hist`. The options of `recent` go before `filter` (`hist -n -f filter chapter`) |
 | `recent [-l] [-s] [-f] [-n]` (`rec`) | List the latest files (the first nine of the history), by name. `-l` shows the full paths, `-s` the size of each file (`-` for a file that is gone), `-f` the folder and the name (`Book/chapter-3.md`; two rows alike get the folder above it: `Book/a.md (novel)`), and `-n` sorts the rows by name, A to Z, numbered as shown, so `open 3` opens row 3. The options go in any order: `recent -n -f -s`. After the files come the latest peeks, at most nine: `open 10` shows the one of row 10 again. See [Recent peeks](#recent-peeks) |
 | `recent -p [-l] [-f] [-n]` | List the latest peeks alone, numbered from 1, the file you are peeking first (`recent -p`, then `open 2` goes back to the file before). See [Recent peeks](#recent-peeks) |
+| `recent\|hist ... -t text` | Only the files of the list with the text in a line, and the first line with it, instead of the date: `recent -t storm` shows `02-storm.md:3  The storm came at night.` The text is taken as `find -t` takes it (letter case alike, `*` and `?`), and goes last, after the other options and a filter (`hist -n -t storm`, `hist filter draft -t storm`). The rows are numbered as in the whole list, and `open 4` opens row 4 at the line found. Directories and files that are not text are left out. `recent -t *` shows the first line of each file, and `recent -t "# *"` the first heading |
 | `nav` | List the files you worked on, the newest first, each with the line you were at, and mark the file you are at: `open 2` opens row 2 at that line. See [Back and forward between files](#back-and-forward-between-files) |
 | `nav back [n]`, `nav forward [n]` (`<`, `>`) | Go to the file you worked on before, at the line you were at, or forward again: `<` and `>`, `<3` for three files back. A file that is gone is skipped |
-| `recent\|hist ... -t text` | Only the files of the list with the text in a line, and the first line with it, instead of the date: `recent -t storm` shows `02-storm.md:3  The storm came at night.` The text is taken as `find -t` takes it (letter case alike, `*` and `?`), and goes last, after the other options and a filter (`hist -n -t storm`, `hist filter draft -t storm`). The rows are numbered as in the whole list, and `open 4` opens row 4 at the line found. Directories and files that are not text are left out. `recent -t *` shows the first line of each file, and `recent -t "# *"` the first heading |
 | `grab rows\|file`, `grab` | Grab files for a quick list while Beeline runs (`grab 1,3`), and list them: `open 2` opens one. `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. See [A quick list with grab](#a-quick-list-with-grab) |
 | `tag name`, `tag` | List the files with a tag, or with `$tag` (see [Tags](#tags)) |
 | `tag add file\|n name` | Give files a tag (`tag add 2,4 draft`) |
@@ -337,7 +337,7 @@ The line you type is read key by key:
 - With nothing typed after a command that takes a file (`open ` and `Tab`), the files you changed last that are in that directory come first, the last changed first: `Tab`, `Tab` goes between the files you are working on. The other names follow, sorted by name. It works after a directory too (`open drafts/` and `Tab`), and for a directory (`cd ` and `Tab`) the directories that have those files come first. Once you have typed a letter, the names are sorted by name. The files changed last are those of `recent` and `hist`. To have all names sorted by name, turn the setting `recentfirst` off (`set recentfirst false`, or `recentfirst=false` in the settings file)
 - A name with `*` (any characters) or `?` (one character) in it is a pattern: `open *151*` and `Tab` gives `open Beeline-v151.md`, and `Tab` again the next name that matches (ignoring letter case). It works in the name, also after a directory (`open drafts/*151*`), but not in the directories before it. Hidden names match only a pattern that starts with `.`. Without `Tab`, `*` and `?` are taken literally: `open *151*` looks for a file of that name
 - `Up` and `Down` bring back the commands you typed before, on Windows, Linux and macOS alike; they bring back only commands that start with what you have typed (`pe` and `Up`: the last `peek`)
-- `forget` clears what Beeline keeps, for a clean slate without leaving: the commands typed (and deletes `commandhistory.txt`, see below), `$clip`, `$peek` (and the window of the last peek and the recent peeks, also for the next start; the windows saved with `peek save` stay), `$out`, `$calc`, the last search of `find` and of `peek`, what `&` repeats, and the undo and redo steps. It asks first, with how many commands and undo steps there are. What is saved stays: the registers, the settings, `$file`, the directory you are in and the last list.
+- `forget` clears what Beeline keeps, for a clean slate without leaving: the commands typed (and deletes `commandhistory.txt`, see below), `$clip`, `$peek` (and the window of the last peek and the recent peeks, also for the next start; the windows saved with `peek save` stay), `$out`, `$calc`, the last search of `find` and of `peek`, what `&` repeats, and the undo and redo steps. It asks first, with how many commands and undo steps there are. What is saved stays: the registers, the settings, `$file`, the directory you are in, the last list, the list of `nav` and the files grabbed.
 - `again` lists the commands you typed, numbered, the newest first, and `again 3` (or `!3`) runs number 3 again, as it was typed: it is written out, then run. `!!` runs the last one. `!3` and `Tab` puts the command on the line instead, to be changed before `Enter` (another line number, another file). A command run again becomes the newest, number 1, and `again` itself is not kept. When the list grows long, `again filter lines` shows only the commands that contain _lines_ (or `again filter peek*`, a pattern), numbered as in the whole list. The list of `again` does not replace the last list: `open 3` is still a row of the list shown before it
 - The last 50 commands you typed are kept in `commandhistory.txt` in the data directory, so the next start has them too, for `Up`, `Down` and `again`. A command typed again is kept once, as the newest. `set commandhistory 100` keeps more (at most 200), and `set commandhistory 0` keeps none in the file, and deletes the file kept before: then the last 50 are kept while Beeline runs. The commands of a `run` are not kept
 - A command can contain a file name or a text from a file (`insert notes.md bottom ...`), and the file is plain text. **A command typed with a blank in front is not kept**, as in bash: ` insert notes.md bottom private` leaves no trace in `again`, `Up` or the file. `forget` deletes the file and the commands typed. When you run Beeline in several windows, all add to the same file, and Beeline reads the file when it starts
@@ -573,7 +573,7 @@ Beeline works on files by these rules:
 - `find plot` finds the names with _plot_ in them, `find *.md` the names that match (`*` and `?`), `find -t storm` the text files with _storm_ in a line (with the line), and `find *.md -t storm` both
 - The text takes `*` and `?` too: `find -t storm*night` finds a line with _storm_ and then _night_, and `find -t st?rm` finds _storm_ and _starm_. A `*` is always a wildcard, also in `**` for bold, so such a search can find more lines
 - `open` on a file found with `-t` shows it from that line, and `peek` shows the window around it
-- A search that takes a moment shows how far it is: first the files listed (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`). It is shown at the right of the line across the window, where the last list is, or, with that line off (`set separator false`), at the start of the row of the prompt. `Esc` (or `Ctrl+C`) stops the search: the files found so far are listed, and `(the search was stopped)` after them, also when `find` alone shows the search again. A search by text lists at most 100000 files to read: past 100000 files it says so, and a search in a directory further down finds the rest. Keys typed while it runs are kept for the prompt
+- A search that takes a moment shows how far it is. A search by name shows the files found so far (`search: 1200 files`). A search by text first counts the files to read (`search: 4380 files`), then shows how many of them it has read (`search: 1200/4380`). It is shown at the right of the line across the window, where the name of the last list is shown, or, with that line off (`set separator false`), at the start of the row of the prompt. `Esc` (or `Ctrl+C`) stops the search: the files found so far are listed, and `(the search was stopped)` after them, also when `find` alone shows the search again. A search by text stopped before it reads a file has found nothing yet. A search by text lists at most 100000 files to read: past 100000 files it says so, and a search in a subdirectory finds the rest. Keys typed while it runs are kept for the prompt
 - `find -h` searches the directory you are in only, not the directories below it: `find -h *.md`, `find -h -t TODO`. It goes with the other options, and is kept with the search: `find` alone shows `-h` in front of what was searched for, and `find -r` searches again in the directory where it was searched, and not below it
 - In a large tree the paths get long. `find -f storm` shows the folder and the name (`drafts/storm.md`), and `find -b storm` the name only (`storm.md`); a name that more rows have gets as many folders after it as tell the rows apart (`storm.md (part-1/drafts)`). The rows are the same with each option, so `open 2`, `info 2` (the full path, size and dates) and `path 2` (the full path copied) work on the same file. The options go before the name, in any order (`find -b -t storm`), and `-l` wins over the others. A name that starts with `-` is written in quotes (`find "-draft"`)
 
@@ -883,7 +883,7 @@ Peeks:
 - As with a saved peek, the lines are kept, not the text: in a file that got shorter, the window is at the end. A file deleted since is marked `(missing)`
 - The recent peeks are kept in `peeks.txt` with the saved ones, also when Beeline is closed, and they follow a file that is renamed or moved. They are written when you peek another file and when you leave Beeline, not while you move around in a file. `forget` clears them
 
-### Back and forward between files
+## Back and forward between files
 Beeline keeps the files you work on in the order you worked on them, with the line you were at in each. `<` goes back to the file before, at that line, and `>` goes forward again, as the back and forward buttons of a browser do. To switch between two files, type `<` and `>`:
 
 ```
@@ -898,11 +898,15 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 
 - A file is added each time a command makes another file `$file`: `open`, a peek of a file, `file`, `insert other.md ...`, `buffer` and `write new.md`. Directories are never added: `cd` and `ls` add nothing
 - `<` and `>` are the short forms of `nav back` and `nav forward`. `<3` (or `< 3`) goes three files back, and `>2` two forward
-- A step back or forward adds nothing. When you go back and then work on another file, the files you went back from are let go, and the new file is the newest
+- A step back or forward adds nothing. When you go back and then work on another file, the files you went back from are let go, and the file you work on is the newest
 - `nav` lists the files, the newest first, each with the line you were at, and marks the file you are at. It is a numbered list: `open 2` opens row 2 at that line
 - `$nav` holds the full paths, the newest first, one on each line: `$nav[1]` is the newest file and `$nav[2]` the one before it, so `diff $nav[2] $nav[1]` compares them and `open $nav[3]` goes there. Beeline sets `$nav`: `reg` does not change it
 - A file that is gone is skipped, and Beeline tells how many were skipped. The list follows a file that is renamed or moved
-- At most 50 files are kept, the oldest go first. The list is kept in `nav.txt` in the data directory, so `<` goes back to the files of the day before too
+- At most 50 files are kept: past 50, the oldest is let go. The list is kept in `nav.txt` in the data directory, so `<` goes back to the files of the day before too. With `startbuffer` on, the buffer you start in is in the list as `$buffer`
+- At the oldest file `<` tells you there is no file before it, and at the newest `>` tells you there is none after it. `<3` with fewer files before you goes nowhere: it does not stop at the oldest
+- In a script, a macro or a short program, each command that makes another file `$file` adds it, in the order they run, and `run` itself adds nothing: after `run tidy.txt`, `<` goes back through the files the script worked on
+- `open 2` on a row of `nav` is working on a file, not a step: the file is added again as the newest, and the files ahead of you are let go. To go forward again, use `>`
+- `forget` leaves the list as it is. To empty it, delete `nav.txt` in the data directory
 
 ## Two files at once
 `split` shows two files one above the other, each in half the upper part of the window, so you can read one while you change the other. `split` alone shows the file you are at and the one you worked on before it (see [Back and forward between files](#back-and-forward-between-files)), each around the line you were at:
@@ -941,19 +945,19 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 
 | Typed | What it shows |
 |---|---|
-| `split` | The files of the last split you gave files for, again; else the file you are at, and the one you worked on before it, each around the line you were at |
+| `split` | The two files of the last `split` with files, again; else the file you are at, and the one you worked on before it, each around the line you were at |
 | `split notes.md` | The file you are at, and `notes.md` under it |
 | `split notes.md 4-40 plan.md +12` | Lines 4 to 40 of `notes.md`, and `plan.md` from line 12 |
 | `split 2 5`, `split 2,5` | Rows 2 and 5 of the last list |
-| `split % $nav[3]` | The file you are at, and the third file of `$nav` |
+| `split % $nav[3]`, `split @ $nav[3]` | The file you are at, and the third file of `$nav` |
 
-- After a split of files you gave (`split 2,5`, `split notes.md plan.md`), `split` alone shows those two files again, as they are now, while you work on one of them or on the file you were at when you made it. Work on another file, and `split` alone shows that file and the one before it
-- A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). Without lines, it is shown around the line you were at in it (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
+- After `split` with two files (`split 2,5`, `split notes.md plan.md`), `split` alone shows those two files again, as they are now, as long as you work on one of the two files or on the file you were at when you typed that `split`. Work on another file, and `split` alone shows that file and the file you worked on before it
+- A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). A file given without lines is shown around the line you were at in that file (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
 - Each file gets half the rows of the upper part, less a heading with the name and the lines shown. A long line takes several rows, as in a peek, so fewer lines fit. Lines given that do not fit are cut at the end: `split notes.md 4-40` shows as many of them as there is room for
-- A line longer than the half there is for it is shown cut, with `…` at the end, so the other file stays in view: `peek` shows it whole
+- A line that needs more rows than the half of the window has is cut, with `…` at the end, so the other file stays in view: `peek` shows the whole line
 - The lines are in the colors of the kind of file, with the words `spell` found marked, as `print` shows them. `$file`, `@`, the last list and the last peek stay as they were
 - In a script, and where there is no window, each file gets half the lines of the setting `peeklines`
-- `split` with a file and nothing to show it under (no `$file` yet) is refused: open a file first. `split` alone needs a file you worked on before the one you are at
+- `split notes.md` before any file is open (no `$file` yet) is refused: open a file first. `split` alone needs a file you worked on before the one you are at
 
 ## Text and settings
 `trim` removes the blank space (spaces and tabs) at the end of the lines of a file: `trim notes.md`. In a Markdown file (`.md`), two spaces or more at the end of a line of text followed by another line of text are a line break, and `trim` keeps them; `trim!` removes those too. The file is saved only when the text changed, keeping the line endings and byte order mark as they were, and Beeline reports it with the path of the file: `/home/anna/poems/poem.md: Lines trimmed: 3`, `Trimmed: 2, line breaks kept: 1 (trim! all)`, or `No blank space at line ends`.
@@ -1884,7 +1888,7 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank |
 | `+20-36> text` | `lines $file 20-36 end text` | Puts the text at the end of each line from 20 to 36 |
 | `+4,7,9> text` | `lines $file 4,7,9 end text` | Puts the text at the end of lines 4, 7 and 9 |
-| `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+20-36< text` and `+4,7< text`: of each line) |
+| `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+20-36< text` and `+4,7< text` do the same for each of the lines) |
 | `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
 | `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
@@ -1924,7 +1928,7 @@ To mark several lines at once, give a range or a list of lines:
 - With a blank before the sign and one after it, as in `+12 = old new` or `+12 < text`, or before `/` (`+12 /text`), Beeline changes nothing and tells you so: it can be a slip. To put in such a text, use `insert +12 = old new`
 - A sign right after `!` (`+12!!`, `+12!= old new`, `+12!#plan`) is refused too. With a blank, `+12! #plan`, it is text
 - `!`, `=`, `>` and `<` take several lines (`+4-6! text`). A new line, `/` and `#` take one: `+4-6 text` is refused
-- `=`, `>` and `<` also take a list of lines, with ranges in it: `+4,7,9-12> text`. The other signs take one line or a range, and a list with them is refused (`+4,7 text`)
+- `=`, `>` and `<` also take a list of lines, with ranges in it: `+4,7,9-12> text`. The other signs take one line or a range, and a list with another sign is refused (`+4,7 text`)
 - Past the end of the file, `+12 text` puts the text in after the last line, and `+12` shows the last line. With a sign (`+12!`, `+12=` ...) the command is refused
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
 - A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
@@ -1935,7 +1939,7 @@ To mark several lines at once, give a range or a list of lines:
 - `help +12` lists these commands
 
 ## Changing text with short forms
-The short forms change the lines of `$file` with a few keys: a `+`, the lines, a sign and the text. Each one runs a whole command, so `undo`, `&` and `explain` work as after the command. Open a file first, and it is `$file`:
+The short forms change the lines of `$file` with a few keys: a `+`, the lines, a sign and the text. Each one runs a whole command, so `undo`, `&` and `explain` work as they do after that command typed in full. Open a file first, and it is `$file`:
 
 ```
 ~/trip> open notes.md
@@ -2342,7 +2346,7 @@ Tag update taken off: /home/anna/work/letters/marit.md
 ```
 
 - Give the rows as for `copy`: `tag add 1,4,7 update`, `tag add 2-5 update`. Files from more searches can get the same tag, so the list grows as you find them
-- `tag update` lists the files again, numbered, from any directory: `open 2` opens one. After `tag update`, `$tag` is _update_, and `tag` alone lists the files of it
+- `tag update` lists the files again, numbered, from any directory: `open 2` opens one. After `tag update`, `$tag` is _update_, and `tag` alone lists the files tagged _update_
 - After `open`, the last list is the file opened, so take the tag off the file you work on with `@` (or `%`): `tag remove @ update`. Then `tag` shows what is left
 - The list is kept in `tags.txt`, also when Beeline is closed, and follows a file that is renamed or moved. `tag update -t text` searches only those files, and `tag clear update` takes the tag off all of them at once
 
@@ -2374,7 +2378,7 @@ Let go: /home/anna/work/letters/marit.md
 
 | Command | What it does |
 |---|---|
-| `grab 1,3`, `grab += 1,3` | Grab rows of the last list (`+=` may be written, as for a register: `grab` always adds), given as for `copy` (`1,3`, `2-5`, `1-3,7`), also with a blank after a comma (`1, 3`) or apart (`grab 1 3`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
+| `grab 1,3`, `grab += 1,3` | Grab rows of the last list. `grab` always adds, so `grab += 1,3` is the same as `grab 1,3`. Give the rows as for `copy` (`1,3`, `2-5`, `1-3,7`), also with a blank after a comma (`1, 3`) or apart (`grab 1 3`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again. Only files are grabbed: a directory, and `$buffer` before it has a file, are refused |
 | `grab` | List the files grabbed, numbered in the order they were grabbed. It is the last list: `open 2`, `split 1,2`, `diff 1 2`, `copy 1-3 backup` |
 | `grab remove 2`, `grab remove @` | Let a file go. After `open` the last list is the file opened, so let it go with `@` |
 | `grab clear` | Let all the files go |
@@ -2465,7 +2469,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$nav` | the files you worked on, the newest first, one on each line: `$nav[2]` is the file before the newest (see [Back and forward between files](#back-and-forward-between-files)) |
   | `$out` | the lines the last command wrote, as text (without the colors and the wrapping of the window): what it showed and what went wrong, also the lines not shown after `q` at a pause, up to the last 10000. A command that writes nothing (`cd`) leaves it as it was. `get $out` brings the lines to the prompt (see [Editing lines in place](#editing-lines-in-place)), and `$out[3]` is line 3 |
 
-  `insert log.md bottom $date Finished chapter 3` puts in a line with the date. The date and the time are written the same in every language. These names are not registers: `reg pwd x` and `reg -d date` are refused, and a line for such a name in `registers.txt` stays there, unused, as a line that is not a register. `reg` lists them after the registers, under _Set by Beeline_, with the values they have now, and `reg pwd` shows one. `$file` used before any command has worked on a file gets the message that there is no file yet, and `$$date` is the text `$date`
+  `insert log.md bottom $date Finished chapter 3` puts in a line with the date. The date and the time are written the same in every language. These names are not registers: `reg pwd x` and `reg -d date` are refused, and a line for such a name in `registers.txt` stays there, unused, as a line that is not a register. `reg` lists them after the registers, under _Set by Beeline_, with the values they have now (but for `$nav` and `$grab`: `nav` and `grab` list the files), and `reg pwd` shows one. `$file` used before any command has worked on a file gets the message that there is no file yet, and `$$date` is the text `$date`
 - Where they can be used: every register and name set by Beeline is put in before the command runs, so all commands take them. Only a value of more than one line (`$clip`, `$peek` or `$out` of lines, or a register with lines) is limited: `insert` and `change` put in the lines, `reg` keeps them, `clip` copies them, `run` runs them (not `$out`) and `echo` writes them, and other commands refuse it (nothing is changed):
 
   | | One line (`$pwd`, `$file`, `$line`, `$date`, `$time`, `$now`, `$calc`, `$prev`, `$tag`, a register, and `$clip`, `$peek` or `$out` of one line) | More lines (`$clip`, `$peek`, `$out`, a register with lines) |
