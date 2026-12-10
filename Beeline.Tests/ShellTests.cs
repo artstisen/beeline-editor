@@ -3405,7 +3405,7 @@ public class ShellTests : IDisposable
         // (the commands in a column, as help shows them)
         Assert.Contains("|___/___|___|____|___|_|\\_|___|\n" + version + "\n" +
                         "help           " + Lang.T("List commands") + "\n" +
-                        "help -t text   " + Lang.T("Search all help text") + "\n" +
+                        "help -t text   " + Lang.T("Search help text") + "\n" +
                         "about license  " + Lang.T("Show license") + "\n" +
                         "exit           " + Lang.T("Leave Beeline") +
                         "\nSee all features, tutorials, and specifications in\nthe accompanying Markdown and PDF guides.\n", output);

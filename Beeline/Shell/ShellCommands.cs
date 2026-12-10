@@ -2552,7 +2552,7 @@ internal sealed partial class ShellSession
         CommandRows(
         [
             ("help", Lang.T("List commands")),
-            ("help -t text", Lang.T("Search all help text")),
+            ("help -t text", Lang.T("Search help text")),
             ("about license", Lang.T("Show license")),
             ("exit", Lang.T("Leave Beeline"))
         ], string.Empty);
