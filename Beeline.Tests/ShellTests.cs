@@ -11406,6 +11406,10 @@ public class ShellTests : IDisposable
         (output, _, _, _) = Run("find -h ?.md\nsplit 1 2\n");
         Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "a.md", 20 - n / 2, 19 - n / 2 + n, 40), output);
         Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 1, n, 40), output);
+        // (with a comma, as copy and tag add take rows; more than two are refused)
+        Assert.Equal(output, Run("find -h ?.md\nsplit 1,2\n").Output);
+        Assert.Equal(output, Run("find -h ?.md\nsplit 1, 2\n").Output);
+        Assert.Contains(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"), Run("find -h ?.md\nsplit 1,2,1\n").Errors);
     }
 
     [Fact]

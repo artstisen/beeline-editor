@@ -943,7 +943,7 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 | `split` | The file you are at, and the one you worked on before it, each around the line you were at |
 | `split notes.md` | The file you are at, and `notes.md` under it |
 | `split notes.md 4-40 plan.md +12` | Lines 4 to 40 of `notes.md`, and `plan.md` from line 12 |
-| `split 2 5` | Rows 2 and 5 of the last list |
+| `split 2 5`, `split 2,5` | Rows 2 and 5 of the last list |
 | `split % $nav[3]` | The file you are at, and the third file of `$nav` |
 
 - A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). Without lines, it is shown around the line you were at in it (`$line` for the file you are at, the line `nav` keeps for another file), or from the top

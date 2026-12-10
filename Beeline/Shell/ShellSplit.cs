@@ -19,9 +19,19 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^(\+[0-9]+|[0-9]+-[0-9]+)$")]
     private static partial Regex SplitLinesPattern();
 
+    // Rows of the last list with commas, as copy and tag add take them: "1,3", "1, 3" (more than two are refused)
+    [GeneratedRegex(@"^[0-9]+(\s*,\s*[0-9]+)+$")]
+    private static partial Regex SplitRowsPattern();
+
     private void Split(string argument)
     {
         var words = Words(argument);
+        // ("split 1,3": rows 1 and 3, as "split 1 3")
+        if (SplitRowsPattern().IsMatch(argument.Trim()))
+        {
+            words = [.. argument.Split(',').Select(row => row.Trim())];
+        }
+
         List<SplitPart> parts = [];
         if (words.Count == 0)
         {
