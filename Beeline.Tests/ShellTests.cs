@@ -13245,6 +13245,10 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}{1} takes a text: {0}{1} text", "+1", ">"), errors);
         Assert.Contains(Lang.F("{0}# takes nothing after it: {0} # text puts in a heading", "+1"), errors);
         Assert.Equal("one more, and more .\n- two\n- three\n", Text("n.md"));
+        // A list of lines: each line of it, as lines does; with another sign it is told, and nothing changes
+        (_, errors, _, _) = Run("open n.md\n+1,3> (done)\n+2,3< *\n+1,3 text\n");
+        Assert.Contains(Lang.F("A list of lines, as {0}, goes with the signs = > and <: {0}> text", "+1,3"), errors);
+        Assert.Equal("one more, and more . (done)\n* - two\n* - three (done)\n", Text("n.md"));
     }
 
     [Fact]

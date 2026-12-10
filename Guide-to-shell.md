@@ -199,7 +199,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
 | `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
-| `+12> text`, `+12< text` | Put the text at the end or the start of the line (`+4-6>` and `+4-6<`: of each line), as `lines +12 end text` and `start` |
+| `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start` |
+| `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. `=` takes them too (`+4,7= old new`) |
 | `+12#` | Show the words of the line, numbered, as `words +12` |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
@@ -1825,8 +1826,10 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+4-6! text` | `change $file +4-6 text` | Puts one line in place of lines 4 to 6 |
 | `+12= old new` | `lines $file 12 replace old new` | Replaces a text in line 12 |
 | `+4-6= old new` | `lines $file 4-6 replace old new` | Replaces a text in lines 4 to 6 |
-| `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank (`+4-6> text`: of each line) |
-| `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+4-6< text`: of each line) |
+| `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank |
+| `+20-36> text` | `lines $file 20-36 end text` | Puts the text at the end of each line from 20 to 36 |
+| `+4,7,9> text` | `lines $file 4,7,9 end text` | Puts the text at the end of lines 4, 7 and 9 |
+| `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+20-36< text` and `+4,7< text`: of each line) |
 | `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
 | `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
@@ -1847,11 +1850,26 @@ After `open chapter-3.md`, the file is `$file`:
 Undone: change $file +12 Anna closed the shutters.
 ```
 
+To mark several lines at once, give a range or a list of lines:
+
+```
+~/novel> +20-22> (check)
+  20  She waited by the door. (check)
+  21  Nobody came. (check)
+  22  The rain went on. (check)
+/home/anna/novel/chapter-3.md: 3 lines changed
+~/novel> +4,9< TODO:
+  4  TODO: Anna finds the letter.
+  9  TODO: The storm comes.
+/home/anna/novel/chapter-3.md: 2 lines changed
+```
+
 - Beeline runs the whole command, so the rules are the same: a text with blanks is in quotes after `=` (and `-x` takes a regular expression), `$name` puts in a value, and `&`, `undo` and `changes` work as after the whole command. `Up` and `again` show the line as you typed it. For another file, use the whole command
 - The sign is right after the number: `+12! text` and `+12!text` are the same
 - With a blank before the sign and one after it, as in `+12 = old new` or `+12 < text`, or before `/` (`+12 /text`), Beeline changes nothing and tells you so: it can be a slip. To put in such a text, use `insert +12 = old new`
 - A sign right after `!` (`+12!!`, `+12!= old new`, `+12!#plan`) is refused too. With a blank, `+12! #plan`, it is text
 - `!`, `=`, `>` and `<` take several lines (`+4-6! text`). A new line, `/` and `#` take one: `+4-6 text` is refused
+- `=`, `>` and `<` also take a list of lines, with ranges in it: `+4,7,9-12> text`. The other signs take one line or a range, and a list with them is refused (`+4,7 text`)
 - Past the end of the file, `+12 text` puts the text in after the last line, and `+12` shows the last line. With a sign (`+12!`, `+12=` ...) the command is refused
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
 - A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
@@ -1860,6 +1878,79 @@ Undone: change $file +12 Anna closed the shutters.
 - `+12!` without a text, also with a register that is empty, does nothing: `change +12` deletes the line (it asks first)
 - `+ 12`, with a blank after the `+`, moves the window of the last peek 12 steps down (see [Peeking into a file](#peeking-into-a-file))
 - `help +12` lists these commands
+
+## Changing text with short forms
+The short forms change the lines of `$file` with a few keys: a `+`, the lines, a sign and the text. Each one runs a whole command, so `undo`, `&` and `explain` work as after the command. Open a file first, and it is `$file`:
+
+```
+~/trip> open notes.md
+~/trip> p*
+  1  The ferry leaves at nine.
+  2  Anna packs the bags.
+  3  Marit calls about the maps.
+  4  The storm comes in the night.
+  5  Nobody sleeps.
+```
+
+**Add text at the end or the start of lines.** `>` puts the text at the end, `<` at the start. Give one line, a range or a list of lines:
+
+```
+~/trip> +2-3> (check)
+  2  Anna packs the bags. (check)
+  3  Marit calls about the maps. (check)
+/home/anna/trip/notes.md: 2 lines changed
+~/trip> +1,4< NOTE:
+  1  NOTE: The ferry leaves at nine.
+  4  NOTE: The storm comes in the night.
+/home/anna/trip/notes.md: 2 lines changed
+```
+
+**Replace a text in lines.** `=` takes the old text and the new one, in quotes when a text has blanks. An empty new text (`""`) takes the old text out:
+
+```
+~/trip> +4= storm rain
+  4  NOTE: The rain comes in the night.
+/home/anna/trip/notes.md: line 4 changed
+~/trip> +2-3= " (check)" ""
+  2  Anna packs the bags.
+  3  Marit calls about the maps.
+/home/anna/trip/notes.md: 2 lines changed
+```
+
+**Put in, change and add to lines.** A text after a blank is a new line, `!` puts a line in place of the line, and `+.` is the line you are at (`@`):
+
+```
+~/trip> +5! Everyone sleeps well.
+/home/anna/trip/notes.md: line 5 changed
+~/trip> +6 They leave at dawn.
+/home/anna/trip/notes.md: line 6 put in
+~/trip> +.> Finally.
+  6  They leave at dawn. Finally.
+/home/anna/trip/notes.md: line 6 changed
+~/trip> undo
+Undone: lines $file 6 end Finally.
+```
+
+What to type for each change:
+
+| To | Type | Runs |
+|---|---|---|
+| Add a text at the end of line 12 | `+12> text` | `lines $file 12 end text` |
+| Add it at the end of lines 12 to 24 | `+12-24> text` | `lines $file 12-24 end text` |
+| Add it at the end of lines 4, 7 and 9 | `+4,7,9> text` | `lines $file 4,7,9 end text` |
+| Add a text at the start of lines | `+12-24< text`, `+4,9< text` | `lines $file 12-24 start text` |
+| Replace a text in lines | `+12-24= old new`, `+4,9= old new` | `lines $file 12-24 replace old new` |
+| Take a text out of lines | `+12-24= old ""` | `lines $file 12-24 replace old ""` |
+| Put in a new line 12 | `+12 text` | `insert $file +12 text` |
+| Put a line in place of line 12, or of lines 12 to 14 | `+12! text`, `+12-14! text` | `change $file +12 text` |
+| The same at the line you are at | `+.> text`, `+.! text` ... | the same, with `$line` |
+| Replace a text in all lines | `s old new` | `replace % old new` |
+| Cut lines 4 to 6 (to paste with `clip`) | `x4-6` | `clip lines % 4-6 cut` |
+| Type lines in as line 12 and on (the line there goes down) | `a12` | `input +12` |
+
+- A text is put in with a blank between it and the line. In quotes it is put as typed: `+12> ", and more"`
+- `&` does the same again with another text: after `+2-3> (check)`, `& (done)` adds _(done)_ to lines 2 and 3 too
+- `explain +12-24> text` shows what runs, without running it. See [Commands that start with a line](#commands-that-start-with-a-line) for all the forms, and [Short programs](#short-programs) for the letters
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)

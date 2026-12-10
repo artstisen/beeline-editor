@@ -109,6 +109,21 @@ The [first steps](Guide-to-shell-tutorial.md#first-steps) of the tutorial explai
 
 See the [guide to installation](Guide-to-installation.md) for the builds and the details.
 
+## Changing text with short forms
+The short forms change lines of the file you work on with a few keys: a `+`, the lines, a sign and the text.
+
+```
+~/trip> open notes.md
+~/trip> +2-3> (check)              "(check)" at the end of lines 2 and 3
+~/trip> +1,4< NOTE:                "NOTE:" at the start of lines 1 and 4
+~/trip> +4= storm rain             "storm" replaced with "rain" in line 4
+~/trip> +5! Everyone sleeps well.  line 5 changed into that line
+~/trip> +6 They leave at dawn.     a new line 6
+~/trip> undo                       the last change taken back
+```
+
+`>` and `<` add a text at the end or the start of lines, and `=` replaces a text. They take one line (`+12`), a range (`+12-24`) or a list (`+4,7,9`). `explain +12-24> text` shows the command that runs. See [Changing text with short forms](Guide-to-shell.md#changing-text-with-short-forms) in the guide.
+
 ## Guides
 - [Download and installation](Guide-to-installation.md)
 - [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)

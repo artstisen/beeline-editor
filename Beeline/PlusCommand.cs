@@ -13,6 +13,7 @@ namespace Beeline;
 /// +12= old new     lines $file 12 replace old new      (+4-6= old new too)
 /// +12> text        lines $file 12 end text             (+4-6> text too)
 /// +12&lt; text        lines $file 12 start text           (+4-6&lt; text too)
+/// +4,7,9&gt; text     lines $file 4,7,9 end text          (a list of lines: with = &gt; and &lt; alone)
 /// +12/text         words $file +12 /text
 /// +12#             words $file +12
 /// +. text          $line in the place of the number, with any of these
@@ -26,8 +27,9 @@ internal static partial class PlusCommand
     internal enum Slip
     {
         None,
-        NotLines, // "+0", "+6-4"
+        NotLines, // "+0", "+6-4", "+4,0"
         OneLine, // "+4-6 text", "+4-6/text"
+        List, // "+4,7", "+4,7 text", "+4,7! text"
         NoText, // "+12!"
         NoTexts, // "+12=", "+12= old"
         NoTextAdded, // "+12>", "+12<"
@@ -47,9 +49,9 @@ internal static partial class PlusCommand
     /// </summary>
     internal const string Here = "+.";
 
-    // (what follows the number is nothing, a blank or a sign: "+12,14" and "+12th" are no command;
-    // ">>" is not a sign: it adds to a register in other commands)
-    [GeneratedRegex(@"^(\+(?:[0-9]+(?:-[0-9]+)?|\.))(?:([\s!=/#]|>(?!>)|<(?!<))(.*))?$", RegexOptions.Singleline)]
+    // (the lines: a line, a range or a list of them, "+4,7-9"; what follows is nothing, a blank or a sign: "+12th" is
+    // no command; ">>" is not a sign: it adds to a register in other commands)
+    [GeneratedRegex(@"^(\+(?:[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*|\.))(?:([\s!=/#]|>(?!>)|<(?!<))(.*))?$", RegexOptions.Singleline)]
     private static partial Regex Pattern();
 
     /// <summary>
@@ -84,8 +86,10 @@ internal static partial class PlusCommand
         var text = match.Groups[3].Value.Trim();
         // ("+12 " is "+12")
         var sign = text.Length == 0 && match.Groups[2].Value is [var c, ..] && char.IsWhiteSpace(c) ? string.Empty : match.Groups[2].Value;
-        if (lines != Here && !ShellSession.LinesToChange(lines, out _, out _)) return Refused(Slip.NotLines);
+        if (lines != Here && lines[1..].Split(',').Any(part => !ShellSession.LinesToChange(part, out _, out _))) return Refused(Slip.NotLines);
         var range = lines.Contains('-');
+        // (a list of lines: for the signs that change each line, as lines does; the others take a line or a range)
+        if (lines.Contains(',') && sign is not ("=" or ">" or "<")) return Refused(Slip.List);
         return sign switch
         {
             "" => new Read(range ? "peek $file " + lines[1..] : "open $file " + lines, Slip.None, lines, sign, text),

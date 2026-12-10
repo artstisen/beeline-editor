@@ -2,6 +2,8 @@
 
 ## v0.4.8 (not released)
 
+- **A list of lines after `+`**: `+4,7,9> text` puts the text at the end of lines 4, 7 and 9, and `+4,7< text` and `+4,7= old new` work the same way, also with ranges in the list (`+4,9-12> text`). The other signs take a line or a range, and a list with them is refused with a message. The guide shows `+20-36> text` as a separate row and example, and a new part of the guide and the README, "Changing text with short forms", shows how to change lines with them
+
 - **Back and forward between files**: `<` goes back to the file you worked on before, at the line you were at, and `>` goes forward again (`nav back` and `nav forward`; `<3` goes three files back). `nav` lists the files, the newest first, and `$nav` holds their paths (`$nav[2]` is the file before the newest). Only files are kept, never directories, at most 50, in `nav.txt` in the data directory, so the list is there at the next start
 
 ## v0.4.7 (2026-12-08)

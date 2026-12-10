@@ -182,6 +182,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+12 text` | `insert $file +12 text` |
 | `+12! text` | `change $file +12 text` |
 | `+12= old new`, `+12> text`, `+12< text` | `lines $file 12 replace old new`, `lines $file 12 end text`, `lines $file 12 start text` |
+| `+20-36> text`, `+4,7,9< text` | `lines $file 20-36 end text`, `lines $file 4,7,9 start text` (also with `=`) |
 | `+12/text`, `+12#` | `words $file +12 /text`, `words $file +12` |
 | `+. ...` | the same, with `$line` in the place of the number |
 | `!!`, `!3` | `again 1`, `again 3` |

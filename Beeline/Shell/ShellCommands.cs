@@ -696,6 +696,7 @@ internal sealed partial class ShellSession
     {
         PlusCommand.Slip.NotLines => Lang.F("Not lines: {0} (as +12 or +4-6)", plus.Lines),
         PlusCommand.Slip.OneLine => Lang.F("{0} takes one line here, as +12 (the signs ! = > < take several)", plus.Lines),
+        PlusCommand.Slip.List => Lang.F("A list of lines, as {0}, goes with the signs = > and <: {0}> text", plus.Lines),
         PlusCommand.Slip.NoText => NoTextFor(plus.Lines),
         PlusCommand.Slip.NoTexts => Lang.F("{0}= takes the old text and the new one: {0}= old new", plus.Lines),
         PlusCommand.Slip.NoTextAdded => Lang.F("{0}{1} takes a text: {0}{1} text", plus.Lines, plus.Sign),
