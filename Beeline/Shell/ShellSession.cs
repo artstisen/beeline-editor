@@ -417,10 +417,7 @@ internal sealed partial class ShellSession
                 continue;
             }
 
-            // ($file before the command: a command that makes another file $file adds it to the navigation, nav)
-            var (fileBefore, lineBefore) = (_file, _line);
             if (!KeepingOut(() => AroundCommand(() => RunLine(line)))) break;
-            NoteVisit(fileBefore, lineBefore);
             if (_inputExpected) SkipInputText();
         }
 

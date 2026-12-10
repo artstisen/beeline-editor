@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 
 namespace Beeline;
 
@@ -1489,14 +1490,13 @@ internal sealed partial class ShellSession
         var search = new FindSearch(directory, options, DateTime.UtcNow, Searched(directory, options));
         _lastFind = search;
         ShowSearch(search, full, folder, bare, dates);
-        if (search.Outcome.Stopped) Line(Lang.T("(the search was stopped: Esc)"));
     }
 
     // A search made, with how far it is shown on the window while it runs, and Esc to stop it
     private FileSearch.Outcome Searched(string directory, FileSearch.Options options)
     {
         if (ShowProgress is null && StopRequested is null) return FileSearch.Search(directory, options);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var watch = Stopwatch.StartNew();
         var next = 0L;
         var shown = false;
         try
@@ -1560,6 +1560,8 @@ internal sealed partial class ShellSession
         }).ToList();
         List(rows, Lang.T("Nothing found"), "find");
         if (outcome.Capped) Line(Lang.F("(the first {0}: the search stopped there)", FileSearch.MaxResults));
+        if (outcome.Stopped) Line(Lang.T("(the search was stopped)"));
+        if (outcome.ListCapped) Line(Lang.F("(the first {0} files were searched: search a directory further down for the rest)", FileSearch.MaxListed));
         if (outcome.Unreadable > 0) Line(Lang.F("(directories that could not be read: {0})", outcome.Unreadable));
         if (outcome.UnreadableFiles > 0) Line(Lang.F("(files that could not be read: {0})", outcome.UnreadableFiles));
         // (-x: a file the regular expression took too long on is left out, and counted)

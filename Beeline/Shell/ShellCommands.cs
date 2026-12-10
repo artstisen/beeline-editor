@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Beeline;
 
@@ -76,9 +77,9 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
-        ("grab file|rows", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
+        ("grab file|rows ...", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
         ("grab", Lang.T("List the files grabbed: open 2 opens one. $grab holds the paths")),
-        ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @, or all of them")),
+        ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @; grab clear lets all go")),
         ("split", Lang.T("Show the last split again, or the file you are at and the one before it, one above the other")),
         ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
         ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
@@ -207,7 +208,7 @@ internal sealed partial class ShellSession
         ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
-        ("nav", Lang.T("List the files worked on, the newest first: open 3 goes back to row 3")),
+        ("nav", Lang.T("List the files worked on, the newest first: open 3 opens row 3")),
         ("nav back|forward [n]", Lang.T("Go to the file worked on before, or after (< and >, <3)")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
         ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
@@ -482,6 +483,7 @@ internal sealed partial class ShellSession
         _commandsTouched = false;
         var outerCommand = _command;
         _command = (true, was._file);
+        var commandsBefore = _commandsRun;
         bool going;
         try
         {
@@ -495,6 +497,9 @@ internal sealed partial class ShellSession
             EndStep(stepName, outer, was);
             // ($tag follows the file worked on, when it has tags)
             TagFollowsFile(was._file, name);
+            // (a command that makes another file $file adds it to the navigation, nav; a command that ran others, as run or a
+            // macro, leaves it to them, so each file is noted once and in the order they were worked on)
+            if (++_commandsRun == commandsBefore + 1) NoteVisit(was._file, was._line);
             if (!_directoryFollowed && !FileOperations.SamePath(directoryBefore, Directory)) _previousDirectory = directoryBefore;
             _directoryFollowed |= outerFollowed;
             // (the line "words" numbered can have moved: insert, shift, change, undo ...)
@@ -858,15 +863,26 @@ internal sealed partial class ShellSession
             };
         }
 
-        foreach (var (reserved, value) in new[] { (ShellRegisters.ClipName, ShellRegisters.Clip), (ShellRegisters.PeekName, ShellRegisters.Peek), (ShellRegisters.OutName, ShellRegisters.Out) })
+        foreach (var reserved in new[] { ShellRegisters.ClipName, ShellRegisters.PeekName, ShellRegisters.OutName, ShellRegisters.NavName, ShellRegisters.GrabName })
         {
             if (!ShellRegisters.Mentions(argument, reserved)) continue;
+            // (read only when named: $nav reads nav.txt)
+            var value = reserved switch
+            {
+                ShellRegisters.ClipName => ShellRegisters.Clip,
+                ShellRegisters.PeekName => ShellRegisters.Peek,
+                ShellRegisters.OutName => ShellRegisters.Out,
+                ShellRegisters.NavName => ShellRegisters.NavSource?.Invoke(),
+                _ => ShellRegisters.GrabSource?.Invoke()
+            };
             if (value is null)
             {
                 return reserved switch
                 {
                     ShellRegisters.ClipName => Lang.T("Nothing copied yet: clip copies a text for $clip"),
                     ShellRegisters.PeekName => Lang.T("Nothing peeked yet: peek shows lines for $peek"),
+                    ShellRegisters.NavName => Lang.T("No files worked on yet: open or peek a file, and nav lists it"),
+                    ShellRegisters.GrabName => Lang.T("No files grabbed: grab 1,3 grabs rows of a list"),
                     _ => Lang.T("Nothing written yet: $out has the lines the last command wrote")
                 };
             }
@@ -1274,8 +1290,9 @@ internal sealed partial class ShellSession
 
     // Lines of a file with the line numbers, in the colors of the kind of file in the window, with the words spell found
     // and what was searched for (found) marked; the numbers as wide as the last
-    private void PrintNumbered(string path, string text, List<string> lines, IReadOnlyList<int> numbers,
-        System.Text.RegularExpressions.Regex? found = null)
+    // ("lastRows": the rows the last line may take, cut with "…" past them: a line longer than a split has room for)
+    private void PrintNumbered(string path, string text, List<string> lines, IReadOnlyList<int> numbers, Regex? found = null,
+        int? lastRows = null)
     {
         var syntax = SyntaxOf(path, lines);
         // (the words not in the dictionaries of spell, in color in the window, when spell checked the file)
@@ -1295,7 +1312,7 @@ internal sealed partial class ShellSession
 
             if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = Painted(lines[number - 1], styles, wrong, SyntaxStyle.Misspelled);
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
-            StyledTextLine(PeekLine(lines, text, number, width, true, false, styles));
+            StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
         }
     }
 
@@ -2878,7 +2895,7 @@ internal sealed partial class ShellSession
         ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
         ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
         ("$grab", Lang.T("The files grabbed, in the order they were grabbed ($grab[2]: the second)")),
-        ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the one before)")),
+        ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the second newest)")),
         ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
         ("$tag", Lang.T("The tag you work with (tag draft sets it)")),
         ("$date", Lang.T("Today, as 2026-11-15")),

@@ -445,6 +445,14 @@ internal sealed partial class ShellSession
         return files;
     }
 
+    // A blank after a comma between numbers: "grab 1, 3" is the rows "1,3", one word (not in quotes: a name can have one)
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[0-9])\s*,\s*(?=[0-9])")]
+    private static partial System.Text.RegularExpressions.Regex BlankAfterComma();
+
+    // The words of an argument with rows typed with a blank after a comma as one word: "1, 3" as "1,3"
+    private static List<string> WordsWithRows(string argument) =>
+        Words(argument.Contains('"') ? argument : BlankAfterComma().Replace(argument, ","));
+
     // A word of rows of the last list ("2-5", "2,4,7", "1-3,7"), and not a file or directory of that name here (move, copy
     // and tag take it): IsRows. Rows: null, and told, when they are not rows of the last list (none shown yet, or past it)
     private (bool IsRows, List<int>? Rows) RowsWord(string word)

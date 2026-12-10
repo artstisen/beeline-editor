@@ -18,6 +18,11 @@ internal static class FileSearch
     /// </summary>
     internal const int MaxResults = 5000;
 
+    /// <summary>
+    /// The most files a search by text lists to read: the search stops listing there, and reads those (ListCapped)
+    /// </summary>
+    internal const int MaxListed = 100_000;
+
     private const int MaxShownLineLength = 200;
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
@@ -50,6 +55,7 @@ internal static class FileSearch
         internal readonly List<Result> Results = [];
         internal bool Stopped; // Stopped by the user
         internal bool Capped; // Stopped at the largest number of files
+        internal bool ListCapped; // A search by text listed MaxListed files to read, and stopped listing there
         internal int Unreadable; // Directories that could not be read
         internal int UnreadableFiles; // Files whose text could not be read (find -t)
         internal int TooSlow; // Files where the text pattern took too long on a line, without a match before it
@@ -296,6 +302,13 @@ internal static class FileSearch
                 {
                     // Only files have text
                     if (!isDirectory) toRead.Add(entry.FullName);
+                    if (toRead.Count >= MaxListed)
+                    {
+                        outcome.ListCapped = true;
+                        directories.Clear();
+                        break;
+                    }
+
                     continue;
                 }
 

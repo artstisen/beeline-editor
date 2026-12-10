@@ -123,11 +123,11 @@ internal static class FileRules
 
         FileTags.Follow(oldPath, newPath);
         FileNavigation.Load();
-        if (FileNavigation.PathChanged(oldPath, newPath)) FileNavigation.Save();
+        if (FileNavigation.PathChanged(oldPath, newPath)) _ = FileNavigation.Save();
         PeekMarks.Follow(oldPath, newPath);
         ShellSession.LastPeekFollows(oldPath, newPath);
         ShellSession.PreviousFollows(oldPath, newPath);
-        ShellSession.GrabbedFollow(oldPath, newPath);
+        ShellSession.SessionPathsFollow(oldPath, newPath);
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ internal static class FileRules
     internal static void PathDeleted(string path)
     {
         FileTags.FollowDelete([path]);
-        ShellSession.GrabbedDeleted(path);
+        ShellSession.SessionPathsGone(path);
     }
 
     /// <summary>

@@ -465,7 +465,7 @@ internal sealed class SplitWindow : IDisposable
         var rows = _canvas.Rows;
         var columns = _canvas.Columns;
         var y = Math.Max(0, rows - _height);
-        if (Shell.Separator && y < rows - 1)
+        if (SeparatorShown)
         {
             // (inverted, setting separatorinvert: a bar in the color of the line, the list on it in the color of the
             // background)
@@ -473,13 +473,9 @@ internal sealed class SplitWindow : IDisposable
             if (Shell.SeparatorInvert) _canvas.Fill(new CellRect(0, y, columns, 1), ' ', lineStyle);
             else _canvas.HLine(0, y, columns, BoxStyle.SingleLine, lineStyle);
             // (how far a long task is, while it runs, in place of the last list)
-            if (_progress is not null && ListPart(_progress, columns) is { Length: > 0 } progress)
+            if ((_progress ?? (Shell.ListLine ? _list : null)) is { } shown && ListPart(shown, columns) is { Length: > 0 } part)
             {
-                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(progress), y, progress, lineStyle);
-            }
-            else if (Shell.ListLine && ListPart(_list, columns) is { Length: > 0 } list)
-            {
-                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(list), y, list, lineStyle);
+                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(part), y, part, lineStyle);
             }
 
             y++;

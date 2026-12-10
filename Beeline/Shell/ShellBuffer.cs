@@ -287,6 +287,8 @@ internal sealed partial class ShellSession
         // (its own file was deleted meanwhile, by another program or Beeline: it is made again, and told)
         if (own && !exists) Line(Lang.F("{0} was not there: made again", target));
         var lines = LinesOfText(TextFile.Read(content).Text).Count;
+        // ($file written over with fewer lines: $line past the end is no line, as after undo of a write)
+        if (_file is not null && FileOperations.SamePath(_file, target) && _line > lines) _line = null;
         Line(lines == 1 ? Lang.F("$buffer written to {0} (1 line)", target) : Lang.F("$buffer written to {0} ({1} lines)", target, lines));
         return true;
     }

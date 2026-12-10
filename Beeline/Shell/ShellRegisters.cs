@@ -60,7 +60,7 @@ internal static partial class ShellRegisters
 
     /// <summary>
     /// The names set by Beeline, not registers: $clip (the text clip copied last), $peek (the lines peek showed last), $out
-    /// (the lines the last command wrote), $pwd (the directory the shell is
+    /// (the lines the last command wrote), $nav (the files worked on), $grab (the files grabbed), $pwd (the directory the shell is
     /// in), $file (the file the last command worked on), $line (the line of it), $calc (the result of the last calc), $date, $time and $now,
     /// and $buffer (the buffer: in the place of a file it is the buffer, and $buffer[3] is line 3 of its text).
     /// They cannot be set or taken away, and a line of one of them in the file is kept as a line that is not a register
@@ -120,7 +120,7 @@ internal static partial class ShellRegisters
     internal static string? Out { get; set; }
 
     /// <summary>
-    /// True for a name set by Beeline that holds lines, as a register can: $clip, $peek and $out (letter case alike).
+    /// True for a name set by Beeline that holds lines, as a register can: $clip, $peek, $out, $nav and $grab (letter case alike).
     /// The others hold one value (a path, a line, a date)
     /// </summary>
     internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName or GrabName;

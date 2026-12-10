@@ -10919,20 +10919,21 @@ public class ShellTests : IDisposable
         Assert.Contains(shown, text => text is not null && text.StartsWith(Lang.F("search: {0}/{1}", 0, string.Empty), StringComparison.Ordinal));
         Assert.Null(shown[^1]);
         Assert.Contains("work", prompt);
-        Assert.DoesNotContain(Lang.T("(the search was stopped: Esc)"), output.ToString());
+        Assert.DoesNotContain(Lang.T("(the search was stopped)"), output.ToString());
 
         // Esc while it runs: stopped, and told
         var asked = 0;
         output = new StringWriter();
-        Shell.Run(new ShellSession(new StringReader("find -t e\n"), output, new StringWriter(), In("work"), true)
+        Shell.Run(new ShellSession(new StringReader("find -t e\nfind\n"), output, new StringWriter(), In("work"), true)
         {
             StopRequested = () => ++asked > 2,
             ProgressEvery = 0
         });
         Assert.Equal(3, asked);
-        Assert.Contains(Lang.T("(the search was stopped: Esc)"), output.ToString());
+        // (also when the search is shown again: what it found is not all there is)
+        Assert.Equal(3, output.ToString().Split(Lang.T("(the search was stopped)")).Length);
         // (what is written is the same with and without the window: the progress is shown beside it)
-        Assert.DoesNotContain("search:", output.ToString());
+        Assert.DoesNotMatch(@"search: [0-9]", output.ToString());
     }
 
     // What the window is told the last list is, at each prompt of a script of commands
@@ -11375,7 +11376,7 @@ public class ShellTests : IDisposable
         Assert.Equal(In("work", "c.md"), session.WorkedFile);
         // A file, more files, and $grab whole
         (output, _, _, _) = Run("grab b.md\ngrab a.md b.md\ngrab c.md\necho $grab\n");
-        Assert.Contains(Lang.F("Grabbed: {0} files ({1} of them already)", 2, 1), output);
+        Assert.Contains(Lang.F("Grabbed: {0} files ({1} grabbed already)", 2, 1), output);
         Assert.Contains(In("work", "b.md") + "\n" + In("work", "a.md") + "\n" + In("work", "c.md") + "\n", output);
     }
 
@@ -11398,6 +11399,87 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No files grabbed: grab 1,3 grabs rows of a list"), Run("grab\n").Output);
         Assert.Contains(Lang.T("Give the files to let go: grab remove 2, grab remove @"), Run("grab remove\n").Errors);
         Assert.Equal("grab remove", Tab(Completion(), "grab re"));
+    }
+
+    [Fact]
+    public void Review048_GrabTakesRowsAsTyped_EmptyNavAndGrabAreTold_AndNavInAScriptNotesEachFile()
+    {
+        foreach (var name in new[] { "a", "b", "c", "d" }) File.WriteAllText(In("work", name + ".md"), name + "\n");
+
+        // "grab 1 3": rows 1 and 3 (not row 13); "grab remove 1, 2" as "grab remove 1,2"
+        var (output, errors, _, _) = Run("find -h ?.md\ngrab 1 3\ngrab\ngrab remove 1, 2\ngrab\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  1  a.md\n  2  c.md\n", output);
+        Assert.Contains(Lang.F("Let go: {0} files", 2), output);
+        // $grab and $nav with nothing in them: told, not taken as written
+        Assert.Contains(Lang.T("No files grabbed: grab 1,3 grabs rows of a list"), Run("echo $grab\n").Errors);
+        Assert.Contains(Lang.T("No files grabbed: grab 1,3 grabs rows of a list"), Run("reg y = $grab\n").Errors);
+        Assert.Contains(Lang.T("No files worked on yet: open or peek a file, and nav lists it"), Run("open $nav[1]\n").Errors);
+
+        // A step back in a script, then another file: each file noted in the order worked on
+        File.WriteAllText(In("work", "s.txt"), "open b.md\n<\nopen c.md\n");
+        (output, _, _, _) = Run("open a.md\nrun s.txt\nnav\n", yes: true);
+        Assert.EndsWith("  1  " + Lang.F("{0}  (you are here)", "c.md:1") + "\n  2  a.md:1\n", output);
+    }
+
+    [Fact]
+    public void Review048_DollarFileFollowsADirectoryRenamed_WriteKeepsDollarLineInTheFile_AndSplitTakesAt()
+    {
+        Directory.CreateDirectory(In("work", "sub"));
+        File.WriteAllText(In("work", "sub", "f.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "1\n2\n3\n4\n");
+
+        // A directory renamed: $file in it follows, so @ goes on in the file
+        var (_, errors, _, session) = Run("open sub/f.md +2\nrename sub sub2\n+.> more\n", yes: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(In("work", "sub2", "f.md"), session.WorkedFile);
+        Assert.Equal("one\ntwo more\n", File.ReadAllText(In("work", "sub2", "f.md")));
+        // An empty buffer written over $file: $line is no line past the end
+        (_, _, _, session) = Run("buffer new\nopen b.md +4\nwrite $file\n", yes: true);
+        Assert.Equal(string.Empty, File.ReadAllText(In("work", "b.md")));
+        Assert.Null(session.WorkedLine);
+        // split takes @ as %
+        Assert.Contains("-> f.md  ", Run("open sub2/f.md\nsplit @ b.md\n").Output);
+    }
+
+    [Fact]
+    public void Review048_ANavStepThatCannotOpenTheFile_LeavesYouWhereYouWere()
+    {
+        File.WriteAllText(In("work", "a.md"), "a\n");
+        File.WriteAllText(In("work", "b.md"), "b\n");
+        Run("open a.md\nopen b.md\n");
+        File.WriteAllBytes(In("work", "a.md"), [0, 1, 2, 0, 255, 0, 3]);
+
+        var (output, errors, _, session) = Run("open b.md\n<\nnav\n");
+
+        Assert.NotEqual(string.Empty, errors);
+        Assert.Equal(In("work", "b.md"), session.WorkedFile);
+        Assert.Contains("  1  " + Lang.F("{0}  (you are here)", "b.md:1") + "\n", output);
+    }
+
+    [Fact]
+    public void Review048_Split_FollowsARename_AndCutsALineLongerThanTheHalf()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\n" + string.Join(" ", Enumerable.Repeat("word", 400)) + "\nthree\n");
+        File.WriteAllText(In("work", "b.md"), "b one\nb two\n");
+
+        // The last split follows a file renamed
+        // (b.md above: the file you are at and the one before it would put aa.md, the file renamed, above)
+        var (output, _, _, _) = Run("open b.md\nsplit b.md a.md\nrename a.md aa.md\nsplit\n", yes: true);
+        // (aa.md is only in the split after the rename, and the last b.md is in it too)
+        var renamed = output.IndexOf("-> aa.md  ", StringComparison.Ordinal);
+        Assert.True(renamed > 0 && output.LastIndexOf("-> b.md  ", StringComparison.Ordinal) < renamed, output);
+
+        // A first line longer than the half of a small window: cut, so the other file is in view too
+        var written = new StringWriter();
+        Shell.Run(new ShellSession(new StringReader("split aa.md +2 b.md\n"), written, new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => (80, 14)
+        });
+        var shown = written.ToString();
+        Assert.Contains("…", shown);
+        Assert.Contains("-> b.md  ", shown);
+        Assert.True(shown.Length < 1200, shown);
     }
 
     // ---- 0.4.8: split, two files shown one above the other
@@ -11497,7 +11579,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No other file worked on yet (nav): give the other file, split notes.md"), Run("open a.md\nsplit\n").Errors);
         Assert.Contains(Lang.T("split alone shows the file you are at and the one before it: open a file first, or give two files (split notes.md plan.md)"), Run("split\n").Errors);
         // (an empty file: told in the heading)
-        Assert.Contains(Lang.F("-> {0}  (no lines)", "c.md"), Run("split a.md c.md\n").Output);
+        Assert.Contains("-> c.md  " + Lang.T("(empty)"), Run("split a.md c.md\n").Output);
         Assert.Equal("split", HelpCommands("split")[0]);
     }
 

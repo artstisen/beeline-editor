@@ -12,12 +12,8 @@ internal sealed partial class ShellSession
 
     private void Grab(string argument)
     {
-        // ("grab 1, 3": the rows as one word, as "grab 1,3")
-        var words = Words(argument);
-        if (words.Count > 1 && words.All(word => word.TrimEnd(',').Length > 0 && word.TrimEnd(',').All(c => char.IsAsciiDigit(c) || c is '-' or ',')))
-        {
-            words = [string.Concat(words)];
-        }
+        // ("grab 1, 3" as "grab 1,3"; "grab 1 3" is rows 1 and 3, each a word)
+        var words = WordsWithRows(argument);
 
         switch (words)
         {
@@ -52,7 +48,7 @@ internal sealed partial class ShellSession
             ? added == 1 ? Lang.F("Grabbed: {0}", files[0].Path) : Lang.F("Grabbed already: {0}", files[0].Path)
             : added == files.Count
                 ? Lang.F("Grabbed: {0} files", files.Count)
-                : Lang.F("Grabbed: {0} files ({1} of them already)", files.Count, files.Count - added));
+                : Lang.F("Grabbed: {0} files ({1} grabbed already)", files.Count, files.Count - added));
     }
 
     // "grab remove 2", "grab remove @": files taken off the list (also one that is not there any more)
@@ -89,24 +85,28 @@ internal sealed partial class ShellSession
     private string? GrabValue() => _grabbed.Count == 0 ? null : string.Join("\n", _grabbed);
 
     /// <summary>
-    /// A file or directory renamed or moved: the files grabbed follow it
+    /// A file or directory renamed or moved: $file, the files grabbed and the files of the last split follow it
     /// </summary>
-    internal static void GrabbedFollow(string oldPath, string newPath) => Shell.Current?.GrabbedFollows(oldPath, newPath);
+    internal static void SessionPathsFollow(string oldPath, string newPath) => Shell.Current?.FollowSessionPaths(oldPath, newPath);
 
     /// <summary>
-    /// A file or directory deleted: the files grabbed in it are let go
+    /// A file or directory deleted: the files grabbed (it, or the files in it) are let go
     /// </summary>
-    internal static void GrabbedDeleted(string path) => Shell.Current?.GrabbedGone(path);
+    internal static void SessionPathsGone(string path) => Shell.Current?.LetGoneGo(path);
 
-    private void GrabbedFollows(string oldPath, string newPath)
+    private void FollowSessionPaths(string oldPath, string newPath)
     {
+        // ($file in a directory renamed: the same file at the new path, so @ goes on in it. The file itself renamed is the last
+        // list, and becomes $file without a line, as rename makes it)
+        if (_file is not null && FileOperations.IsInside(_file, oldPath) && FileOperations.FollowedPath(_file, oldPath, newPath) is { } file) _file = file;
         for (var i = 0; i < _grabbed.Count; i++)
         {
             if (FileOperations.FollowedPath(_grabbed[i], oldPath, newPath) is { } path) _grabbed[i] = path;
         }
+
+        FollowLastSplit(oldPath, newPath);
     }
 
-    // (the file, or a file in the directory deleted)
-    private void GrabbedGone(string path) =>
-        _grabbed.RemoveAll(grabbed => FileOperations.FollowedPath(grabbed, path, path) is not null);
+    private void LetGoneGo(string path) =>
+        _grabbed.RemoveAll(grabbed => FileOperations.SamePath(grabbed, path) || FileOperations.IsInside(grabbed, path));
 }

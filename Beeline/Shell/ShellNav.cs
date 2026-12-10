@@ -8,10 +8,13 @@ namespace Beeline;
 /// </summary>
 internal sealed partial class ShellSession
 {
-    // A step of nav back or forward ran in the command typed: the file it opens is a place of the list, not a new file
+    // A step of nav back or forward ran in the command: the file it opens is a place of the list, not a new file
     private bool _navigated;
 
-    // After a command typed: a command that made another file $file adds it to the navigation, and the file left keeps
+    // The commands run so far: a command during which others ran (run, a macro, a short program) notes no visit itself
+    private long _commandsRun;
+
+    // After a command: a command that made another file $file adds it to the navigation, and the file left keeps
     // the line it was at. A step back or forward adds none
     private void NoteVisit(string? fileBefore, int? lineBefore)
     {
@@ -31,7 +34,7 @@ internal sealed partial class ShellSession
         // (read again: another Beeline may have changed it meanwhile)
         FileNavigation.Load();
         FileNavigation.Visit(left, lineBefore, _file, _line);
-        // (not written: kept while Beeline runs, and written with the next change)
+        // (a list that cannot be written, or read, is not told at each command: nav tells it when it is used)
         _ = FileNavigation.Save();
     }
 
@@ -77,12 +80,13 @@ internal sealed partial class ShellSession
             return;
         }
 
-        FileNavigation.GoTo(index);
-        if (Failed(FileNavigation.Save())) return;
         if (gone > 0) Line(Lang.F("Files that are gone, skipped: {0}", gone));
         var entry = FileNavigation.Items[index];
         _navigated = true;
         OpenFile(new Item(entry.Path, false), entry.Line);
+        // (a file that could not be opened, one that is not text now: you stay where you were in the list too)
+        if (_file is not null && FileOperations.SamePath(_file, entry.Path)) FileNavigation.GoTo(index);
+        _ = Failed(FileNavigation.Save());
     }
 
     // "nav": the files worked on, the newest first, each with the line it was at; the file you are at is marked. A
@@ -91,7 +95,7 @@ internal sealed partial class ShellSession
     {
         FileNavigation.Load();
         var items = FileNavigation.Items;
-        var newestFirst = Enumerable.Range(0, items.Count).Reverse().ToList();
+        List<int> newestFirst = [.. FileNavigation.NewestFirst];
         var names = Names([.. newestFirst.Select(i => (items[i].Path, false))], false);
         var rows = newestFirst.Select((i, row) =>
         {
@@ -106,11 +110,11 @@ internal sealed partial class ShellSession
     /// <summary>
     /// $nav: the files of the navigation, the newest first, one on each line (null: none yet)
     /// </summary>
-    internal static string? NavValue()
+    private static string? NavValue()
     {
         FileNavigation.Load();
         return FileNavigation.Items.Count == 0
             ? null
-            : string.Join("\n", Enumerable.Range(0, FileNavigation.Items.Count).Reverse().Select(i => FileNavigation.Items[i].Path));
+            : string.Join("\n", FileNavigation.NewestFirst.Select(i => FileNavigation.Items[i].Path));
     }
 }

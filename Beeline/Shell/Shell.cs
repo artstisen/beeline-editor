@@ -642,8 +642,8 @@ internal static class Shell
             ShowProgress = window.ShowProgress,
             // (Esc or Ctrl+C typed while a long task runs; the keys typed around it are read later, as typed)
             StopRequested = () => window.Input.TakeKey(press =>
-                press.Key == AsciiCanvas.Key.Escape ||
-                (press.Key == AsciiCanvas.Key.C && (press.Modifiers & AsciiCanvas.KeyModifiers.Control) != 0)),
+                press.Key == Key.Escape ||
+                (press.Key == Key.C && (press.Modifiers & KeyModifiers.Control) != 0)),
             ShowTyped = window.ShowTyped,
             ShowStyledLine = window.ShowStyledLine,
             ShowLineMode = window.ShowLineMode,

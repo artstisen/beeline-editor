@@ -361,7 +361,7 @@ internal sealed class ShellCompletion
                 }
             // ("grab r" and Tab: remove; then the file)
             case "grab":
-                return position == 0 ? (Kind.PathThenWords, ["remove", "clear"]) : (position == 1 ? Kind.Path : Kind.None, none);
+                return position == 0 ? (Kind.PathThenWords, ["remove", "clear"]) : (Kind.Path, none);
             // (a file, lines, the other file and lines: the files completed)
             case "split":
                 return (position <= 3 ? Kind.Path : Kind.None, none);

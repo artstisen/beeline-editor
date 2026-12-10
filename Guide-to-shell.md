@@ -573,7 +573,7 @@ Beeline works on files by these rules:
 - `find plot` finds the names with _plot_ in them, `find *.md` the names that match (`*` and `?`), `find -t storm` the text files with _storm_ in a line (with the line), and `find *.md -t storm` both
 - The text takes `*` and `?` too: `find -t storm*night` finds a line with _storm_ and then _night_, and `find -t st?rm` finds _storm_ and _starm_. A `*` is always a wildcard, also in `**` for bold, so such a search can find more lines
 - `open` on a file found with `-t` shows it from that line, and `peek` shows the window around it
-- A search that takes a moment shows how far it is: first the files listed (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`). It is shown at the right of the line across the window, where the last list is, or, with that line off (`set separator false`), at the start of the row of the prompt. `Esc` (or `Ctrl+C`) stops the search: the files found so far are listed, and `(the search was stopped: Esc)` after them. Keys typed while it runs are kept for the prompt
+- A search that takes a moment shows how far it is: first the files listed (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`). It is shown at the right of the line across the window, where the last list is, or, with that line off (`set separator false`), at the start of the row of the prompt. `Esc` (or `Ctrl+C`) stops the search: the files found so far are listed, and `(the search was stopped)` after them, also when `find` alone shows the search again. A search by text lists at most 100000 files to read: past them it says so, and a search in a directory further down finds the rest. Keys typed while it runs are kept for the prompt
 - `find -h` searches the directory you are in only, not the directories below it: `find -h *.md`, `find -h -t TODO`. It goes with the other options, and is kept with the search: `find` alone shows `-h` in front of what was searched for, and `find -r` searches again in the directory where it was searched, and not below it
 - In a large tree the paths get long. `find -f storm` shows the folder and the name (`drafts/storm.md`), and `find -b storm` the name only (`storm.md`); a name that more rows have gets as many folders after it as tell the rows apart (`storm.md (part-1/drafts)`). The rows are the same with each option, so `open 2`, `info 2` (the full path, size and dates) and `path 2` (the full path copied) work on the same file. The options go before the name, in any order (`find -b -t storm`), and `-l` wins over the others. A name that starts with `-` is written in quotes (`find "-draft"`)
 
@@ -950,6 +950,7 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 - After a split of files you gave (`split 2,5`, `split notes.md plan.md`), `split` alone shows those two files again, as they are now, while you work on one of them or on the file you were at when you made it. Work on another file, and `split` alone shows that file and the one before it
 - A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). Without lines, it is shown around the line you were at in it (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
 - Each file gets half the rows of the upper part, less a heading with the name and the lines shown. A long line takes several rows, as in a peek, so fewer lines fit. Lines given that do not fit are cut at the end: `split notes.md 4-40` shows as many of them as there is room for
+- A line longer than the half there is for it is shown cut, with `…` at the end, so the other file stays in view: `peek` shows it whole
 - The lines are in the colors of the kind of file, with the words `spell` found marked, as `print` shows them. `$file`, `@`, the last list and the last peek stay as they were
 - In a script, and where there is no window, each file gets half the lines of the setting `peeklines`
 - `split` with a file and nothing to show it under (no `$file` yet) is refused: open a file first. `split` alone needs a file you worked on before the one you are at
@@ -2373,7 +2374,7 @@ Let go: /home/anna/work/letters/marit.md
 
 | Command | What it does |
 |---|---|
-| `grab 1,3` | Grab rows of the last list, given as for `copy` (`1,3`, `1, 3`, `2-5`, `1-3,7`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
+| `grab 1,3` | Grab rows of the last list, given as for `copy` (`1,3`, `2-5`, `1-3,7`), also with a blank after a comma (`1, 3`) or apart (`grab 1 3`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
 | `grab` | List the files grabbed, numbered in the order they were grabbed. It is the last list: `open 2`, `split 1,2`, `diff 1 2`, `copy 1-3 backup` |
 | `grab remove 2`, `grab remove @` | Let a file go. After `open` the last list is the file opened, so let it go with `@` |
 | `grab clear` | Let all the files go |

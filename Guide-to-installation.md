@@ -165,6 +165,7 @@ The numbers and limits of Beeline 0.4.8, in one place. A value that a setting ch
 | Files changed last (`recent`) | 9 | `history.txt` |
 | Peeks read last (`recent`) | 10 | `peeks.txt` |
 | Files worked on (`nav`, `<` and `>`) | 50, the oldest go first | `nav.txt` |
+| Files grabbed (`grab`) | No limit, while Beeline runs | Not kept |
 | Saved peeks (`peek save`) | No limit (a name of at most 40 characters) | `peeks.txt` |
 | Directories of the hotlist | 100 | `hotlist.txt` |
 | Tags | No limit (a name of at most 40 characters) | `tags.txt` |
@@ -177,7 +178,7 @@ The numbers and limits of Beeline 0.4.8, in one place. A value that a setting ch
 | | |
 |---|---|
 | `diff` | At most 2000 lines that differ (removed and added together); lines that are only added or only removed have no limit. Three lines that are the same around each change |
-| `find` | At most 5000 results. A line found is shown cut to 200 characters. Hidden files and directories are skipped, and links to directories are not followed. `find -t` reads text files up to 10 MB. A pattern gets at most 1 second for each line |
+| `find` | At most 5000 results. A line found is shown cut to 200 characters. Hidden files and directories are skipped, and links to directories are not followed. `find -t` reads text files up to 10 MB, and lists at most 100000 files to read. A pattern gets at most 1 second for each line |
 | `run` | At most 10 runs inside each other, so a script that runs itself stops. `run -r` runs a script 1 to 1000 times |
 | `lines ... dup`, `blank` | 1 to 500 copies |
 | `format` | HTML, CSS and XML (also SVG), with an indent of two spaces. A file nested deeper than 512 levels (256 in CSS) is left as it is |

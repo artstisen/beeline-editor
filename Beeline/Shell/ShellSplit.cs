@@ -24,17 +24,16 @@ internal sealed partial class ShellSession
     // the two files, or on that file
     private (List<SplitPart> Parts, string? File)? _lastSplit;
 
-    // Rows of the last list with commas, as copy and tag add take them: "1,3", "1, 3" (more than two are refused)
-    [GeneratedRegex(@"^[0-9]+(\s*,\s*[0-9]+)+$")]
-    private static partial Regex SplitRowsPattern();
-
     private void Split(string argument)
     {
-        var words = Words(argument);
-        // ("split 1,3": rows 1 and 3, as "split 1 3")
-        if (SplitRowsPattern().IsMatch(argument.Trim()))
+        // (read once: the files before, and the lines kept for them)
+        FileNavigation.Load();
+        var words = WordsWithRows(argument);
+        // ("split 1,3", "split 1, 3": rows 1 and 3, as "split 1 3"; more rows are refused below)
+        if (words is [var only] && only.Contains(',') && RowsWord(only) is (true, var rows))
         {
-            words = [.. argument.Split(',').Select(row => row.Trim())];
+            if (rows is null) return;
+            words = [.. rows.Select(row => row.ToString(CultureInfo.InvariantCulture))];
         }
 
         List<SplitPart> parts = [];
@@ -54,7 +53,8 @@ internal sealed partial class ShellSession
                     return;
                 }
 
-                if (FileToWorkOn(words[i], "split") is not { } path) return;
+                // ("@": $file, as "%")
+                if (FileToWorkOn(words[i] == "@" ? null : words[i], "split") is not { } path) return;
                 int? from = null, to = null;
                 if (i + 1 < words.Count && SplitLinesPattern().IsMatch(words[i + 1]))
                 {
@@ -118,7 +118,6 @@ internal sealed partial class ShellSession
             return null;
         }
 
-        FileNavigation.Load();
         var items = FileNavigation.Items;
         var position = FileNavigation.Position;
         var order = Enumerable.Range(0, Math.Max(0, position)).Reverse().Concat(Enumerable.Range(position + 1, Math.Max(0, items.Count - position - 1)));
@@ -134,16 +133,15 @@ internal sealed partial class ShellSession
     }
 
     // The line you were at in a file: $line in $file, else the line nav keeps for it (null: none, the top)
-    private int? LineWorkedOn(string path)
-    {
-        if (_file is not null && FileOperations.SamePath(path, _file)) return _line;
-        FileNavigation.Load();
-        for (var i = FileNavigation.Items.Count - 1; i >= 0; i--)
-        {
-            if (FileOperations.SamePath(FileNavigation.Items[i].Path, path)) return FileNavigation.Items[i].Line;
-        }
+    private int? LineWorkedOn(string path) =>
+        _file is not null && FileOperations.SamePath(path, _file) ? _line : FileNavigation.LineOf(path);
 
-        return null;
+    // The files of the last split follow a file or directory renamed or moved
+    private void FollowLastSplit(string oldPath, string newPath)
+    {
+        if (_lastSplit is not { } last) return;
+        _lastSplit = ([.. last.Parts.Select(part => FileOperations.FollowedPath(part.Path, oldPath, newPath) is { } path ? part with { Path = path } : part)],
+            last.File is not null && FileOperations.FollowedPath(last.File, oldPath, newPath) is { } file ? file : last.File);
     }
 
     // A file of a split: a heading with the name and the lines shown, and the lines, in as many rows as it has (null: half
@@ -153,9 +151,11 @@ internal sealed partial class ShellSession
         if (ReadableFile(new Item(part.Path, false)) is not { } file) return;
         var lines = LinesOfText(file.Text);
         var name = Buffers.Shown(Path.GetFileName(part.Path));
+        // (the heading with the markers of peek, in the colors of them: also with the setting markers off, as it tells the two
+        // files apart)
         if (lines.Count == 0)
         {
-            Line(Lang.F("-> {0}  (no lines)", name));
+            MarkerLine(TopMarker + name + "  " + Lang.T("(empty)"));
             return;
         }
 
@@ -163,6 +163,7 @@ internal sealed partial class ShellSession
         var from = Math.Min(part.From ?? at ?? 1, lines.Count);
         var to = part.To is { } last ? Math.Min(last, lines.Count) : lines.Count;
         int first, end;
+        int? cutTo = null;
         if (rows is { } room)
         {
             var start = part.From is null && at is { } line
@@ -176,6 +177,8 @@ internal sealed partial class ShellSession
 
             first = fit.First;
             end = fit.Cut is not null && fit.Last > fit.First ? fit.Last - 1 : fit.Last;
+            // (one line longer than the half: shown cut, so the other file stays in view)
+            if (fit.Cut is { } cut && fit.Last == fit.First) cutTo = Math.Max(1, cut);
         }
         else
         {
@@ -184,7 +187,7 @@ internal sealed partial class ShellSession
             end = Math.Min(part.To is null ? lines.Count : to, first + count - 1);
         }
 
-        Line(Lang.F("-> {0}  lines {1}-{2} of {3}", name, first, end, lines.Count));
-        PrintNumbered(part.Path, file.Text, lines, [.. Enumerable.Range(first, end - first + 1)]);
+        MarkerLine(TopMarker + name + "  " + Lang.F("lines {0}-{1} of {2}", first, end, lines.Count));
+        PrintNumbered(part.Path, file.Text, lines, [.. Enumerable.Range(first, end - first + 1)], lastRows: cutTo);
     }
 }

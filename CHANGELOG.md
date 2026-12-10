@@ -2,13 +2,15 @@
 
 ## v0.4.8 (not released)
 
+- **Fixes**: `$file` follows a directory renamed or moved, so `@` goes on in the file (it was left at the old path). `write` over `$file` with fewer lines leaves no `$line` past the end. `split @` takes `@` as `%`
+
 - **`grab`, a quick list of files**: `grab 1,3` grabs rows of the last list (or files) for a list kept while Beeline runs, `grab` lists them numbered (`open 2`, `split 1,2`), `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. It follows a file renamed or moved, and is not kept on the disk: tags are for the lists you keep
 
 - **`split`, two files at once**: `split` shows two files one above the other, each in half the upper part of the window. Alone it shows the file you are at and the one you worked on before it, each around the line you were at; `split notes.md` shows `notes.md` under the file you are at, and `split notes.md 4-40 plan.md +12` two files at the lines given (rows of a list, also as `split 2,5`, and `$nav[3]` too). It only shows: `$file`, `@`, the last list and the last peek stay as they were. After a split of files you gave, `split` alone shows those files again while you work on one of them
 
 - **Guide**: a new part of the Tags section, "A list of files to work through", shows how to pick files from a search with a tag, work through them and take each off the list when it is done
 
-- **A long search shows how far it is**: `find` shows the files listed so far (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`), at the right of the line across the window, or at the start of the row of the prompt when that line is off. It shows only when a search takes more than a moment, and what `find` writes is the same (`$out`, scripts). `Esc` or `Ctrl+C` stops the search, and the files found so far are listed. A search by text now lists the files first and then reads them, in the same order as before
+- **A long search shows how far it is**: `find` shows the files listed so far (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`), at the right of the line across the window, or at the start of the row of the prompt when that line is off. It shows only when a search takes more than a moment, and what `find` writes is the same (`$out`, scripts). `Esc` or `Ctrl+C` stops the search, and the files found so far are listed. A search by text lists at most 100000 files to read, and says so when it stops listing there. A search by text now lists the files first and then reads them, in the same order as before
 
 - **A list of lines after `+`**: `+4,7,9> text` puts the text at the end of lines 4, 7 and 9, and `+4,7< text` and `+4,7= old new` work the same way, also with ranges in the list (`+4,9-12> text`). The other signs take a line or a range, and a list with them is refused with a message. The guide shows `+20-36> text` as a separate row and example, and a new part of the guide and the README, "Changing text with short forms", shows how to change lines with them
 

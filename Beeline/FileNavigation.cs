@@ -36,6 +36,17 @@ internal static class FileNavigation
     internal static IReadOnlyList<Entry> Items => List;
 
     /// <summary>
+    /// The places of the files in Items, the newest first (as nav lists them and $nav holds them)
+    /// </summary>
+    internal static IEnumerable<int> NewestFirst => Enumerable.Range(0, List.Count).Reverse();
+
+    /// <summary>
+    /// The line kept for a file, the newest place of it in the list (null: none, or the file is not in the list)
+    /// </summary>
+    internal static int? LineOf(string path) =>
+        NewestFirst.Select(i => List[i]).FirstOrDefault(entry => FileOperations.SamePath(entry.Path, path))?.Line;
+
+    /// <summary>
     /// Where you are in the list (the index in Items), or -1 for an empty list
     /// </summary>
     internal static int Position { get; private set; } = -1;
