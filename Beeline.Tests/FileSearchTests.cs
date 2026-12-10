@@ -145,21 +145,45 @@ public class FileSearchTests : IDisposable
     [Fact]
     public void TheSearch_CanBeStopped_AndTellsWhereItIs()
     {
-        var directories = new List<string>();
-        var outcome = FileSearch.Search(_root, new FileSearch.Options { Name = "*" }, (directory, _) =>
+        // By name: before each directory, with the files found so far
+        List<FileSearch.Progress> steps = [];
+        var outcome = FileSearch.Search(_root, new FileSearch.Options { Name = "*" }, step =>
         {
-            directories.Add(Path.GetRelativePath(_root, directory).Replace('\\', '/'));
+            steps.Add(step);
             return true;
         });
         Assert.False(outcome.Stopped);
-        Assert.Equal(new[] { ".", "emptydir", "sub", "sub/inner" }, directories);
+        Assert.Equal([0, 6, 6, 8], steps.Select(step => step.Found));
+        Assert.All(steps, step => Assert.Equal(0, step.Total));
 
-        outcome = FileSearch.Search(_root, new FileSearch.Options { Name = "*" },
-            (directory, _) => directory == _root);
+        outcome = FileSearch.Search(_root, new FileSearch.Options { Name = "*" }, step => step.Found == 0);
         Assert.True(outcome.Stopped);
         // What was found before it was stopped is kept
         Assert.Contains(outcome.Results, result => result.Path.EndsWith("notes.md"));
         Assert.DoesNotContain(outcome.Results, result => result.Path.EndsWith("deep.md"));
+    }
+
+    [Fact]
+    public void ASearchByText_ListsTheFilesFirst_ThenReadsThem_AndTellsHowMany()
+    {
+        List<FileSearch.Progress> steps = [];
+        var outcome = FileSearch.Search(_root, new FileSearch.Options { Text = "cats" }, step =>
+        {
+            steps.Add(step);
+            return true;
+        });
+
+        // The directories listed (the files to read so far), then each file read of the six
+        Assert.Equal([new(0, 0, 0), new(4, 0, 0), new(4, 0, 0), new(5, 0, 0)], steps.Take(4));
+        Assert.Equal(Enumerable.Range(0, 6).Select(i => new FileSearch.Progress(6, i, 6)), steps.Skip(4));
+        // The same files, in the same order, as found in one step
+        Assert.Equal(["notes.md", "deep.md"], outcome.Results.Select(result => Path.GetFileName(result.Path)));
+        Assert.Equal([1, 1], outcome.Results.Select(result => result.Line));
+
+        // Stopped while the files are read: the files found before are kept
+        outcome = FileSearch.Search(_root, new FileSearch.Options { Text = "cats" }, step => step.Read < 4);
+        Assert.True(outcome.Stopped);
+        Assert.Equal(["notes.md"], outcome.Results.Select(result => Path.GetFileName(result.Path)));
     }
 
     [Fact]

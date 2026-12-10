@@ -39,6 +39,12 @@ internal static class FileSearch
         internal string LineText = string.Empty;
     }
 
+    /// <summary>
+    /// How far a search is: the files listed so far (Found), and in a search by text the files read of all of them (Read
+    /// and Total, 0 while the files are listed)
+    /// </summary>
+    internal readonly record struct Progress(int Found, int Read, int Total);
+
     internal sealed class Outcome
     {
         internal readonly List<Result> Results = [];
@@ -241,22 +247,25 @@ internal static class FileSearch
     /// </summary>
     /// <param name="root">The directory</param>
     /// <param name="options">What to search for (it must be valid)</param>
-    /// <param name="progress">Called with each directory before it is searched, and the number of files
-    /// found so far. Returns false to stop</param>
-    internal static Outcome Search(string root, Options options, Func<string, int, bool>? progress = null)
+    /// <param name="progress">Called before each directory is listed and, in a search by text, before each file is read,
+    /// with how far the search is. Returns false to stop: the files found so far are kept</param>
+    internal static Outcome Search(string root, Options options, Func<Progress, bool>? progress = null)
     {
         var outcome = new Outcome();
         var namePattern = NamePattern(options);
         var textPattern = TextPattern(options);
+        // A search by text lists the files first, then reads them, so it can tell how many there are to read. The order is
+        // the same: the files of a directory, then the directories in it
+        List<string> toRead = [];
         var directories = new Stack<string>();
         directories.Push(root);
         while (directories.Count > 0)
         {
             var directory = directories.Pop();
-            if (progress is not null && !progress(directory, outcome.Results.Count))
+            if (progress is not null && !progress(new Progress(textPattern is null ? outcome.Results.Count : toRead.Count, 0, 0)))
             {
                 outcome.Stopped = true;
-                break;
+                return outcome;
             }
 
             List<FileSystemInfo> entries;
@@ -283,21 +292,14 @@ internal static class FileSearch
                 }
 
                 if (!IsMatch(namePattern, entry.Name)) continue;
-                var result = new Result { Path = entry.FullName, IsDirectory = isDirectory };
                 if (textPattern is not null)
                 {
                     // Only files have text
-                    if (isDirectory) continue;
-                    if (!FindText(entry.FullName, textPattern, result, out var tooSlow, out var unreadable))
-                    {
-                        if (tooSlow) outcome.TooSlow++;
-                        // (told: the search may have missed something)
-                        if (unreadable) outcome.UnreadableFiles++;
-                        continue;
-                    }
+                    if (!isDirectory) toRead.Add(entry.FullName);
+                    continue;
                 }
 
-                outcome.Results.Add(result);
+                outcome.Results.Add(new Result { Path = entry.FullName, IsDirectory = isDirectory });
                 if (outcome.Results.Count >= MaxResults)
                 {
                     outcome.Capped = true;
@@ -307,6 +309,32 @@ internal static class FileSearch
 
             // The directories are searched in the order of their names
             for (var i = subDirectories.Count - 1; i >= 0; i--) directories.Push(subDirectories[i]);
+        }
+
+        if (textPattern is null) return outcome;
+        for (var i = 0; i < toRead.Count; i++)
+        {
+            if (progress is not null && !progress(new Progress(toRead.Count, i, toRead.Count)))
+            {
+                outcome.Stopped = true;
+                return outcome;
+            }
+
+            var result = new Result { Path = toRead[i], IsDirectory = false };
+            if (!FindText(toRead[i], textPattern, result, out var tooSlow, out var unreadable))
+            {
+                if (tooSlow) outcome.TooSlow++;
+                // (told: the search may have missed something)
+                if (unreadable) outcome.UnreadableFiles++;
+                continue;
+            }
+
+            outcome.Results.Add(result);
+            if (outcome.Results.Count >= MaxResults)
+            {
+                outcome.Capped = true;
+                return outcome;
+            }
         }
 
         return outcome;

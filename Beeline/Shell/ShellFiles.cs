@@ -1486,9 +1486,38 @@ internal sealed partial class ShellSession
         // English: the log
         FileRules.LogFileOperation("Search", directory + (options.Subfolders ? " (with subfolders)" : " (here only)"),
             DialogText.Success);
-        var search = new FindSearch(directory, options, DateTime.UtcNow, FileSearch.Search(directory, options));
+        var search = new FindSearch(directory, options, DateTime.UtcNow, Searched(directory, options));
         _lastFind = search;
         ShowSearch(search, full, folder, bare, dates);
+        if (search.Outcome.Stopped) Line(Lang.T("(the search was stopped: Esc)"));
+    }
+
+    // A search made, with how far it is shown on the window while it runs, and Esc to stop it
+    private FileSearch.Outcome Searched(string directory, FileSearch.Options options)
+    {
+        if (ShowProgress is null && StopRequested is null) return FileSearch.Search(directory, options);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var next = 0L;
+        var shown = false;
+        try
+        {
+            return FileSearch.Search(directory, options, progress =>
+            {
+                if (watch.ElapsedMilliseconds < next) return true;
+                next = watch.ElapsedMilliseconds + ProgressEvery;
+                if (StopRequested?.Invoke() == true) return false;
+                if (watch.ElapsedMilliseconds < ProgressAfter) return true;
+                ShowProgress?.Invoke(progress.Total > 0
+                    ? Lang.F("search: {0}/{1}", progress.Read, progress.Total)
+                    : Lang.F("search: {0} files", progress.Found), PromptShown(Prompt()));
+                shown = true;
+                return true;
+            });
+        }
+        finally
+        {
+            if (shown) ShowProgress?.Invoke(null, string.Empty);
+        }
     }
 
     // The rows of a search, numbered, as the last list: the path from the directory searched (or as the options

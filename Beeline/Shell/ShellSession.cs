@@ -166,6 +166,26 @@ internal sealed partial class ShellSession
     internal Action<string>? ShowList { get; init; }
 
     /// <summary>
+    /// Shows how far a long task is ("search: 1200/4380") where the window has room for it: on the line across it, or
+    /// before the prompt (the text, and the prompt). Null text: done. Null: nowhere (what is written is the same)
+    /// </summary>
+    internal Action<string?, string>? ShowProgress { get; init; }
+
+    /// <summary>
+    /// True when a key that stops a long task (Esc, Ctrl+C) was typed meanwhile: it is taken, and the keys typed around it
+    /// are left (null: no key stops a task)
+    /// </summary>
+    internal Func<bool>? StopRequested { get; init; }
+
+    /// <summary>
+    /// How often a long task looks for a key that stops it and shows how far it is, and how long it runs before the window
+    /// shows it, so a short one shows nothing (in milliseconds; 0 in tests)
+    /// </summary>
+    internal int ProgressEvery { get; init; } = 100;
+
+    internal int ProgressAfter { get; init; } = 300;
+
+    /// <summary>
     /// Shows a line typed (with its prompt) in the output after Enter, when the prompt is written apart from it
     /// (PromptOutput). Null: the line typed is already there
     /// </summary>

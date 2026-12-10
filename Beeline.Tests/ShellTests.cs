@@ -10897,6 +10897,44 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("No row {0}: no list has been shown", "1"), Run("open 1\n").Errors);
     }
 
+    [Fact]
+    public void ALongSearch_ShowsHowFarItIs_BeforeThePrompt_AndEscStopsIt()
+    {
+        List<string?> shown = [];
+        var prompt = string.Empty;
+        var output = new StringWriter();
+        Shell.Run(new ShellSession(new StringReader("find -t e\n"), output, new StringWriter(), In("work"), true)
+        {
+            ShowProgress = (text, at) =>
+            {
+                shown.Add(text);
+                if (text is not null) prompt = at;
+            },
+            ProgressEvery = 0,
+            ProgressAfter = 0
+        });
+
+        // While the files are listed, then read; and at the end the window is as it was
+        Assert.Contains(Lang.F("search: {0} files", 0), shown);
+        Assert.Contains(shown, text => text is not null && text.StartsWith(Lang.F("search: {0}/{1}", 0, string.Empty), StringComparison.Ordinal));
+        Assert.Null(shown[^1]);
+        Assert.Contains("work", prompt);
+        Assert.DoesNotContain(Lang.T("(the search was stopped: Esc)"), output.ToString());
+
+        // Esc while it runs: stopped, and told
+        var asked = 0;
+        output = new StringWriter();
+        Shell.Run(new ShellSession(new StringReader("find -t e\n"), output, new StringWriter(), In("work"), true)
+        {
+            StopRequested = () => ++asked > 2,
+            ProgressEvery = 0
+        });
+        Assert.Equal(3, asked);
+        Assert.Contains(Lang.T("(the search was stopped: Esc)"), output.ToString());
+        // (what is written is the same with and without the window: the progress is shown beside it)
+        Assert.DoesNotContain("search:", output.ToString());
+    }
+
     // What the window is told the last list is, at each prompt of a script of commands
     private List<string> ListsShown(string script)
     {
@@ -11043,6 +11081,40 @@ public class ShellTests : IDisposable
         {
             (Shell.SeparatorInvert, Shell.InfoLineInvert, Shell.PathLineInvert, Shell.InfoLine, Shell.ListLine) = (false, false, false, [], false);
             Shell.EditMode = Shell.DefaultEditMode;
+        }
+    }
+
+    [Fact]
+    public void TheProgressOfASearch_IsOnTheLineAcross_OrBeforeThePrompt_AndGoesWhenDone()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine) = (true, true, []);
+        using var canvas = new AsciiCanvas.CellCanvas(60, 10);
+        using var window = new SplitWindow(canvas);
+        window.ShowList("list: none");
+        try
+        {
+            // The line across: the progress in place of the last list, and the list again when done
+            window.ShowLines([]);
+            window.ShowProgress("search: 1200/4380", "~/novel> ");
+            // (shown by the timer of the window while a command works)
+            canvas.Present();
+            Assert.Equal(new string('─', 39) + " search: 1200/4380 ──", RowOf(canvas, 8));
+            window.ShowProgress(null, string.Empty);
+            canvas.Present();
+            Assert.Equal(new string('─', 46) + " list: none ──", RowOf(canvas, 8));
+            // Without it: at the start of the row of the line typed, before the prompt; and the row empty when done
+            Shell.Separator = false;
+            window.ShowLines([]);
+            window.ShowProgress("search: 12 files", "~/novel> ");
+            canvas.Present();
+            Assert.Equal("search: 12 files  ~/novel>", RowOf(canvas, 9));
+            window.ShowProgress(null, string.Empty);
+            canvas.Present();
+            Assert.Equal(string.Empty, RowOf(canvas, 9));
+        }
+        finally
+        {
+            (Shell.Separator, Shell.ListLine) = (true, false);
         }
     }
 

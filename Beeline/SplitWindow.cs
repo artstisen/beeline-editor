@@ -178,6 +178,38 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void ShowList(string text) => _list = text;
 
+    // How far a long task is ("search: 1200/4380"), shown while it runs (null: none)
+    private string? _progress;
+
+    /// <summary>
+    /// How far a long task is, shown while it runs: in place of the last list on the line across the window, or, without
+    /// that line, at the start of the last row, before the prompt. Null: done, and the window is as it was
+    /// </summary>
+    internal void ShowProgress(string? text, string prompt)
+    {
+        _progress = text;
+        _canvas.Update(() =>
+        {
+            if (SeparatorShown) DrawLower();
+            else
+            {
+                // (the row of the line typed: the line typed comes there again at the next prompt)
+                var row = _canvas.Rows - 1;
+                _canvas.Fill(new CellRect(0, row, _canvas.Columns, 1));
+                if (text is not null)
+                {
+                    var shown = text + "  ";
+                    _canvas.Write(0, row, TextMetrics.StartPart(shown, _canvas.Columns), LineStyle);
+                    var x = TextMetrics.WidthOf(shown);
+                    if (x < _canvas.Columns) _canvas.Write(x, row, TextMetrics.StartPart(prompt, _canvas.Columns - x), InputStyle);
+                }
+            }
+        });
+    }
+
+    // The line across the window is there (setting separator, and room for it)
+    private bool SeparatorShown => Shell.Separator && Math.Max(0, _canvas.Rows - _height) < _canvas.Rows - 1;
+
     private const int ListMargin = 2; // The cells of the line after the last list
     private const int ListLeft = 20; // The cells of the line that are always before it
     private const int ListLeast = 14; // Less room than this: not shown
@@ -440,7 +472,12 @@ internal sealed class SplitWindow : IDisposable
             var lineStyle = Shell.SeparatorInvert ? InvertedLineStyle : LineStyle;
             if (Shell.SeparatorInvert) _canvas.Fill(new CellRect(0, y, columns, 1), ' ', lineStyle);
             else _canvas.HLine(0, y, columns, BoxStyle.SingleLine, lineStyle);
-            if (Shell.ListLine && ListPart(_list, columns) is { Length: > 0 } list)
+            // (how far a long task is, while it runs, in place of the last list)
+            if (_progress is not null && ListPart(_progress, columns) is { Length: > 0 } progress)
+            {
+                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(progress), y, progress, lineStyle);
+            }
+            else if (Shell.ListLine && ListPart(_list, columns) is { Length: > 0 } list)
             {
                 _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(list), y, list, lineStyle);
             }
