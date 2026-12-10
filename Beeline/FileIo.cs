@@ -546,7 +546,7 @@ internal static class FileIo
         // magenta, red, white or gray
         settings += "cursornormal=" + CursorColors.Normal + '\n';
         settings += "cursorinsert=" + CursorColors.Insert + '\n';
-        // The shape of the cursor in Insert mode: thin (a bar), thick (a bar twice as wide) or underline
+        // The shape of the cursor in Insert mode: thin (a bar), thick (a bar twice as wide), underline or full (a block)
         settings += "cursorbar=" + CursorColors.Bar + '\n';
         // The cursor blinks (false: it stays lit)
         settings += "cursorblink=" + (CursorColors.Blink ? DialogText.BTrue : DialogText.BFalse) + '\n';

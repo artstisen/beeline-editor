@@ -17670,7 +17670,7 @@ public class ShellTests : IDisposable
             Shell.EditMode = Shell.VimEditMode;
             await InTheWindow(80, 16, async (canvas, _, _) =>
             {
-                foreach (var (bar, shape) in new[] { ("thick", AsciiCanvas.CursorShape.ThickBar), ("underline", AsciiCanvas.CursorShape.Underline), ("thin", AsciiCanvas.CursorShape.Bar) })
+                foreach (var (bar, shape) in new[] { ("thick", AsciiCanvas.CursorShape.ThickBar), ("underline", AsciiCanvas.CursorShape.Underline), ("full", AsciiCanvas.CursorShape.Block), ("thin", AsciiCanvas.CursorShape.Bar) })
                 {
                     TypeLine(canvas, "set cursorbar " + bar);
                     Assert.True(await Until(() => canvas.CursorShape == shape), bar + ": " + canvas.CursorShape);
@@ -17690,7 +17690,7 @@ public class ShellTests : IDisposable
         // A value it cannot have is refused, and the values are offered after set cursorbar
         var (_, errors, _, _) = Run("set cursorbar wide\n");
         Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "cursorbar", "wide", "thin"), errors);
-        Assert.Equal(["thin", "thick", "underline"], ShellCompletion.SettingValues("cursorbar"));
+        Assert.Equal(["thin", "thick", "underline", "full"], ShellCompletion.SettingValues("cursorbar"));
         Assert.Equal("thin", CursorColors.ParseBar("nonsense"));
         Assert.Equal("thick", CursorColors.ParseBar(" Thick "));
     }

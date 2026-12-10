@@ -40,14 +40,15 @@ internal static class CursorColors
     internal const string DefaultBar = "thin";
 
     /// <summary>
-    /// The shapes the cursor of Insert mode can have (setting "cursorbar"): a thin bar, a thick bar, or a line along the bottom
+    /// The shapes the cursor of Insert mode can have (setting "cursorbar"): a thin bar, a thick bar, a line along the bottom, or the full cell (a block, as in Normal mode)
     /// of the cell
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, CursorShape> Bars = new Dictionary<string, CursorShape>
     {
         ["thin"] = CursorShape.Bar,
         ["thick"] = CursorShape.ThickBar,
-        ["underline"] = CursorShape.Underline
+        ["underline"] = CursorShape.Underline,
+        ["full"] = CursorShape.Block
     };
 
     /// <summary>
@@ -56,12 +57,12 @@ internal static class CursorColors
     internal static bool Blink { get; set; } = true;
 
     /// <summary>
-    /// The shape of the cursor in Insert mode, with the keys of Vim (setting "cursorbar": thin, thick or underline)
+    /// The shape of the cursor in Insert mode, with the keys of Vim (setting "cursorbar": thin, thick, underline or full)
     /// </summary>
     internal static string Bar { get; set; } = DefaultBar;
 
     /// <summary>
-    /// The shape of a setting: thin, thick or underline, or else the default
+    /// The shape of a setting: thin, thick, underline or full, or else the default
     /// </summary>
     internal static string ParseBar(string? value) =>
         Tools.OneOf(value, Bars.Keys, DefaultBar);
