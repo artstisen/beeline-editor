@@ -2,9 +2,10 @@
 
 ## v0.4.8 (not released)
 
-- **`cursorbar full`, the default**: the cursor of Insert mode fills the whole cell, as wide as the cursor of Normal mode, in the color of `cursorinsert`; `reset` makes it full too. `set cursorbar thin` gives the thin bar
+- **`cursorbar full`, the default**: the cursor of Insert mode fills the whole cell, as wide as the cursor of Normal mode, in the color of `cursorinsert`, in a new settings file and after `reset`. A settings file from before keeps the shape in it: `set cursorbar full` changes it. `set cursorbar thin` gives the thin bar
 
 - **`cursorblink`**: a setting to keep the cursor lit (`set cursorblink false`); it blinks unless turned off. A built-in look leaves it as it is
+
 - **`grab += 2`**: `grab` takes `+=` before the rows or files, as a register does; it adds, as `grab 2` does, so you can grab from lists in several directories
 
 - **Fixes**: `$file` follows a directory renamed or moved, so `@` goes on in the file (it was left at the old path). `write` over `$file` with fewer lines leaves no `$line` past the end. `split @` takes `@` as `%`

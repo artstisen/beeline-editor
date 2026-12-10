@@ -41,7 +41,8 @@ internal static class FileNavigation
     internal static IEnumerable<int> NewestFirst => Enumerable.Range(0, List.Count).Reverse();
 
     /// <summary>
-    /// The line kept for a file, the newest place of it in the list (null: none, or the file is not in the list)
+    /// The line kept for a file, the newest place of it in the list as last read (Load) (null: none, or the file is not in
+    /// the list)
     /// </summary>
     internal static int? LineOf(string path) =>
         NewestFirst.Select(i => List[i]).FirstOrDefault(entry => FileOperations.SamePath(entry.Path, path))?.Line;
@@ -207,6 +208,16 @@ internal static class FileNavigation
         {
             if (FileOperations.FollowedPath(List[i].Path, oldPath, newPath) is not { } path) continue;
             List[i] = List[i] with { Path = path };
+            changed = true;
+        }
+
+        // (a file renamed onto the path of the file next to it in the list, one deleted before: one file, so one place, the
+        // newer, where you are when you were at either)
+        for (var i = List.Count - 1; i > 0; i--)
+        {
+            if (!FileOperations.SamePath(List[i].Path, List[i - 1].Path)) continue;
+            List.RemoveAt(i - 1);
+            if (Position >= i) Position--;
             changed = true;
         }
 

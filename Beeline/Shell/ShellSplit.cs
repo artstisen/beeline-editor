@@ -151,7 +151,7 @@ internal sealed partial class ShellSession
         if (ReadableFile(new Item(part.Path, false)) is not { } file) return;
         var lines = LinesOfText(file.Text);
         var name = Buffers.Shown(Path.GetFileName(part.Path));
-        // (the heading with the markers of peek, in the colors of them: also with the setting markers off, as it tells the two
+        // (the heading with the markers of peek, in the marker colors: also with the setting markers off, as it tells the two
         // files apart)
         if (lines.Count == 0)
         {

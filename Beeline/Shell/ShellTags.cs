@@ -1,4 +1,6 @@
-﻿namespace Beeline;
+﻿using System.Text.RegularExpressions;
+
+namespace Beeline;
 
 /// <summary>
 /// "tag" and "tags": files given tags, to find them again by the tag ("tag add notes.md draft", then "tag draft": the
@@ -24,7 +26,8 @@ internal sealed partial class ShellSession
     // "tag add", "tag remove", "tag rename" and "tag clear" change the tags
     private void TagCommand(string argument)
     {
-        var words = Words(argument);
+        // ("tag add 1, 3 draft" as "tag add 1,3 draft")
+        var words = WordsWithRows(argument);
         // ("tag -l draft": the full paths; only first, so a file named "-l" can be given after add)
         var full = words.Count > 0 && words[0] == "-l";
         if (full) words.RemoveAt(0);
@@ -446,8 +449,8 @@ internal sealed partial class ShellSession
     }
 
     // A blank after a comma between numbers: "grab 1, 3" is the rows "1,3", one word (not in quotes: a name can have one)
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[0-9])\s*,\s*(?=[0-9])")]
-    private static partial System.Text.RegularExpressions.Regex BlankAfterComma();
+    [GeneratedRegex(@"(?<=[0-9])\s*,\s*(?=[0-9])")]
+    private static partial Regex BlankAfterComma();
 
     // The words of an argument with rows typed with a blank after a comma as one word: "1, 3" as "1,3"
     private static List<string> WordsWithRows(string argument) =>

@@ -12,12 +12,19 @@ internal sealed partial class ShellSession
 
     private void Grab(string argument)
     {
-        // ("grab += 2": as "grab 2", which adds too, as "reg name += text" does)
-        if (argument.TrimStart().StartsWith("+=", StringComparison.Ordinal)) argument = argument.TrimStart()[2..];
+        // ("grab += 2": as "grab 2", which adds too, as "reg name += text" does. It only adds: "clear" and "remove" after it
+        // are names of files, and nothing after it is refused)
+        var adding = argument.TrimStart().StartsWith("+=", StringComparison.Ordinal);
+        if (adding) argument = argument.TrimStart()[2..];
         // ("grab 1, 3" as "grab 1,3"; "grab 1 3" is rows 1 and 3, each a word)
         var words = WordsWithRows(argument);
+        if (adding && words.Count == 0)
+        {
+            Error(Lang.T("Give the files to grab: grab += 1,3, grab += notes.md"));
+            return;
+        }
 
-        switch (words)
+        switch (adding ? null : words)
         {
             case []:
                 ListGrabbed();
@@ -87,28 +94,19 @@ internal sealed partial class ShellSession
     private string? GrabValue() => _grabbed.Count == 0 ? null : string.Join("\n", _grabbed);
 
     /// <summary>
-    /// A file or directory renamed or moved: $file, the files grabbed and the files of the last split follow it
-    /// </summary>
-    internal static void SessionPathsFollow(string oldPath, string newPath) => Shell.Current?.FollowSessionPaths(oldPath, newPath);
-
-    /// <summary>
     /// A file or directory deleted: the files grabbed (it, or the files in it) are let go
     /// </summary>
-    internal static void SessionPathsGone(string path) => Shell.Current?.LetGoneGo(path);
+    internal static void GrabbedGone(string path) => Shell.Current?.LetGrabbedGo(path);
 
-    private void FollowSessionPaths(string oldPath, string newPath)
+    // The files grabbed follow a file or directory renamed or moved
+    private void FollowGrabbed(string oldPath, string newPath)
     {
-        // ($file in a directory renamed: the same file at the new path, so @ goes on in it. The file itself renamed is the last
-        // list, and becomes $file without a line, as rename makes it)
-        if (_file is not null && FileOperations.IsInside(_file, oldPath) && FileOperations.FollowedPath(_file, oldPath, newPath) is { } file) _file = file;
         for (var i = 0; i < _grabbed.Count; i++)
         {
             if (FileOperations.FollowedPath(_grabbed[i], oldPath, newPath) is { } path) _grabbed[i] = path;
         }
-
-        FollowLastSplit(oldPath, newPath);
     }
 
-    private void LetGoneGo(string path) =>
+    private void LetGrabbedGo(string path) =>
         _grabbed.RemoveAll(grabbed => FileOperations.SamePath(grabbed, path) || FileOperations.IsInside(grabbed, path));
 }

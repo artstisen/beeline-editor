@@ -96,7 +96,10 @@ internal sealed partial class ShellSession
         FileNavigation.Load();
         var items = FileNavigation.Items;
         List<int> newestFirst = [.. FileNavigation.NewestFirst];
-        var names = Names([.. newestFirst.Select(i => (items[i].Path, false))], false);
+        // (named once for each file: the same file twice in the list is not two files with one name)
+        List<string> paths = [.. newestFirst.Select(i => items[i].Path).Distinct(FileOperations.NameComparer)];
+        var nameOf = paths.Zip(Names([.. paths.Select(path => (path, false))], false)).ToDictionary(pair => pair.First, pair => pair.Second, FileOperations.NameComparer);
+        var names = newestFirst.Select(i => nameOf[items[i].Path]).ToList();
         var rows = newestFirst.Select((i, row) =>
         {
             var entry = items[i];

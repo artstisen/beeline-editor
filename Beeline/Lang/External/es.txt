@@ -1454,6 +1454,8 @@ en: "The XML is not well-formed: {0} (line {1})"
 es: "El XML no está bien formado: {0} (línea {1})"
 
 # Shell/ShellGrab.cs
+en: "Give the files to grab: grab += 1,3, grab += notes.md"
+es: "Indica los archivos a tomar: grab += 1,3, grab += notes.md"
 en: "Grabbed files let go: {0}"
 es: "Archivos tomados soltados: {0}"
 en: "Grabbed: {0}"

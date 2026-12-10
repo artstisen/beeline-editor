@@ -164,6 +164,23 @@ public class FileSearchTests : IDisposable
     }
 
     [Fact]
+    public void ASearchByText_ListsAtMostAsManyFilesAsItMay_AndStopsTheWalkThere()
+    {
+        List<FileSearch.Progress> steps = [];
+        var outcome = FileSearch.Search(_root, new FileSearch.Options { Text = "cats" }, step =>
+        {
+            steps.Add(step);
+            return true;
+        }, maxListed: 3);
+
+        Assert.True(outcome.ListCapped);
+        // (three files read, and no directory listed after the third file: the files of the root alone)
+        Assert.Equal(3, steps[^1].Total);
+        Assert.Single(steps, step => step.Total == 0);
+        Assert.Equal(["notes.md"], outcome.Results.Select(result => Path.GetFileName(result.Path)));
+    }
+
+    [Fact]
     public void ASearchByText_ListsTheFilesFirst_ThenReadsThem_AndTellsHowMany()
     {
         List<FileSearch.Progress> steps = [];

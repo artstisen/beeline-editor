@@ -40,15 +40,15 @@ internal static class CursorColors
     internal const string DefaultBar = "full";
 
     /// <summary>
-    /// The shapes the cursor of Insert mode can have (setting "cursorbar"): a thin bar, a thick bar, a line along the bottom, or the full cell (a block, as in Normal mode)
-    /// of the cell
+    /// The shapes the cursor of Insert mode can have (setting "cursorbar"): the full cell (a block, as in Normal mode), a
+    /// thin bar, a thick bar, or a line along the bottom of the cell
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, CursorShape> Bars = new Dictionary<string, CursorShape>
     {
+        ["full"] = CursorShape.Block,
         ["thin"] = CursorShape.Bar,
         ["thick"] = CursorShape.ThickBar,
-        ["underline"] = CursorShape.Underline,
-        ["full"] = CursorShape.Block
+        ["underline"] = CursorShape.Underline
     };
 
     /// <summary>

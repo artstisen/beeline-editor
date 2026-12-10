@@ -11097,10 +11097,18 @@ public class ShellTests : IDisposable
             CursorColors.Blink = false;
             window.ShowLineMode(VimMode.Insert, null);
             Assert.False(canvas.CursorBlinks);
+            // (also with the setting completion off, where no line editor shows the mode: at each prompt, with the color
+            // of Insert mode)
+            CursorColors.Blink = true;
+            window.ShowLineMode(VimMode.Insert, null);
+            (CursorColors.Blink, CursorColors.Insert, Shell.Completion) = (false, "red", false);
+            window.ApplySettings();
+            Assert.False(canvas.CursorBlinks);
+            Assert.Equal(CursorColors.Colors["red"], canvas.CursorColor);
         }
         finally
         {
-            CursorColors.Blink = true;
+            (CursorColors.Blink, CursorColors.Insert, Shell.Completion) = (true, CursorColors.DefaultInsert, true);
         }
     }
 
@@ -11399,6 +11407,16 @@ public class ShellTests : IDisposable
         (output, errors, _, _) = Run("find -h ?.md\ngrab += 1\ncd more\nls\ngrab += 1\necho $grab\n");
         Assert.Equal(string.Empty, errors);
         Assert.EndsWith(In("work", "a.md") + "\n" + In("work", "more", "m.md") + "\n", output);
+        // "grab +=" only adds: "clear" after it is a name, and nothing after it is refused
+        Assert.Contains(Lang.T("Give the files to grab: grab += 1,3, grab += notes.md"), Run("grab +=\n").Errors);
+        (output, errors, _, _) = Run("grab a.md\ngrab += clear\ngrab\n");
+        Assert.Contains("clear", errors);
+        Assert.EndsWith("  1  a.md\n", output);
+        // (rows with a blank after a comma for copy and tag add too)
+        Directory.CreateDirectory(In("work", "backup"));
+        (_, errors, _, _) = Run("find -h ?.md\ncopy 1, 2 backup\ntag add 1, 2 check\n", yes: true);
+        Assert.Equal(string.Empty, errors);
+        Assert.True(File.Exists(In("work", "backup", "b.md")));
         // A file, more files, and $grab whole
         (output, _, _, _) = Run("grab b.md\ngrab a.md b.md\ngrab c.md\necho $grab\n");
         Assert.Contains(Lang.F("Grabbed: {0} files ({1} grabbed already)", 2, 1), output);
@@ -11427,7 +11445,7 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Review048_GrabTakesRowsAsTyped_EmptyNavAndGrabAreTold_AndNavInAScriptNotesEachFile()
+    public void GrabTakesRowsAsTyped_EmptyNavAndGrabAreTold_AndNavInAScriptNotesEachFile()
     {
         foreach (var name in new[] { "a", "b", "c", "d" }) File.WriteAllText(In("work", name + ".md"), name + "\n");
 
@@ -11448,7 +11466,7 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Review048_DollarFileFollowsADirectoryRenamed_WriteKeepsDollarLineInTheFile_AndSplitTakesAt()
+    public void DollarFileFollowsADirectoryRenamed_WriteLeavesNoLinePastTheEnd_AndSplitTakesAt()
     {
         Directory.CreateDirectory(In("work", "sub"));
         File.WriteAllText(In("work", "sub", "f.md"), "one\ntwo\n");
@@ -11468,7 +11486,7 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Review048_ANavStepThatCannotOpenTheFile_LeavesYouWhereYouWere()
+    public void Nav_AStepThatCannotOpenTheFile_LeavesYouWhereYouWere()
     {
         File.WriteAllText(In("work", "a.md"), "a\n");
         File.WriteAllText(In("work", "b.md"), "b\n");
@@ -11483,7 +11501,7 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Review048_Split_FollowsARename_AndCutsALineLongerThanTheHalf()
+    public void Split_FollowsARename_AndCutsALineLongerThanTheHalf()
     {
         File.WriteAllText(In("work", "a.md"), "one\n" + string.Join(" ", Enumerable.Repeat("word", 400)) + "\nthree\n");
         File.WriteAllText(In("work", "b.md"), "b one\nb two\n");
@@ -11635,6 +11653,10 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "d.md"), "1\n");
         Run("open c.md\n<\nopen d.md\n");
         Assert.DoesNotContain("c.md", Run("nav\n").Output);
+        // (the same file twice in the list: the same name, without a folder to tell them apart)
+        var (twice, twiceErrors, _, _) = Run("open b.md\nopen d.md\nopen b.md\nnav\n");
+        Assert.Equal(string.Empty, twiceErrors);
+        Assert.DoesNotContain("(", twice.Replace(Lang.F("{0}  (you are here)", string.Empty).Trim(), string.Empty));
         // At the ends: told, and $file stays
         (_, errors, _, session) = Run("open d.md\n>\n");
         Assert.Contains(Lang.T("No file after this one: nav lists the files you worked on"), errors);
@@ -11656,6 +11678,13 @@ public class ShellTests : IDisposable
         var (output, _, _, session) = Run("<\n");
         Assert.Contains(Lang.F("Files that are gone, skipped: {0}", 1), output);
         Assert.Equal(In("work", "a.md"), session.WorkedFile);
+        // (a file renamed onto the path of the file next to it in the list, deleted before: one place in the list)
+        File.WriteAllText(In("work", "e.md"), "e\n");
+        File.WriteAllText(In("work", "n1.md"), "n\n");
+        Run("open e.md\nopen n1.md\ndelete n1.md\nrename e.md n1.md\n", yes: true);
+        FileNavigation.Load();
+        Assert.DoesNotContain(Enumerable.Range(1, Math.Max(0, FileNavigation.Items.Count - 1)), i => FileOperations.SamePath(FileNavigation.Items[i].Path, FileNavigation.Items[i - 1].Path));
+        Assert.InRange(FileNavigation.Position, 0, FileNavigation.Items.Count - 1);
         // A file renamed is followed
         Run("rename a.md first.md\n", yes: true);
         var renamed = Run("nav\n").Output;
@@ -17690,7 +17719,7 @@ public class ShellTests : IDisposable
         // A value it cannot have is refused, and the values are offered after set cursorbar
         var (_, errors, _, _) = Run("set cursorbar wide\n");
         Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "cursorbar", "wide", "full"), errors);
-        Assert.Equal(["thin", "thick", "underline", "full"], ShellCompletion.SettingValues("cursorbar"));
+        Assert.Equal(["full", "thin", "thick", "underline"], ShellCompletion.SettingValues("cursorbar"));
         // (full, the whole cell, unless set otherwise, also after reset)
         Assert.Equal("full", CursorColors.ParseBar("nonsense"));
         Run("set cursorbar thin\nreset\n", yes: true);

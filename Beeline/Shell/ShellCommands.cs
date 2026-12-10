@@ -863,7 +863,8 @@ internal sealed partial class ShellSession
             };
         }
 
-        foreach (var reserved in new[] { ShellRegisters.ClipName, ShellRegisters.PeekName, ShellRegisters.OutName, ShellRegisters.NavName, ShellRegisters.GrabName })
+        string[] holdingLines = [ShellRegisters.ClipName, ShellRegisters.PeekName, ShellRegisters.OutName, ShellRegisters.NavName, ShellRegisters.GrabName];
+        foreach (var reserved in holdingLines)
         {
             if (!ShellRegisters.Mentions(argument, reserved)) continue;
             // (read only when named: $nav reads nav.txt)
@@ -873,7 +874,8 @@ internal sealed partial class ShellSession
                 ShellRegisters.PeekName => ShellRegisters.Peek,
                 ShellRegisters.OutName => ShellRegisters.Out,
                 ShellRegisters.NavName => ShellRegisters.NavSource?.Invoke(),
-                _ => ShellRegisters.GrabSource?.Invoke()
+                ShellRegisters.GrabName => ShellRegisters.GrabSource?.Invoke(),
+                _ => null
             };
             if (value is null)
             {

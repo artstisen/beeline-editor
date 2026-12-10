@@ -242,7 +242,8 @@ internal sealed partial class ShellSession
     // "copy 2,4,7 drafts": rows of the last list, each on its own (see CopyOrMoveRows)
     private void CopyOrMove(string argument, bool move)
     {
-        var words = Words(argument);
+        // ("copy 1, 3 backup" as "copy 1,3 backup")
+        var words = WordsWithRows(argument);
         if (words.Count != 2)
         {
             Error(move ? Lang.T("Give what and where to: move 3 drafts, move 1-5 drafts") : Lang.T("Give what and where to: copy 3 drafts, copy 1-5 drafts"));
@@ -404,7 +405,7 @@ internal sealed partial class ShellSession
     {
         FileRules.PathMoved(item.Path, path, item.IsDirectory);
         // (a session that is not the shell that runs, as in a test: followed here)
-        if (Shell.Current != this) PeekFollows(item.Path, path);
+        if (Shell.Current != this) FollowMoved(item.Path, path);
         if (item.IsDirectory && In(item.Path))
         {
             Directory = Path.GetFullPath(Path.Combine(path, Path.GetRelativePath(item.Path, Directory)));
@@ -1291,6 +1292,22 @@ internal sealed partial class ShellSession
     /// A file or directory renamed or moved: the last peek of the shell that runs follows it
     /// </summary>
     internal static void LastPeekFollows(string from, string to) => Shell.Current?.PeekFollows(from, to);
+
+    /// <summary>
+    /// A file or directory renamed or moved: what the shell that runs keeps of it follows, the last peek, $file in a
+    /// directory renamed, the files grabbed and the files of the last split
+    /// </summary>
+    internal static void SessionFollows(string from, string to) => Shell.Current?.FollowMoved(from, to);
+
+    private void FollowMoved(string from, string to)
+    {
+        PeekFollows(from, to);
+        // ($file in a directory renamed: the same file at the new path, so @ goes on in it. The file itself renamed is the last
+        // list, and becomes $file without a line, as rename makes it)
+        if (_file is not null && FileOperations.IsInside(_file, from) && FileOperations.FollowedPath(_file, from, to) is { } file) _file = file;
+        FollowGrabbed(from, to);
+        FollowLastSplit(from, to);
+    }
 
     // The last peek follows its file when it is renamed or moved (or the directory it is in), so "." and "+" go on in
     // it

@@ -255,7 +255,7 @@ internal static class FileSearch
     /// <param name="options">What to search for (it must be valid)</param>
     /// <param name="progress">Called before each directory is listed and, in a search by text, before each file is read,
     /// with how far the search is. Returns false to stop: the files found so far are kept</param>
-    internal static Outcome Search(string root, Options options, Func<Progress, bool>? progress = null)
+    internal static Outcome Search(string root, Options options, Func<Progress, bool>? progress = null, int maxListed = MaxListed)
     {
         var outcome = new Outcome();
         var namePattern = NamePattern(options);
@@ -302,10 +302,9 @@ internal static class FileSearch
                 {
                     // Only files have text
                     if (!isDirectory) toRead.Add(entry.FullName);
-                    if (toRead.Count >= MaxListed)
+                    if (toRead.Count >= maxListed)
                     {
                         outcome.ListCapped = true;
-                        directories.Clear();
                         break;
                     }
 
@@ -320,6 +319,8 @@ internal static class FileSearch
                 }
             }
 
+            // (as many files listed as are read: no more directories)
+            if (outcome.ListCapped) break;
             // The directories are searched in the order of their names
             for (var i = subDirectories.Count - 1; i >= 0; i--) directories.Push(subDirectories[i]);
         }

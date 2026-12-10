@@ -1454,6 +1454,8 @@ en: "The XML is not well-formed: {0} (line {1})"
 fi: "XML ei ole hyvin muodostettu: {0} (rivi {1})"
 
 # Shell/ShellGrab.cs
+en: "Give the files to grab: grab += 1,3, grab += notes.md"
+fi: "Anna poimittavat tiedostot: grab += 1,3, grab += notes.md"
 en: "Grabbed files let go: {0}"
 fi: "Poimitut tiedostot päästetty: {0}"
 en: "Grabbed: {0}"

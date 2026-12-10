@@ -1454,6 +1454,8 @@ en: "The XML is not well-formed: {0} (line {1})"
 pl: "XML nie jest poprawnie zbudowany: {0} (wiersz {1})"
 
 # Shell/ShellGrab.cs
+en: "Give the files to grab: grab += 1,3, grab += notes.md"
+pl: "Podaj pliki do chwycenia: grab += 1,3, grab += notes.md"
 en: "Grabbed files let go: {0}"
 pl: "Puszczono chwycone pliki: {0}"
 en: "Grabbed: {0}"

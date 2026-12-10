@@ -267,6 +267,8 @@ internal sealed class SplitWindow : IDisposable
         // otherwise, so a window resized by hand keeps its size)
         var grid = (Shell.Columns, Shell.Rows);
         if (_grid is { } applied && applied != grid) _canvas.RequestGridSize(grid.Columns, grid.Rows);
+        // (the cursor of the settings, also when no line editor shows the mode: completion off)
+        ApplyCursor(Shell.Completion ? _mode : VimMode.Insert);
         _grid = grid;
     }
 
@@ -317,6 +319,16 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void ShowLineMode(VimMode mode, (int From, int To)? selected)
     {
+        ApplyCursor(mode);
+        _canvas.Update(() => DrawMode(mode, selected));
+        Present();
+    }
+
+    // The cursor of a mode as the settings have it: the shape (cursorbar), the color (cursornormal, cursorinsert) and
+    // whether it blinks (cursorblink). Also at each prompt (ApplySettings): a line read whole, with the setting completion
+    // off, has no modes, and gets the cursor of Insert mode
+    private void ApplyCursor(VimMode mode)
+    {
         var vim = Shell.EditMode == Shell.VimEditMode;
         // (Insert mode in the shape of the setting cursorbar: a thin bar, a thick one, a line along the bottom, or the full cell)
         var shape = vim && mode == VimMode.Insert ? CursorColors.Bars[CursorColors.Bar] : CursorShape.Block;
@@ -327,8 +339,6 @@ internal sealed class SplitWindow : IDisposable
         // (setting cursorblink: off, the cursor stays lit)
         if (_canvas.CursorBlinks != CursorColors.Blink) _canvas.CursorBlinks = CursorColors.Blink;
         if (_canvas.CursorColor != color) _canvas.CursorColor = color;
-        _canvas.Update(() => DrawMode(mode, selected));
-        Present();
     }
 
     private void DrawMode(VimMode mode, (int From, int To)? selected)
