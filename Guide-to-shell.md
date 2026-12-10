@@ -2374,7 +2374,7 @@ Let go: /home/anna/work/letters/marit.md
 
 | Command | What it does |
 |---|---|
-| `grab 1,3` | Grab rows of the last list, given as for `copy` (`1,3`, `2-5`, `1-3,7`), also with a blank after a comma (`1, 3`) or apart (`grab 1 3`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
+| `grab 1,3`, `grab += 1,3` | Grab rows of the last list (`+=` may be written, as for a register: `grab` always adds), given as for `copy` (`1,3`, `2-5`, `1-3,7`), also with a blank after a comma (`1, 3`) or apart (`grab 1 3`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
 | `grab` | List the files grabbed, numbered in the order they were grabbed. It is the last list: `open 2`, `split 1,2`, `diff 1 2`, `copy 1-3 backup` |
 | `grab remove 2`, `grab remove @` | Let a file go. After `open` the last list is the file opened, so let it go with `@` |
 | `grab clear` | Let all the files go |

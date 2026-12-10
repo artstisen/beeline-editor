@@ -106,6 +106,7 @@ These settings change the window (see [Window](Guide-to-shell.md#window) in the 
 | `cursornormal` | **blue**, green, cyan, yellow, magenta, red, white, gray | The color of the cursor in Normal and Visual mode (a block), and of `NORMAL` at the start of the info line. Changed with `set cursornormal cyan` |
 | `cursorinsert` | **green**, blue, cyan, yellow, magenta, red, white, gray | The color of the cursor in Insert mode (a bar, or the shape `cursorbar` sets), and of `INSERT` at the start of the info line; with `editmode` plain, the color of the cursor (a block). Changed with `set cursorinsert yellow` |
 | `cursorbar` | **thin**, thick, underline | The shape of the cursor in Insert mode (with `editmode` vim): thin, a bar at the left of the character; thick, a bar twice as wide; underline, a line along the bottom of the character. Normal and Visual mode have a block, and so has `editmode` plain. Changed with `set cursorbar thick`, shown at once |
+| `cursorblink` | **true**, false | Whether the cursor blinks: false keeps it lit. A built-in look (`preset`) leaves it as it is, and a preset you save keeps it. Changed with `set cursorblink false`, at the next prompt |
 
 ### Color schemes
 `set colorscheme dracula` changes all the colors of the window at once. The frame follows when it is drawn in the cells (`set frame canvas`).

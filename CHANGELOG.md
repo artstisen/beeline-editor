@@ -2,6 +2,9 @@
 
 ## v0.4.8 (not released)
 
+- **`cursorblink`**: a setting to keep the cursor lit (`set cursorblink false`); it blinks unless turned off. A built-in look leaves it as it is
+- **`grab += 2`**: `grab` takes `+=` before the rows or files, as a register does; it adds, as `grab 2` does, so you can grab from lists in several directories
+
 - **Fixes**: `$file` follows a directory renamed or moved, so `@` goes on in the file (it was left at the old path). `write` over `$file` with fewer lines leaves no `$line` past the end. `split @` takes `@` as `%`
 
 - **`grab`, a quick list of files**: `grab 1,3` grabs rows of the last list (or files) for a list kept while Beeline runs, `grab` lists them numbered (`open 2`, `split 1,2`), `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. It follows a file renamed or moved, and is not kept on the disk: tags are for the lists you keep

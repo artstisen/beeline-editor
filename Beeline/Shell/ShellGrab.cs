@@ -12,6 +12,8 @@ internal sealed partial class ShellSession
 
     private void Grab(string argument)
     {
+        // ("grab += 2": as "grab 2", which adds too, as "reg name += text" does)
+        if (argument.TrimStart().StartsWith("+=", StringComparison.Ordinal)) argument = argument.TrimStart()[2..];
         // ("grab 1, 3" as "grab 1,3"; "grab 1 3" is rows 1 and 3, each a word)
         var words = WordsWithRows(argument);
 

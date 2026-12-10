@@ -548,6 +548,8 @@ internal static class FileIo
         settings += "cursorinsert=" + CursorColors.Insert + '\n';
         // The shape of the cursor in Insert mode: thin (a bar), thick (a bar twice as wide) or underline
         settings += "cursorbar=" + CursorColors.Bar + '\n';
+        // The cursor blinks (false: it stays lit)
+        settings += "cursorblink=" + (CursorColors.Blink ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += '\n';
         settings += "; TEXTURE" + '\n';
         // A texture of dark shades behind the text, strongest at the right edge and fading out to the left (off: none)
@@ -855,6 +857,7 @@ internal static class FileIo
         CursorColors.Normal = CursorColors.Parse(Get("cursornormal"), CursorColors.DefaultNormal);
         CursorColors.Insert = CursorColors.Parse(Get("cursorinsert"), CursorColors.DefaultInsert);
         CursorColors.Bar = CursorColors.ParseBar(Get("cursorbar"));
+        CursorColors.Blink = OnUnlessOff("cursorblink");
         ColorSchemes.Current = ColorSchemes.Parse(Get("colorscheme"));
         WindowTexture.On = OnUnlessOff("texture");
         WindowTexture.Color = WindowTexture.ParseColor(Get("texturecolor"));

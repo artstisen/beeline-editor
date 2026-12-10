@@ -11086,6 +11086,25 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void CursorBlink_Off_KeepsTheCursorOfTheWindowLit()
+    {
+        using var canvas = new AsciiCanvas.CellCanvas(40, 6);
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            window.ShowLineMode(VimMode.Insert, null);
+            Assert.True(canvas.CursorBlinks);
+            CursorColors.Blink = false;
+            window.ShowLineMode(VimMode.Insert, null);
+            Assert.False(canvas.CursorBlinks);
+        }
+        finally
+        {
+            CursorColors.Blink = true;
+        }
+    }
+
+    [Fact]
     public void TheProgressOfASearch_IsOnTheLineAcross_OrBeforeThePrompt_AndGoesWhenDone()
     {
         (Shell.Separator, Shell.ListLine, Shell.InfoLine) = (true, true, []);
@@ -11374,6 +11393,12 @@ public class ShellTests : IDisposable
         Assert.Contains("  1  a.md\n  2  c.md\n" + In("work", "c.md") + "\n", output);
         // (the list is the last list: open 2 opens the second file grabbed)
         Assert.Equal(In("work", "c.md"), session.WorkedFile);
+        // "grab += 2" adds as "grab 2" does, also from a list in another directory
+        Directory.CreateDirectory(In("work", "more"));
+        File.WriteAllText(In("work", "more", "m.md"), "m\n");
+        (output, errors, _, _) = Run("find -h ?.md\ngrab += 1\ncd more\nls\ngrab += 1\necho $grab\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith(In("work", "a.md") + "\n" + In("work", "more", "m.md") + "\n", output);
         // A file, more files, and $grab whole
         (output, _, _, _) = Run("grab b.md\ngrab a.md b.md\ngrab c.md\necho $grab\n");
         Assert.Contains(Lang.F("Grabbed: {0} files ({1} grabbed already)", 2, 1), output);

@@ -324,6 +324,8 @@ internal sealed class SplitWindow : IDisposable
         var color = CursorColors.Colors[!vim || mode == VimMode.Insert ? CursorColors.Insert : CursorColors.Normal];
         // (a shape or a color changed shows at the next Present, as a cell changed: presented here, not at the next key)
         if (_canvas.CursorShape != shape) _canvas.CursorShape = shape;
+        // (setting cursorblink: off, the cursor stays lit)
+        if (_canvas.CursorBlinks != CursorColors.Blink) _canvas.CursorBlinks = CursorColors.Blink;
         if (_canvas.CursorColor != color) _canvas.CursorColor = color;
         _canvas.Update(() => DrawMode(mode, selected));
         Present();

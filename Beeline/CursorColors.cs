@@ -51,6 +51,11 @@ internal static class CursorColors
     };
 
     /// <summary>
+    /// Whether the cursor blinks (setting "cursorblink", on unless turned off): off, it stays lit
+    /// </summary>
+    internal static bool Blink { get; set; } = true;
+
+    /// <summary>
     /// The shape of the cursor in Insert mode, with the keys of Vim (setting "cursorbar": thin, thick or underline)
     /// </summary>
     internal static string Bar { get; set; } = DefaultBar;
@@ -63,6 +68,7 @@ internal static class CursorColors
 
     internal static void SetDefaults()
     {
+        Blink = true;
         Bar = DefaultBar;
         Normal = DefaultNormal;
         Insert = DefaultInsert;
