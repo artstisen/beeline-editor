@@ -122,6 +122,8 @@ internal static class FileRules
         }
 
         FileTags.Follow(oldPath, newPath);
+        FileNavigation.Load();
+        if (FileNavigation.PathChanged(oldPath, newPath)) FileNavigation.Save();
         PeekMarks.Follow(oldPath, newPath);
         ShellSession.LastPeekFollows(oldPath, newPath);
         ShellSession.PreviousFollows(oldPath, newPath);

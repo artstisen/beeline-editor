@@ -11286,6 +11286,120 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.8: nav, back and forward through the files worked on
+
+    [Fact]
+    public void Nav_BackAndForward_GoThroughTheFilesWorkedOn_AtTheLines_AndAreKeptForTheNextStart()
+    {
+        foreach (var name in new[] { "a", "b", "c" }) File.WriteAllText(In("work", name + ".md"), "1\n2\n3\n4\n");
+
+        // Each file worked on is added, with the line it was at
+        var (_, errors, _, session) = Run("open a.md +2\nopen b.md +3\ninsert c.md bottom 5\n<\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal((In("work", "b.md"), (int?)3), (session.WorkedFile, session.WorkedLine));
+        // (kept in nav.txt: the next start goes on from there)
+        (_, _, _, session) = Run("<\n");
+        Assert.Equal((In("work", "a.md"), (int?)2), (session.WorkedFile, session.WorkedLine));
+        (_, _, _, session) = Run(">\n>\n");
+        Assert.Equal((In("work", "c.md"), (int?)5), (session.WorkedFile, session.WorkedLine));
+        // nav lists them, the newest first, with the line and where you are; a numbered list
+        Run("<2\n");
+        var (output, _, _, listed) = Run("nav\n");
+        Assert.Equal("  1  c.md:5\n  2  b.md:3\n  3  " + Lang.F("{0}  (you are here)", "a.md:2") + "\n", output);
+        Assert.Equal(3, listed.LastList.Count);
+        var (_, _, _, opened) = Run("nav\nopen 2\n");
+        Assert.Equal((In("work", "b.md"), (int?)3), (opened.WorkedFile, opened.WorkedLine));
+        // Going back, then working on another file, lets the files ahead go
+        File.WriteAllText(In("work", "d.md"), "1\n");
+        Run("open c.md\n<\nopen d.md\n");
+        Assert.DoesNotContain("c.md", Run("nav\n").Output);
+        // At the ends: told, and $file stays
+        (_, errors, _, session) = Run("open d.md\n>\n");
+        Assert.Contains(Lang.T("No file after this one: nav lists the files you worked on"), errors);
+        Assert.Equal(In("work", "d.md"), session.WorkedFile);
+        Assert.Contains(Lang.T("No file before this one: nav lists the files you worked on"), Run("<9\n").Errors);
+    }
+
+    [Fact]
+    public void Nav_HoldsFilesOnly_SkipsFilesThatAreGone_FollowsARename_AndKeeps50()
+    {
+        foreach (var name in new[] { "a", "b", "c" }) File.WriteAllText(In("work", name + ".md"), "one\n");
+        Directory.CreateDirectory(In("work", "Draft"));
+
+        // (a directory, cd and ls add nothing)
+        Run("open a.md\ncd Draft\nls\ncd ..\nopen b.md\nopen c.md\n");
+        Assert.Equal(3, Run("nav\n").Session.LastList.Count);
+        // A file that is gone is skipped, and told
+        File.Delete(In("work", "b.md"));
+        var (output, _, _, session) = Run("<\n");
+        Assert.Contains(Lang.F("Files that are gone, skipped: {0}", 1), output);
+        Assert.Equal(In("work", "a.md"), session.WorkedFile);
+        // A file renamed is followed
+        Run("rename a.md first.md\n", yes: true);
+        var renamed = Run("nav\n").Output;
+        Assert.Contains("first.md", renamed);
+        Assert.DoesNotContain("a.md", renamed);
+        // At most 50 files: the oldest goes
+        for (var i = 0; i < 55; i++) File.WriteAllText(In("work", "f" + i + ".md"), "x\n");
+        Run(string.Concat(Enumerable.Range(0, 55).Select(i => "open f" + i + ".md\n")));
+        Assert.Equal(FileNavigation.MaxCount, Run("nav\n").Session.LastList.Count);
+        Assert.DoesNotContain("f4.md", Run("nav\n").Output);
+    }
+
+    [Fact]
+    public void Nav_IsInDollarNav_AsLines_TheNewestFirst()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        File.WriteAllText(In("work", "b.md"), "two\n");
+
+        var (output, errors, _, _) = Run("open a.md\nopen b.md\necho $nav[2]\necho $nav\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(In("work", "a.md") + "\n" + In("work", "b.md") + "\n" + In("work", "a.md") + "\n", output);
+        Assert.Contains(In("work", "a.md"), Run("open $nav[2]\n").Session.WorkedFile);
+        // (set by Beeline: reg cannot set it)
+        Assert.NotEqual(string.Empty, Run("reg nav = x\n").Errors);
+    }
+
+    [Fact]
+    public void Nav_ShortForms_Explain_Help_AndTab()
+    {
+        Assert.Contains("  nav back\n", Run("explain <\n").Output);
+        Assert.Contains("  nav forward 2\n", Run("explain >2\n").Output);
+        Assert.Contains("  nav back 3\n", Run("explain < 3\n").Output);
+        Assert.Contains(Lang.F("{0} takes how many files, or nothing: {0} 3", '<'), Run("< x\n").Errors);
+        Assert.Contains(Lang.F("Give how many files: nav {0} 3", "back"), Run("nav back 0\n").Errors);
+        Assert.Contains(Lang.T("nav lists the files you worked on: nav, nav back, nav forward (< and >)"), Run("nav up\n").Errors);
+        Assert.Contains(Lang.T("No files worked on yet: open or peek a file, and nav lists it"), Run("nav\n").Output);
+        Assert.Equal("<, >", HelpCommands("<")[0]);
+        Assert.Equal("nav back", Tab(Completion(), "nav b"));
+    }
+
+    [Fact]
+    public void FileNavigation_IsWrittenTheNewestFirst_WithTheLineAndWhereYouAre()
+    {
+        FileNavigation.Clear();
+        FileNavigation.Visit(null, null, In("work", "a.md"), 2);
+        FileNavigation.Visit(In("work", "a.md"), 3, In("work", "b.md"), null);
+        FileNavigation.GoTo(0);
+
+        var text = FileNavigation.Serialize();
+        FileNavigation.Parse(text + "junk line\n9x\t" + In("work", "c.md") + "\n");
+
+        Assert.Equal("\t" + In("work", "b.md") + "\n>3\t" + In("work", "a.md") + "\n", text);
+        Assert.Equal(2, FileNavigation.Items.Count);
+        Assert.Equal(0, FileNavigation.Position);
+        Assert.Equal(3, FileNavigation.Items[0].Line);
+        // (the top of an empty file, line 0, is kept as no line: a file read back keeps it)
+        FileNavigation.Note(In("work", "c.md"), 0);
+        FileNavigation.Parse(FileNavigation.Serialize());
+        Assert.Equal((In("work", "c.md"), (int?)null), (FileNavigation.Items[^1].Path, FileNavigation.Items[^1].Line));
+        // At most 50: the oldest go, and you are at the newest
+        for (var i = 0; i < 60; i++) FileNavigation.Note(In("work", "f" + i + ".md"), i + 1);
+        Assert.Equal(FileNavigation.MaxCount, FileNavigation.Items.Count);
+        Assert.Equal((In("work", "f10.md"), FileNavigation.MaxCount - 1), (FileNavigation.Items[0].Path, FileNavigation.Position));
+    }
+
     // ---- 0.4.7: diff, two files compared as git diff compares them
 
     [Fact]

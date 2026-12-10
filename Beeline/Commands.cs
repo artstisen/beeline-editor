@@ -101,6 +101,7 @@ internal static class Commands
         new("line", ["[<line>|top|bottom]"]),
 
         // Lists
+        new("nav", ["", "back [<number>]", "forward [<number>]"]),
         new("history", ["[-l] [-s] [-f] [-n] [-t <text>] [>|>> <register>]", "filter <text>"]),
         new("recent", ["[-l] [-s] [-f] [-n] [-p] [-t <text>] [>|>> <register>]"]),
         new("hotlist", ["", "filter <text>", "add|remove [<dir>|<row>]"]),

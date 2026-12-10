@@ -65,7 +65,17 @@ internal static partial class ShellRegisters
     /// and $buffer (the buffer: in the place of a file it is the buffer, and $buffer[3] is line 3 of its text).
     /// They cannot be set or taken away, and a line of one of them in the file is kept as a line that is not a register
     /// </summary>
-    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, "pwd", "prev", "file", "line", "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
+    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, NavName, "pwd", "prev", "file", "line", "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
+
+    /// <summary>
+    /// The name of $nav: the files of the navigation, the newest first (nav)
+    /// </summary>
+    internal const string NavName = "nav";
+
+    /// <summary>
+    /// The files of the navigation, for $nav, the newest first and one on each line (null: none yet; set by the shell)
+    /// </summary>
+    internal static Func<string?>? NavSource { get; set; }
 
     /// <summary>
     /// The name of $calc: the result of the last "calc"
@@ -103,7 +113,7 @@ internal static partial class ShellRegisters
     /// True for a name set by Beeline that holds lines, as a register can: $clip, $peek and $out (letter case alike).
     /// The others hold one value (a path, a line, a date)
     /// </summary>
-    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName;
+    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName;
 
     /// <summary>
     /// True for a name set by Beeline (letter case alike)
@@ -156,6 +166,7 @@ internal static partial class ShellRegisters
         ClipName => Clip,
         PeekName => Peek,
         OutName => Out,
+        NavName => NavSource?.Invoke(),
         "pwd" => DirectorySource?.Invoke(),
         "file" => FileSource?.Invoke(),
         "line" => LineSource?.Invoke()?.ToString(System.Globalization.CultureInfo.InvariantCulture),

@@ -483,6 +483,9 @@ internal sealed class ShellCompletion
                     : (Kind.None, none);
             case "tags":
                 return (position == 0 ? Kind.Words : Kind.None, ["-f", "clear", "filter", "-t"]);
+            // ("nav b" and Tab: back)
+            case "nav":
+                return (position == 0 ? Kind.Words : Kind.None, ["back", "forward"]);
             case "hotlist":
                 if (position == 0) return (Kind.Words, ["add", "remove", "filter"]);
                 return (position == 1 && after[0] is "add" or "remove" ? Kind.Directory : Kind.None, none);

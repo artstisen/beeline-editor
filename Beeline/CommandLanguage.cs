@@ -135,6 +135,13 @@ internal static class CommandLanguage
                     : (null, Lang.F("{0} takes a number of steps, or nothing: {0} 20", name));
             case ".":
                 return argument.Length == 0 ? ("peek", null) : (null, Lang.T(". takes nothing after it: . alone shows the last peek again"));
+            // ("<" and ">": a file back and forward, nav; "< 3" and "<3": three files)
+            case ['<' or '>', .. var count] when count.All(char.IsAsciiDigit) && (count.Length == 0 || argument.Length == 0):
+                var navSteps = count.Length > 0 ? count : argument;
+                var way = name[0] == '<' ? "nav back" : "nav forward";
+                return navSteps.Length == 0 ? (way, null)
+                    : navSteps.All(char.IsAsciiDigit) && navSteps.TrimStart('0').Length > 0 ? (way + " " + navSteps, null)
+                    : (null, Lang.F("{0} takes how many files, or nothing: {0} 3", name[0]));
             case "/" or "?":
                 return argument.Length == 0 ? ("peek " + name, null) : (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
             // ("?storm": ? takes nothing after it; only / takes a text)

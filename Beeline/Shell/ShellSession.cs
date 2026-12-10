@@ -249,6 +249,7 @@ internal sealed partial class ShellSession
         // $pwd and $file: of this shell
         ShellRegisters.DirectorySource = () => Directory;
         ShellRegisters.FileSource = () => _file;
+        ShellRegisters.NavSource = NavValue;
         ShellRegisters.LineSource = () => FileLine;
         ShellRegisters.TagSource = () => _tag;
         ShellRegisters.PreviousSource = () => _previousDirectory;
@@ -395,7 +396,10 @@ internal sealed partial class ShellSession
                 continue;
             }
 
+            // ($file before the command: a command that makes another file $file adds it to the navigation, nav)
+            var (fileBefore, lineBefore) = (_file, _line);
             if (!KeepingOut(() => AroundCommand(() => RunLine(line)))) break;
+            NoteVisit(fileBefore, lineBefore);
             if (_inputExpected) SkipInputText();
         }
 

@@ -138,7 +138,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `64` (`macro 1` to `macro 64`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `<` and `>` (`nav back` and `nav forward`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `64` (`macro 1` to `macro 64`, see [Macros](#macros)). `help` lists them first, each with the command it runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
 
 | Command | What it does |
 |---|---|
@@ -276,6 +276,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `history [-l] filter text` | Show the files of the history with a text in the path (`hist filter chapter`), or whose name fits a pattern (`hist filter *.typ`), numbered as in the whole history, so `open 7` is row 7 of `hist`. The options of `recent` go before `filter` (`hist -n -f filter chapter`) |
 | `recent [-l] [-s] [-f] [-n]` (`rec`) | List the latest files (the first nine of the history), by name. `-l` shows the full paths, `-s` the size of each file (`-` for a file that is gone), `-f` the folder and the name (`Book/chapter-3.md`; two rows alike get the folder above it: `Book/a.md (novel)`), and `-n` sorts the rows by name, A to Z, numbered as shown, so `open 3` opens row 3. The options go in any order: `recent -n -f -s`. After the files come the latest peeks, at most nine: `open 10` shows the one of row 10 again. See [Recent peeks](#recent-peeks) |
 | `recent -p [-l] [-f] [-n]` | List the latest peeks alone, numbered from 1, the file you are peeking first (`recent -p`, then `open 2` goes back to the file before). See [Recent peeks](#recent-peeks) |
+| `nav` | List the files you worked on, the newest first, each with the line you were at, and mark the file you are at: `open 2` opens row 2 at that line. See [Back and forward between files](#back-and-forward-between-files) |
+| `nav back [n]`, `nav forward [n]` (`<`, `>`) | Go to the file you worked on before, at the line you were at, or forward again: `<` and `>`, `<3` for three files back. A file that is gone is skipped |
 | `recent\|hist ... -t text` | Only the files of the list with the text in a line, and the first line with it, instead of the date: `recent -t storm` shows `02-storm.md:3  The storm came at night.` The text is taken as `find -t` takes it (letter case alike, `*` and `?`), and goes last, after the other options and a filter (`hist -n -t storm`, `hist filter draft -t storm`). The rows are numbered as in the whole list, and `open 4` opens row 4 at the line found. Directories and files that are not text are left out. `recent -t *` shows the first line of each file, and `recent -t "# *"` the first heading |
 | `tag name`, `tag` | List the files with a tag, or with `$tag` (see [Tags](#tags)) |
 | `tag add file\|n name` | Give files a tag (`tag add 2,4 draft`) |
@@ -875,6 +877,27 @@ Peeks:
 - `recent -n` sorts the files and the peeks separately. `recent -s` shows the size of the files, `recent -t text` lists only files, and `recent > $files` keeps only the paths of the files (`recent -p > $files` those of the peeks)
 - As with a saved peek, the lines are kept, not the text: in a file that got shorter, the window is at the end. A file deleted since is marked `(missing)`
 - The recent peeks are kept in `peeks.txt` with the saved ones, also when Beeline is closed, and they follow a file that is renamed or moved. They are written when you peek another file and when you leave Beeline, not while you move around in a file. `forget` clears them
+
+### Back and forward between files
+Beeline keeps the files you work on in the order you worked on them, with the line you were at in each. `<` goes back to the file before, at that line, and `>` goes forward again, as the back and forward buttons of a browser do. To switch between two files, type `<` and `>`:
+
+```
+~/novel> open plot.md +12
+~/novel> open chapters/02-storm.md +40
+~/novel> <                             back to plot.md, at line 12
+~/novel> >                             forward to 02-storm.md, at line 40
+~/novel> nav
+  1  02-storm.md:40  (you are here)
+  2  plot.md:12
+```
+
+- A file is added each time a command makes another file `$file`: `open`, a peek of a file, `file`, `insert other.md ...`, `buffer` and `write new.md`. Directories are never added: `cd` and `ls` add nothing
+- `<` and `>` are the short forms of `nav back` and `nav forward`. `<3` (or `< 3`) goes three files back, and `>2` two forward
+- A step back or forward adds nothing. When you go back and then work on another file, the files you went back from are let go, and the new file is the newest
+- `nav` lists the files, the newest first, each with the line you were at, and marks the file you are at. It is a numbered list: `open 2` opens row 2 at that line
+- `$nav` holds the full paths, the newest first, one on each line: `$nav[1]` is the newest file and `$nav[2]` the one before it, so `diff $nav[2] $nav[1]` compares them and `open $nav[3]` goes there. Beeline sets `$nav`: `reg` does not change it
+- A file that is gone is skipped, and Beeline tells how many were skipped. The list follows a file that is renamed or moved
+- At most 50 files are kept, the oldest go first. The list is kept in `nav.txt` in the data directory, so `<` goes back to the files of the day before too
 
 ## Text and settings
 `trim` removes the blank space (spaces and tabs) at the end of the lines of a file: `trim notes.md`. In a Markdown file (`.md`), two spaces or more at the end of a line of text followed by another line of text are a line break, and `trim` keeps them; `trim!` removes those too. The file is saved only when the text changed, keeping the line endings and byte order mark as they were, and Beeline reports it with the path of the file: `/home/anna/poems/poem.md: Lines trimmed: 3`, `Trimmed: 2, line breaks kept: 1 (trim! all)`, or `No blank space at line ends`.
@@ -2225,6 +2248,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$calc` | the result of the last `calc` (see [Calculating](#calculating)) |
   | `$clip` | the text `clip` copied last |
   | `$peek` | the lines `peek` showed last, as they were then: `peek notes.md 4-6`, then `insert plan.md bottom $peek` puts them in another file (`+` and `-` change it, as they move the window) |
+  | `$nav` | the files you worked on, the newest first, one on each line: `$nav[2]` is the file before the newest (see [Back and forward between files](#back-and-forward-between-files)) |
   | `$out` | the lines the last command wrote, as text (without the colors and the wrapping of the window): what it showed and what went wrong, also the lines not shown after `q` at a pause, up to the last 10000. A command that writes nothing (`cd`) leaves it as it was. `get $out` brings the lines to the prompt (see [Editing lines in place](#editing-lines-in-place)), and `$out[3]` is line 3 |
 
   `insert log.md bottom $date Finished chapter 3` puts in a line with the date. The date and the time are written the same in every language. These names are not registers: `reg pwd x` and `reg -d date` are refused, and a line for such a name in `registers.txt` stays there, unused, as a line that is not a register. `reg` lists them after the registers, under _Set by Beeline_, with the values they have now, and `reg pwd` shows one. `$file` used before any command has worked on a file gets the message that there is no file yet, and `$$date` is the text `$date`

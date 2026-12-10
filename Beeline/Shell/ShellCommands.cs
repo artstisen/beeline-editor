@@ -202,6 +202,8 @@ internal sealed partial class ShellSession
         ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
+        ("nav", Lang.T("List the files worked on, the newest first: open 3 goes back to row 3")),
+        ("nav back|forward [n]", Lang.T("Go to the file worked on before, or after (< and >, <3)")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
         ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
         ("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
@@ -1852,6 +1854,9 @@ internal sealed partial class ShellSession
             case "tags":
                 TagsCommand(argument);
                 break;
+            case "nav":
+                Nav(argument);
+                break;
             case "history":
                 ListInto(argument, rest => ListHistory(int.MaxValue, rest));
                 break;
@@ -2731,6 +2736,7 @@ internal sealed partial class ShellSession
             Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),
         .. Plain(rows.Where(row => row.Command[0] == '/')),
         Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
+        Verbose("<, >", "nav back|forward", Lang.T("Go to the file worked on before, or after (<3: three back)")),
         Verbose(MacroKeys, "macro " + MacroKeys, Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
         .. ShortNameRows(rows),
         .. Plain(rows.Where(row => row.Command == "o10p1l20")),
@@ -2851,6 +2857,7 @@ internal sealed partial class ShellSession
         ("$pwd", Lang.T("The directory you are in")),
         ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
         ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
+        ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the one before)")),
         ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
         ("$tag", Lang.T("The tag you work with (tag draft sets it)")),
         ("$date", Lang.T("Today, as 2026-11-15")),

@@ -42,7 +42,7 @@ text      = everything after the first blank: the text of the last step (after p
 
 `=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line in the file of the row, and comes only after `o` and `v` (`o10+5` opens row 10 at line 5).
 
-Some short forms are typed alone and are not steps of a program: `*`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
+Some short forms are typed alone and are not steps of a program: `*`, `<` and `>`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
 
 | Part | What it is | Example |
 |---|---|---|
@@ -175,6 +175,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `&` | `repeat` |
 | `+`, `++`, `-`, `--` | `peek +`, `peek ++`, `peek -`, `peek --` |
 | `.` | `peek` (the last window again) |
+| `<`, `>`, `<3` | `nav back`, `nav forward`, `nav back 3` (alone) |
 | `/text`, `/`, `?` | `peek / text`, `peek /`, `peek ?` |
 | `*` | `buffer new`, then `input` (alone) |
 | `+12`, `+4-6` | `open $file +12`, `peek $file 4-6` |

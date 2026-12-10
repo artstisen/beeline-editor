@@ -2,6 +2,8 @@
 
 ## v0.4.8 (not released)
 
+- **Back and forward between files**: `<` goes back to the file you worked on before, at the line you were at, and `>` goes forward again (`nav back` and `nav forward`; `<3` goes three files back). `nav` lists the files, the newest first, and `$nav` holds their paths (`$nav[2]` is the file before the newest). Only files are kept, never directories, at most 50, in `nav.txt` in the data directory, so the list is there at the next start
+
 ## v0.4.7 (2026-12-08)
 
 - **The buffer is `$file` at the start**: with the setting `startbuffer` (on unless set off), the buffer made at the start, or the one kept from the last time, is `$file` and `@`, at the last line, so `a` alone types into it. With `startbuffer` false, `$file` is the file worked on last. See [Buffer](Guide-to-shell.md#buffer)
