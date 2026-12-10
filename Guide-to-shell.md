@@ -184,6 +184,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup`. `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
+| `split` | Show the file you are at and the one you worked on before it, one above the other, each around the line you were at. See [Two files at once](#two-files-at-once) |
+| `split file\|n [lines] [file\|n [lines]]` | Show two files one above the other, each in half the window: `split notes.md 4-40 plan.md +12`. A file alone goes under the file you are at |
 | `diff [-w] file\|n file\|n` | Compare two files, and show the lines that differ as `git diff` does: `-` a line only in the first file, `+` a line only in the second. `-w` leaves blank space out. See [Comparing files](#comparing-files) |
 | `diff [-w]` | Compare the file of `$buffer` with the buffer: what `write` would change |
 | `convert file\|n [utf8\|bom on\|bom off\|lf\|crlf]` | Show how a file is stored (`convert notes.md`: the encoding, any byte order mark and the line endings), or change it on purpose: `utf8` converts a file in UTF-16, UTF-32 or Windows-1252 to UTF-8, `bom on` and `bom off` add or remove a byte order mark, and `lf` and `crlf` make all the line endings one kind. Asks first. See [Encodings and line endings](#encodings-and-line-endings) |
@@ -900,6 +902,55 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 - `$nav` holds the full paths, the newest first, one on each line: `$nav[1]` is the newest file and `$nav[2]` the one before it, so `diff $nav[2] $nav[1]` compares them and `open $nav[3]` goes there. Beeline sets `$nav`: `reg` does not change it
 - A file that is gone is skipped, and Beeline tells how many were skipped. The list follows a file that is renamed or moved
 - At most 50 files are kept, the oldest go first. The list is kept in `nav.txt` in the data directory, so `<` goes back to the files of the day before too
+
+## Two files at once
+`split` shows two files one above the other, each in half the upper part of the window, so you can read one while you change the other. `split` alone shows the file you are at and the one you worked on before it (see [Back and forward between files](#back-and-forward-between-files)), each around the line you were at:
+
+```
+~/novel> open plot.md +3
+~/novel> open chapter-3.md +4
+~/novel> split
+-> chapter-3.md  lines 1-5 of 5
+  1  ## Chapter 3
+  2  The wind rose after dark.
+  3  Anna held the letter.
+  4  She did not open it.
+  5  Outside, the ferry horn sounded.
+-> plot.md  lines 1-6 of 6
+  1  # Plot
+  2  Anna finds a letter in the attic.
+  3  The storm comes that night.
+  4  Marit reads the letter aloud.
+  5  The ferry is cancelled.
+  6  They wait for the morning.
+```
+
+`split` only shows: the file you are at stays `$file` and `@`, so the next change goes into it, and `split` again shows both files as they are now:
+
+```
+~/novel> +4> She waited.
+  4  She did not open it. She waited.
+/home/anna/novel/chapter-3.md: line 4 changed
+~/novel> split
+-> chapter-3.md  lines 1-5 of 5
+  ...
+  4  She did not open it. She waited.
+  ...
+```
+
+| Typed | What it shows |
+|---|---|
+| `split` | The file you are at, and the one you worked on before it, each around the line you were at |
+| `split notes.md` | The file you are at, and `notes.md` under it |
+| `split notes.md 4-40 plan.md +12` | Lines 4 to 40 of `notes.md`, and `plan.md` from line 12 |
+| `split 2 5` | Rows 2 and 5 of the last list |
+| `split % $nav[3]` | The file you are at, and the third file of `$nav` |
+
+- A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). Without lines, it is shown around the line you were at in it (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
+- Each file gets half the rows of the upper part, less a heading with the name and the lines shown. A long line takes several rows, as in a peek, so fewer lines fit. Lines given that do not fit are cut at the end: `split notes.md 4-40` shows as many of them as there is room for
+- The lines are in the colors of the kind of file, with the words `spell` found marked, as `print` shows them. `$file`, `@`, the last list and the last peek stay as they were
+- In a script, and where there is no window, each file gets half the lines of the setting `peeklines`
+- `split` with a file and nothing to show it under (no `$file` yet) is refused: open a file first. `split` alone needs a file you worked on before the one you are at
 
 ## Text and settings
 `trim` removes the blank space (spaces and tabs) at the end of the lines of a file: `trim notes.md`. In a Markdown file (`.md`), two spaces or more at the end of a line of text followed by another line of text are a line break, and `trim` keeps them; `trim!` removes those too. The file is saved only when the text changed, keeping the line endings and byte order mark as they were, and Beeline reports it with the path of the file: `/home/anna/poems/poem.md: Lines trimmed: 3`, `Trimmed: 2, line breaks kept: 1 (trim! all)`, or `No blank space at line ends`.

@@ -1,0 +1,160 @@
+﻿using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Beeline;
+
+/// <summary>
+/// "split": two files shown one above the other, each in half the upper part of the window, so both can be read at once.
+/// "split" alone shows the file you are at and the one you worked on before it (nav), each at the line you were at;
+/// "split notes.md" that file under $file; "split notes.md 4-40 plan.md +12" two files at the lines given. It only shows:
+/// $file, @, the last list and the last peek stay as they are
+/// </summary>
+internal sealed partial class ShellSession
+{
+    // A file of a split, and where it is shown: from a line to a line ("4-40"), from a line on ("+12"), around a line (the line
+    // you were at in the file), or from the top (all null)
+    private readonly record struct SplitPart(string Path, int? From, int? To, int? At);
+
+    // The lines after a file of split: "4-40", "+12"
+    [GeneratedRegex(@"^(\+[0-9]+|[0-9]+-[0-9]+)$")]
+    private static partial Regex SplitLinesPattern();
+
+    private void Split(string argument)
+    {
+        var words = Words(argument);
+        List<SplitPart> parts = [];
+        if (words.Count == 0)
+        {
+            if (SplitOfNav() is not { } pair) return;
+            parts = pair;
+        }
+        else
+        {
+            for (var i = 0; i < words.Count; i++)
+            {
+                if (SplitLinesPattern().IsMatch(words[i]))
+                {
+                    Error(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"));
+                    return;
+                }
+
+                if (FileToWorkOn(words[i], "split") is not { } path) return;
+                int? from = null, to = null;
+                if (i + 1 < words.Count && SplitLinesPattern().IsMatch(words[i + 1]))
+                {
+                    var lines = words[++i];
+                    if (lines[0] == '+') from = int.TryParse(lines[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var start) ? start : 0;
+                    else if (LinesToChange(lines, out var first, out var last)) (from, to) = (first, last);
+                    if (from is not > 0)
+                    {
+                        Error(Lang.F("Not lines: {0} (split notes.md 4-40 plan.md +12)", lines));
+                        return;
+                    }
+                }
+
+                parts.Add(new SplitPart(path, from, to, from is null ? LineWorkedOn(path) : null));
+            }
+
+            // ("split notes.md": that file under the file you are at)
+            if (parts.Count == 1)
+            {
+                if (FileToWorkOn(null, "split") is not { } file) return;
+                parts.Insert(0, new SplitPart(file, null, null, LineWorkedOn(file)));
+            }
+
+            if (parts.Count != 2)
+            {
+                Error(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"));
+                return;
+            }
+        }
+
+        // Half the upper part of the window for each, less the line typed and a heading for each file. Not in a window, or in
+        // a script: half the setting peeklines each
+        int? room = Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 8 } size
+            ? size.Height - 1 - Math.Max(1, _rows) - 2
+            : null;
+        ShowSplitPart(parts[0], room / 2);
+        ShowSplitPart(parts[1], room - room / 2);
+    }
+
+    // "split" alone: the file you are at, and the one you worked on before it (the files of nav, back from where you are,
+    // then forward), each at the line you were at
+    private List<SplitPart>? SplitOfNav()
+    {
+        if (_file is null || !FileOperations.IsFileThere(_file))
+        {
+            Error(Lang.T("split alone shows the file you are at and the one before it: open a file first, or give two files (split notes.md plan.md)"));
+            return null;
+        }
+
+        FileNavigation.Load();
+        var items = FileNavigation.Items;
+        var position = FileNavigation.Position;
+        var order = Enumerable.Range(0, Math.Max(0, position)).Reverse().Concat(Enumerable.Range(position + 1, Math.Max(0, items.Count - position - 1)));
+        foreach (var i in order)
+        {
+            var entry = items[i];
+            if (FileOperations.SamePath(entry.Path, _file) || !FileOperations.IsFileThere(entry.Path)) continue;
+            return [new SplitPart(_file, null, null, _line), new SplitPart(entry.Path, null, null, entry.Line)];
+        }
+
+        Error(Lang.T("No other file worked on yet (nav): give the other file, split notes.md"));
+        return null;
+    }
+
+    // The line you were at in a file: $line in $file, else the line nav keeps for it (null: none, the top)
+    private int? LineWorkedOn(string path)
+    {
+        if (_file is not null && FileOperations.SamePath(path, _file)) return _line;
+        FileNavigation.Load();
+        for (var i = FileNavigation.Items.Count - 1; i >= 0; i--)
+        {
+            if (FileOperations.SamePath(FileNavigation.Items[i].Path, path)) return FileNavigation.Items[i].Line;
+        }
+
+        return null;
+    }
+
+    // A file of a split: a heading with the name and the lines shown, and the lines, in as many rows as it has (null: half
+    // the setting peeklines)
+    private void ShowSplitPart(SplitPart part, int? rows)
+    {
+        if (ReadableFile(new Item(part.Path, false)) is not { } file) return;
+        var lines = LinesOfText(file.Text);
+        var name = Buffers.Shown(Path.GetFileName(part.Path));
+        if (lines.Count == 0)
+        {
+            Line(Lang.F("-> {0}  (no lines)", name));
+            return;
+        }
+
+        var at = part.At is > 0 ? Math.Min(part.At.Value, lines.Count) : (int?)null;
+        var from = Math.Min(part.From ?? at ?? 1, lines.Count);
+        var to = part.To is { } last ? Math.Min(last, lines.Count) : lines.Count;
+        int first, end;
+        if (rows is { } room)
+        {
+            var start = part.From is null && at is { } line
+                ? new PeekStart(line, false, null, (line, line), line)
+                : new PeekStart(from, part.To is null, null, null, 0);
+            if (FitPeek(lines, file.Text, Math.Max(1, room), part.To is null ? lines.Count : to - from + 1, start, true) is not { } fit)
+            {
+                Error(HasLines(name, lines.Count));
+                return;
+            }
+
+            first = fit.First;
+            end = fit.Cut is not null && fit.Last > fit.First ? fit.Last - 1 : fit.Last;
+        }
+        else
+        {
+            var count = Math.Max(1, Shell.PeekLines / 2);
+            first = part.From is null && at is { } line ? Math.Max(1, Math.Min(line - count / 2, lines.Count - count + 1)) : from;
+            end = Math.Min(part.To is null ? lines.Count : to, first + count - 1);
+        }
+
+        Line(Lang.F("-> {0}  lines {1}-{2} of {3}", name, first, end, lines.Count));
+        PrintNumbered(part.Path, file.Text, lines, [.. Enumerable.Range(first, end - first + 1)]);
+    }
+}

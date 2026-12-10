@@ -254,6 +254,8 @@ en: "Move a file or directory into a directory"
 en: "Move or copy rows of the last list (move asks first)"
 en: "Delete a file or directory, to the trash (del)"
 en: "Describe a file or directory (alone: this one)"
+en: "Show the file you are at and the one before it, one above the other, at the lines you were at"
+en: "Show two files one above the other: split notes.md 4-40 plan.md +12"
 en: "Compare two files, as git diff does (-w: blank space not compared)"
 en: "Compare the file of $buffer with the buffer: what write would change"
 en: "Show the encoding, byte order mark and line endings of a file"
@@ -960,6 +962,14 @@ en: "stop"
 en: "Spelling"
 en: "{0} in line {1}"
 en: "{0} added to the word list"
+
+# Shell/ShellSplit.cs
+en: "split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"
+en: "Not lines: {0} (split notes.md 4-40 plan.md +12)"
+en: "split alone shows the file you are at and the one before it: open a file first, or give two files (split notes.md plan.md)"
+en: "No other file worked on yet (nav): give the other file, split notes.md"
+en: "-> {0}  (no lines)"
+en: "-> {0}  lines {1}-{2} of {3}"
 
 # Shell/ShellStatus.cs
 en: "status takes nothing after it"

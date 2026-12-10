@@ -359,6 +359,9 @@ internal sealed class ShellCompletion
                         return (Kind.Words, ["before", "after"]);
                     return (position == p ? Kind.Path : Kind.None, none);
                 }
+            // (a file, lines, the other file and lines: the files completed)
+            case "split":
+                return (position <= 3 ? Kind.Path : Kind.None, none);
             // ("diff -w", then the two files)
             case "diff":
                 return position switch

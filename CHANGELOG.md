@@ -2,6 +2,8 @@
 
 ## v0.4.8 (not released)
 
+- **`split`, two files at once**: `split` shows two files one above the other, each in half the upper part of the window. Alone it shows the file you are at and the one you worked on before it, each around the line you were at; `split notes.md` shows `notes.md` under the file you are at, and `split notes.md 4-40 plan.md +12` two files at the lines given (rows of a list and `$nav[3]` too). It only shows: `$file`, `@`, the last list and the last peek stay as they were
+
 - **Guide**: a new part of the Tags section, "A list of files to work through", shows how to pick files from a search with a tag, work through them and take each off the list when it is done
 
 - **A long search shows how far it is**: `find` shows the files listed so far (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`), at the right of the line across the window, or at the start of the row of the prompt when that line is off. It shows only when a search takes more than a moment, and what `find` writes is the same (`$out`, scripts). `Esc` or `Ctrl+C` stops the search, and the files found so far are listed. A search by text now lists the files first and then reads them, in the same order as before

@@ -11358,6 +11358,73 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.8: split, two files shown one above the other
+
+    private static string Numbered(int from, int to, string name) =>
+        string.Concat(Enumerable.Range(from, to - from + 1).Select(i => "  " + i.ToString().PadLeft(to.ToString().Length) + "  " + name + " " + i + "\n"));
+
+    [Fact]
+    public void Split_Alone_ShowsTheFileYouAreAt_AndTheOneBefore_AtTheLines_AndChangesNothing()
+    {
+        File.WriteAllText(In("work", "a.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "a " + i + "\n")));
+        File.WriteAllText(In("work", "b.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "b " + i + "\n")));
+
+        // Half the setting peeklines each, around the line you were at
+        var n = Shell.PeekLines / 2;
+        var (output, errors, _, session) = Run("open a.md +10\nopen b.md +30\nsplit\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.EndsWith(Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 30 - n / 2, 29 - n / 2 + n, 40) + "\n" + Numbered(30 - n / 2, 29 - n / 2 + n, "b") +
+                        Lang.F("-> {0}  lines {1}-{2} of {3}", "a.md", 10 - n / 2, 9 - n / 2 + n, 40) + "\n" + Numbered(10 - n / 2, 9 - n / 2 + n, "a"), output);
+        // (it only shows: $file, @ and the last list stay)
+        Assert.Equal((In("work", "b.md"), (int?)30), (session.WorkedFile, session.WorkedLine));
+        Assert.Single(session.LastList);
+        Assert.Equal(In("work", "b.md"), session.LastList[0].Path);
+        // Of three files, the one just before; and the line you are at now ($line), also when it moved since the file was opened
+        File.WriteAllText(In("work", "c.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "c " + i + "\n")));
+        (output, _, _, _) = Run("open c.md\nline 25\nsplit\n");
+        Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "c.md", 25 - n / 2, 24 - n / 2 + n, 40) + "\n", output);
+        Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 30 - n / 2, 29 - n / 2 + n, 40) + "\n", output);
+    }
+
+    [Fact]
+    public void Split_WithFiles_ShowsThemAtTheLinesGiven_AndAFileAloneUnderTheFileYouAreAt()
+    {
+        File.WriteAllText(In("work", "a.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "a " + i + "\n")));
+        File.WriteAllText(In("work", "b.md"), string.Concat(Enumerable.Range(1, 40).Select(i => "b " + i + "\n")));
+
+        var n = Shell.PeekLines / 2;
+        var (output, errors, _, _) = Run("split a.md 4-6 b.md +12\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(Lang.F("-> {0}  lines {1}-{2} of {3}", "a.md", 4, 6, 40) + "\n" + Numbered(4, 6, "a") +
+                     Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 12, 11 + n, 40) + "\n" + Numbered(12, 11 + n, "b"), output);
+        // A file alone: under the file you are at; a file without lines given: from the top
+        (output, _, _, _) = Run("open a.md +20\nline 33\nsplit b.md\n");
+        Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "a.md", 33 - n / 2, 32 - n / 2 + n, 40) + "\n", output);
+        Assert.EndsWith(Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 1, n, 40) + "\n" + Numbered(1, n, "b"), output);
+        // Rows of the last list (a.md around the line you were at in it, kept by nav)
+        (output, _, _, _) = Run("find -h ?.md\nsplit 1 2\n");
+        Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "a.md", 20 - n / 2, 19 - n / 2 + n, 40), output);
+        Assert.Contains(Lang.F("-> {0}  lines {1}-{2} of {3}", "b.md", 1, n, 40), output);
+    }
+
+    [Fact]
+    public void Split_IsRefused_WithLinesFirst_ThreeFiles_LinesTurnedRound_OrNoFileBefore()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        File.WriteAllText(In("work", "b.md"), "two\n");
+        File.WriteAllText(In("work", "c.md"), "");
+
+        Assert.Contains(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"), Run("split 4-6\n").Errors);
+        Assert.Contains(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"), Run("split a.md b.md c.md\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (split notes.md 4-40 plan.md +12)", "9-3"), Run("split a.md 9-3 b.md\n").Errors);
+        Assert.Contains(Lang.T("No other file worked on yet (nav): give the other file, split notes.md"), Run("open a.md\nsplit\n").Errors);
+        Assert.Contains(Lang.T("split alone shows the file you are at and the one before it: open a file first, or give two files (split notes.md plan.md)"), Run("split\n").Errors);
+        // (an empty file: told in the heading)
+        Assert.Contains(Lang.F("-> {0}  (no lines)", "c.md"), Run("split a.md c.md\n").Output);
+        Assert.Equal("split", HelpCommands("split")[0]);
+    }
+
     // ---- 0.4.8: nav, back and forward through the files worked on
 
     [Fact]

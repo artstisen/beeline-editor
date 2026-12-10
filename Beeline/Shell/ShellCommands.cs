@@ -76,6 +76,8 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
+        ("split", Lang.T("Show the file you are at and the one before it, one above the other, at the lines you were at")),
+        ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
         ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
         ("diff [-w]", Lang.T("Compare the file of $buffer with the buffer: what write would change")),
         ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),
@@ -1264,6 +1266,14 @@ internal sealed partial class ShellSession
             return;
         }
 
+        PrintNumbered(path, text, lines, numbers, found);
+    }
+
+    // Lines of a file with the line numbers, in the colors of the kind of file in the window, with the words spell found
+    // and what was searched for (found) marked; the numbers as wide as the last
+    private void PrintNumbered(string path, string text, List<string> lines, IReadOnlyList<int> numbers,
+        System.Text.RegularExpressions.Regex? found = null)
+    {
         var syntax = SyntaxOf(path, lines);
         // (the words not in the dictionaries of spell, in color in the window, when spell checked the file)
         var spelled = ShowStyledLine is not null ? SpellMarks(path, text, lines) : null;
@@ -1936,6 +1946,9 @@ internal sealed partial class ShellSession
                 break;
             case "diff":
                 Diff(argument);
+                break;
+            case "split":
+                Split(argument);
                 break;
             case "trim!":
                 ChangeText(argument, "trim!");

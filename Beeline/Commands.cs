@@ -32,6 +32,7 @@ internal static class Commands
             "[<line>]"]),
         new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>] [>|>> <register>]", "-x [<pattern>] [-t <pattern>] [>|>> <register>]"]),
         new("info", ["[<file>|<dir>|<row>]"]),
+        new("split", ["", "<file>|<row> [<lines>]", "<file>|<row> [<lines>] <file>|<row> [<lines>]"]),
         new("diff", ["[-w] <file>|<row> <file>|<row>", "[-w]"]),
         new("words", ["[-p] [<file>|<row>|@] [<line>] [/<text>]"]),
         new("spell", ["[<file>|<row>] [<name>]", "<row> [<number>]", "-a [<file>|<row>]", "add <text>", "off"], ChangesFiles: true,
