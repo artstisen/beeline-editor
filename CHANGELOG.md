@@ -2,6 +2,8 @@
 
 ## v0.4.8 (not released)
 
+- **Guide**: a new part of the Tags section, "A list of files to work through", shows how to pick files from a search with a tag, work through them and take each off the list when it is done
+
 - **A long search shows how far it is**: `find` shows the files listed so far (`search: 1200 files`), then the files read of all of them (`search: 1200/4380`), at the right of the line across the window, or at the start of the row of the prompt when that line is off. It shows only when a search takes more than a moment, and what `find` writes is the same (`$out`, scripts). `Esc` or `Ctrl+C` stops the search, and the files found so far are listed. A search by text now lists the files first and then reads them, in the same order as before
 
 - **A list of lines after `+`**: `+4,7,9> text` puts the text at the end of lines 4, 7 and 9, and `+4,7< text` and `+4,7= old new` work the same way, also with ranges in the list (`+4,9-12> text`). The other signs take a line or a range, and a list with them is refused with a message. The guide shows `+20-36> text` as a separate row and example, and a new part of the guide and the README, "Changing text with short forms", shows how to change lines with them

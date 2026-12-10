@@ -2262,6 +2262,36 @@ To find a file among the tagged ones, search them: by name with `filter`, by the
 
 `$tag` is kept while Beeline runs. As Beeline sets `$tag`, no register can have the name `tag`: `reg tag x` is refused.
 
+### A list of files to work through
+A tag makes a list of files to come back to: pick the files from a search (or any list), work on them one at a time, and take each off the list when it is done. Here the letters with an old address are to be updated:
+
+```
+~/work> find -t "harbour road"
+  1  letters/jon.md:1  Harbour Road 4 is old.
+  2  letters/marit.md:1  Write to Harbour Road 4.
+~/work> tag add 1,2 update
+Tagged update: 2 files
+~/work> tag update
+  1  jon.md
+  2  marit.md
+~/work> open 2
+-> marit.md
+  1  Write to Harbour Road 4.
+<- lines 1-1 of 1
+~/work> +1= "Harbour Road 4" "Pier Street 9"
+  1  Write to Pier Street 9.
+/home/anna/work/letters/marit.md: line 1 changed
+~/work> tag remove @ update
+Tag update taken off: /home/anna/work/letters/marit.md
+~/work> tag
+  1  jon.md
+```
+
+- Give the rows as for `copy`: `tag add 1,4,7 update`, `tag add 2-5 update`. Files from more searches can get the same tag, so the list grows as you find them
+- `tag update` lists the files again, numbered, from any directory: `open 2` opens one. After `tag update`, `$tag` is _update_, and `tag` alone lists the files of it
+- After `open`, the last list is the file opened, so take the tag off the file you work on with `@` (or `%`): `tag remove @ update`. Then `tag` shows what is left
+- The list is kept in `tags.txt`, also when Beeline is closed, and follows a file that is renamed or moved. `tag update -t text` searches only those files, and `tag clear update` takes the tag off all of them at once
+
 ## Registers
 A register keeps a text or a path under a name, and `$name` puts it in any command:
 
