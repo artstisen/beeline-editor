@@ -13342,7 +13342,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}: {1} settings changed (preset back undoes it)", "lush", 8), output);
         var after = SettingsNow();
         Assert.Equal(("canvas", "box", "20", "green"), (after["frame"], after["framestyle"], after["fontsize"], after["cursorinsert"]));
-        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box frametitle=true colorscheme=ayu cursornormal=blue cursorinsert=green cursorbar=thin texture=true " +
+        Assert.Equal("font=1 fontsize=20 frame=canvas framestyle=box frametitle=true colorscheme=ayu cursornormal=blue cursorinsert=green cursorbar=full texture=true " +
                      "texturecolor=ocean texturestrength=8 texturefade=100 texturedither=false texturerows=all",
             string.Join(' ', Presets.Look.Select(name => name + "=" + after[name])));
         foreach (var name in before.Keys.Except(Presets.Look)) Assert.Equal(before[name], after[name]);
@@ -17684,14 +17684,17 @@ public class ShellTests : IDisposable
         finally
         {
             Shell.EditMode = editMode;
-            Run("set cursorbar thin\n");
+            Run("set cursorbar full\n");
         }
 
         // A value it cannot have is refused, and the values are offered after set cursorbar
         var (_, errors, _, _) = Run("set cursorbar wide\n");
-        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "cursorbar", "wide", "thin"), errors);
+        Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "cursorbar", "wide", "full"), errors);
         Assert.Equal(["thin", "thick", "underline", "full"], ShellCompletion.SettingValues("cursorbar"));
-        Assert.Equal("thin", CursorColors.ParseBar("nonsense"));
+        // (full, the whole cell, unless set otherwise, also after reset)
+        Assert.Equal("full", CursorColors.ParseBar("nonsense"));
+        Run("set cursorbar thin\nreset\n", yes: true);
+        Assert.Equal("full", CursorColors.Bar);
         Assert.Equal("thick", CursorColors.ParseBar(" Thick "));
     }
 
@@ -19726,11 +19729,12 @@ public class ShellTests : IDisposable
             canvas.Input.Post(new AsciiCanvas.KeyEvent(AsciiCanvas.Key.Escape));
             Assert.True(await Until(() => RowOf(canvas, 8).StartsWith(" NORMAL ", StringComparison.Ordinal)), RowsOf(canvas));
             Assert.Equal(AsciiCanvas.CellColor.BrightBlue, canvas.GetCell(1, 8).Style.Background);
-            // (the cursor in the same colors: a blue block in Normal mode, a green bar in Insert mode)
+            // (the cursor in the same colors: a blue block in Normal mode, a green one in Insert mode, the whole cell unless
+            // set otherwise, setting cursorbar)
             Assert.Equal((AsciiCanvas.CursorShape.Block, AsciiCanvas.CellColor.BrightBlue), (canvas.CursorShape, canvas.CursorColor));
             canvas.Input.Post(new AsciiCanvas.TextEvent("i"));
             Assert.True(await Until(() => RowOf(canvas, 8).StartsWith(" INSERT ", StringComparison.Ordinal)), RowsOf(canvas));
-            Assert.Equal((AsciiCanvas.CursorShape.Bar, AsciiCanvas.CellColor.BrightGreen), (canvas.CursorShape, canvas.CursorColor));
+            Assert.Equal((AsciiCanvas.CursorShape.Block, AsciiCanvas.CellColor.BrightGreen), (canvas.CursorShape, canvas.CursorColor));
 
             TypeLine(canvas, "echo typed");
 

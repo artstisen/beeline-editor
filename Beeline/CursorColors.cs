@@ -37,7 +37,7 @@ internal static class CursorColors
     /// </summary>
     internal static string Insert { get; set; } = DefaultInsert;
 
-    internal const string DefaultBar = "thin";
+    internal const string DefaultBar = "full";
 
     /// <summary>
     /// The shapes the cursor of Insert mode can have (setting "cursorbar"): a thin bar, a thick bar, a line along the bottom, or the full cell (a block, as in Normal mode)

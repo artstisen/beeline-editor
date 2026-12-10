@@ -345,6 +345,8 @@ backup=
         // The cursor blue in Normal mode and green in Insert mode unless set otherwise
         Assert.Equal("blue", settings["cursornormal"]);
         Assert.Equal("green", settings["cursorinsert"]);
+        // The cursor of Insert mode fills the whole cell unless set otherwise
+        Assert.Equal("full", settings["cursorbar"]);
         // The cursor blinks unless set otherwise
         Assert.Equal("true", settings["cursorblink"]);
         // The colors of Windows Terminal unless set otherwise
