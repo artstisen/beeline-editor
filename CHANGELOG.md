@@ -2,6 +2,8 @@
 
 ## v0.4.8 (not released)
 
+- **`grab`, a quick list of files**: `grab 1,3` grabs rows of the last list (or files) for a list kept while Beeline runs, `grab` lists them numbered (`open 2`, `split 1,2`), `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. It follows a file renamed or moved, and is not kept on the disk: tags are for the lists you keep
+
 - **`split`, two files at once**: `split` shows two files one above the other, each in half the upper part of the window. Alone it shows the file you are at and the one you worked on before it, each around the line you were at; `split notes.md` shows `notes.md` under the file you are at, and `split notes.md 4-40 plan.md +12` two files at the lines given (rows of a list, also as `split 2,5`, and `$nav[3]` too). It only shows: `$file`, `@`, the last list and the last peek stay as they were. After a split of files you gave, `split` alone shows those files again while you work on one of them
 
 - **Guide**: a new part of the Tags section, "A list of files to work through", shows how to pick files from a search with a tag, work through them and take each off the list when it is done

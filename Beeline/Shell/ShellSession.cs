@@ -270,6 +270,7 @@ internal sealed partial class ShellSession
         ShellRegisters.DirectorySource = () => Directory;
         ShellRegisters.FileSource = () => _file;
         ShellRegisters.NavSource = NavValue;
+        ShellRegisters.GrabSource = GrabValue;
         ShellRegisters.LineSource = () => FileLine;
         ShellRegisters.TagSource = () => _tag;
         ShellRegisters.PreviousSource = () => _previousDirectory;

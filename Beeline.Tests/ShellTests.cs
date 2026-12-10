@@ -11358,6 +11358,48 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.8: grab, a quick list of files while Beeline runs
+
+    [Fact]
+    public void Grab_AddsRowsOfAList_ListsThemInOrder_AndDollarGrabHoldsThePaths()
+    {
+        foreach (var name in new[] { "a", "b", "c" }) File.WriteAllText(In("work", name + ".md"), name + "\n");
+
+        var (output, errors, _, session) = Run("find -h ?.md\ngrab 1, 3\ngrab 3\ngrab\necho $grab[2]\nopen 2\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.F("Grabbed: {0} files", 2), output);
+        Assert.Contains(Lang.F("Grabbed already: {0}", In("work", "c.md")), output);
+        Assert.Contains("  1  a.md\n  2  c.md\n" + In("work", "c.md") + "\n", output);
+        // (the list is the last list: open 2 opens the second file grabbed)
+        Assert.Equal(In("work", "c.md"), session.WorkedFile);
+        // A file, more files, and $grab whole
+        (output, _, _, _) = Run("grab b.md\ngrab a.md b.md\ngrab c.md\necho $grab\n");
+        Assert.Contains(Lang.F("Grabbed: {0} files ({1} of them already)", 2, 1), output);
+        Assert.Contains(In("work", "b.md") + "\n" + In("work", "a.md") + "\n" + In("work", "c.md") + "\n", output);
+    }
+
+    [Fact]
+    public void Grab_RemoveAndClear_LetFilesGo_ARenameIsFollowed_ADeletedFileGoes_AndTheListIsForTheSessionOnly()
+    {
+        foreach (var name in new[] { "a", "b", "c" }) File.WriteAllText(In("work", name + ".md"), name + "\n");
+
+        var (output, _, _, _) = Run("grab a.md b.md c.md\ngrab\nopen 1\ngrab remove @\ngrab remove a.md\nrename b.md bb.md\ndelete c.md\ngrab\n",
+            yes: true);
+
+        Assert.Contains(Lang.F("Let go: {0}", In("work", "a.md")), output);
+        Assert.Contains(Lang.T("Nothing let go: not grabbed"), output);
+        Assert.EndsWith("  1  bb.md\n", output);
+        (output, _, _, _) = Run("grab bb.md\ngrab clear\ngrab\n");
+        Assert.Contains(Lang.F("Grabbed files let go: {0}", 1), output);
+        Assert.EndsWith(Lang.T("No files grabbed: grab 1,3 grabs rows of a list") + "\n", output);
+        // (a new start has none)
+        Run("grab bb.md\n");
+        Assert.Contains(Lang.T("No files grabbed: grab 1,3 grabs rows of a list"), Run("grab\n").Output);
+        Assert.Contains(Lang.T("Give the files to let go: grab remove 2, grab remove @"), Run("grab remove\n").Errors);
+        Assert.Equal("grab remove", Tab(Completion(), "grab re"));
+    }
+
     // ---- 0.4.8: split, two files shown one above the other
 
     private static string Numbered(int from, int to, string name) =>

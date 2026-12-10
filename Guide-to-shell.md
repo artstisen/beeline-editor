@@ -282,6 +282,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `nav` | List the files you worked on, the newest first, each with the line you were at, and mark the file you are at: `open 2` opens row 2 at that line. See [Back and forward between files](#back-and-forward-between-files) |
 | `nav back [n]`, `nav forward [n]` (`<`, `>`) | Go to the file you worked on before, at the line you were at, or forward again: `<` and `>`, `<3` for three files back. A file that is gone is skipped |
 | `recent\|hist ... -t text` | Only the files of the list with the text in a line, and the first line with it, instead of the date: `recent -t storm` shows `02-storm.md:3  The storm came at night.` The text is taken as `find -t` takes it (letter case alike, `*` and `?`), and goes last, after the other options and a filter (`hist -n -t storm`, `hist filter draft -t storm`). The rows are numbered as in the whole list, and `open 4` opens row 4 at the line found. Directories and files that are not text are left out. `recent -t *` shows the first line of each file, and `recent -t "# *"` the first heading |
+| `grab rows\|file`, `grab` | Grab files for a quick list while Beeline runs (`grab 1,3`), and list them: `open 2` opens one. `grab remove @` and `grab clear` let them go, and `$grab` holds the paths. See [A quick list with grab](#a-quick-list-with-grab) |
 | `tag name`, `tag` | List the files with a tag, or with `$tag` (see [Tags](#tags)) |
 | `tag add file\|n name` | Give files a tag (`tag add 2,4 draft`) |
 | `tag remove file\|n [name]` | Take a tag off files, or every tag without a name |
@@ -2344,6 +2345,43 @@ Tag update taken off: /home/anna/work/letters/marit.md
 - After `open`, the last list is the file opened, so take the tag off the file you work on with `@` (or `%`): `tag remove @ update`. Then `tag` shows what is left
 - The list is kept in `tags.txt`, also when Beeline is closed, and follows a file that is renamed or moved. `tag update -t text` searches only those files, and `tag clear update` takes the tag off all of them at once
 
+### A quick list with grab
+For a quick edit, `grab` keeps a list of files while Beeline runs, without a tag: grab rows of a list, work through them, and let each go when it is done. The list is not kept on the disk, so it is empty the next time you start Beeline. Use a tag for a list you want to keep:
+
+```
+~/work> find -t "harbour road"
+  1  letters/anna.md:1  Harbour Road, she wrote.
+  2  letters/jon.md:1  Harbour Road 4 is old.
+  3  letters/marit.md:1  Write to Harbour Road 4.
+~/work> grab 1,3
+Grabbed: 2 files
+~/work> grab
+  1  anna.md
+  2  marit.md
+~/work> open 2
+-> marit.md
+  1  Write to Harbour Road 4.
+<- lines 1-1 of 1
+~/work> +1= "Harbour Road 4" "Pier Street 9"
+  1  Write to Pier Street 9.
+/home/anna/work/letters/marit.md: line 1 changed
+~/work> grab remove @
+Let go: /home/anna/work/letters/marit.md
+~/work> grab
+  1  anna.md
+```
+
+| Command | What it does |
+|---|---|
+| `grab 1,3` | Grab rows of the last list, given as for `copy` (`1,3`, `1, 3`, `2-5`, `1-3,7`), or files (`grab notes.md plan.md`, `grab %`). A file grabbed already is not added again |
+| `grab` | List the files grabbed, numbered in the order they were grabbed. It is the last list: `open 2`, `split 1,2`, `diff 1 2`, `copy 1-3 backup` |
+| `grab remove 2`, `grab remove @` | Let a file go. After `open` the last list is the file opened, so let it go with `@` |
+| `grab clear` | Let all the files go |
+| `$grab` | The full paths, one on each line, in the order they were grabbed: `open $grab[2]`, `split $grab[1] $grab[2]`. Beeline sets it: `reg` does not change it |
+
+- The list follows a file that is renamed or moved, and a file deleted is let go
+- `grab` is for the files of one sitting; a tag keeps the files in `tags.txt` until you take it off (see [A list of files to work through](#a-list-of-files-to-work-through))
+
 ## Registers
 A register keeps a text or a path under a name, and `$name` puts it in any command:
 
@@ -2422,6 +2460,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   | `$calc` | the result of the last `calc` (see [Calculating](#calculating)) |
   | `$clip` | the text `clip` copied last |
   | `$peek` | the lines `peek` showed last, as they were then: `peek notes.md 4-6`, then `insert plan.md bottom $peek` puts them in another file (`+` and `-` change it, as they move the window) |
+  | `$grab` | the files grabbed, in the order they were grabbed, one on each line (see [A quick list with grab](#a-quick-list-with-grab)) |
   | `$nav` | the files you worked on, the newest first, one on each line: `$nav[2]` is the file before the newest (see [Back and forward between files](#back-and-forward-between-files)) |
   | `$out` | the lines the last command wrote, as text (without the colors and the wrapping of the window): what it showed and what went wrong, also the lines not shown after `q` at a pause, up to the last 10000. A command that writes nothing (`cd`) leaves it as it was. `get $out` brings the lines to the prompt (see [Editing lines in place](#editing-lines-in-place)), and `$out[3]` is line 3 |
 

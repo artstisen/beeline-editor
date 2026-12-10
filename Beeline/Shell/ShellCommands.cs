@@ -76,6 +76,9 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
+        ("grab file|rows", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
+        ("grab", Lang.T("List the files grabbed: open 2 opens one. $grab holds the paths")),
+        ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @, or all of them")),
         ("split", Lang.T("Show the last split again, or the file you are at and the one before it, one above the other")),
         ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
         ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
@@ -1950,6 +1953,9 @@ internal sealed partial class ShellSession
             case "split":
                 Split(argument);
                 break;
+            case "grab":
+                Grab(argument);
+                break;
             case "trim!":
                 ChangeText(argument, "trim!");
                 break;
@@ -2871,6 +2877,7 @@ internal sealed partial class ShellSession
         ("$pwd", Lang.T("The directory you are in")),
         ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
         ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
+        ("$grab", Lang.T("The files grabbed, in the order they were grabbed ($grab[2]: the second)")),
         ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the one before)")),
         ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
         ("$tag", Lang.T("The tag you work with (tag draft sets it)")),

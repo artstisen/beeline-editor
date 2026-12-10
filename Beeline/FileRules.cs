@@ -127,6 +127,7 @@ internal static class FileRules
         PeekMarks.Follow(oldPath, newPath);
         ShellSession.LastPeekFollows(oldPath, newPath);
         ShellSession.PreviousFollows(oldPath, newPath);
+        ShellSession.GrabbedFollow(oldPath, newPath);
     }
 
     /// <summary>
@@ -135,6 +136,7 @@ internal static class FileRules
     internal static void PathDeleted(string path)
     {
         FileTags.FollowDelete([path]);
+        ShellSession.GrabbedDeleted(path);
     }
 
     /// <summary>
