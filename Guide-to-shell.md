@@ -184,7 +184,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `move\|copy rows dir\|n` | Move or copy several rows of the last list into a directory: `move 1-5 drafts`, `copy 2,4,7 backup`. `move` shows the rows and asks first. See [Moving several files](#moving-several-files) |
 | `delete file\|n` (`del`) | Delete a file or directory: to the trash, after asking |
 | `info [file\|n]` | Describe a file or directory (alone: the one you are in): kind, size, dates and path, and for a text file characters, words, lines, encoding (`UTF-8 (BOM)` for a file with a byte order mark) and line endings. The last list stays as it was |
-| `split` | Show the file you are at and the one you worked on before it, one above the other, each around the line you were at. See [Two files at once](#two-files-at-once) |
+| `split` | Show the file you are at and the one you worked on before it, one above the other, each around the line you were at; after a split of files you gave, those files again. See [Two files at once](#two-files-at-once) |
 | `split file\|n [lines] [file\|n [lines]]` | Show two files one above the other, each in half the window: `split notes.md 4-40 plan.md +12`. A file alone goes under the file you are at |
 | `diff [-w] file\|n file\|n` | Compare two files, and show the lines that differ as `git diff` does: `-` a line only in the first file, `+` a line only in the second. `-w` leaves blank space out. See [Comparing files](#comparing-files) |
 | `diff [-w]` | Compare the file of `$buffer` with the buffer: what `write` would change |
@@ -940,12 +940,13 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 
 | Typed | What it shows |
 |---|---|
-| `split` | The file you are at, and the one you worked on before it, each around the line you were at |
+| `split` | The files of the last split you gave files for, again; else the file you are at, and the one you worked on before it, each around the line you were at |
 | `split notes.md` | The file you are at, and `notes.md` under it |
 | `split notes.md 4-40 plan.md +12` | Lines 4 to 40 of `notes.md`, and `plan.md` from line 12 |
 | `split 2 5`, `split 2,5` | Rows 2 and 5 of the last list |
 | `split % $nav[3]` | The file you are at, and the third file of `$nav` |
 
+- After a split of files you gave (`split 2,5`, `split notes.md plan.md`), `split` alone shows those two files again, as they are now, while you work on one of them or on the file you were at when you made it. Work on another file, and `split` alone shows that file and the one before it
 - A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). Without lines, it is shown around the line you were at in it (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
 - Each file gets half the rows of the upper part, less a heading with the name and the lines shown. A long line takes several rows, as in a peek, so fewer lines fit. Lines given that do not fit are cut at the end: `split notes.md 4-40` shows as many of them as there is room for
 - The lines are in the colors of the kind of file, with the words `spell` found marked, as `print` shows them. `$file`, `@`, the last list and the last peek stay as they were

@@ -2,7 +2,7 @@
 
 ## v0.4.8 (not released)
 
-- **`split`, two files at once**: `split` shows two files one above the other, each in half the upper part of the window. Alone it shows the file you are at and the one you worked on before it, each around the line you were at; `split notes.md` shows `notes.md` under the file you are at, and `split notes.md 4-40 plan.md +12` two files at the lines given (rows of a list, also as `split 2,5`, and `$nav[3]` too). It only shows: `$file`, `@`, the last list and the last peek stay as they were
+- **`split`, two files at once**: `split` shows two files one above the other, each in half the upper part of the window. Alone it shows the file you are at and the one you worked on before it, each around the line you were at; `split notes.md` shows `notes.md` under the file you are at, and `split notes.md 4-40 plan.md +12` two files at the lines given (rows of a list, also as `split 2,5`, and `$nav[3]` too). It only shows: `$file`, `@`, the last list and the last peek stay as they were. After a split of files you gave, `split` alone shows those files again while you work on one of them
 
 - **Guide**: a new part of the Tags section, "A list of files to work through", shows how to pick files from a search with a tag, work through them and take each off the list when it is done
 

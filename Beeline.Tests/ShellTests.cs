@@ -11413,6 +11413,36 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Split_Alone_AfterASplitWithFiles_ShowsTheSameFilesAgain_UntilYouWorkOnAnotherFile()
+    {
+        foreach (var name in new[] { "a", "b", "d", "e" })
+        {
+            File.WriteAllText(In("work", name + ".md"), string.Concat(Enumerable.Range(1, 40).Select(i => name + " " + i + "\n")));
+        }
+
+        var n = Shell.PeekLines / 2;
+        string Heading(string name, int from, int to) => Lang.F("-> {0}  lines {1}-{2} of {3}", name, from, to, 40) + "\n";
+
+        // Rows 1 and 2 picked while d.md is the file you are at: split alone shows them again, as they are now
+        var (output, errors, _, _) = Run("open d.md +30\nfind -h ?.md\nsplit 1,2\ninsert a.md top New first line\nsplit\n");
+        Assert.Equal(string.Empty, errors);
+        var again = output[output.LastIndexOf(Heading("a.md", 1, n)[..10], StringComparison.Ordinal)..];
+        Assert.StartsWith(Heading("a.md", 1, n) + "   1  New first line\n", again.Replace(" of 41", " of 40"));
+        Assert.Contains(Heading("b.md", 1, n), again);
+        // (also when the file you are at stays the one it was: another list in between)
+        (output, _, _, _) = Run("open d.md\nfind -h ?.md\nsplit 1,2\nls\nsplit\n");
+        Assert.Equal(2, output.Split(Heading("b.md", 1, n)).Length - 1);
+        // Also while you work on one of the two files (around the line you are at in it now)
+        (output, _, _, _) = Run("open d.md\nfind -h ?.md\nsplit 1,2\nopen b.md +25\nsplit\n");
+        var last = output[output.LastIndexOf("-> a.md", StringComparison.Ordinal)..];
+        Assert.Contains(Heading("b.md", 25 - n / 2, 24 - n / 2 + n), last);
+        // Another file: the file you are at and the one before it again
+        (output, _, _, _) = Run("open d.md\nfind -h ?.md\nsplit 1,2\nopen b.md +25\nopen e.md +30\nsplit\n");
+        Assert.EndsWith(Heading("e.md", 30 - n / 2, 29 - n / 2 + n) + Numbered(30 - n / 2, 29 - n / 2 + n, "e") +
+                        Heading("b.md", 25 - n / 2, 24 - n / 2 + n) + Numbered(25 - n / 2, 24 - n / 2 + n, "b"), output);
+    }
+
+    [Fact]
     public void Split_IsRefused_WithLinesFirst_ThreeFiles_LinesTurnedRound_OrNoFileBefore()
     {
         File.WriteAllText(In("work", "a.md"), "one\n");

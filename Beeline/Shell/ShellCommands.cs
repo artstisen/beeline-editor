@@ -76,7 +76,7 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
-        ("split", Lang.T("Show the file you are at and the one before it, one above the other, at the lines you were at")),
+        ("split", Lang.T("Show the last split again, or the file you are at and the one before it, one above the other")),
         ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
         ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
         ("diff [-w]", Lang.T("Compare the file of $buffer with the buffer: what write would change")),

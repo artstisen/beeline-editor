@@ -5,7 +5,8 @@ namespace Beeline;
 
 /// <summary>
 /// "split": two files shown one above the other, each in half the upper part of the window, so both can be read at once.
-/// "split" alone shows the file you are at and the one you worked on before it (nav), each at the line you were at;
+/// "split" alone shows the last split given with files again, while you work on one of the two (or on the file you were
+/// at then); else the file you are at and the one you worked on before it (nav), each at the line you were at;
 /// "split notes.md" that file under $file; "split notes.md 4-40 plan.md +12" two files at the lines given. It only shows:
 /// $file, @, the last list and the last peek stay as they are
 /// </summary>
@@ -18,6 +19,10 @@ internal sealed partial class ShellSession
     // The lines after a file of split: "4-40", "+12"
     [GeneratedRegex(@"^(\+[0-9]+|[0-9]+-[0-9]+)$")]
     private static partial Regex SplitLinesPattern();
+
+    // The last split given with files, and the file you were at then: "split" alone shows it again while you work on one of
+    // the two files, or on that file
+    private (List<SplitPart> Parts, string? File)? _lastSplit;
 
     // Rows of the last list with commas, as copy and tag add take them: "1,3", "1, 3" (more than two are refused)
     [GeneratedRegex(@"^[0-9]+(\s*,\s*[0-9]+)+$")]
@@ -35,8 +40,9 @@ internal sealed partial class ShellSession
         List<SplitPart> parts = [];
         if (words.Count == 0)
         {
-            if (SplitOfNav() is not { } pair) return;
-            parts = pair;
+            if (LastSplitAgain() is { } again) parts = again;
+            else if (SplitOfNav() is { } pair) parts = pair;
+            else return;
         }
         else
         {
@@ -77,6 +83,8 @@ internal sealed partial class ShellSession
                 Error(Lang.T("split shows two files: split, split notes.md, split notes.md 4-40 plan.md +12"));
                 return;
             }
+
+            _lastSplit = (parts, _file);
         }
 
         // Half the upper part of the window for each, less the line typed and a heading for each file. Not in a window, or in
@@ -86,6 +94,18 @@ internal sealed partial class ShellSession
             : null;
         ShowSplitPart(parts[0], room / 2);
         ShowSplitPart(parts[1], room - room / 2);
+    }
+
+    // "split" alone after a split given with files: the same files again, as they are now (a file shown around a line, around
+    // the line you are at in it now), while you work on one of them or on the file you were at then. Null: none, or you
+    // work on another file now, or a file is gone
+    private List<SplitPart>? LastSplitAgain()
+    {
+        if (_lastSplit is not { } last) return null;
+        var still = _file is null || (last.File is not null && FileOperations.SamePath(last.File, _file)) ||
+                    last.Parts.Any(part => FileOperations.SamePath(part.Path, _file));
+        if (!still || last.Parts.Any(part => !FileOperations.IsFileThere(part.Path))) return null;
+        return [.. last.Parts.Select(part => part.From is null ? part with { At = LineWorkedOn(part.Path) } : part)];
     }
 
     // "split" alone: the file you are at, and the one you worked on before it (the files of nav, back from where you are,
