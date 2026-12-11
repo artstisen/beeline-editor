@@ -1016,7 +1016,9 @@ internal sealed partial class ShellSession
         var shown = TabsShown(text);
         var row = RowText(number, width, shown);
         var start = row.Length - shown.Length;
-        StyledTextLine(new StyledLine(row, start, Styled(shown.Length, nameLength, SyntaxStyle.Name)));
+        // (the name as long as it is shown: a tab in it is blanks)
+        var nameShown = TabsShown(text[..Math.Min(nameLength, text.Length)]).Length;
+        StyledTextLine(new StyledLine(row, start, Styled(shown.Length, nameShown, SyntaxStyle.Name)));
     }
 
     /// <summary>

@@ -963,6 +963,16 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0} has a line break in its name: write it to another name", In("work", "a\nb.md")), errors);
     }
 
+    [UnixFact]
+    public void Recent_AFileWithALineBreakInItsName_StaysOnOneLineAfterTheAt()
+    {
+        Directory.CreateDirectory(In("work", "nl"));
+        File.WriteAllText(In("work", "nl", "a\nb.md"), "x\n");
+        // (row 1 of ls nl, opened: $file has the line break in the name)
+        var output = Run("ls nl\nopen 1\nrecent\n").Output;
+        Assert.Contains(output.Split('\n'), line => line.TrimStart().StartsWith("@ a", StringComparison.Ordinal) && line.Contains("list:", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void JoinedLines_WithPlus_AreARange_AndAmpersandAfterAFailureRepeatsNothing()
     {
@@ -11527,6 +11537,17 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("No split yet: split shows two files for $split"), errors);
     }
 
+    [Fact]
+    public void DollarSplit_LetsGoOfTheBuffer_MadeAgainUnderAnotherName()
+    {
+        File.WriteAllText(In("work", "a.md"), "a\n");
+        File.WriteAllText(In("work", "b.txt"), "b\n");
+
+        // (buffer b.txt makes $buffer.txt, and $buffer.md, in the split, is gone)
+        Assert.Contains(Lang.T("No split yet: split shows two files for $split"),
+            Run("buffer new\nsplit $buffer a.md\nbuffer b.txt\necho $split\n", yes: true).Errors);
+    }
+
     // ---- 0.4.9: lines as a Markdown list
 
     [Fact]
@@ -11693,6 +11714,27 @@ public class ShellTests : IDisposable
         Assert.Contains("…", shown);
         Assert.Contains("-> b.md  ", shown);
         Assert.True(shown.Length < 1200, shown);
+    }
+
+    [Fact]
+    public void Split_InANarrowWindow_CutsAHeadingToOneRow()
+    {
+        var name = "a rather long name for the first chapter file.md";
+        File.WriteAllText(In("work", name), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "b one\nb two\n");
+
+        var written = new StringWriter();
+        Shell.Run(new ShellSession(new StringReader("split \"" + name + "\" b.md\n"), written, new StringWriter(), In("work"), true)
+        {
+            WindowSize = () => (40, 12)
+        });
+        // (each heading on one row of 40 columns, cut with …, as the room of each half counts it)
+        // (the prompt is on the row before the first heading in this writer)
+        var headings = written.ToString().Split('\n').Where(line => line.Contains("-> ", StringComparison.Ordinal))
+            .Select(line => line[line.IndexOf("-> ", StringComparison.Ordinal)..].TrimEnd('\r')).ToList();
+        Assert.Equal(2, headings.Count);
+        Assert.All(headings, heading => Assert.True(heading.Length < 40, heading));
+        Assert.EndsWith("…", headings[0]);
     }
 
     // ---- 0.4.8: split, two files shown one above the other

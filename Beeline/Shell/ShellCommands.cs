@@ -48,7 +48,7 @@ internal sealed partial class ShellSession
         ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
         ("peek back [name|n]", Lang.T("Show a window kept again (pb; peek saved lists them)")),
         ("peek recall", Lang.T("Back to the window the file was opened with (pr; again: back)")),
-        ("peek unmark", Lang.T("The last peek again without the marks of a search (.!)")),
+        ("peek unmark", Lang.T("Last peek again without the marks of a search (.!)")),
         ("peek save -d [name]", Lang.T("Delete a window kept")),
         ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
         ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
@@ -184,7 +184,7 @@ internal sealed partial class ShellSession
         ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
         ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
         ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
-        ("set monochrome green", Lang.F("The window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
+        ("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
         ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
@@ -2475,7 +2475,7 @@ internal sealed partial class ShellSession
     private void WhereYouAre()
     {
         var list = ListShown();
-        var at = "@ " + AtShown() + "   ";
+        var at = "@ " + OnOneLine(AtShown()) + "   ";
         var first = at + list;
         var styles = new SyntaxStyle[first.Length];
         styles[0] = SyntaxStyle.Name;
@@ -2484,7 +2484,7 @@ internal sealed partial class ShellSession
         Array.Fill(styles, SyntaxStyle.Name, at.Length, colon >= 0 ? colon + 1 : 0);
         StyledTextLine(new StyledLine(first, 0, styles));
         FileNavigation.Load();
-        (string Name, int Count)[] counts = [("$nav", FileNavigation.Items.Count), ("$grab", _grabbed.Count), ("$split", _splitShown.Count)];
+        (string Name, int Count)[] counts = [("$nav", FileNavigation.Items.Count), ("$grab", _grabbed.Count), ("$split", SplitFiles().Count)];
         var second = string.Join("   ", counts.Select(count => count.Name + " " + count.Count.ToString(CultureInfo.InvariantCulture)));
         styles = new SyntaxStyle[second.Length];
         foreach (var (shownName, _) in counts) Array.Fill(styles, SyntaxStyle.Name, second.IndexOf(shownName, StringComparison.Ordinal), shownName.Length);

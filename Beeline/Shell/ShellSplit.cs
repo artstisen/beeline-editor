@@ -144,7 +144,15 @@ internal sealed partial class ShellSession
     /// <summary>
     /// $split: the two files the last split showed, the upper first, one on each line (null: no split yet)
     /// </summary>
-    private string? SplitValue() => _splitShown.Count == 0 ? null : string.Join("\n", _splitShown);
+    private string? SplitValue() => SplitFiles() is [] ? null : string.Join("\n", _splitShown);
+
+    // The files of $split, let go when one of them is no longer there (a buffer made again under another name, a file
+    // deleted outside Beeline)
+    private List<string> SplitFiles()
+    {
+        if (_splitShown.Exists(path => !FileOperations.IsFileThere(path))) _splitShown.Clear();
+        return _splitShown;
+    }
 
     // The files of the last split follow a file or directory renamed or moved
     private void FollowLastSplit(string oldPath, string newPath)
@@ -203,7 +211,11 @@ internal sealed partial class ShellSession
             end = Math.Min(part.To is null ? lines.Count : to, first + count - 1);
         }
 
-        MarkerLine(TopMarker + name + "  " + Lang.F("lines {0}-{1} of {2}", first, end, lines.Count));
+        // (the heading on one row of the window, cut with … when wider: the room of each half counts it as one)
+        var heading = TopMarker + name + "  " + Lang.F("lines {0}-{1} of {2}", first, end, lines.Count);
+        if (rows is not null && WindowSize?.Invoke() is { Width: > 1 } size && TextMetrics.WidthOf(heading) > size.Width - 1)
+            heading = TextMetrics.StartPart(heading, size.Width - 2) + "…";
+        MarkerLine(heading);
         PrintNumbered(part.Path, file.Text, lines, [.. Enumerable.Range(first, end - first + 1)], lastRows: cutTo);
         return true;
     }

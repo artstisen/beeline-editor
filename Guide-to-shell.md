@@ -963,7 +963,7 @@ Beeline keeps the files you work on in the order you worked on them, with the li
 - A file is shown at the lines given after it: a range (`4-40`) or a line to start from (`+12`). A file given without lines is shown around the line you were at in that file (`$line` for the file you are at, the line `nav` keeps for another file), or from the top
 - Each file gets half the rows of the upper part, less a heading with the name and the lines shown. A long line takes several rows, as in a peek, so fewer lines fit. Lines given that do not fit are cut at the end: `split notes.md 4-40` shows as many of them as there is room for
 - A line that needs more rows than the half of the window has is cut, with `…` at the end, so the other file stays in view: `peek` shows the whole line
-- `$split` holds the two files the last `split` showed, the upper first: `open $split[2]` opens the lower one. It follows a file renamed or moved, and is kept while Beeline runs
+- `$split` holds the two files the last `split` showed, the upper first: `open $split[2]` opens the lower one. It follows a file renamed or moved, and is kept while Beeline runs. When a file of the split is deleted or is no longer there (the buffer dropped, or made again for a file of another kind), `$split` is let go; a split that cannot show both files leaves `$split` as it was
 - The lines are in the colors of the kind of file, with the words `spell` found marked, as `print` shows them. `$file`, `@`, the last list and the last peek stay as they were
 - In a script, and where there is no window, each file gets half the lines of the setting `peeklines`
 - `split notes.md` before any file is open (no `$file` yet) is refused: open a file first. `split` alone needs a file you worked on before the one you are at
@@ -1223,8 +1223,8 @@ Here a todo list is made into task items, given a date, changed and tidied again
   ...
 ```
 
-- A line that is a list item already has the marker replaced, so `numbers` turns a list of bullets into a numbered list. Any task box stays, also with `bullets` and `numbers` (`1. [x] Milk`), and `tasks` puts an empty one (`- [ ]`) where there is none. A blank line is left as it is, and each line keeps the indent
-- `numbers` counts each indent on its own, as Markdown reads a list with items under items: 1, 2, 3 at the first indent, and 1, 2 under an item. `numbers 5` starts the first indent at 5, to go on from a list above
+- A line that is a list item already has the marker replaced, so `numbers` turns a list of bullets into a numbered list. Any task box stays, also with `bullets` and `numbers` (`1. [x] Milk`), and `tasks` puts an empty one (`- [ ]`) where there is none. An item with no text ends at the marker or the box (`- [ ]`). A blank line is left as it is, and each line keeps the indent
+- `numbers` counts each indent on its own, as Markdown reads a list with items under items: 1, 2, 3 at the first indent, and 1, 2 under an item. `numbers 5` starts the first indent at 5, to go on from a list above. A number has at most 9 digits, as Markdown reads it: the count stays at 999999999
 - `unlist` takes off any marker of a list (`-`, `*`, `+`, `1.`, `1)`) and any task box. A text that only looks like a marker is kept: `1.5 kg` and `-dash` are not items
 - After the lines, `Tab` completes `start`, `end`, `unstart`, `unend`, `replace`, `remove`, `at`, `dup`, `sort`, `upper`, `lower`, `title`, `squeeze`, `join`, `break`, `bullets`, `numbers`, `tasks`, `unlist` and `>`, after `sort` it completes `-a` and `-d`, and after `replace` and `remove` `-x`. A `>` or one of these words later on is part of the text: `lines notes.md 3 start ">"` makes line 3 a quote
 - `$name` and `$clip` put in the value: `lines todo.md 4 end $note`
@@ -2583,7 +2583,7 @@ Set by Beeline:
   $clip  --
   $peek  ## The storm ...  (5 lines, the last peek)
   $out   -> chapter-3.md ...  (7 lines, the last output)
-  $nav   /home/anna/novel/chapter-3.md  (4 files worked on, the newest first, nav)
+  $nav   /home/anna/novel/chapter-3.md ...  (4 files worked on, the newest first, nav)
   $grab  --
   $split --
   $pwd   /home/anna/novel
