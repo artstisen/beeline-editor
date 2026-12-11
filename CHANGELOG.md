@@ -2,6 +2,8 @@
 
 ## v0.5.0 (not released)
 
+- **`+12> text` on a blank line**: `>` and `<` (and `lines … end` and `start`) put the text on a blank line given alone, so `+12> text` and `+.> text` also fill an empty line. The lines of a range or a list are still left blank. Past the last line of `$file`, Beeline tells you the line `insert` puts in next: `e.md has 3 lines: +4 text puts in line 4`
+
 - **Beeline starts plain**: no texture (`texture` false), no info line (`infoline` false), no line across the window (`separator` false), and the line you type edited with the usual keys (`editmode` plain). `set texture true`, `set infoline true`, `set separator true` and `set editmode vim` turn them on, and `reset` gives the plain start. A settings file that has these settings keeps them. The built-in look `classic` has no texture, as Beeline starts; `lush` and `dusk` have one. In `help set`, the rows show how to turn them on
 
 - **Configuring Beeline**: a new guide, and a chapter at the start of the manual, that sets up the window and the line you type one part at a time: the line across, the info line, the keys of Vim, the texture, the colors, the font and the frame, and a preset to keep it all

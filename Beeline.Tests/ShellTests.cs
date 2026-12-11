@@ -11498,6 +11498,35 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.5.0: > and < on a blank line, and past the end
+
+    [Fact]
+    public void PlusGreaterAndLess_PutTheTextOnABlankLineGivenAlone_AndARangeLeavesBlankLines()
+    {
+        File.WriteAllText(In("work", "e.md"), "one\n\nthree\n  \n");
+        File.WriteAllText(In("work", "o.md"), "other\n");
+
+        // A blank line given alone gets the text, after any blanks in it; > and < the same
+        Run("file e.md\n+2> two\n+4< four\n");
+        Assert.Equal("one\ntwo\nthree\n  four\n", File.ReadAllText(In("work", "e.md")));
+        // The line you are at, blank: +.> too
+        File.WriteAllText(In("work", "e.md"), "one\n\n");
+        Run("file e.md 2\n+.> two\n");
+        Assert.Equal("one\ntwo\n", File.ReadAllText(In("work", "e.md")));
+        // A range or a list leaves blank lines as they are
+        File.WriteAllText(In("work", "e.md"), "one\n\nthree\n");
+        Run("file e.md\n+1-3> x\n+1,2< y\n");
+        Assert.Equal("y one x\n\nthree x\n", File.ReadAllText(In("work", "e.md")));
+
+        // Past the end of $file: told, with the line insert puts in next
+        Assert.Contains(Lang.F("{0}: +{1} {2} puts in line {1}", Lang.F("{0} has {1} lines", In("work", "e.md"), 3), 4, "nine"),
+            Run("file e.md\n+9> nine\n").Errors);
+        // Another file than $file: told as before
+        var errors = Run("file e.md\nlines o.md 4 end q\n").Errors;
+        Assert.Contains(Lang.F("{0} has one line", In("work", "o.md")), errors);
+        Assert.DoesNotContain("puts in line", errors);
+    }
+
     // ---- 0.5.0: print again (pp), the lines printed last
 
     [Fact]

@@ -180,6 +180,16 @@ internal sealed partial class ShellSession
         if (EditableFile(words[0]) is not { } editable) return;
         var (item, file) = editable;
         var lines = LinesOfText(file.Text);
+        // ("+4> four" in a file of 3 lines: start and end change lines that are there, and insert puts in new ones,
+        // told with the line after the last, in $file)
+        if (kind is "start" or "end" && at != 3 && words[1].TrimStart('+') is { Length: > 0 } alone && alone.All(char.IsAsciiDigit) &&
+            int.TryParse(alone, System.Globalization.CultureInfo.InvariantCulture, out var past) && past > lines.Count &&
+            _file is not null && FileOperations.SamePath(item.Path, _file))
+        {
+            Error(Lang.F("{0}: +{1} {2} puts in line {1}", HasLines(item.Path, lines.Count), lines.Count + 1, text));
+            return;
+        }
+
         if (PickedLines(words[1], at == 3 ? words[2] : null, lines, item.Path) is not { } picked) return;
         if (kind == "dup")
         {
@@ -228,7 +238,10 @@ internal sealed partial class ShellSession
         {
             var number = picked[i];
             string edited;
-            if (sorted is not null) edited = sorted[i];
+            // (a line given alone gets the text also when it is blank, "+12> text" on an empty line, after any blanks in
+            // it; the lines of a range or a list are left blank)
+            if (kind is "start" or "end" && picked.Count == 1 && lines[number - 1].Trim().Length == 0) edited = lines[number - 1] + text;
+            else if (sorted is not null) edited = sorted[i];
             else if (listed is not null) edited = listed[i];
             else if (pattern is null) edited = EditedLine(lines[number - 1], kind, text, exact, replacement, atColumn);
             // (-x: a match too slow changes nothing, and is told)

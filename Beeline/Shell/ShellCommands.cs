@@ -96,7 +96,7 @@ internal sealed partial class ShellSession
         ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
         ("+12= old new", Lang.T("Replace a text in line 12 (+4-6=, +4,7= too; as lines)")),
         ("+12/text", Lang.T("Show the words of line 12, those with the text in color")),
-        ("+12> text", Lang.T("Put the text at the end of line 12 (+12<: at the start; +4-6>, +4,7,9> too)")),
+        ("+12> text", Lang.T("Put the text at the end of line 12, also a blank line (+12<: at the start; +4-6>, +4,7,9> too)")),
         ("+12#", Lang.T("Number the words of line 12 (as words)")),
         ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#")),
         ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),

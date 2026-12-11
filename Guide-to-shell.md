@@ -209,8 +209,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
 | `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
-| `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start` |
-| `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. `=` takes ranges and lists too (`+4,7= old new`) |
+| `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start`. A blank line gets the text alone, so `+12> text` also fills an empty line. Past the last line of `$file` it is refused, and Beeline tells you `+13 text` instead, which puts in a new line |
+| `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. Blank lines among them are left blank. `=` takes ranges and lists too (`+4,7= old new`) |
 | `+12#` | Show the words of the line, numbered, as `words +12` |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
@@ -1209,7 +1209,8 @@ Here a todo list is made into task items, given a date, changed and tidied again
 ```
 
 - The lines are given as for `shift` and the other forms of `lines`: `4`, `4-6`, `4,7,9-10`, `+10 5` (5 lines from line 10), or a text that finds one line (`lines todo.md "some task" start Note:`). Every line given is changed
-- `start` and `end` put the text with a blank between it and the line. In quotes it is put as it is: no blank, or the blanks in the quotes (`"- [ ] "`). A blank line is left as it is
+- `start` and `end` put the text with a blank between it and the line. In quotes it is put as it is: no blank, or the blanks in the quotes (`"- [ ] "`). Among several lines, a blank line is left as it is; a blank line given alone (`lines notes.md 12 end text`, `+12> text`) gets the text, after any blanks in the line
+- `start` and `end` change lines that are there: for a line past the end of `$file`, Beeline tells you the line that `insert` puts in next (`e.md has 3 lines: +4 text puts in line 4`)
 - `unstart` and `unend` take the text off the lines that start or end with it, with the blank `start` and `end` put there (in quotes: the text only), so they undo `start` and `end`. The other lines are left as they are
 - `replace old new` replaces the text everywhere in the lines, with the letter case as typed (`draft`, not `Draft`). A text with blanks is written in quotes, and `""` is an empty text: what is replaced is removed
 - `remove text` takes the text out everywhere in the lines, with the letter case as typed. The text is all that follows `remove`, as for `start`; in quotes it is taken as written, blanks too. A `"` is written `""""` in quotes (see [Quotes in a text](#quotes-in-a-text)), or alone: `lines notes.md 1 remove "`
@@ -1933,7 +1934,7 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+4-6! text` | `change $file +4-6 text` | Puts one line in place of lines 4 to 6 |
 | `+12= old new` | `lines $file 12 replace old new` | Replaces a text in line 12 |
 | `+4-6= old new` | `lines $file 4-6 replace old new` | Replaces a text in lines 4 to 6 |
-| `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank |
+| `+12> text` | `lines $file 12 end text` | Puts the text at the end of line 12, after a blank; a blank line gets the text alone |
 | `+20-36> text` | `lines $file 20-36 end text` | Puts the text at the end of each line from 20 to 36 |
 | `+4,7,9> text` | `lines $file 4,7,9 end text` | Puts the text at the end of lines 4, 7 and 9 |
 | `+12< text` | `lines $file 12 start text` | Puts the text at the start of line 12, with a blank after it (`+20-36< text` and `+4,7< text` do the same for each of the lines) |
