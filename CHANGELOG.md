@@ -2,6 +2,10 @@
 
 ## v0.5.0 (not released)
 
+- **Beeline starts plain**: no texture (`texture` false), no info line (`infoline` false), no line across the window (`separator` false), and the line you type edited with the usual keys (`editmode` plain). `set texture true`, `set infoline true`, `set separator true` and `set editmode vim` turn them on, and `reset` gives the plain start. A settings file that has these settings keeps them. The built-in look `classic` has no texture, as Beeline starts; `lush` and `dusk` have one. In `help set`, the rows show how to turn them on
+
+- **Configuring Beeline**: a new guide, and a chapter at the start of the manual, that sets up the window and the line you type one part at a time: the line across, the info line, the keys of Vim, the texture, the colors, the font and the frame, and a preset to keep it all
+
 - **`pp` prints the same lines again**: `pp` (`print again`) shows the lines of the last print again, read from the file as it is now: the same file and the same line numbers (`p 12-24`, then `pp`), the same place (`p_`) or the same text searched (`p /storm`). It follows a file renamed or moved, and says so when the file is gone
 
 ## v0.4.9 (2026-12-11)

@@ -782,7 +782,7 @@ internal sealed class ShellCompletion
         name = name.ToLowerInvariant();
         IReadOnlyList<string>? values = name switch
         {
-            "editmode" => [Shell.VimEditMode, Shell.PlainEditMode],
+            "editmode" => [Shell.PlainEditMode, Shell.VimEditMode],
             "frame" => [Shell.SystemFrame, Shell.DrawnFrame],
             "framestyle" => [.. Shell.FrameStyles],
             "colorscheme" => [.. ColorSchemes.All.Select(scheme => scheme.Name)],

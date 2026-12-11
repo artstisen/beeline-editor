@@ -289,12 +289,12 @@ backup=
         Assert.Equal("true", settings["markers"]);
         // peek shows the numbers of the lines unless that is turned off
         Assert.Equal("true", settings["peeknumbers"]);
-        // The info line and the short prompt unless they are turned off; the path line when it is turned on
-        Assert.Equal("@ pb &", settings["infoline"]);
+        // The short prompt unless it is turned off; the info line and the path line when they are turned on
+        Assert.Equal("false", settings["infoline"]);
         Assert.Equal("short", settings["prompt"]);
         Assert.Equal("false", settings["pathline"]);
-        // The line of "_" above them unless it is turned off
-        Assert.Equal("true", settings["separator"]);
+        // The line across above them when it is turned on
+        Assert.Equal("false", settings["separator"]);
         Assert.Equal("true", settings["listline"]);
         // (not inverted unless that is turned on)
         Assert.Equal("false", settings["separatorinvert"]);
@@ -326,8 +326,8 @@ backup=
         // The window colors the lines of a peek by the kind of file, and breaks a long line at a blank
         Assert.Equal("true", settings["syntaxcolors"]);
         Assert.Equal("true", settings["peekwrap"]);
-        // The line typed has the keys of Vim unless editmode is plain
-        Assert.Equal("vim", settings["editmode"]);
+        // The line typed has the editing keys alone unless editmode is vim
+        Assert.Equal("plain", settings["editmode"]);
         // The frame of the operating system, and a box when the frame is drawn in the cells
         Assert.Equal("system", settings["frame"]);
         Assert.Equal("box", settings["framestyle"]);
@@ -353,8 +353,8 @@ backup=
         Assert.Equal("true", settings["cursorblink"]);
         // The colors of Windows Terminal unless set otherwise
         Assert.Equal("classic", settings["colorscheme"]);
-        // The texture of the window, in gray, strength 7, fading out over 60 % of the width, dithered, behind all rows
-        Assert.Equal("true", settings["texture"]);
+        // No texture unless it is turned on; when on, in gray, strength 7, fading out over 60 % of the width, dithered, behind all rows
+        Assert.Equal("false", settings["texture"]);
         Assert.Equal("gray", settings["texturecolor"]);
         Assert.Equal("7", settings["texturestrength"]);
         Assert.Equal("60", settings["texturefade"]);
@@ -424,6 +424,29 @@ backup=
     }
 
     [Fact]
+    public void Beeline_StartsPlain_AndTrueTurnsOnEachPart()
+    {
+        // No line across, no info line, no texture, and the usual keys on the line typed
+        FileIo.ApplyDefaultSettings();
+        Assert.False(Shell.Separator);
+        Assert.Empty(Shell.InfoLine);
+        Assert.False(WindowTexture.On);
+        Assert.Equal(Shell.PlainEditMode, Shell.EditMode);
+
+        // A settings file without them starts plain too; one with them turns each on (infoline true: @ pb &)
+        File.WriteAllText(SettingsFile, "[SETTINGS]\nfontsize=18\n");
+        Assert.True(FileIo.LoadSettings());
+        Assert.False(Shell.Separator);
+        Assert.Empty(Shell.InfoLine);
+        File.WriteAllText(SettingsFile, "[SETTINGS]\nseparator=true\ninfoline=true\ntexture=true\neditmode=vim\n");
+        Assert.True(FileIo.LoadSettings());
+        Assert.True(Shell.Separator);
+        Assert.Equal(["@", "pb", "&"], Shell.InfoLine);
+        Assert.True(WindowTexture.On);
+        Assert.Equal(Shell.VimEditMode, Shell.EditMode);
+    }
+
+    [Fact]
     public void TextureSettings_AreRead_AndValuesTheyCannotHaveGetDefaults()
     {
         File.WriteAllText(SettingsFile, "[SETTINGS]\ntexture=false\ntexturecolor=AMBER\ntexturestrength=3\ntexturefade=100\n" +
@@ -437,7 +460,7 @@ backup=
         Assert.False(WindowTexture.Dither);
         Assert.Equal("upper", WindowTexture.Rows);
 
-        File.WriteAllText(SettingsFile, "[SETTINGS]\ntexturecolor=plaid\ntexturestrength=9\ntexturefade=5\ntexturerows=some\n");
+        File.WriteAllText(SettingsFile, "[SETTINGS]\ntexture=true\ntexturecolor=plaid\ntexturestrength=9\ntexturefade=5\ntexturerows=some\n");
         Assert.True(FileIo.LoadSettings());
         var texture = WindowTexture.Current();
         Assert.NotNull(texture);
@@ -474,7 +497,7 @@ backup=
     [Fact]
     public void TextureColor_AMix_GivesTheTextureTwoTints()
     {
-        WindowTexture.Color = "aurora";
+        (WindowTexture.On, WindowTexture.Color) = (true, "aurora");
         try
         {
             var texture = WindowTexture.Current()!;

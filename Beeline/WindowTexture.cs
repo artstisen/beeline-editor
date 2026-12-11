@@ -10,7 +10,7 @@ namespace Beeline;
 /// </summary>
 internal static class WindowTexture
 {
-    private const bool DefaultOn = true;
+    internal const bool DefaultOn = false;
     internal const string DefaultColor = "gray";
     internal const int DefaultStrength = 7;
     internal const int DefaultFade = 60;

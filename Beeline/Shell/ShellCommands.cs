@@ -181,14 +181,15 @@ internal sealed partial class ShellSession
         ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
         ("set prompt full|mode|arrow|none", Lang.T("The prompt: whole path, [N]> mode, > alone, or nothing")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
-        ("set separator false", Lang.T("No line across the window above the info line")),
+        ("set separator true", Lang.T("A line across the window, with the last list on it")),
+        ("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
         ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
         ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
         ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
         ("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
         // (the keys of Vim on the line typed, setting editmode)
-        ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
-        ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
+        ("set editmode vim", Lang.T("The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ...")),
+        ("Esc", Lang.T("Empty the line; with set editmode vim: go to Normal mode")),
         (" command", Lang.T("A blank in front: the command is not kept")),
         ("clip [path|name] file|dir|n|.", Lang.T("Copy a path, or a name, to the clipboard")),
         ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
@@ -2935,7 +2936,7 @@ internal sealed partial class ShellSession
     // The keys that edit the line typed, with their heading (help, and "help keys")
     private void KeysOfTheLine()
     {
-        HeadingLine(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"));
+        HeadingLine(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"));
         CommandRows(KeyRows(), "  ");
     }
 

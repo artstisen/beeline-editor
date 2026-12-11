@@ -30,13 +30,16 @@ NAME = 'Beeline-User-Manual'
 #       'lead'   the text only, without the heading (the parts below it are taken one by one)
 #   title        the heading in the manual (None: as in the guide)
 INSTALL, SHELL, TUTORIAL = 'Guide-to-installation.md', 'Guide-to-shell.md', 'Guide-to-shell-tutorial.md'
-SETTINGS = 'Guide-to-settings-file.md'
+SETTINGS, CONFIG = 'Guide-to-settings-file.md', 'Guide-to-configuring.md'
 CHAPTERS = [
     ('Getting started', [
         (INSTALL, 'Installing and running Beeline', 'intro', None),
         (INSTALL, 'Download and run Beeline', 'all', None),
         (INSTALL, 'Good to know', 'all', None),
         (INSTALL, 'First start', 'all', None),
+    ]),
+    ('Configuring Beeline', [
+        (CONFIG, 'Configuring Beeline', 'body', None),
     ]),
     ('Tutorial', [
         (TUTORIAL, 'Tutorial', 'body', None),

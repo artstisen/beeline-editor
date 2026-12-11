@@ -37,7 +37,7 @@ exit             Leave Beeline
 
 `set splash false` leaves the splash screen out.
 
-The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows only the mode of the line typed (`[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. The line above the prompt, the info line, tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out (`set infoline false` turns it off). `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
+The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out. `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
@@ -58,7 +58,7 @@ Made: /home/anna/letters
 Made: /home/anna/letters/letter.md
 ```
 
-The new file is the one you work on. Beeline calls it `$file`, and the info line above the prompt shows it after `@`.
+The new file is the one you work on. Beeline calls it `$file`, and the info line (`set infoline true`) shows it after `@`.
 
 **Write in it.** `input` lets you type lines, one after another. The prompt shows the number of the line you type. A line with only a `.` ends the typing:
 
@@ -152,7 +152,7 @@ Moved to the trash: /home/anna/letters/boat.md
 The rest of this tutorial shows more of each step.
 
 ## Editing the line you type
-The line you type has the keys of Vim. It starts in Insert mode, where you type as usual. `Esc` goes to Normal mode, where keys move on the line and change it, and the info line shows `NORMAL`:
+The line you type is edited with the usual keys: `Left` and `Right`, `Ctrl+Left` and `Ctrl+Right` a word at a time, `Home` and `End`, and `Up` and `Down` for the commands typed before. `set editmode vim` gives it the keys of Vim. It then starts in Insert mode, where you type as usual. `Esc` goes to Normal mode, where keys move on the line and change it, and the info line (when it is on) shows `NORMAL`:
 
 - `b` and `w` go a word back and on, `0` and `$` to the start and the end
 - `cw` changes a word, `dw` deletes it, `x` deletes a char, and `u` takes the change back
@@ -160,7 +160,7 @@ The line you type has the keys of Vim. It starts in Insert mode, where you type 
 - `k` and `j` bring back the commands you typed before
 - `Enter` runs the line in any mode
 
-So a long command with a slip in it is fixed without typing it again: `Esc`, `b` to the word, `cw`, the right word, and `Enter`. `help keys` lists all the keys, and `set editmode plain` turns them off.
+So a long command with a slip in it is fixed without typing it again: `Esc`, `b` to the word, `cw`, the right word, and `Enter`. `help keys` lists all the keys, and `set editmode plain` goes back to the usual keys.
 
 ## Getting around
 `ls` lists the directory you are in: the folders first, then the files, each with a number:
@@ -174,7 +174,7 @@ So a long command with a slip in it is fixed without typing it again: `Esc`, `b`
   4  todo.md
 ```
 
-The numbers are the key to Beeline. A number given to a command means that row of the last list shown, so you seldom need to type a name. The line across the window tells what the last list is (`list: ls novel (4)`). The list is kept until another list is shown, or a command works on a file (`open`, `peek`, `insert`, `copy` ...: that file then becomes the list, as row 1); `cd` into a directory, `clip` and `reg` leave the list as it is. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists) for the details:
+The numbers are the key to Beeline. A number given to a command means that row of the last list shown, so you seldom need to type a name. With `set separator true`, the line across the window tells what the last list is (`list: ls novel (4)`), and `status` tells it too (`list`). The list is kept until another list is shown, or a command works on a file (`open`, `peek`, `insert`, `copy` ...: that file then becomes the list, as row 1); `cd` into a directory, `clip` and `reg` leave the list as it is. See [Prompt and lists](Guide-to-shell.md#prompt-and-lists) for the details:
 
 ```
 ~/novel> cd 1
@@ -843,7 +843,7 @@ The window has settings too:
 - `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
 - `set colorscheme nord` changes all the colors (`dracula`, `tokyonight`, `nord`, `monokai`, `ayu`, or `classic` back), and `set monochrome green` shows them in one color tone (`off` back)
-- `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
+- `set texture true` puts a texture behind the text, and `set texturecolor teal` gives it another color
 - `set frame canvas` draws the frame of the window in the cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before
 
@@ -851,9 +851,9 @@ Presets change many settings at once. `preset` lists them, and three looks are b
 
 ```
 ~/novel> preset dusk
-dusk: 9 settings changed (preset back undoes it)
+dusk: 10 settings changed (preset back undoes it)
 ~/novel> preset back
-preset back: 9 settings changed (preset back undoes it)
+preset back: 10 settings changed (preset back undoes it)
 ```
 
 A built-in look changes the font, the frame, the colors and the texture, and nothing else. `preset save mine` keeps all your settings as a preset, `preset mine` loads it, and `preset mine look` takes only the look (see [Presets](Guide-to-shell.md#presets)).

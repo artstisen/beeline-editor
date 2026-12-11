@@ -821,7 +821,7 @@ internal static class FileIo
         // writes it as "prompt")
         Shell.PromptForm = Shell.ParsePromptForm(settings.GetValueOrDefault("prompt"), settings.GetValueOrDefault("shortprompt"));
         Shell.PathLine = OffUnlessOn("pathline");
-        Shell.Separator = OnUnlessOff("separator");
+        Shell.Separator = OffUnlessOn("separator");
         Shell.SeparatorInvert = OffUnlessOn("separatorinvert");
         Shell.InfoLineInvert = OffUnlessOn("infolineinvert");
         Shell.PathLineInvert = OffUnlessOn("pathlineinvert");
@@ -863,7 +863,7 @@ internal static class FileIo
         CursorColors.Blink = OnUnlessOff("cursorblink");
         ColorSchemes.Current = ColorSchemes.Parse(Get("colorscheme"));
         Monochrome.Tone = Monochrome.Parse(Get("monochrome"));
-        WindowTexture.On = OnUnlessOff("texture");
+        WindowTexture.On = OffUnlessOn("texture");
         WindowTexture.Color = WindowTexture.ParseColor(Get("texturecolor"));
         WindowTexture.Strength = WindowTexture.ParseStrength(Get("texturestrength"));
         WindowTexture.Fade = WindowTexture.ParseFade(Get("texturefade"));

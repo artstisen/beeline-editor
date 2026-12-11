@@ -123,7 +123,7 @@ public class ColorSchemeTests
         try
         {
             ColorSchemes.Current = ColorSchemes.Parse("nord");
-            WindowTexture.Strength = 8;
+            (WindowTexture.On, WindowTexture.Strength) = (true, 8);
             window.ApplySettings();
             Assert.Same(ColorSchemes.Current.Palette, canvas.Palette);
             Assert.Equal(5, canvas.Texture!.Strength);

@@ -625,7 +625,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         try
         {
-            Shell.InfoLine = Shell.DefaultInfoLine;
+            Shell.InfoLine = Shell.InfoLineParts;
             // Before a file, a window and an &: "--" for each; then the file and the line of @, and the insert of &
             // without its text, the file by its name
             var (output, _, _, _) = Run("insert n.md +2 New line\nexit\n", terminal: true);
@@ -675,7 +675,7 @@ public class ShellTests : IDisposable
     {
         try
         {
-            Shell.InfoLine = Shell.DefaultInfoLine;
+            Shell.InfoLine = Shell.InfoLineParts;
             Shell.Separator = true;
             var (output, _, _, _) = Run("exit\n", terminal: true);
             Assert.Contains("\n" + new string('_', "@ -- | pb -- | & --".Length) + "\n@ -- | pb -- | & --\n", "\n" + output);
@@ -2280,8 +2280,8 @@ public class ShellTests : IDisposable
         var completion = Completion();
         FileIo.SaveSettings();
 
-        Assert.Equal("set editmode vim", Tab(completion, "set editmode "));
-        Assert.Equal("set editmode plain", Tab(completion, "set editmode ", true, true));
+        Assert.Equal("set editmode plain", Tab(completion, "set editmode "));
+        Assert.Equal("set editmode vim", Tab(completion, "set editmode ", true, true));
         Assert.Equal("set texturecolor amber", Tab(completion, "set texturecolor am"));
         Assert.Equal("set cursornormal cyan", Tab(completion, "set cursornormal c"));
         Assert.Equal("set gutter 0", Tab(completion, "set gutter "));
@@ -2331,8 +2331,8 @@ public class ShellTests : IDisposable
     public void Help_TellsTheVimKeys()
     {
         var help = Run("help\n").Output;
-        Assert.Contains(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"), help);
-        Assert.Contains("set editmode plain", Run("help set\n").Output);
+        Assert.Contains(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), help);
+        Assert.Contains("set editmode vim", Run("help set\n").Output);
         Assert.Contains(Lang.T("While editing lines: o, O put in a blank line below or above"), help);
         Assert.Contains("get: Esc, o, O", Run("help get\n").Output);
         Assert.Contains("input: Esc, k, j", Run("help input\n").Output);
@@ -2587,6 +2587,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_APasteInNormalMode_GoesInAsText_AfterTheCursor()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         // ("dw" pasted, not typed: put in after the b, not taken for the keys of Vim, which would delete a word)
         var keys = new Queue<(ConsoleKeyInfo Key, bool Pasted)>(
             [.. LineKeys("ab<Esc>").Select(key => (key, false)), .. LineKeys("dw").Select(key => (key, true)), .. LineKeys("<CR>").Select(key => (key, false))]);
@@ -8475,7 +8477,7 @@ public class ShellTests : IDisposable
         // Then the commands, the keys of the line and the names: a short form is not among the commands again, and % is
         // with the short forms
         var commands = output.IndexOf("\n" + Lang.T("Commands:") + "\n", StringComparison.Ordinal);
-        var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode plain: off):"), StringComparison.Ordinal);
+        var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
         var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"), StringComparison.Ordinal);
         Assert.True(commands > 0 && keys > commands && names > keys, output);
         Assert.Contains("\n  pwd ", output[commands..keys]);
@@ -10553,6 +10555,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_KAndJ_GoUpAndDown_KeepingTheLineTyped_AndTheLinesChanged()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
         // ("C" typed, then Esc and k: "C" is put in, and "B" is at the prompt in Normal mode; A2 changes it, j keeps it
         // and goes to "C", j again to the prompt for a new line, where "D" is typed)
@@ -10565,6 +10569,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_AWordChangedOnALineGoneTo_IsKept_AndJGoesBackToThePrompt()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "# Notes\n");
 
         AtLineEditor("input n.md bottom<CR>The ferry was laet<CR>Maren waited at the rail<Esc>k$ciwlate<Esc>jjiThe island<CR>.<CR>exit<CR>");
@@ -10575,6 +10581,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_ACountGoesThatManyLinesUp()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
 
         AtLineEditor("input n.md bottom<CR>A<CR>B<CR>C<CR><Esc>3krX<CR>.<CR>exit<CR>");
@@ -10585,6 +10593,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_KAtTheFirstLine_StaysThere_AndSaysSo()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
         var output = new StringWriter();
 
@@ -10597,6 +10607,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_KWithNoLineTyped_StaysAtThePrompt()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
         var output = new StringWriter();
 
@@ -10609,6 +10621,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void VimKeys_InInput_UpAndDownInNormalMode_GoUpAndDown()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
 
         AtLineEditor("input n.md bottom<CR>A<CR>B<CR><Esc><Up><Up>rX<Down>rY<CR>.<CR>exit<CR>");
@@ -10655,6 +10669,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void Get_OPutsInABlankLineBelow_AndCapitalOAbove_ToTypeIn()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
         AtLineEditor("get n.md 2-2<CR><Esc>oNEW<CR>exit<CR>");
         Assert.Equal("a\nb\nNEW\nc\n", Text("n.md"));
@@ -10667,6 +10683,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void Get_JAtTheLastLine_StaysThere_AndSaysSo_AndEnterEndsIt()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "a\nb\nc\n");
         var output = new StringWriter();
 
@@ -10699,6 +10717,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void GetOut_EnterTakesTheLineToThePrompt_ToEditAndRun()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         AtLineEditor("echo reg note hello<CR>get $out<CR><CR><CR>exit<CR>");
         Assert.Equal("hello", ShellRegisters.Get("note"));
 
@@ -10715,6 +10735,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void GetOut_YCopiesAPart_ForPAtThePrompt_AndKAtTheFirstLineSaysSo()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         var output = new StringWriter();
 
         // (Esc and y leave the line, and get $out ends with nothing at the prompt)
@@ -11112,7 +11134,7 @@ public class ShellTests : IDisposable
     [Fact]
     public void SeparatorInvert_AndInfoLineInvert_DrawTheRowsInverted_AndTheModeInItsColors()
     {
-        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.Completion) = (true, true, Shell.DefaultInfoLine, true);
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.Completion) = (true, true, Shell.InfoLineParts, true);
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
         using var window = new SplitWindow(canvas);
         window.ShowList("list: none");
@@ -12943,6 +12965,8 @@ public class ShellTests : IDisposable
     [InlineData("A<CR>..<CR>", "one\nA\n")]
     public void InputDots_WithTheKeysOfVim_EndOnlyWithEnter(string keys, string text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n");
 
         AtLineEditor("a n.md bottom<CR>" + keys + "exit<CR>");
@@ -13278,6 +13302,8 @@ public class ShellTests : IDisposable
     [InlineData("input n.md bottom<CR>a<CR>b<Esc>kxu<CR>.<CR>", "one\ntwo\na\nb\n")]
     public void Vim_UndoOnTheLine_WorksInInputAndGet(string keys, string expected)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         AtLineEditor(keys + "exit<CR>");
         Assert.Equal(expected, Text("n.md"));
@@ -13312,6 +13338,8 @@ public class ShellTests : IDisposable
     [InlineData("input -e n.md +1<CR><Esc>v<Esc>x<CR>.<CR>", "on\ntwo\n")]
     public void Input_EscInNormalMode_AsksBeforeTheLineIsLeft(string keys, string expected)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         AtLineEditor(keys + "exit<CR>");
         Assert.Equal(expected, Text("n.md"));
@@ -13320,6 +13348,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void Input_EscInNormalMode_AsksWhatItWouldDo_AndPlainKeysAskNothing()
     {
+        // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         string Asked(string keys)
         {
@@ -13374,6 +13404,8 @@ public class ShellTests : IDisposable
     [InlineData("input -e n.md +1<CR><Esc><Esc><M-y>x<CR>.<CR>", "on\ntwo\n")]
     public void Input_AtTheLineEditor_LeavesNoLineThatWasNotTyped(string keys, string expected)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         AtLineEditor(keys + "exit<CR>");
         Assert.Equal(expected, Text("n.md"));
@@ -13397,6 +13429,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void AKeyPastedAtTheQuestion_IsText_AndTabsPastedInNormalModeToo()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         var command = "input -e n.md +1<CR><Esc><Esc>";
         var typed = LineKeys(command).Count();
@@ -14562,7 +14596,7 @@ public class ShellTests : IDisposable
     public async Task TheWindow_GivesTextTypedAheadAtAPause_ToTheQuestionAfterIt(bool completion)
     {
         Shell.Paging = true;
-        (Shell.Separator, Shell.InfoLine) = (true, Shell.DefaultInfoLine);
+        (Shell.Separator, Shell.InfoLine) = (true, Shell.InfoLineParts);
         // (with the setting completion off the prompt is read as a line too, from the same queue)
         Shell.Completion = completion;
         try
@@ -14721,6 +14755,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ALineBroughtToThePrompt_WithAText_IsEditedThere_AndWrittenWhole()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\n" + LongLine + "\nthree\n");
         AtPrompt("open n.md\n", "g+2/would\nREALLY \n");
         Assert.Equal("one\n" + LongLine.Replace("I would like", "I REALLY would like") + "\nthree\n", Text("n.md"));
@@ -14809,6 +14845,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ALineBroughtWithAText_GoesBackToTheEnd_WhenBroughtAgain()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\nsome would like text\nthree\n");
         // (Esc and $ go to the end, a goes on there; .u brings the line back without the last word)
         AtPrompt("open n.md\n", "g+2/would\n\u001b$a .u\nLAST\n");
@@ -14908,6 +14946,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ALineBroughtWithAText_StaysInPlace_WhileItIsTyped()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), LongLine + "\n");
         var (row, column, _, _) = AtPrompt("open n.md\n", "g+1/would\n");
         var (after, next, _, _) = AtPrompt("open n.md\n", "g+1/would\nXX");
@@ -14989,7 +15029,7 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task TheWindow_PresentsNothing_WhileACommandWorks_AndNotLongAfterItBegan()
     {
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        Shell.InfoLine = Shell.InfoLineParts;
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
         using var window = new SplitWindow(canvas) { ShownEvery = 20 };
         window.ShowLines(["info"]);
@@ -15330,7 +15370,9 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task TheWindow_WithoutLineEditing_ShowsNoMode_AndRemembersTheFile()
     {
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
+        Shell.InfoLine = Shell.InfoLineParts;
         FileIo.SaveSettings();
         File.WriteAllText(In("work", "n.md"), "one\n");
         await InTheWindow(100, 12, async (canvas, _, shell) =>
@@ -15352,7 +15394,7 @@ public class ShellTests : IDisposable
     public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText()
     {
         Shell.Separator = true;
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        Shell.InfoLine = Shell.InfoLineParts;
         for (var round = 0; round < 200; round++)
         {
             using var canvas = new AsciiCanvas.CellCanvas(40, 30);
@@ -15481,6 +15523,8 @@ public class ShellTests : IDisposable
     [InlineData("a n.md +2\nab cd\u001bFci^\n.d\n.d\nx\n.\n", "1\nx\n2\n3\n")]
     public void ShiftEnter_BreaksALineTyped_AtTheCursor(string keys, string text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "1\n2\n3\n");
         var (_, _, errors, output) = AtPrompt(string.Empty, keys);
         Assert.Equal((string.Empty, text), (errors, Text("n.md")));
@@ -15512,6 +15556,8 @@ public class ShellTests : IDisposable
     [InlineData("a -e +2\n\u001b0wi^\u001bA .d\n\u0003.\n", "one\ntwo\nthree four\nfive six\nseven\n")]
     public void ShiftEnter_BreaksALineEdited_AtTheCursor(string keys, string text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo three four\nfive six\nseven\n");
         var (_, _, errors, _) = AtPrompt("open n.md\n", keys);
         Assert.Equal((string.Empty, text), (errors, Text("n.md")));
@@ -15520,6 +15566,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ShiftEnter_InALine_IsOneStepOfUndo_AndTellsTheLines()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo three\nfour\n");
         var (_, _, _, output) = AtPrompt("open n.md\n", "g 2-3\n\u001b0wi^\n\nundo\n");
         Assert.Contains("lines 2-4 changed", output);
@@ -15595,6 +15643,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ShiftEnter_IsEnter_WhereNoLineOfAFileIsTyped()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one two\n");
         // A command is run whole
         var (_, _, _, output) = AtPrompt("echo one two\u001b0w^", string.Empty);
@@ -15656,6 +15706,8 @@ public class ShellTests : IDisposable
     [InlineData("one\ntwo three\nend\n", "g +2\n^.d\n\u0003", "one\ntwo three\n\nend\n")]
     public void ShiftEnter_InTheOddPlaces(string before, string keys, string? text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         Shell.TabSpaces = 4;
         File.WriteAllText(In("work", "n.md"), before);
         var (_, _, _, output) = AtPrompt("open n.md\n", keys);
@@ -15671,6 +15723,8 @@ public class ShellTests : IDisposable
     [InlineData("a -e +2\n\u001b0wi^\n.k\n.k\n^\u0003y\n.d\n.d\n.\n", "one\ntwo\nthree four\nend\n")]
     public void ADotD_InInputE_NeverTakesOutALineOfTheFile(string keys, string text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo three four\nend\n");
         AtPrompt("open n.md\n", keys);
         Assert.Equal(text, Text("n.md"));
@@ -15741,6 +15795,8 @@ public class ShellTests : IDisposable
     [InlineData("g +1\n^.?\n\u0003", "one\ntwo\n")]
     public void ShiftEnter_NeverBreaksADotCommand_AndLeavesNoBlankLine(string keys, string text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         AtPrompt(string.Empty, "open n.md\n" + keys);
         Assert.Equal(text, Text("n.md"));
@@ -15755,6 +15811,8 @@ public class ShellTests : IDisposable
     [InlineData("\u0301bc", "\u001b0ix", null)]
     public void TheKeysOfVim_NeverLeaveTheCursorInsideACharacter(string line, string keys, string? text)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), line + "\n");
         AtPrompt("open n.md\n", "g +1\n" + keys + "^");
         if (text is not null) Assert.Equal(text + "\n", Text("n.md"));
@@ -15778,6 +15836,8 @@ public class ShellTests : IDisposable
     [InlineData("a n.md +1\nab cd\u001bFci", "$file:1> ab", "$file:2> cd")]
     public void ShiftEnter_ThatCannotBeWritten_ShowsBothParts(string start, string first, string second)
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "one two\n");
         var keys = new Queue<ConsoleKeyInfo>(("open n.md\n" + start + "^").Select(KeyOf));
         List<string> typed = [];
@@ -17940,6 +18000,8 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task CursorBar_IsTheShapeOfInsertMode_AndNormalModeHasABlock()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         FileIo.SaveSettings();
         var editMode = Shell.EditMode;
         try
@@ -18982,6 +19044,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void InputO_PutsInABlankLineAbove_TheLineTyped_ToTypeIn()
     {
+        // (the keys of Vim: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         File.WriteAllText(In("work", "n.md"), "a\n");
 
         // (foo typed, then O: foo is put in, and bar typed in a blank line above it)
@@ -19994,7 +20058,9 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task SplitWindow_ShowsThePromptInGreen_OnTheLastRow_UnderTheLineAcross_AndTheCommandsAbove()
     {
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
+        Shell.InfoLine = Shell.InfoLineParts;
         Shell.Separator = true;
         await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
@@ -20057,7 +20123,9 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task SplitWindow_MadeLargerOrSmaller_KeepsThePromptAndTheLinesAboveItAtTheBottom()
     {
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
+        Shell.InfoLine = Shell.InfoLineParts;
         Shell.Separator = true;
         await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
@@ -20085,7 +20153,7 @@ public class ShellTests : IDisposable
     [InlineData(2)]
     public async Task SplitWindow_MadeAsLowAsTheLowerPart_WritesNoCommandOverTheSeparator(int rows)
     {
-        (Shell.InfoLine, Shell.Separator, Shell.PathLine) = (Shell.DefaultInfoLine, true, false);
+        (Shell.InfoLine, Shell.Separator, Shell.PathLine) = (Shell.InfoLineParts, true, false);
         await InTheWindow(60, 12, async (canvas, _, shell) =>
         {
             TypeLine(canvas, "echo one");
@@ -20119,8 +20187,10 @@ public class ShellTests : IDisposable
     [InlineData(2, true, true)]
     public async Task SplitWindow_MadeLowerThanTheLowerPart_AndHigherAgain_ShowsTheLowerPartOnce_AtTheBottom(int rows, bool waited, bool entered)
     {
+        // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
+        Shell.EditMode = Shell.VimEditMode;
         // (the separator, the info line, the path line and the prompt: a lower part of 4 rows)
-        Shell.InfoLine = Shell.DefaultInfoLine;
+        Shell.InfoLine = Shell.InfoLineParts;
         Shell.Separator = true;
         Shell.PathLine = true;
         await InTheWindow(60, 10, async (canvas, _, shell) =>

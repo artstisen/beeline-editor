@@ -47,17 +47,17 @@ internal static class Presets
     [
         // (the look Beeline starts with)
         ("classic", LookOf(Shell.DefaultFont, Shell.DefaultFontSize, Shell.DefaultFrame, Shell.DefaultFrameStyle,
-            ColorSchemes.Default, CursorColors.DefaultInsert, WindowTexture.DefaultColor, WindowTexture.DefaultStrength, WindowTexture.DefaultFade,
-            WindowTexture.DefaultDither)),
-        ("lush", LookOf(1, 20, Shell.DrawnFrame, "box", "ayu", "green", "ocean", 8, 100, false)),
-        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "tokyonight", "yellow", "sunset", 8, 80, false))
+            ColorSchemes.Default, CursorColors.DefaultInsert, WindowTexture.DefaultOn, WindowTexture.DefaultColor, WindowTexture.DefaultStrength,
+            WindowTexture.DefaultFade, WindowTexture.DefaultDither)),
+        ("lush", LookOf(1, 20, Shell.DrawnFrame, "box", "ayu", "green", true, "ocean", 8, 100, false)),
+        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "tokyonight", "yellow", true, "sunset", 8, 80, false))
     ];
 
     private static (string Name, string Value)[] LookOf(int font, int fontSize, string frame, string frameStyle,
-        string scheme, string cursorInsert, string color, int strength, int fade, bool dither) =>
+        string scheme, string cursorInsert, bool texture, string color, int strength, int fade, bool dither) =>
     [
         ("font", Text(font)), ("fontsize", Text(fontSize)), ("frame", frame), ("framestyle", frameStyle), ("frametitle", DialogText.BTrue), ("colorscheme", scheme),
-        ("cursornormal", CursorColors.DefaultNormal), ("cursorinsert", cursorInsert), ("cursorbar", CursorColors.DefaultBar), ("texture", DialogText.BTrue),
+        ("cursornormal", CursorColors.DefaultNormal), ("cursorinsert", cursorInsert), ("cursorbar", CursorColors.DefaultBar), ("texture", texture ? DialogText.BTrue : DialogText.BFalse),
         ("texturecolor", color), ("texturestrength", Text(strength)), ("texturefade", Text(fade)),
         ("texturedither", dither ? DialogText.BTrue : DialogText.BFalse), ("texturerows", WindowTexture.DefaultRows)
     ];

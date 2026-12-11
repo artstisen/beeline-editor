@@ -250,6 +250,8 @@ SETTINGS = {
     # scenes show more commands than the window would hold with them; shell-infoline shows them. No buffer made at the
     # start: the scenes that use the buffer make one)
     'infoline': 'false', 'separator': 'false', 'startbuffer': 'false',
+    # (the keys of Vim, as some scenes show the modes of the line typed)
+    'editmode': 'vim',
     # (the window: as many columns and rows as the scenes were made for, at a font size that keeps the pictures small)
     'columns': str(COLS), 'rows': str(ROWS), 'fontsize': '16',
 }

@@ -50,13 +50,19 @@ The window has two parts. What the commands show scrolls in the upper part, and 
   3  Anna finds a letter in the attic.
   4  The storm comes that night.
 <- lines 3-4 of 4
+~/novel>                                                 line you type
+```
+
+Beeline starts with these two parts alone. More can go between them, one setting at a time, as [Configuring Beeline](Guide-to-configuring.md) shows:
+
+```
 ─────────────────────────────────── list: plot.md ──     line across
  INSERT  @ plot.md:3 | pb -- | & --                      info line
 ~/novel>                                                 line you type
 ```
 
-- The line across the window sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
-- The info line starts with the mode of the line you type (`INSERT`, `NORMAL`, `VISUAL` or `V-LINE`), and then tells what `@`, `pb` and `&` stand for (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
+- The line across the window (`set separator true`) sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
+- The info line (`set infoline true`) tells what `@`, `pb` and `&` stand for, and with the keys of Vim (`set editmode vim`) it starts with the mode of the line you type (`INSERT`, `NORMAL`, `VISUAL` or `V-LINE`) (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
 - The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines above it stay in place, and the next key you type brings the view back
 - Text in the window is not selected with the mouse: `clip` copies paths, lines, words and whole files to the clipboard, `clip $peek` the lines of the last peek, and `get $out` brings what the last command wrote to the prompt, to copy a part. `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`) pastes
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
@@ -64,7 +70,7 @@ The window has two parts. What the commands show scrolls in the upper part, and 
 - `set colorscheme nord` changes all the colors at once (`classic`, `dracula`, `tokyonight`, `nord`, `monokai`, `ayu`). The colors named in this guide are those of `classic`
 - `set monochrome green` shows the window in one color tone (`blue`, `green`, `orange`, `purple`, or `off`), on top of any color scheme: each color keeps its brightness and takes the tone
 - `preset lush` changes the whole look: the font, the frame, the colors and the texture. `preset classic` is the look Beeline starts with (see [Presets](#presets))
-- `set texture false` turns off the texture behind the text, and `set frame canvas` draws the frame of the window in the cells, with the title and the directory at the top of the frame (`set frametitle false` leaves them out)
+- `set texture true` puts a texture behind the text, and `set frame canvas` draws the frame of the window in the cells, with the title and the directory at the top of the frame (`set frametitle false` leaves them out)
 - After a change of the font, the font size or the frame, the window is made to fit whole rows and columns, so no strip is left at the right and the bottom. A maximized window, full screen, or a window the system has placed in a part of the screen keeps the size
 - All the settings of the window are in [Window](Guide-to-settings-file.md#window) in the guide to the settings file
 
@@ -94,7 +100,7 @@ The prompt shows the directory you are in, from `~` in your home directory, with
 ~/../novel> peek 4
 ```
 
-Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file and the line of `@` (see [Working on one line](#working-on-one-line)), the window of `peek` saved or brought back last (see [Come back to a peek](#come-back-to-a-peek)), and the command `&` repeats, without the text typed (see [Text and settings](#text-and-settings)):
+With `set infoline true`, the info line above the prompt tells what `@`, `pb` and `&` stand for: the file and the line of `@` (see [Working on one line](#working-on-one-line)), the window of `peek` saved or brought back last (see [Come back to a peek](#come-back-to-a-peek)), and the command `&` repeats, without the text typed (see [Text and settings](#text-and-settings)):
 
 ```
 ──────────────────────── list: ls novel (4) ──
@@ -104,11 +110,11 @@ Above the prompt, the info line tells what `@`, `pb` and `&` stand for: the file
 
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
-- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` the parts it starts with (`@ pb &`), and `set infoline false` leaves the line out
+- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` shows `@ pb &`, and `set infoline false`, as Beeline starts, leaves the line out
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line; in a narrow window the start of the path is cut (`...`), so the folder you are in stays. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
-- A line across the window goes above these lines and sets them apart from what the commands show: `set separator false` leaves it out. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
+- `set separator true` puts a line across the window above these lines, to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
 - A line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
@@ -121,7 +127,7 @@ The last list stays until another command replaces it, however long that takes (
 - So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift`, `trim` and `format` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `diff`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
-- The window tells what the last list is, at the right of the line across it: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
+- With the line across the window on (`set separator true`), the window tells what the last list is, at the right of the line: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
 - `peek saved`, `again`, `changes` and `preset` number the rows too, but the rows are not files, and the last list stays as it was: after `ls` and `again`, `open 1` still opens row 1 of `ls`. Use a row with the command of that list: `peek back 1`, `again 1`, `preset 2`. When the last list has no row of that number, Beeline tells which command takes it
 
 A control character of a file (an escape sequence, a carriage return in the middle of a line) is shown as `?`, so what is shown is always the text. When a command fails unexpectedly, Beeline says so (`The command failed: ...`) and goes on.
@@ -367,7 +373,7 @@ The line you type is read key by key:
 `set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before). `Tab` and the keys of Vim then do nothing, the info line does not show the mode, and `Shift+Enter` is the same as `Enter`.
 
 ### Editing the line with Vim keys
-The line you type has the modes of Vim (setting `editmode`, `vim` from the start). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor fills the cell in Insert mode and in Normal mode (setting `cursorbar` gives Insert mode a `thin` or `thick` bar, or an `underline`, a line under the character, and `cursorblink false` keeps it from blinking), from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help keys` (or `help vim`) lists the keys in short, and `help` shows them after all the commands.
+With `set editmode vim`, the line you type has the modes of Vim (Beeline starts with `plain`, the editing keys alone). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor fills the cell in Insert mode and in Normal mode (setting `cursorbar` gives Insert mode a `thin` or `thick` bar, or an `underline`, a line under the character, and `cursorblink false` keeps it from blinking), from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help keys` (or `help vim`) lists the keys in short, and `help` shows them after all the commands.
 
 | Keys | What they do |
 |---|---|
@@ -391,7 +397,7 @@ The line you type has the modes of Vim (setting `editmode`, `vim` from the start
 - `y` also puts what it copies in `$clip`, as `clip` does, so there is one text copied for the line and the commands: `clip lines notes.md 4` and then `p` puts that line on the line you type (line breaks become blanks, as the line has one row), and what `y` copied can go in a command as `$clip`. What `d`, `c`, `x` and `s` take is kept apart, as in Vim, so deleting a letter never replaces `$clip`; `p` puts it when it was taken after `$clip` was copied. `y` does not write the system clipboard: `clip` does that
 - `Ctrl+V` pastes the system clipboard in any mode: in Normal mode the text goes in after the cursor, as with `a`, and you are in Insert mode, so pasted text is never taken for the keys of Vim. A line break in it ends the line, as in Insert mode
 - It works at the prompt of `input`, `c` and `get` too, for the lines you type in, the lines `get` brings and the line `input -e` gives you to edit, and there `k` and `j` go up and down the lines (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)). It edits a line, not a file as Vim does: there are no `:` commands, Vim macros (`q`) or marks, and `.` does not repeat a change
-- `set editmode plain` turns the keys of Vim off: `Esc` empties the line, and there is no Normal mode
+- `set editmode plain`, as Beeline starts, leaves out the keys of Vim: `Esc` empties the line, and there is no Normal mode
 
 ### Quotes in a text
 A word or a text with blanks in it is written in double quotes: `rename "old notes.md" notes.md`, `lines todo.md 5-9 start "- [ ] "`. To put in a double quote itself, write it twice inside the quotes:
@@ -1033,11 +1039,11 @@ Preset mine saved: 59 settings
 
 | Look | Colors | Font | Frame | Texture | Cursor (Insert) |
 |---|---|---|---|---|---|
-| `classic` | classic | JetBrains Mono, 18 | that of the system | gray | green |
+| `classic` | classic | JetBrains Mono, 18 | that of the system | none | green |
 | `lush` | ayu | JetBrains Mono, 20 | an orange box around the window | ocean (blue and teal), fading out over the whole width | green |
 | `dusk` | tokyonight | Cascadia Mono, 18 | a blue line at the top | sunset (amber and magenta) | yellow |
 
-- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `frametitle`, `colorscheme`, `cursornormal`, `cursorinsert`, `cursorbar`, and those of the texture (a look turns the texture on). Loading a built-in look changes no other setting
+- A look is the settings `font`, `fontsize`, `frame`, `framestyle`, `frametitle`, `colorscheme`, `cursornormal`, `cursorinsert`, `cursorbar`, and those of the texture (`lush` and `dusk` turn the texture on, and `classic` leaves it off, as Beeline starts). Loading a built-in look changes no other setting
 - `preset mine` loads all the settings of a preset you saved, and `preset mine look` only the look. `monochrome` is not part of a look: a built-in look and `preset mine look` leave it as it is, and `preset mine` loads it with the other settings. `preset show mine` tells first what would change: `peekstep = 1 -> 4`
 - `preset back` puts back what the last load changed, also the next day, and leaves other settings you have changed since. `preset back` again loads the preset again, so you can compare the two
 - A number is a row of `preset`, whatever the last list is: `preset 2` works at any time, and `open 2` takes a row of the last list. `preset delete mine` deletes a preset you saved, after asking
@@ -1746,7 +1752,7 @@ The first `.u 9` brings line 9 back without _rail_, and `.u 9` typed after the w
 - A dot command is a dot and one letter (`.e`, `.d` and `.u` with a line number too: `.e 13`), or `..`, alone on the line, or at a line brought back after the text: `.unity`, `...` and ` .u` are text. To put in a line that is only `.u` or `.`, use `insert` afterwards. Typed at the prompt only: in a script for `run`, the lines after `input` are text up to the `.`
 
 ### Moving between the lines with k and j
-With the keys of Vim (the setting `editmode`, `vim` from the start), `k` and `j` in Normal mode move between the lines you type with `input`, `a`, `i`, `c` and `input -e`, and the lines you edit with `get`, as `.k` and `.j` do, but without typing a dot command. Press `Esc` and `k` to go up a line, `j` to go down. The line you go to is at the prompt in Normal mode, with the cursor in the same column, so `kkk` walks up the lines, and `x`, `cw`, `ciw` or `i` change the line there.
+With the keys of Vim (`set editmode vim`), `k` and `j` in Normal mode move between the lines you type with `input`, `a`, `i`, `c` and `input -e`, and the lines you edit with `get`, as `.k` and `.j` do, but without typing a dot command. Press `Esc` and `k` to go up a line, `j` to go down. The line you go to is at the prompt in Normal mode, with the cursor in the same column, so `kkk` walks up the lines, and `x`, `cw`, `ciw` or `i` change the line there.
 
 ```
 $file:14> The ferry was laet

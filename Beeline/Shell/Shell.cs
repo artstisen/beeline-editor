@@ -62,16 +62,21 @@ internal static class Shell
 
     /// <summary>
     /// The parts of the line above the prompt, in their order: "@ notes.md:43 | pb intro | &amp; insert todo.md +7"
-    /// (setting "infoline": the parts, "@ pb &amp;" unless set, "true" those, "false" none). At a terminal only. Only in
+    /// (setting "infoline": the parts, "true" for "@ pb &amp;", "false" for none, as unless set). At a terminal only. Only in
     /// the settings file, or with "set"
     /// </summary>
     internal static IReadOnlyList<string> InfoLine { get; set; } = DefaultInfoLine;
 
     /// <summary>
-    /// The parts of the info line when none are set ("true"). A property, so InfoLine above is set from it whatever the
-    /// order the fields are set in
+    /// The info line unless set: none, so Beeline starts with few lines around the prompt. A property, so InfoLine above
+    /// is set from it whatever the order the fields are set in
     /// </summary>
-    internal static IReadOnlyList<string> DefaultInfoLine => ["@", "pb", "&"];
+    internal static IReadOnlyList<string> DefaultInfoLine => [];
+
+    /// <summary>
+    /// The parts of the info line "true" gives
+    /// </summary>
+    internal static IReadOnlyList<string> InfoLineParts => ["@", "pb", "&"];
 
     /// <summary>
     /// The parts the info line can show: @ (the file and the line), &amp; (what &amp; repeats), pb (the window of peek
@@ -86,7 +91,8 @@ internal static class Shell
     internal static IReadOnlyList<string>? ParseInfoLine(string? text)
     {
         var value = text?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (value.Length == 0 || value == DialogText.BTrue) return DefaultInfoLine;
+        if (value.Length == 0) return DefaultInfoLine;
+        if (value == DialogText.BTrue) return InfoLineParts;
         if (value == DialogText.BFalse) return [];
         var parts = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
         // (commas or blanks alone are no parts: refused, not taken as none)
@@ -144,7 +150,7 @@ internal static class Shell
     /// </summary>
     internal static bool Separator { get; set; } = DefaultSeparator;
 
-    internal const bool DefaultSeparator = true;
+    internal const bool DefaultSeparator = false;
 
     /// <summary>
     /// The line across the window inverted: a bar in the color of the line, with the list told on it in the color of the
@@ -300,21 +306,21 @@ internal static class Shell
         ShellSession.IsNumber(value?.Trim(), out var size) && size is >= 8 and <= 40 ? size : DefaultFontSize;
 
     /// <summary>
-    /// How the line typed is edited (setting "editmode"): "vim" (the default), with the modes of Vim: Esc goes to Normal
-    /// mode, where the keys of Vim move on the line and change it (VimLine); or "plain", with the keys of a terminal
-    /// alone (Left, Ctrl+W ..., and Esc empties the line). Only in the settings file, or with "set"
+    /// How the line typed is edited (setting "editmode"): "plain" (the default), with the keys of a terminal alone (Left,
+    /// Ctrl+W ..., and Esc empties the line); or "vim", with the modes of Vim: Esc goes to Normal mode, where the keys of
+    /// Vim move on the line and change it (VimLine). Only in the settings file, or with "set"
     /// </summary>
     internal static string EditMode { get; set; } = DefaultEditMode;
 
     internal const string PlainEditMode = "plain";
     internal const string VimEditMode = "vim";
-    internal const string DefaultEditMode = VimEditMode;
+    internal const string DefaultEditMode = PlainEditMode;
 
     /// <summary>
-    /// The edit mode of a setting: "plain", or else "vim"
+    /// The edit mode of a setting: "vim", or else "plain"
     /// </summary>
     internal static string ParseEditMode(string? value) =>
-        Tools.TrimToLower(value ?? string.Empty) == PlainEditMode ? PlainEditMode : VimEditMode;
+        Tools.TrimToLower(value ?? string.Empty) == VimEditMode ? VimEditMode : PlainEditMode;
 
     /// <summary>
     /// The last list is told at the right of the line across the window ("list: recent (20)"; setting "listline", on

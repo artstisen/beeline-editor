@@ -1,7 +1,7 @@
 # Beeline
 Beeline is a modern line editor, drawn on a fluid character-cell canvas. There is no text area to move around in, just command input and text output: simple and powerful. You edit and manage files with commands and scripts, in a way of working inspired by line editors. The workflow is fast and precise. A _beeline_ is the straightest way to a place.
 
-The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture (see [Window](Guide-to-settings-file.md#window)).
+The window is drawn with [AsciiCanvas](https://github.com/artstisen/AsciiCanvas), a grid of characters, and works as an embedded console. This makes almost everything in the window configurable, from the font and the colors to the frame and the texture. Beeline starts plain, and [Configuring Beeline](Guide-to-configuring.md) shows how to set it up the way you like it.
 
 Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [github.com/artstisen/beeline-editor](https://github.com/artstisen/beeline-editor).
 
@@ -16,7 +16,7 @@ The project began in 2022, with the application architecture and codebase writte
 Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO, TECOC and SciTECO are character-oriented editors, while Vi, Vim, Blyant and Emacs are screen-oriented.
 
 - **Lines, not a screen.** The commands write plain lines of text, which scroll as in a conversation: the window adds colors to show what the lines are, but never a full screen to move around in. `$out`, `$peek` and `clip` give the text as the commands wrote it.
-- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type has the keys of Vim (Normal, Insert and Visual mode). Short programs save typing: the commands used the most have a letter each (`o10p1l20`), but you never need them.
+- **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type is edited with the usual keys, or with the keys of Vim (Normal, Insert and Visual mode, `set editmode vim`). Short programs save typing: the commands used the most have a letter each (`o10p1l20`), but you never need them.
 - **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
 ## Key features
@@ -34,8 +34,8 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
-- `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
-- The info line above the prompt tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
+- With the keys of Vim, `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
+- The info line above the prompt (`set infoline true`) tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
 
 **For writing and code**
 - Beeline edits any text file: prose and notes in Markdown or Typst, web pages, source code, scripts and configuration files
@@ -64,7 +64,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - A frame drawn in the cells of the window, in place of the frame of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
 - Six color schemes: the classic colors, and schemes after Dracula, Tokyo Night, Nord, Monokai and ayu (`set colorscheme nord`), and any of them in one color tone (`set monochrome green`)
 - Presets: three built-in looks to pick from (`preset lush`), and your own settings saved under a name (`preset save mine`)
-- The line across the window tells what the last list is, so you know what a row number takes (`open 3`). The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
+- The line across the window (`set separator true`) tells what the last list is, so you know what a row number takes (`open 3`). The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
 - 1000 rows to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install
@@ -128,6 +128,7 @@ The short forms change lines of the file you work on with a few keys: a `+`, the
 
 ## Guides
 - [Download and installation](Guide-to-installation.md)
+- [Configuring Beeline](Guide-to-configuring.md): the window and the line you type, set up one part at a time
 - [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)
 - [Settings file](Guide-to-settings-file.md): every setting, with the values and the default
 - [Changes](CHANGELOG.md)
