@@ -2,6 +2,10 @@
 
 ## v0.4.9 (not released)
 
+- **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one)
+
+- **`status` and `reg` list `$nav`, `$grab` and `$split`** with the first file and how many, as the other names Beeline sets; `help grab` shows `grab [+=]`
+
 ## v0.4.8 (2026-12-10)
 
 - **`cursorbar full`, the default**: the cursor of Insert mode fills the whole cell, as wide as the cursor of Normal mode, in the color of `cursorinsert`, in a new settings file and after `reset`. A settings file from before keeps the shape in it: `set cursorbar full` changes it. `set cursorbar thin` gives the thin bar

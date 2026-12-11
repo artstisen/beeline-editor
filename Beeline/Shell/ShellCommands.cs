@@ -77,7 +77,7 @@ internal sealed partial class ShellSession
         ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
         ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
         ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
-        ("grab file|rows ...", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
+        ("grab [+=] file|rows ...", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
         ("grab", Lang.T("List the files grabbed: open 2 opens one. $grab holds the paths")),
         ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @; grab clear lets all go")),
         ("split", Lang.T("Show the last split again, or the file you are at and the one before it, one above the other")),
@@ -863,7 +863,8 @@ internal sealed partial class ShellSession
             };
         }
 
-        string[] holdingLines = [ShellRegisters.ClipName, ShellRegisters.PeekName, ShellRegisters.OutName, ShellRegisters.NavName, ShellRegisters.GrabName];
+        string[] holdingLines = [ShellRegisters.ClipName, ShellRegisters.PeekName, ShellRegisters.OutName, ShellRegisters.NavName, ShellRegisters.GrabName,
+            ShellRegisters.SplitName];
         foreach (var reserved in holdingLines)
         {
             if (!ShellRegisters.Mentions(argument, reserved)) continue;
@@ -875,6 +876,7 @@ internal sealed partial class ShellSession
                 ShellRegisters.OutName => ShellRegisters.Out,
                 ShellRegisters.NavName => ShellRegisters.NavSource?.Invoke(),
                 ShellRegisters.GrabName => ShellRegisters.GrabSource?.Invoke(),
+                ShellRegisters.SplitName => ShellRegisters.SplitSource?.Invoke(),
                 _ => null
             };
             if (value is null)
@@ -885,6 +887,7 @@ internal sealed partial class ShellSession
                     ShellRegisters.PeekName => Lang.T("Nothing peeked yet: peek shows lines for $peek"),
                     ShellRegisters.NavName => Lang.T("No files worked on yet: open or peek a file, and nav lists it"),
                     ShellRegisters.GrabName => Lang.T("No files grabbed: grab 1,3 grabs rows of a list"),
+                    ShellRegisters.SplitName => Lang.T("No split yet: split shows two files for $split"),
                     _ => Lang.T("Nothing written yet: $out has the lines the last command wrote")
                 };
             }
@@ -2897,6 +2900,7 @@ internal sealed partial class ShellSession
         ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
         ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
         ("$grab", Lang.T("The files grabbed, in the order they were grabbed ($grab[2]: the second)")),
+        ("$split", Lang.T("The two files the last split showed ($split[2]: the lower)")),
         ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the second newest)")),
         ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
         ("$tag", Lang.T("The tag you work with (tag draft sets it)")),

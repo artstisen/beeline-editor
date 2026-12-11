@@ -20,6 +20,9 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^(\+[0-9]+|[0-9]+-[0-9]+)$")]
     private static partial Regex SplitLinesPattern();
 
+    // The two files the last split showed, the upper first, for $split (empty: no split yet)
+    private readonly List<string> _splitShown = [];
+
     // The last split given with files, and the file you were at then: "split" alone shows it again while you work on one of
     // the two files, or on that file
     private (List<SplitPart> Parts, string? File)? _lastSplit;
@@ -94,6 +97,8 @@ internal sealed partial class ShellSession
             : null;
         ShowSplitPart(parts[0], room / 2);
         ShowSplitPart(parts[1], room - room / 2);
+        _splitShown.Clear();
+        _splitShown.AddRange(parts.Select(part => part.Path));
     }
 
     // "split" alone after a split given with files: the same files again, as they are now (a file shown around a line, around
@@ -136,9 +141,19 @@ internal sealed partial class ShellSession
     private int? LineWorkedOn(string path) =>
         _file is not null && FileOperations.SamePath(path, _file) ? _line : FileNavigation.LineOf(path);
 
+    /// <summary>
+    /// $split: the two files the last split showed, the upper first, one on each line (null: no split yet)
+    /// </summary>
+    private string? SplitValue() => _splitShown.Count == 0 ? null : string.Join("\n", _splitShown);
+
     // The files of the last split follow a file or directory renamed or moved
     private void FollowLastSplit(string oldPath, string newPath)
     {
+        for (var i = 0; i < _splitShown.Count; i++)
+        {
+            if (FileOperations.FollowedPath(_splitShown[i], oldPath, newPath) is { } shown) _splitShown[i] = shown;
+        }
+
         if (_lastSplit is not { } last) return;
         _lastSplit = ([.. last.Parts.Select(part => FileOperations.FollowedPath(part.Path, oldPath, newPath) is { } path ? part with { Path = path } : part)],
             last.File is not null && FileOperations.FollowedPath(last.File, oldPath, newPath) is { } file ? file : last.File);

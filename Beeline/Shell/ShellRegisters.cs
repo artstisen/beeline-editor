@@ -60,12 +60,13 @@ internal static partial class ShellRegisters
 
     /// <summary>
     /// The names set by Beeline, not registers: $clip (the text clip copied last), $peek (the lines peek showed last), $out
-    /// (the lines the last command wrote), $nav (the files worked on), $grab (the files grabbed), $pwd (the directory the shell is
+    /// (the lines the last command wrote), $nav (the files worked on), $grab (the files grabbed), $split (the files of the last
+    /// split), $pwd (the directory the shell is
     /// in), $file (the file the last command worked on), $line (the line of it), $calc (the result of the last calc), $date, $time and $now,
     /// and $buffer (the buffer: in the place of a file it is the buffer, and $buffer[3] is line 3 of its text).
     /// They cannot be set or taken away, and a line of one of them in the file is kept as a line that is not a register
     /// </summary>
-    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, NavName, GrabName, "pwd", "prev", "file", "line", "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
+    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, NavName, GrabName, SplitName, "pwd", "prev", "file", "line", "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
 
     /// <summary>
     /// The name of $nav: the files of the navigation, the newest first (nav)
@@ -86,6 +87,16 @@ internal static partial class ShellRegisters
     /// The files grabbed, for $grab, one on each line (null: none; set by the shell)
     /// </summary>
     internal static Func<string?>? GrabSource { get; set; }
+
+    /// <summary>
+    /// The name of $split: the two files the last split showed, the upper first (split)
+    /// </summary>
+    internal const string SplitName = "split";
+
+    /// <summary>
+    /// The files of the last split, for $split, one on each line (null: no split yet; set by the shell)
+    /// </summary>
+    internal static Func<string?>? SplitSource { get; set; }
 
     /// <summary>
     /// The name of $calc: the result of the last "calc"
@@ -120,10 +131,11 @@ internal static partial class ShellRegisters
     internal static string? Out { get; set; }
 
     /// <summary>
-    /// True for a name set by Beeline that holds lines, as a register can: $clip, $peek, $out, $nav and $grab (letter case alike).
+    /// True for a name set by Beeline that holds lines, as a register can: $clip, $peek, $out, $nav, $grab and $split (letter case
+    /// alike).
     /// The others hold one value (a path, a line, a date)
     /// </summary>
-    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName or GrabName;
+    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName or GrabName or SplitName;
 
     /// <summary>
     /// True for a name set by Beeline (letter case alike)
@@ -178,6 +190,7 @@ internal static partial class ShellRegisters
         OutName => Out,
         NavName => NavSource?.Invoke(),
         GrabName => GrabSource?.Invoke(),
+        SplitName => SplitSource?.Invoke(),
         "pwd" => DirectorySource?.Invoke(),
         "file" => FileSource?.Invoke(),
         "line" => LineSource?.Invoke()?.ToString(System.Globalization.CultureInfo.InvariantCulture),

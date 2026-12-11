@@ -10801,6 +10801,32 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void StatusAndReg_ListEveryNameSetByBeelineWithAValue_AndHelpExplainsEachOfThem()
+    {
+        // Every name Beeline sets given a value: the files of nav and grab, a clip, a peek, a calc, the directory before,
+        // a tag, the file of again edit
+        var (statusOut, refused, _, _) = Run("cd notes\ncd ..\nopen plot.md\nopen Ending.md\nfind -h *.md\ngrab 1,2\n" +
+                                          "clip plot.md\npeek plot.md 1-2\ncalc 2 * 3\ntag add plot.md draft\nsplit plot.md Ending.md\nstatus\nreg\n");
+        Assert.Equal(string.Empty, refused);
+        var builtIn = statusOut[statusOut.IndexOf(Lang.T("Set by Beeline:"), StringComparison.Ordinal)..statusOut.IndexOf(Lang.T("Tags:"), StringComparison.Ordinal)];
+        var reg = statusOut[statusOut.LastIndexOf(Lang.T("Set by Beeline:"), StringComparison.Ordinal)..];
+        var help = Run("help\n").Output;
+        foreach (var name in ShellRegisters.Reserved)
+        {
+            // (each in help; $buffer, the buffer, is shown by status under Where you are, not as a name with a value)
+            Assert.Contains("$" + name, help);
+            // (and $cmd, the file of again edit, which is typed at the prompt, not in a script)
+            if (name == Buffers.Main || name == "cmd") continue;
+            Assert.Contains("  $" + name + " ", builtIn);
+            Assert.Contains("  $" + name + " ", reg);
+        }
+
+        Assert.Contains(Lang.F("{0}  ({1} files grabbed, grab)", string.Empty, 2).Trim(), builtIn);
+        Assert.Contains("grab [+=] file|rows ...", Run("help grab\n").Output);
+        Assert.Contains(Lang.T("No split yet: split shows two files for $split"), Run("echo $split\n").Errors);
+    }
+
+    [Fact]
     public void Status_WithNothingKept_SaysNoneInEachSection_AndLeavesTheLastList()
     {
         var (output, _, _, session) = Run("ls\nstatus\n");
@@ -11508,7 +11534,9 @@ public class ShellTests : IDisposable
 
         // The last split follows a file renamed
         // (b.md above: the file you are at and the one before it would put aa.md, the file renamed, above)
-        var (output, _, _, _) = Run("open b.md\nsplit b.md a.md\nrename a.md aa.md\nsplit\n", yes: true);
+        var (output, _, _, _) = Run("open b.md\nsplit b.md a.md\nrename a.md aa.md\nsplit\necho $split[2]\n", yes: true);
+        // ($split: the two files shown, the upper first, also after the rename)
+        Assert.EndsWith(In("work", "aa.md") + "\n", output);
         // (aa.md is only in the split after the rename, and the last b.md is in it too)
         var renamed = output.IndexOf("-> aa.md  ", StringComparison.Ordinal);
         Assert.True(renamed > 0 && output.LastIndexOf("-> b.md  ", StringComparison.Ordinal) < renamed, output);
