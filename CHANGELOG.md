@@ -4,7 +4,7 @@
 
 - **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one)
 
-- **`status` and `reg` list `$nav`, `$grab` and `$split`** with the first file and how many, as the other names Beeline sets; `help grab` shows `grab [+=]`
+- **`status` and `reg` list `$nav`, `$grab` and `$split`** with the first file and how many, as the other names Beeline sets; `help grab` shows `grab [+=]`. `status` lists every name Beeline sets, the same as `help`, with `--` for one with no value yet
 
 ## v0.4.8 (2026-12-10)
 

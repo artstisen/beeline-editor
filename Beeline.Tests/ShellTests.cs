@@ -10824,6 +10824,13 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("{0}  ({1} files grabbed, grab)", string.Empty, 2).Trim(), builtIn);
         Assert.Contains("grab [+=] file|rows ...", Run("help grab\n").Output);
         Assert.Contains(Lang.T("No split yet: split shows two files for $split"), Run("echo $split\n").Errors);
+
+        // status lists them all also when they have no value yet: -- in the place of the value
+        var fresh = Run("status\n").Output;
+        var names = fresh[fresh.IndexOf(Lang.T("Set by Beeline:"), StringComparison.Ordinal)..fresh.IndexOf(Lang.T("Tags:"), StringComparison.Ordinal)];
+        foreach (var name in ShellRegisters.Reserved.Where(name => name != Buffers.Main)) Assert.Contains("  $" + name + " ", names);
+        Assert.Matches(@"\$split +--", names);
+        Assert.Matches(@"\$grab +--", names);
     }
 
     [Fact]

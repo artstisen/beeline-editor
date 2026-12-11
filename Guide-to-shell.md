@@ -2551,17 +2551,25 @@ Where you are:
   pb   storm
   $buffer: 0 lines, with no file yet (write notes.md gives it one)
 Registers:
-  $note Buy ink
-  $plan Ask the harbour master ...  (3 lines)
+  $note  Buy ink
+  $plan  Ask the harbour master ...  (3 lines)
 Set by Beeline:
-  $peek ## The storm ...  (5 lines, the last peek)
-  $out  -> chapter-3.md ...  (7 lines, the last output)
-  $pwd  /home/anna/novel
-  $file /home/anna/novel/chapter-3.md
-  $line 12
-  $date 2026-11-28
-  $time 14:05
-  $now  2026-11-28 14:05:33
+  $clip  --
+  $peek  ## The storm ...  (5 lines, the last peek)
+  $out   -> chapter-3.md ...  (7 lines, the last output)
+  $nav   /home/anna/novel/chapter-3.md  (4 files worked on, the newest first, nav)
+  $grab  --
+  $split --
+  $pwd   /home/anna/novel
+  $prev  /home/anna
+  $file  /home/anna/novel/chapter-3.md
+  $line  12
+  $tag   draft
+  $cmd   --
+  $calc  --
+  $date  2026-11-28
+  $time  14:05
+  $now   2026-11-28 14:05:33
 Tags:
   draft  /home/anna/novel/chapter-2.md, /home/anna/novel/chapter-4.md
 Saved peeks:
@@ -2582,6 +2590,7 @@ Spell files:
 ```
 
 - Your own registers and the values Beeline sets (`$file`, `$line`, `$peek`, `$out`, `$clip`, `$date` ...) are in separate sections, so you can tell them apart
+- Every name Beeline sets is listed, the same names as in `help`: one with no value yet shows `--` (`$split` before any `split`). `$buffer` is under _Where you are_
 - A value with several lines shows the first line and how many there are: `reg plan` shows it all. `tags -f`, `peek saved` and `hotlist` show each list in full, numbered
 - A section with nothing in it says `(none)`
 - Languages lists the languages you can pick with `set language`: English, built in, and each language file, with how much is translated and where the file is (next to the program, or in the data directory). Spell files lists the folder of the spell files and each language `spell` can check in, with any word list; `(spelllang)` marks the languages of the setting `spelllang`

@@ -34,15 +34,21 @@ internal sealed partial class ShellSession
 
         // The registers you made, then the values Beeline sets, apart from them
         HeadingLine(Lang.T("Registers:"));
-        var width = ShellRegisters.All.Keys.Concat(Listed).DefaultIfEmpty("$").Max(key => key.Length) + 1;
+        // (the names set by Beeline all listed, also those with no value yet: the column as wide as the longest of all)
+        string[] named = [.. ShellRegisters.Reserved.Where(name => name != Buffers.Main)];
+        var width = ShellRegisters.All.Keys.Concat(named).Max(key => key.Length) + 1;
         if (ShellRegisters.All.Count == 0) StatusNone();
         foreach (var (key, value) in ShellRegisters.All) NamedRow("  $" + key.PadRight(width) + RegisterShown(value), key.Length + 1);
+        // Every name Beeline sets, in the order Reserved has them: the value, or "--" when there is none yet
+        // ($buffer is above, with the buffer)
         HeadingLine(Lang.T("Set by Beeline:"));
-        foreach (var (name, row) in ReservedRows(width)) NamedRow(row, name.Length + 1);
-        foreach (var reserved in Listed.Where(reserved => !ShellRegisters.HoldsLines(reserved)))
+        var withLines = ReservedRows(width).ToDictionary(row => row.Name, row => row.Row);
+        foreach (var name in named)
         {
-            // (the buffer as $buffer, not the path of the file Beeline keeps it in)
-            if (ShellRegisters.Get(reserved) is { } value) NamedRow("  $" + reserved.PadRight(width) + Buffers.Shown(value), reserved.Length + 1);
+            var row = withLines.TryGetValue(name, out var lines) ? lines
+                : ShellRegisters.Get(name) is { } value ? "  $" + name.PadRight(width) + Buffers.Shown(value)
+                : "  $" + name.PadRight(width) + "--";
+            NamedRow(row, name.Length + 1);
         }
 
         // The tags, each with the files it is on
