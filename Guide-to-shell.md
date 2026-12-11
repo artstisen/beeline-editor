@@ -300,7 +300,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take it off |
 | `log [n]` | Show the last lines of the log (20, or as many as you give): what Beeline did with files, and the commands by name, never the text of a file. It is also `log.txt` in the data directory |
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
-| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros, the hotlist, the languages and the spell files. See [Values at a glance](#values-at-a-glance) |
+| `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, the last list, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros, the hotlist, the languages and the spell files. See [Values at a glance](#values-at-a-glance) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the bee and the name of the splash screen, the version of Beeline, the commands to go on with (`help`, `help -t`, `about license`, `exit`) in a column, as on the splash screen, and that the guides tell more; `about license` shows the license |
 | `undo [n]` | Put back the last change a command made to a file (`insert`, `input`, `blank`, `change`, `retype`, `get`, `shift`, `lines`, `word`, `replace`, `trim`, `format`, `spell`, `convert`, `write`, and `cut` of `clip lines` and `clip words`), or the last `n`. See [Undo](#undo) |
@@ -2570,10 +2570,11 @@ insert todo.md bottom $notes[2-4]   lines 2 to 4, put in as three lines
 ```
 ~/novel> status
 Where you are:
-  dir  /home/anna/novel
-  @    chapter-3.md:12
-  &    insert todo.md +7
-  pb   storm
+  dir   /home/anna/novel
+  @     chapter-3.md:12
+  list  find (4)
+  &     insert todo.md +7
+  pb    storm
   $buffer: 0 lines, with no file yet (write notes.md gives it one)
 Registers:
   $note  Buy ink

@@ -778,15 +778,18 @@ internal sealed partial class ShellSession
 
     // The last list, as the window tells it: the command that showed it and how many rows it has, or the file or
     // directory a command worked on. Never what was searched for: it stays on the screen
-    private string ListShown()
+    private string ListShown() => ListName() is { } name ? Lang.F("list: {0}", name) : Lang.T("list: none");
+
+    // The last list without "list:" ("recent (12)", "plot.md"), as status shows it: null before there is one
+    private string? ListName()
     {
-        if (!_listShown) return Lang.T("list: none");
+        if (!_listShown) return null;
         var rows = _lastList.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var name = _listName is not null ? _listName + " (" + rows + ")"
             : _lastList is [var only] ? NameShown(only.Path, only.IsDirectory)
             : Lang.F("{0} files", _lastList.Count);
         // (on one row: a name can have a line break in it on Linux and macOS)
-        return Lang.F("list: {0}", OnOneLine(name));
+        return OnOneLine(name);
     }
 
     // The name of a file or directory ("novel/"; the root of a drive has none: its path)

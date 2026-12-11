@@ -10794,6 +10794,8 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("$file", registers);
         Assert.Contains("$file", builtIn);
         Assert.Contains("  dir", output[sections[0]..sections[1]]);
+        // (the last list, as the line across the window tells it)
+        Assert.Matches(@"\n  list +plot\.md\n", output[sections[0]..sections[1]]);
         Assert.Contains(In("work"), output[sections[0]..sections[1]]);
         Assert.Matches(@"draft +.*plot\.md.*Ending\.md|draft +.*Ending\.md.*plot\.md", output[sections[3]..sections[4]]);
         Assert.Matches(@"opening +1-1 +.*plot\.md", output[sections[4]..sections[5]]);

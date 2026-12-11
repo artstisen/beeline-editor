@@ -27,6 +27,8 @@ internal sealed partial class ShellSession
         StatusRows([
             ("dir", Directory),
             ("@", AtShown()),
+            // (the last list, as the line across the window tells it: open 3 takes a row of it)
+            ("list", ListName() ?? "--"),
             ("&", RepeatShown()),
             ("pb", _lastWindow is null ? "--" : _lastWindow.Length == 0 ? Lang.T("(default)") : _lastWindow)
         ]);
