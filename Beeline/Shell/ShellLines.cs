@@ -14,7 +14,7 @@ internal sealed partial class ShellSession
     // (internal: Tab completes them, with ">")
     internal static readonly string[] LineEdits =
         [ "start", "end", "unstart", "unend", "replace", "remove", "at", "dup", "sort", "upper", "lower", "title", "squeeze",
-          "join", "break" ];
+          "join", "break", .. MarkdownLists.Kinds ];
 
     /// <summary>
     /// What the words after "lines" are: the place of the ">" of a copy (2, or 3 after "+10 5"), or of a word of
@@ -130,16 +130,23 @@ internal sealed partial class ShellSession
                 return;
             }
         }
-        else if (kind is "sort" or "upper" or "lower" or "title" or "squeeze" or "join")
+        else if (kind is "sort" or "upper" or "lower" or "title" or "squeeze" or "join" or "bullets" or "tasks" or "unlist" or "numbers")
         {
             text = string.Empty;
+            // ("numbers 5": counted from 5, to go on from a list above)
+            if (kind == "numbers" && rest.Length > 0 && (!IsNumber(rest, out var first) || first < 0))
+            {
+                Error(Lang.T("After numbers: the number to start from (lines notes.md 4-9 numbers 5)"));
+                return;
+            }
+
             if (kind == "sort" && rest is not ("" or "-a" or "-d"))
             {
                 Error(Lang.T("After sort: -a (A to Z, the default) or -d (Z to A)"));
                 return;
             }
 
-            if (kind != "sort" && rest.Length > 0)
+            if (kind is not ("sort" or "numbers") && rest.Length > 0)
             {
                 Error(Lang.F("Nothing goes after {0}: lines notes.md 3-20 {0}", kind));
                 return;
@@ -211,11 +218,17 @@ internal sealed partial class ShellSession
         var sorted = kind == "sort"
             ? TextLines.SortedLines([.. picked.Select(number => lines[number - 1])], replacement == "-d", false)
             : null;
+        // A list: all the lines together, as the numbers go on from line to line
+        var listed = MarkdownLists.Kinds.Contains(kind)
+            ? MarkdownLists.Listed([.. picked.Select(number => lines[number - 1])], kind,
+                replacement.Length > 0 && IsNumber(replacement, out var from) ? from : 1)
+            : null;
         for (var i = 0; i < picked.Count; i++)
         {
             var number = picked[i];
             string edited;
             if (sorted is not null) edited = sorted[i];
+            else if (listed is not null) edited = listed[i];
             else if (pattern is null) edited = EditedLine(lines[number - 1], kind, text, exact, replacement, atColumn);
             // (-x: a match too slow changes nothing, and is told)
             else if (ReplacedByExpression(pattern, lines[number - 1], replacement, number) is { } result) edited = result.Line;
@@ -235,6 +248,8 @@ internal sealed partial class ShellSession
                 "upper" => Lang.T("Nothing changed: no lowercase letters in the lines"),
                 "lower" => Lang.T("Nothing changed: no uppercase letters in the lines"),
                 "title" => Lang.T("Nothing changed: the words start with capitals already"),
+                "bullets" or "numbers" or "tasks" => Lang.T("Nothing changed: the lines are that list already"),
+                "unlist" => Lang.T("Nothing changed: no line is an item of a list"),
                 "unstart" => Lang.F("Nothing changed: no line starts with {0}", text),
                 "unend" => Lang.F("Nothing changed: no line ends with {0}", text),
                 _ => Lang.F("Nothing changed: no line has {0} in it", text)

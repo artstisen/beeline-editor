@@ -2,6 +2,8 @@
 
 ## v0.4.9 (not released)
 
+- **Lists with `lines`**: `lines notes.md 4-9 bullets`, `numbers` and `tasks` make the lines a Markdown list (`- item`, `1. item`, `- [ ] item`), or one kind of list another; `numbers` counts each indent on its own, and `numbers 5` starts at 5. `unlist` takes the markers off
+
 - **`monochrome`**: a setting to show the window in one color tone, blue, green, orange or purple (`set monochrome green`), on top of any color scheme; off unless set
 
 - **`recent` tells where you are**: two lines under the peeks show the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold, for a window with the line across and the info line off. In the window `recent` and `hist` show the names in color, and `Peeks:` as a heading, as `status` does

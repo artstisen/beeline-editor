@@ -233,6 +233,8 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `lines file\|n lines join` | Join lines into one, as `J` in Vim: `lines notes.md 4 join` joins line 4 with the line below it, and `lines notes.md 4-7 join` lines 4 to 7 into line 4. See [Text in lines](#text-in-lines) |
 | `lines file\|n lines break text` | Break lines in two before a text, which starts the new line: `lines notes.md 12 break However,`. See [Text in lines](#text-in-lines) |
 | `lines file\|n lines upper\|lower\|title` | Make lines UPPERCASE, lowercase or Title Case (each word with a capital first letter): `lines notes.md 1 upper` |
+| `lines file\|n lines bullets\|numbers\|tasks` | Make lines a Markdown list: `- item`, `1. item` or `- [ ] item`. `numbers 5` counts from 5. See [Text in lines](#text-in-lines) |
+| `lines file\|n lines unlist` | Take the list markers, and any task boxes, off lines |
 | `words [-p] file\|n line` | Show the words of a line, numbered, for `word`, and the column each word starts at (`#9:32 want`): `words notes.md 12`; with `-p` a word is all between blanks, punctuation too. See [Words in a line](#words-in-a-line) |
 | `spell [file\|n] [lang]` | List the words of a file that are not in the dictionary, numbered, with suggestions, and show them in red in the peeks of the file: `spell`, `spell notes.md`; `spell da,en` checks in Danish and English (setting `spelllang`). See [Spelling](#spelling) |
 | `spell n [m]` | Fix row n of the list: pick a suggestion, skip the word, or add it to your word list; `spell 3 1` takes suggestion 1. `spell -a [file|n]` checks the file and goes through the words, one at a time |
@@ -1205,7 +1207,24 @@ Here a todo list is made into task items, given a date, changed and tidied again
 - `squeeze` takes out the blank lines that follow another blank line, among the lines given: each run of blank lines becomes one, and the text and a single blank line stay. A line of only blanks counts as blank, and the first blank line of a run is kept as it is. Only lines given next to each other are a run (`4,5`, not `4,6`)
 - `join` puts lines together into one line, as `J` in Vim does: one line given is joined with the line below it, and lines given (`4-7`) are joined into the first line. The blanks at the start of each line joined are taken off, and one blank is put between, but none after a line that is empty or ends in a blank; a blank line adds nothing. The lines must follow each other (`4,7` is refused), and the last line of the file alone has nothing to join. The line joined is shown, and it is `$line`, so `lines @ join` again joins the next line to it too
 - `break text` breaks a line in two before the text, which then starts the new line below it: `lines notes.md 12 break However,`. The text is found with the letter case as typed, and a text in quotes is taken as written, blanks too; it can be a part of a word (`break a` breaks _came_ before the _a_), so give a whole word, or a word and a blank before it (`" a "`). The line is broken at the first place of the text that has something before it: a text at the start of the line is passed over (alone, Beeline says `Nothing changed: ... is at the start of the lines`). The blanks at the break are taken off, and the new line gets the indent of the line (the blanks at the start of the line). Each line given that has the text is broken, and the other lines are left as they are. The lines broken are shown, and the new line is `$line`, so `lines @ break However,` breaks the rest again at the next _However,_. To break before a word by number, use `word ... break` (see [Words in a line](#words-in-a-line))
-- After the lines, `Tab` completes `start`, `end`, `unstart`, `unend`, `replace`, `remove`, `at`, `dup`, `sort`, `upper`, `lower`, `title`, `squeeze`, `join`, `break` and `>`, after `sort` it completes `-a` and `-d`, and after `replace` and `remove` `-x`. A `>` or one of these words later on is part of the text: `lines notes.md 3 start ">"` makes line 3 a quote
+- `bullets`, `numbers` and `tasks` make the lines a Markdown list, and `unlist` takes the markers off again:
+
+```
+~/notes> lines shopping.md 1-5 numbers
+  1  1. Milk
+  2  2. Bread
+  3    1. Rye
+  5  3. Eggs
+/home/anna/notes/shopping.md: 4 lines changed
+~/notes> lines shopping.md 1-5 tasks
+  1  - [ ] Milk
+  ...
+```
+
+- A line that is a list item already has the marker replaced, so `numbers` turns a list of bullets into a numbered list. `tasks` keeps a ticked box (`- [x]`), and `bullets` and `numbers` take any task box off. A blank line is left as it is, and each line keeps the indent
+- `numbers` counts each indent on its own, as Markdown reads a list with items under items: 1, 2, 3 at the first indent, and 1, 2 under an item. `numbers 5` starts the first indent at 5, to go on from a list above
+- `unlist` takes off any marker of a list (`-`, `*`, `+`, `1.`, `1)`) and any task box. A text that only looks like a marker is kept: `1.5 kg` and `-dash` are not items
+- After the lines, `Tab` completes `start`, `end`, `unstart`, `unend`, `replace`, `remove`, `at`, `dup`, `sort`, `upper`, `lower`, `title`, `squeeze`, `join`, `break`, `bullets`, `numbers`, `tasks`, `unlist` and `>`, after `sort` it completes `-a` and `-d`, and after `replace` and `remove` `-x`. A `>` or one of these words later on is part of the text: `lines notes.md 3 start ">"` makes line 3 a quote
 - `$name` and `$clip` put in the value: `lines todo.md 4 end $note`
 - The lines changed are shown, and the file is then the last list, at the first line changed (`open 1`). When no line changes, nothing is written, and Beeline says so. As for `insert`, the file keeps the line endings and any byte order mark, only a file in UTF-8 is changed and not the files Beeline uses, and `undo` puts it back; nothing is asked, as no line is lost
 

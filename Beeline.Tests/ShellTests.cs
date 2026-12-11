@@ -11464,6 +11464,31 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.9: lines as a Markdown list
+
+    [Fact]
+    public void Lines_BulletsNumbersTasksAndUnlist_MakeAList_AreUndone_AndTellWhenNothingChanges()
+    {
+        File.WriteAllText(In("work", "list.md"), "Milk\nBread\n  Rye\n\nEggs\n");
+
+        var (output, errors, _, _) = Run("lines list.md 1-5 numbers 3\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("3. Milk\n4. Bread\n  1. Rye\n\n5. Eggs\n", File.ReadAllText(In("work", "list.md")));
+        Assert.Contains(Lang.F("{0}: {1} lines changed", In("work", "list.md"), 4), output);
+        Run("lines list.md 1-5 tasks\n");
+        Assert.Equal("- [ ] Milk\n- [ ] Bread\n  - [ ] Rye\n\n- [ ] Eggs\n", File.ReadAllText(In("work", "list.md")));
+        Assert.Contains(Lang.T("Nothing changed: the lines are that list already"), Run("lines list.md 1-5 tasks\n").Output);
+        // (undo takes it back; unlist takes the markers off)
+        Run("lines list.md 1-5 bullets\nundo\nlines list.md 1-5 unlist\n");
+        Assert.Equal("Milk\nBread\n  Rye\n\nEggs\n", File.ReadAllText(In("work", "list.md")));
+        Assert.Contains(Lang.T("Nothing changed: no line is an item of a list"), Run("lines list.md 1-5 unlist\n").Output);
+        // Refused: a number that is not one, and a word after bullets
+        Assert.Contains(Lang.T("After numbers: the number to start from (lines notes.md 4-9 numbers 5)"), Run("lines list.md 1-5 numbers x\n").Errors);
+        Assert.Contains(Lang.F("Nothing goes after {0}: lines notes.md 3-20 {0}", "bullets"), Run("lines list.md 1-5 bullets x\n").Errors);
+        Assert.Equal("lines list.md 1-5 bullets", Tab(Completion(), "lines list.md 1-5 bul"));
+    }
+
     // ---- 0.4.8: grab, a quick list of files while Beeline runs
 
     [Fact]

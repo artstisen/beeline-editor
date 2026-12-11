@@ -138,6 +138,8 @@ internal sealed partial class ShellSession
         ("lines [file|n] lines at column text", Lang.T("Put a text in lines at a column (words shows them)")),
         ("lines [file|n] lines sort [-a|-d]", Lang.T("Sort lines: -a A to Z, capitals first (default), -d Z to A")),
         ("lines [file|n] lines upper|lower|title", Lang.T("Make lines UPPERCASE, lowercase or Title Case")),
+        ("lines [file|n] lines bullets|numbers|tasks", Lang.T("Make lines a Markdown list: - item, 1. item, - [ ] item (numbers 5: from 5)")),
+        ("lines [file|n] lines unlist", Lang.T("Take the list markers and any task boxes off lines")),
         ("lines [file|n] lines squeeze", Lang.T("Make each run of blank lines one blank line")),
         ("lines [file|n] lines join", Lang.T("Join lines into one, a blank between (one line: with the next)")),
         ("lines [file|n] lines break text", Lang.T("Break lines in two: the text starts the new line")),
