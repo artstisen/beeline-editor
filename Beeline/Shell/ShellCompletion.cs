@@ -790,6 +790,7 @@ internal sealed class ShellCompletion
             "spelllang" => [.. SpellChecker.AvailableLanguages(ShellSession.SpellDirectory)],
             "cursornormal" or "cursorinsert" => [.. CursorColors.Colors.Keys],
             "cursorbar" => [.. CursorColors.Bars.Keys],
+            "monochrome" => [.. Monochrome.Values],
             "gutter" => ["0", "1", "2", "3", "4"],
             "font" => ["1", "2"],
             "peeklines" => [Shell.AutoPeekLines],

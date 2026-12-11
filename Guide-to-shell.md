@@ -62,6 +62,7 @@ The window has two parts. What the commands show scrolls in the upper part, and 
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
 - `set fontsize 22` and `set font 2` change the text at once, and `set columns 120` and `set rows 40` the size of the window
 - `set colorscheme nord` changes all the colors at once (`classic`, `dracula`, `tokyonight`, `nord`, `monokai`, `ayu`). The colors named in this guide are those of `classic`
+- `set monochrome green` shows the window in one color tone (`blue`, `green`, `orange`, `purple`, or `off`), on top of any color scheme: each color keeps its brightness and takes the tone
 - `preset lush` changes the whole look: the font, the frame, the colors and the texture. `preset classic` is the look Beeline starts with (see [Presets](#presets))
 - `set texture false` turns off the texture behind the text, and `set frame canvas` draws the frame of the window in the cells, with the title and the directory at the top of the frame (`set frametitle false` leaves them out)
 - After a change of the font, the font size or the frame, the window is made to fit whole rows and columns, so no strip is left at the right and the bottom. A maximized window, full screen, or a window the system has placed in a part of the screen keeps the size

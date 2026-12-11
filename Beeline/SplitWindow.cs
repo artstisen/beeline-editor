@@ -253,7 +253,8 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void ApplySettings()
     {
-        _canvas.Palette = ColorSchemes.Current.Palette;
+        // (in the tone of the setting monochrome: the same palette while the settings stay, so nothing is drawn again)
+        _canvas.Palette = Monochrome.Applied(ColorSchemes.Current.Palette);
         _canvas.Texture = WindowTexture.Current();
         // (the frame: that of the operating system, or one drawn in cells around the grid; the window keeps its size)
         _canvas.Frame = FrameOf(Shell.Frame, Shell.FrameStyle, ColorSchemes.Current, Shell.FrameTitle);

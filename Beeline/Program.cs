@@ -30,8 +30,8 @@ internal static class Program
             // (a frame drawn in the cells, setting "frame" canvas: the window opens with it, not with the frame of the
             // system first)
             CellFrame = SplitWindow.FrameOf(frame, frameStyle, scheme, frameTitle),
-            // (the colors of the setting colorscheme, from the first picture of the window)
-            Palette = scheme.Palette,
+            // (the colors of the setting colorscheme, in the tone of the setting monochrome, from the first picture of the window)
+            Palette = Monochrome.Applied(scheme.Palette, FileIo.WindowTone(settings)),
             Sizing = CanvasSizing.FillWithCells,
             // (the lines that leave the top can be scrolled back to, with the wheel or Shift+PageUp)
             ScrollbackLines = CanvasApp.DefaultTerminalScrollbackLines,

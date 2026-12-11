@@ -266,7 +266,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(61, settings.Count);
+        Assert.Equal(62, settings.Count);
         Assert.Equal("en", settings["language"]);
         // (spelllang of Blyant is a setting of Beeline too: the languages of spell)
         Assert.Equal("en", settings["spelllang"]);
@@ -347,6 +347,8 @@ backup=
         Assert.Equal("green", settings["cursorinsert"]);
         // The cursor of Insert mode fills the whole cell unless set otherwise
         Assert.Equal("full", settings["cursorbar"]);
+        // The window in the colors of the scheme, not in one tone, unless set otherwise
+        Assert.Equal("off", settings["monochrome"]);
         // The cursor blinks unless set otherwise
         Assert.Equal("true", settings["cursorblink"]);
         // The colors of Windows Terminal unless set otherwise
@@ -409,7 +411,7 @@ backup=
             "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "infolineinvert", "separator", "separatorinvert", "listline",
             "prompt", "pathline", "pathlineinvert", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
-            "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode", "cursorblink"
+            "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "editmode", "cursorblink", "monochrome"
         ];
         string[] all = [.. saved, .. Presets.Look, .. Presets.NotSaved];
         Assert.Equal(all.Order(StringComparer.Ordinal), FileIo.ParseSettings(FileIo.SettingsText()).Keys.Order(StringComparer.Ordinal));

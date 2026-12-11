@@ -542,6 +542,8 @@ internal static class FileIo
         settings += "frametitle=" + (Shell.FrameTitle ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The colors of the window: classic, dracula, tokyonight, nord, monokai or ayu
         settings += "colorscheme=" + ColorSchemes.Current.Name + '\n';
+        // The window in one color tone: off, blue, green, orange or purple
+        settings += "monochrome=" + Monochrome.Tone + '\n';
         // The color of the cursor in Normal mode (a block) and in Insert mode (a bar): blue, green, cyan, yellow,
         // magenta, red, white or gray
         settings += "cursornormal=" + CursorColors.Normal + '\n';
@@ -627,6 +629,7 @@ internal static class FileIo
         Shell.Gutter = Shell.DefaultGutter;
         Shell.Scrollback = Shell.DefaultScrollback;
         CursorColors.SetDefaults();
+        Monochrome.Tone = Monochrome.Off;
         ColorSchemes.SetDefaults();
         WindowTexture.SetDefaults();
         SaveSettings();
@@ -859,6 +862,7 @@ internal static class FileIo
         CursorColors.Bar = CursorColors.ParseBar(Get("cursorbar"));
         CursorColors.Blink = OnUnlessOff("cursorblink");
         ColorSchemes.Current = ColorSchemes.Parse(Get("colorscheme"));
+        Monochrome.Tone = Monochrome.Parse(Get("monochrome"));
         WindowTexture.On = OnUnlessOff("texture");
         WindowTexture.Color = WindowTexture.ParseColor(Get("texturecolor"));
         WindowTexture.Strength = WindowTexture.ParseStrength(Get("texturestrength"));
@@ -927,6 +931,12 @@ internal static class FileIo
     /// </summary>
     internal static ColorSchemes.Scheme WindowScheme(IReadOnlyDictionary<string, string>? settings = null) =>
         ColorSchemes.Parse((settings ?? SettingsOnDisk()).GetValueOrDefault("colorscheme"));
+
+    /// <summary>
+    /// The color tone of the window in the settings file (setting monochrome), read before it opens, so it opens in it
+    /// </summary>
+    internal static string WindowTone(IReadOnlyDictionary<string, string>? settings = null) =>
+        Monochrome.Parse((settings ?? SettingsOnDisk()).GetValueOrDefault("monochrome"));
 
     /// <summary>
     /// The size of the window in the settings file (columns, rows, the size of the font and the font), read before the

@@ -841,7 +841,7 @@ The window has settings too:
 
 - `set fontsize 22` makes the text larger, and `set font 2` takes the other font built in (Cascadia Mono in place of JetBrains Mono)
 - `set columns 120` and `set rows 40` give the window that size
-- `set colorscheme nord` changes all the colors (`dracula`, `tokyonight`, `nord`, `monokai`, `ayu`, or `classic` back)
+- `set colorscheme nord` changes all the colors (`dracula`, `tokyonight`, `nord`, `monokai`, `ayu`, or `classic` back), and `set monochrome green` shows them in one color tone (`off` back)
 - `set texturecolor teal` gives the texture behind the text another color, and `set texture false` turns it off
 - `set frame canvas` draws the frame of the window in the cells, as a box with the title in the top line (`set framestyle bar` or `line` for a title row)
 - `Alt+Enter` or `F11` switches to full screen and back, and the mouse wheel or `Shift+PageUp` scrolls back to what was shown before

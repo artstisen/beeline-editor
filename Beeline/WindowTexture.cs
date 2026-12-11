@@ -85,8 +85,9 @@ internal static class WindowTexture
     internal static CanvasTexture? Current() => On
         ? new CanvasTexture
         {
-            Tint = Mixes.TryGetValue(Color, out var mix) ? mix.First : Colors[Color],
-            SecondTint = Mixes.ContainsKey(Color) ? mix.Second : null,
+            // (in the tone of the setting monochrome, as the colors of the scheme)
+            Tint = Monochrome.Tinted(Mixes.TryGetValue(Color, out var mix) ? mix.First : Colors[Color]),
+            SecondTint = Mixes.ContainsKey(Color) ? Monochrome.Tinted(mix.Second) : null,
             // (a scheme with a lighter background has a weaker texture, so the text is read as well)
             Strength = Math.Max(1, (int)Math.Round(Strength * ColorSchemes.Current.MaxTexture / (double)CanvasTexture.MaxStrength)),
             Fade = Fade,
