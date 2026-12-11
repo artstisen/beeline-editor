@@ -6003,7 +6003,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Nothing changed: no uppercase letters in the lines"), output);
         var (_, wrong, _, _) = Run("lines t.md 1 upper now\nlines t.md 1 sideways\n");
         Assert.Contains(Lang.F("Nothing goes after {0}: lines notes.md 3-20 {0}", "upper"), wrong);
-        Assert.Contains(Lang.T("After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join or break"), wrong);
+        Assert.Contains(Lang.T("After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join, break, bullets, numbers, tasks or unlist"), wrong);
     }
 
     [Fact]
@@ -11493,6 +11493,23 @@ public class ShellTests : IDisposable
         Assert.Equal("peek unmark", Tab(Completion(), "peek unm"));
     }
 
+    [Fact]
+    public void DollarSplit_IsSetOnlyWhenBothFilesAreShown_AndLetsGoOfAFileDeleted_AndDotBangIsNeverAFile()
+    {
+        File.WriteAllText(In("work", "a.md"), "a\n");
+        File.WriteAllText(In("work", "b.md"), "b\n");
+        File.WriteAllBytes(In("work", "bin.dat"), [0, 1, 2, 0, 255, 0, 3]);
+
+        // A file that cannot be read: told, and $split as it was (none)
+        Assert.Contains(Lang.T("No split yet: split shows two files for $split"), Run("split a.md bin.dat\necho $split\n").Errors);
+        // A file of the split deleted: $split lets it go, as grab does
+        Assert.Contains(Lang.T("No split yet: split shows two files for $split"), Run("split a.md b.md\ndelete b.md\necho $split\n", yes: true).Errors);
+        // .! is the last peek without the marks, also with a file named unmark here
+        File.WriteAllText(In("work", "unmark"), "not this\n");
+        var output = Run("peek a.md /a\n.!\n").Output;
+        Assert.DoesNotContain("not this", output);
+    }
+
     // ---- 0.4.9: lines as a Markdown list
 
     [Fact]
@@ -11514,6 +11531,8 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Nothing changed: no line is an item of a list"), Run("lines list.md 1-5 unlist\n").Output);
         // Refused: a number that is not one, and a word after bullets
         Assert.Contains(Lang.T("After numbers: the number to start from (lines notes.md 4-9 numbers 5)"), Run("lines list.md 1-5 numbers x\n").Errors);
+        // (at most 9 digits, as Markdown takes the number of an item)
+        Assert.Contains(Lang.T("After numbers: the number to start from (lines notes.md 4-9 numbers 5)"), Run("lines list.md 1-5 numbers 1000000000\n").Errors);
         Assert.Contains(Lang.F("Nothing goes after {0}: lines notes.md 3-20 {0}", "bullets"), Run("lines list.md 1-5 bullets x\n").Errors);
         Assert.Equal("lines list.md 1-5 bullets", Tab(Completion(), "lines list.md 1-5 bul"));
     }

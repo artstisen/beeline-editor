@@ -87,7 +87,6 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            _lastSplit = (parts, _file);
         }
 
         // Half the upper part of the window for each, less the line typed and a heading for each file. Not in a window, or in
@@ -95,8 +94,9 @@ internal sealed partial class ShellSession
         int? room = Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 8 } size
             ? size.Height - 1 - Math.Max(1, _rows) - 2
             : null;
-        ShowSplitPart(parts[0], room / 2);
-        ShowSplitPart(parts[1], room - room / 2);
+        // (both shown: $split and the split to show again; a file that cannot be read leaves them as they were)
+        if (!ShowSplitPart(parts[0], room / 2) | !ShowSplitPart(parts[1], room - room / 2)) return;
+        if (words.Count > 0) _lastSplit = (parts, _file);
         _splitShown.Clear();
         _splitShown.AddRange(parts.Select(part => part.Path));
     }
@@ -161,9 +161,10 @@ internal sealed partial class ShellSession
 
     // A file of a split: a heading with the name and the lines shown, and the lines, in as many rows as it has (null: half
     // the setting peeklines)
-    private void ShowSplitPart(SplitPart part, int? rows)
+    // (false: the file could not be shown, and that is told)
+    private bool ShowSplitPart(SplitPart part, int? rows)
     {
-        if (ReadableFile(new Item(part.Path, false)) is not { } file) return;
+        if (ReadableFile(new Item(part.Path, false)) is not { } file) return false;
         var lines = LinesOfText(file.Text);
         var name = Buffers.Shown(Path.GetFileName(part.Path));
         // (the heading with the markers of peek, in the marker colors: also with the setting markers off, as it tells the two
@@ -171,7 +172,7 @@ internal sealed partial class ShellSession
         if (lines.Count == 0)
         {
             MarkerLine(TopMarker + name + "  " + Lang.T("(empty)"));
-            return;
+            return true;
         }
 
         var at = part.At is > 0 ? Math.Min(part.At.Value, lines.Count) : (int?)null;
@@ -187,7 +188,7 @@ internal sealed partial class ShellSession
             if (FitPeek(lines, file.Text, Math.Max(1, room), part.To is null ? lines.Count : to - from + 1, start, true) is not { } fit)
             {
                 Error(HasLines(name, lines.Count));
-                return;
+                return false;
             }
 
             first = fit.First;
@@ -204,5 +205,14 @@ internal sealed partial class ShellSession
 
         MarkerLine(TopMarker + name + "  " + Lang.F("lines {0}-{1} of {2}", first, end, lines.Count));
         PrintNumbered(part.Path, file.Text, lines, [.. Enumerable.Range(first, end - first + 1)], lastRows: cutTo);
+        return true;
+    }
+
+    // A file deleted: $split and the split to show again let go of it, as grab does
+    private void ForgetSplitOf(string path)
+    {
+        bool Gone(string shown) => FileOperations.SamePath(shown, path) || FileOperations.IsInside(shown, path);
+        if (_splitShown.Any(Gone)) _splitShown.Clear();
+        if (_lastSplit is { } last && last.Parts.Any(part => Gone(part.Path))) _lastSplit = null;
     }
 }

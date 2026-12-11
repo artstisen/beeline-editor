@@ -94,9 +94,16 @@ internal sealed partial class ShellSession
     private string? GrabValue() => _grabbed.Count == 0 ? null : string.Join("\n", _grabbed);
 
     /// <summary>
-    /// A file or directory deleted: the files grabbed (it, or the files in it) are let go
+    /// A file or directory deleted: the files grabbed (it, or the files in it) are let go, and so is $split when it holds
+    /// one of them
     /// </summary>
-    internal static void GrabbedGone(string path) => Shell.Current?.LetGrabbedGo(path);
+    internal static void GrabbedGone(string path) => Shell.Current?.LetGoneGo(path);
+
+    private void LetGoneGo(string path)
+    {
+        LetGrabbedGo(path);
+        ForgetSplitOf(path);
+    }
 
     // The files grabbed follow a file or directory renamed or moved
     private void FollowGrabbed(string oldPath, string newPath)

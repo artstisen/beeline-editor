@@ -1347,10 +1347,10 @@ internal sealed partial class ShellSession
             var width = ShellRegisters.All.Keys.Concat(Listed).Max(key => key.Length) + 1;
             foreach (var (key, value) in ShellRegisters.All) TextLine("  $" + key.PadRight(width) + RegisterShown(value));
             SkippedRegisters();
-            // The names set by Beeline, with their values now ($clip and $file when they have one)
+            // The names set by Beeline that have a value now
             Line(Lang.T("Set by Beeline:"));
             foreach (var (_, row) in ReservedRows(width)) TextLine(row);
-            // (the others than $clip, $peek and $out: one line each)
+            // (the others than those of several lines, as $clip and $nav: one line each)
             foreach (var reserved in Listed.Where(reserved =>
                          !ShellRegisters.HoldsLines(reserved)))
             {
@@ -1552,8 +1552,8 @@ internal sealed partial class ShellSession
         ? Lang.T("$clip is the text clip copied last: it cannot be set or taken away")
         : Lang.F("${0} is set by Beeline: it is not a register to set or take away", name.ToLowerInvariant());
 
-    // $clip, $peek and $out in the list of the registers (and in status): the first line of each, and how many lines it has.
-    // Those that have no value are left out
+    // The names set by Beeline that hold lines ($clip, $peek, $out, $nav, $grab, $split) in the list of the registers (and in
+    // status): the first line of each, and how many lines it has. Those that have no value are left out
     private static IEnumerable<(string Name, string Row)> ReservedRows(int width)
     {
         if (ShellRegisters.Clip is { } clip)
@@ -1580,30 +1580,30 @@ internal sealed partial class ShellSession
                 : Lang.F("{0}  ({1} lines, the last output)", shown, lines));
         }
 
-        // (the files of nav, grab and split: the first, and how many; nav lists them all, and grab)
-        if (ShellRegisters.NavSource?.Invoke() is { } worked)
-        {
-            var (shown, lines) = FirstLine(worked);
-            yield return RowOf(ShellRegisters.NavName, lines == 1
-                ? Lang.F("{0}  (the file worked on, nav)", shown)
-                : Lang.F("{0}  ({1} files worked on, the newest first, nav)", shown, lines));
-        }
-
-        if (ShellRegisters.GrabSource?.Invoke() is { } grabbed)
-        {
-            var (shown, lines) = FirstLine(grabbed);
-            yield return RowOf(ShellRegisters.GrabName, lines == 1
-                ? Lang.F("{0}  (the file grabbed, grab)", shown)
-                : Lang.F("{0}  ({1} files grabbed, grab)", shown, lines));
-        }
-
-        if (ShellRegisters.SplitSource?.Invoke() is { } split)
-        {
-            var (shown, _) = FirstLine(split);
-            yield return RowOf(ShellRegisters.SplitName, Lang.F("{0}  (2 files, the last split)", shown));
-        }
+        // (the files of nav, grab and split: the first, and how many; nav and grab list them all)
+        if (FilesRow(ShellRegisters.NavName, ShellRegisters.NavSource,
+                shown => Lang.F("{0}  (the file worked on, nav)", shown),
+                (shown, count) => Lang.F("{0}  ({1} files worked on, the newest first, nav)", shown, count)) is { } nav)
+            yield return nav;
+        if (FilesRow(ShellRegisters.GrabName, ShellRegisters.GrabSource,
+                shown => Lang.F("{0}  (the file grabbed, grab)", shown),
+                (shown, count) => Lang.F("{0}  ({1} files grabbed, grab)", shown, count)) is { } grab)
+            yield return grab;
+        if (FilesRow(ShellRegisters.SplitName, ShellRegisters.SplitSource,
+                shown => Lang.F("{0}  (2 files, the last split)", shown),
+                (shown, _) => Lang.F("{0}  (2 files, the last split)", shown)) is { } split)
+            yield return split;
 
         (string, string) RowOf(string name, string value) => (name, "  $" + name.PadRight(width) + value);
+
+        // A name that holds files: its row with the first file, or null when it has none (the texts whole, for the
+        // languages)
+        (string, string)? FilesRow(string name, Func<string?>? source, Func<string, string> one, Func<string, int, string> many)
+        {
+            if (source?.Invoke() is not { } files) return null;
+            var (shown, count) = FirstLine(files);
+            return RowOf(name, count == 1 ? one(shown) : many(shown, count));
+        }
     }
 
     // Lines of the file of the registers that are not registers (edited by hand): told, so a register mistyped there is

@@ -15,13 +15,16 @@ internal static class Monochrome
     /// <summary>
     /// The tones, as the brightest color of each (the color of white text)
     /// </summary>
-    internal static readonly IReadOnlyDictionary<string, uint> Tones = new Dictionary<string, uint>
-    {
-        ["blue"] = 0x8CC4FF,
-        ["green"] = 0x7DFF9B,
-        ["orange"] = 0xFFB45C,
-        ["purple"] = 0xCDA6FF
-    };
+    internal static readonly IReadOnlyList<(string Name, uint Color)> Tones =
+    [
+        ("blue", 0x8CC4FF),
+        ("green", 0x7DFF9B),
+        ("orange", 0xFFB45C),
+        ("purple", 0xCDA6FF)
+    ];
+
+    // The brightest color of a tone, or null for none (off)
+    private static uint? TopOf(string tone) => Tones.FirstOrDefault(each => each.Name == tone) is { Name: not null } found ? found.Color : null;
 
     /// <summary>
     /// The tone of the setting: "off", or one of Tones
@@ -31,7 +34,7 @@ internal static class Monochrome
     /// <summary>
     /// The values the setting takes: off and the tones
     /// </summary>
-    internal static IReadOnlyList<string> Values => [Off, .. Tones.Keys];
+    internal static IReadOnlyList<string> Values => [Off, .. Tones.Select(tone => tone.Name)];
 
     /// <summary>
     /// The tone of a setting: off or one of the tones, or else off
@@ -48,7 +51,7 @@ internal static class Monochrome
     internal static ColorPalette Applied(ColorPalette palette, string? tone = null)
     {
         tone ??= Tone;
-        if (!Tones.ContainsKey(tone)) return palette;
+        if (TopOf(tone) is null) return palette;
         if (_last is { } last && ReferenceEquals(last.From, palette) && last.Tone == tone) return last.Tinted;
         var standard = new uint[16];
         for (var i = 0; i < standard.Length; i++) standard[i] = Tinted(palette[i], tone);
@@ -65,7 +68,7 @@ internal static class Monochrome
     internal static uint Tinted(uint color, string? tone = null)
     {
         tone ??= Tone;
-        if (!Tones.TryGetValue(tone, out var top)) return color;
+        if (TopOf(tone) is not { } top) return color;
         // (the brightness as the eye sees it: green bright, blue dark)
         var brightness = (0.2126 * Channel(color, 16) + 0.7152 * Channel(color, 8) + 0.0722 * Channel(color, 0)) / 255;
         return Scaled(top, 16, brightness) << 16 | Scaled(top, 8, brightness) << 8 | Scaled(top, 0, brightness);

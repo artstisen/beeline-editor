@@ -1001,14 +1001,19 @@ internal sealed partial class ShellSession
     // A numbered row: the number at the right of a column as wide as the largest number and two more, then the text
     // (indented: a folder in a tree)
     private void Row(int number, int width, string text, int indent = 0) =>
-        TextLine(new string(' ', indent) + number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + TabsShown(text));
+        TextLine(new string(' ', indent) + RowText(number, width, TabsShown(text)));
+
+    // The text of a numbered row: the number at the right of a column as wide as the largest number and two more, then
+    // the text
+    private static string RowText(int number, int width, string text) =>
+        number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + text;
 
     // A numbered row as Row writes it, with the name at the start of the text in the window in the color of the names of
     // status (as recent shows the files and the peeks); the text as it is
     private void NamedListRow(int number, int width, string text, int nameLength)
     {
         var shown = TabsShown(text);
-        var row = number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + shown;
+        var row = RowText(number, width, shown);
         var start = row.Length - shown.Length;
         StyledTextLine(new StyledLine(row, start, Styled(shown.Length, nameLength, SyntaxStyle.Name)));
     }

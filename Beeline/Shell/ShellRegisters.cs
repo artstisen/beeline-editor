@@ -60,8 +60,8 @@ internal static partial class ShellRegisters
 
     /// <summary>
     /// The names set by Beeline, not registers: $clip (the text clip copied last), $peek (the lines peek showed last), $out
-    /// (the lines the last command wrote), $nav (the files worked on), $grab (the files grabbed), $split (the files of the last
-    /// split), $pwd (the directory the shell is
+    /// (the lines the last command wrote), $nav (the files worked on), $grab (the files grabbed), $split (the files of the
+    /// last split), $pwd (the directory the shell is
     /// in), $file (the file the last command worked on), $line (the line of it), $calc (the result of the last calc), $date, $time and $now,
     /// and $buffer (the buffer: in the place of a file it is the buffer, and $buffer[3] is line 3 of its text).
     /// They cannot be set or taken away, and a line of one of them in the file is kept as a line that is not a register

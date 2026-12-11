@@ -481,10 +481,9 @@ internal sealed partial class ShellSession
         }
 
         // "peek unmark" (.! in short): the last peek again, without the marks of a search (the gray > and the matches in
-        // color), which stay off until the next search; / and ? still find the text searched last (a file named
-        // "unmark" here is that file)
-        if (words is [var unmark] && unmark.Equals("unmark", StringComparison.OrdinalIgnoreCase) && !File.Exists(PathOf(unmark)) &&
-            !System.IO.Directory.Exists(PathOf(unmark)))
+        // color), which stay off until the next search, when / and ? mark again. Always the word, so .! does what it says:
+        // a file named "unmark" is peeked as ./unmark
+        if (words is [var unmark] && unmark.Equals("unmark", StringComparison.OrdinalIgnoreCase))
         {
             _marked = null;
             Peek(string.Empty, count);

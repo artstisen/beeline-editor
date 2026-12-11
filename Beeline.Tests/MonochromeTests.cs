@@ -9,10 +9,10 @@ public class MonochromeTests
     public void Tinted_KeepsTheBrightness_AndTakesTheTone()
     {
         // White is the color of the tone, black stays black, and a darker color a darker shade of the same tone
-        Assert.Equal(Monochrome.Tones["orange"], Monochrome.Tinted(0xFFFFFF, "orange"));
+        Assert.Equal(Monochrome.Tones.Single(tone => tone.Name == "orange").Color, Monochrome.Tinted(0xFFFFFF, "orange"));
         Assert.Equal(0x000000u, Monochrome.Tinted(0x000000, "orange"));
         var gray = Monochrome.Tinted(0x808080, "blue");
-        Assert.True(Brightness(gray) < Brightness(Monochrome.Tones["blue"]));
+        Assert.True(Brightness(gray) < Brightness(Monochrome.Tones.Single(tone => tone.Name == "blue").Color));
         Assert.True((gray & 0xFF) > (gray >> 16 & 0xFF), "blue more than red");
         // (green is seen as brighter than blue, so in one tone it is the brighter shade)
         Assert.True(Brightness(Monochrome.Tinted(0x00FF00, "green")) > Brightness(Monochrome.Tinted(0x0000FF, "green")));

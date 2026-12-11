@@ -751,23 +751,9 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static string Ticked(string line)
     {
-        var i = 0;
-        while (i < line.Length && (line[i] == ' ' || line[i] == '\t')) i++;
-        // The mark of the item: "-", "*", "+", or a number and "." or ")"
-        if (i < line.Length && line[i] is '-' or '*' or '+') i++;
-        else
-        {
-            var start = i;
-            while (i < line.Length && char.IsAsciiDigit(line[i])) i++;
-            if (i == start || i >= line.Length || line[i] is not ('.' or ')')) return line;
-            i++;
-        }
-
-        if (i + 3 >= line.Length || line[i] != ' ') return line;
-        while (i < line.Length && line[i] == ' ') i++;
-        if (i + 2 >= line.Length || line[i] != '[' || line[i + 2] != ']') return line;
-        var box = line[i + 1];
-        var now = box == ' ' ? 'x' : box is 'x' or 'X' ? ' ' : box;
-        return box == now ? line : line[..(i + 1)] + now + line[(i + 2)..];
+        // (the box found as lines ... tasks finds it: one way to read an item of a list)
+        var at = MarkdownLists.TaskBoxAt(line);
+        if (at < 0) return line;
+        return line[..at] + (line[at] == ' ' ? 'x' : ' ') + line[(at + 1)..];
     }
 }

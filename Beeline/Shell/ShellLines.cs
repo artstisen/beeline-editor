@@ -48,7 +48,7 @@ internal sealed partial class ShellSession
         // (after the lines: neither a ">" nor a word of what is done)
         else if (form.Arrow < 0 && words.Count > 2 && !words.Contains(">") && !words.Contains(">>"))
         {
-            Error(Lang.T("After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join or break"));
+            Error(Lang.T("After the lines: > file place, > $name, start, end, unstart, unend, replace, remove, at, dup, sort, upper, lower, title, squeeze, join, break, bullets, numbers, tasks or unlist"));
         }
         else CopyLines(argument);
     }
@@ -130,11 +130,12 @@ internal sealed partial class ShellSession
                 return;
             }
         }
-        else if (kind is "sort" or "upper" or "lower" or "title" or "squeeze" or "join" or "bullets" or "tasks" or "unlist" or "numbers")
+        else if (kind is "sort" or "upper" or "lower" or "title" or "squeeze" or "join" || MarkdownLists.Kinds.Contains(kind))
         {
             text = string.Empty;
             // ("numbers 5": counted from 5, to go on from a list above)
-            if (kind == "numbers" && rest.Length > 0 && (!IsNumber(rest, out var first) || first < 0))
+            // (at most 9 digits, as Markdown takes the number of an item)
+            if (kind == "numbers" && rest.Length > 0 && (!IsNumber(rest, out var first) || first > MarkdownLists.MaxNumber))
             {
                 Error(Lang.T("After numbers: the number to start from (lines notes.md 4-9 numbers 5)"));
                 return;
@@ -221,7 +222,7 @@ internal sealed partial class ShellSession
         // A list: all the lines together, as the numbers go on from line to line
         var listed = MarkdownLists.Kinds.Contains(kind)
             ? MarkdownLists.Listed([.. picked.Select(number => lines[number - 1])], kind,
-                replacement.Length > 0 && IsNumber(replacement, out var from) ? from : 1)
+                replacement.Length > 0 ? int.Parse(replacement, System.Globalization.CultureInfo.InvariantCulture) : 1)
             : null;
         for (var i = 0; i < picked.Count; i++)
         {

@@ -184,6 +184,7 @@ internal sealed partial class ShellSession
         ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
         ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
         ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
+        ("set monochrome green", Lang.F("The window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
         // (the keys of Vim on the line typed, setting editmode)
         ("Esc", Lang.T("Normal mode on the line: the keys of Vim (w, b, ciw, dd, v, u ...)")),
         ("set editmode plain", Lang.T("The plain keys on the line: Esc empties it, no Normal mode")),
