@@ -25,7 +25,7 @@ YELLOW = (249, 241, 165)
 TEXT = (204, 204, 204)
 DIM = (140, 140, 140)
 
-DESCRIPTION = ["A modern line editor, drawn on", "a fluid character-cell canvas."]
+DESCRIPTION = ["A modern line editor –", "command your text, literally."]
 PLATFORMS = "Windows  Linux  macOS  \u2013  free and open source"
 LINK = "beeline-editor.com"
 TITLE = "LINE EDITOR"
