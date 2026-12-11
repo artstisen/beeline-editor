@@ -128,7 +128,7 @@ The numbers and limits of Beeline 0.4.9, in one place. A value that a setting ch
 | Downloads | A zip for Windows, with an installer next to it, and a tar.gz for Linux and macOS. Each download has a SHA256 checksum (see [Check the download](#check-the-download)) |
 | Data directory | `data` in the directory Beeline is started in, when that has a `settings.ini`; else `data` next to the program; else "Beeline/data" in your application data, when the program folder cannot be written to |
 | Languages | English built in, and ten languages as files in the folder `lang` (see [Language files](#language-files)) |
-| Settings | 60 settings in `settings.ini`. A settings file that cannot be read is kept as `settings.ini.bad`, and Beeline starts with the defaults |
+| Settings | 62 settings in `settings.ini`. A settings file that cannot be read is kept as `settings.ini.bad`, and Beeline starts with the defaults |
 
 ### Files
 | | |
@@ -166,6 +166,7 @@ The numbers and limits of Beeline 0.4.9, in one place. A value that a setting ch
 | Peeks read last (`recent`) | 10 | `peeks.txt` |
 | Files worked on (`nav`, `<` and `>`) | 50, the oldest go first | `nav.txt` |
 | Files grabbed (`grab`) | No limit | Kept while Beeline runs |
+| Files of the last split (`$split`) | 2 | Kept while Beeline runs |
 | Saved peeks (`peek save`) | No limit (a name of at most 40 characters) | `peeks.txt` |
 | Directories of the hotlist | 100 | `hotlist.txt` |
 | Tags | No limit (a name of at most 40 characters) | `tags.txt` |
@@ -181,6 +182,7 @@ The numbers and limits of Beeline 0.4.9, in one place. A value that a setting ch
 | `find` | At most 5000 results. A line found is shown cut to 200 characters. Hidden files and directories are skipped, and links to directories are not followed. `find -t` reads text files up to 10 MB, and lists at most 100000 files to read. A pattern gets at most 1 second for each line |
 | `run` | At most 10 runs inside each other, so a script that runs itself stops. `run -r` runs a script 1 to 1000 times |
 | `lines ... dup`, `blank` | 1 to 500 copies |
+| `lines ... numbers` | Numbers up to 999999999 (9 digits, as Markdown reads them) |
 | `format` | HTML, CSS and XML (also SVG), with an indent of two spaces. A file nested deeper than 512 levels (256 in CSS) is left as it is |
 | `spell` | The spell files of Vim and Neovim (`en.utf-8.spl` ...) in the folder `spell` of the data directory; Beeline does not come with them. Three suggestions in the list, six in the question. Suggestions are looked for during 2 seconds; the rows after that have none, and `spell 40` finds them for row 40 |
 | `calc` | At most 10 decimals in a result |

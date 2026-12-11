@@ -596,13 +596,14 @@ CURSORS = {
 }
 
 
-def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False, texture=True):
-    """The settings of a look: the frame is 'system', or the style of a frame drawn in cells"""
+def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False, texture=True, monochrome='off'):
+    """The settings of a look: the frame is 'system', or the style of a frame drawn in cells; monochrome a tone, or off"""
     return {'font': str(font), 'fontsize': '16', 'frame': 'system' if frame == 'system' else 'canvas',
             'framestyle': 'box' if frame == 'system' else frame, 'colorscheme': scheme, 'cursornormal': 'blue',
             'cursorinsert': CURSORS[scheme], 'texture': 'true' if texture else 'false', 'texturecolor': color,
             'texturestrength': str(strength),
-            'texturefade': str(fade), 'texturedither': 'true' if dither else 'false', 'texturerows': 'all'}
+            'texturefade': str(fade), 'texturedither': 'true' if dither else 'false', 'texturerows': 'all',
+            'monochrome': monochrome}
 
 
 # In the order the pictures have in the tutorial and the guide
@@ -613,20 +614,21 @@ LOOK_OF = {
     'shell-infoline': look('dracula', 'bar', 'magenta'),
     'shell-dates': look('nord', 'box', 'frost'),
     'shell-peek-enter': look('monokai', 'line', 'ember', font=2, dither=True, fade=100),
-    'shell-peeks': look('ayu', 'bar', 'amber'),
+    # (three in one color tone, to show monochrome: never the pictures of the colors of code)
+    'shell-peeks': look('ayu', 'bar', 'amber', monochrome='green'),
     'shell-repeat': look('tokyonight', 'box', 'blue'),
     'shell-convert': look('classic', 'line', 'green', dither=True),
     'shell-join': look('dracula', 'system', 'purple', font=2),
     'shell-replace': look('nord', 'bar', 'cyan', fade=100),
     'shell-regex': look('monokai', 'box', 'green', dither=True),
-    'shell-words': look('ayu', 'system', 'teal'),
+    'shell-words': look('ayu', 'system', 'teal', monochrome='orange'),
     'shell-break': look('tokyonight', 'bar', 'purple', font=2),
     'shell-input': look('classic', 'box', 'frost', dither=True),
     'shell-edit-line': look('dracula', 'line', 'pink', fade=100),
     'shell-fix-line': look('nord', 'system', 'darkblue'),
     'shell-fix-lines': look('monokai', 'bar', 'aurora', font=2, dither=True),
     'shell-at': look('ayu', 'line', 'ember'),
-    'shell-buffer': look('tokyonight', 'system', 'aurora'),
+    'shell-buffer': look('tokyonight', 'system', 'aurora', monochrome='blue'),
     'shell-window': look('classic', 'bar', 'cyan', dither=True, fade=100),
     'shell-tags': look('dracula', 'box', 'sunset', font=2),
     'shell-calc': look('nord', 'line', 'teal'),

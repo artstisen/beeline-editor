@@ -24,7 +24,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 **A line editor**
 - `@` is the file and the line you are at (`$file` and `$line`): `input` adds the lines you type below it (text pasted at the prompt goes in line by line), `insert @ text` puts in one line, and a line with only `.` ends the typing. While you type, the dot commands fix a line: `.u` takes the last word off, `.e 13` brings line 13 back to change, and `.k` goes back up a line at a time
 - `get 20-37` brings lines to the prompt one by one, to change in place, and `g+12/text` brings line 12 with the cursor on the text. `Shift+Enter` breaks the line at the cursor, also while you type; `get $out` brings the lines a command wrote, to take a part of one
-- Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading), `trim`, and `format` (HTML, CSS and XML, after a question); `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
+- Change lines by number, or by a text in them: `change`, `lines` (start, end, replace, remove, sort, join, break, upper case, Markdown lists ...), `word` (by the numbers `words` shows; `break` breaks a line before a word), `replace`, `shift` (move lines under a heading), `trim`, and `format` (HTML, CSS and XML, after a question); `-x` for regular expressions in `find`, `peek`, `replace` and `lines`
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `^`, `_` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked, with the text found in color. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at
 - `print` shows lines of a file without moving the peek: `print top`, `print bottom`, `print all`, `print /storm` (every line with _storm_), and `print notes.md 10-25` from another file (`p^`, `p_`, `p*`, `p/storm`)
 - `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim, put in the folder `spell` of the data directory), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
@@ -56,7 +56,7 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - Registers keep a text or a path: `reg note Buy ink`, then `$note` in any command, and `$notes[2]` is line 2 of a register
 - `run` takes commands from a register or a file, with words for `$1`, `$2` ..., and `run -r 3 $tidy` runs a script three times; `again edit` puts a command in a file to fix it before it runs
 - Make your own commands with macros: `macro 2 = peek chapter-3.md +40` keeps a command for the key 2, and `2` typed alone at the prompt, then `Enter`, runs it. The keys 1 to 64 can each hold a command, a short program, or `run $tidy` for a whole script, and `macro filter` finds a macro by a text in the command. See [Macros](Guide-to-shell.md#macros)
-- `status` shows everything Beeline keeps for you: registers, tags, saved peeks, macros, the hotlist, and the languages and spell files
+- `status` shows everything Beeline keeps for you: where you are, registers, tags, saved peeks, macros, the hotlist, and the languages and spell files
 - `calc`, `echo`, `clip` (to the clipboard, or a paste bin) and `$date`, `$time`, `$now`
 
 **Window**
@@ -77,6 +77,8 @@ The screenshots are from a made-up writing project.
 
 | | |
 |---|---|
+| ![A C# tool peeked in the colors of C#](docs/screenshots/shell-csharp.png) | ![An HTML page peeked in the colors of HTML](docs/screenshots/shell-html.png) |
+| `peek` on a C# file: keywords, strings, comments and a regular expression in color | `peek` on an HTML page: tags, attributes, values and a comment in color |
 | ![A todo list kept with insert and shift!](docs/screenshots/shell-todo.png) | ![Lines typed in with input](docs/screenshots/shell-input.png) |
 | A task added with `insert`, and ticked and moved to _Done_ with `shift!` | `input`: lines typed in after `@` |
 | ![The words of a line, numbered](docs/screenshots/shell-words.png) | ![Peeks kept to come back to](docs/screenshots/shell-peeks.png) |
@@ -87,8 +89,6 @@ The screenshots are from a made-up writing project.
 | `replace -x`: a regular expression with groups, shown first and asked | `convert`: an old file made UTF-8, after a look at the lines outside ASCII |
 | ![The info line above the prompt](docs/screenshots/shell-infoline.png) | ![A typo two lines up fixed with .k](docs/screenshots/shell-fix-lines.png) |
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
-| ![A C# tool peeked in the colors of C#](docs/screenshots/shell-csharp.png) | ![An HTML page peeked in the colors of HTML](docs/screenshots/shell-html.png) |
-| `peek` on a C# file: keywords, strings, comments and a regular expression in color | `peek` on an HTML page: tags, attributes, values and a comment in color |
 
 ## Getting started
 1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.4.9-win-x64-setup.exe`.
