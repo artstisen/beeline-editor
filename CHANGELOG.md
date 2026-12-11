@@ -2,6 +2,8 @@
 
 ## v0.4.9 (not released)
 
+- **`recent` tells where you are**: two lines under the peeks show the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold, for a window with the line across and the info line off
+
 - **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one)
 
 - **`status` and `reg` list `$nav`, `$grab` and `$split`** with the first file and how many, as the other names Beeline sets; `help grab` shows `grab [+=]`. `status` lists every name Beeline sets, the same as `help`, with `--` for one with no value yet

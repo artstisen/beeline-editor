@@ -10834,6 +10834,23 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Recent_TellsWhereYouAre_UnderThePeeks_InTwoLines_AndTheOtherListsDoNot()
+    {
+        var (output, errors, _, _) = Run("open plot.md +2\npeek Ending.md 1\nfind -h *.md\ngrab 1\nrecent\n");
+
+        Assert.Equal(string.Empty, errors);
+        var lines = output.TrimEnd('\n').Split('\n');
+        Assert.Matches("^@ Ending\\.md:1   " + System.Text.RegularExpressions.Regex.Escape(Lang.F("list: {0}", "recent (")) + "[0-9]+\\)$", lines[^2]);
+        Assert.Matches(@"^\$nav [0-9]+   \$grab 1   \$split 0$", lines[^1]);
+        // (only under recent: not hist, recent -p, -t or filter)
+        Assert.DoesNotContain("$grab", Run("hist\n").Output);
+        Assert.DoesNotContain("$grab", Run("recent -p\n").Output);
+        Assert.DoesNotContain("$grab", Run("recent filter plot\n").Output);
+        // (also with no peeks yet)
+        Assert.Contains("$split 0", Run("forget\nrecent\n", yes: true).Output);
+    }
+
+    [Fact]
     public void Status_WithNothingKept_SaysNoneInEachSection_AndLeavesTheLastList()
     {
         var (output, _, _, session) = Run("ls\nstatus\n");

@@ -871,6 +871,8 @@ Beeline remembers where you were in the files you peeked or opened, without `pee
 Peeks:
   3  plot.md       20-39
   4  notes.md      120-139
+@ chapter-3.md:52   list: recent (4)
+$nav 6   $grab 0   $split 2
 ~/novel> open 4
 ```
 
@@ -878,6 +880,7 @@ Peeks:
 - Each file has one row: the latest peek. Moving the window (`+`, `-`, `_`, `/text`) changes that row, so the list stays short however much you move around
 - The file you are peeking is the first row of the peeks, at the window shown now, so you can bring it back from the list after other commands (`.` shows it too). `$buffer` and `$cmd` are never in the list
 - A file can be in both parts: the row of the file opens the file, and the row of the peek shows the place you were reading
+- Under the peeks, two lines tell where you are, for a window with the line across and the info line off (`set separator false`, `set infoline false`): the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold. `recent -p`, `-t` and `filter` leave them out, and so does `hist`
 - `recent -p` lists the peeks alone, numbered from 1: `open 1` is the file you are peeking, and `open 2` goes back to the file before this one. It takes `-l`, `-f` and `-n` too
 - `recent -n` sorts the files and the peeks separately. `recent -s` shows the size of the files, `recent -t text` lists only files, and `recent > $files` keeps only the paths of the files (`recent -p > $files` those of the peeks)
 - As with a saved peek, the lines are kept, not the text: in a file that got shorter, the window is at the end. A file deleted since is marked `(missing)`

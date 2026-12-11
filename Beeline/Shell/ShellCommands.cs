@@ -2442,6 +2442,7 @@ internal sealed partial class ShellSession
         {
             if (peeks) List([], Lang.T("No recent peeks yet: peek a file"), RecentPeeksCommand);
             else List(rows, Lang.T("No files changed yet"), name);
+            if (!history && !peeks) WhereYouAre();
             return;
         }
 
@@ -2456,6 +2457,18 @@ internal sealed partial class ShellSession
         List<(Item Item, string Text)> peekRows = [.. windows.Select(window => (new Item(window.Path, false, Window: window),
             Padded(nameOf[window.Path], width) + "  " + RangeText(window with { Count = (window.LastShown ?? window.First) - window.First + 1 })))];
         ListPeeks(rows, peekRows, peeks, peeks ? RecentPeeksCommand : name);
+        if (!peeks) WhereYouAre();
+    }
+
+    // Under "recent": where you are in two lines, for a window with the line across and the info line off. The file and
+    // the line @ is, the last list as the line across tells it, and how many files $nav, $grab and $split hold (English:
+    // the signs and the names are the same in all languages, as on the info line)
+    private void WhereYouAre()
+    {
+        Line("@ " + AtShown() + "   " + ListShown());
+        FileNavigation.Load();
+        Line("$nav " + FileNavigation.Items.Count.ToString(CultureInfo.InvariantCulture) + "   $grab " +
+             _grabbed.Count.ToString(CultureInfo.InvariantCulture) + "   $split " + _splitShown.Count.ToString(CultureInfo.InvariantCulture));
     }
 
     // The rows of the peeks after those of the files, numbered on
