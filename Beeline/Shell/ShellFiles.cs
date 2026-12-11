@@ -453,7 +453,8 @@ internal sealed partial class ShellSession
     // the file (or alone: the file peeked last) puts a window as large as the last one there: "+", "++", "-", "--"
     // (steps from it; "+ 20": steps, given as "count"), "top", "middle", "bottom", "50%"; "all" shows the whole file
     // and keeps the window as it was; "peek +120" alone is the
-    // file peeked last from line 120. A word alone that is the name of a file here is that file
+    // file peeked last from line 120. A word alone that is the name of a file here is that file (but unmark, which is
+    // always the word: ./unmark is the file)
     private void Peek(string argument, int count = 1)
     {
         var words = Words(argument);

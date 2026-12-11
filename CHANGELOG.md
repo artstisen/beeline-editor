@@ -4,13 +4,13 @@
 
 - **`.!` takes the marks of a search off**: `.!` (`peek unmark`) shows the last peek again without the gray `>` and the matches in color; the next search marks again
 
-- **Lists with `lines`**: `lines notes.md 4-9 bullets`, `numbers` and `tasks` make the lines a Markdown list (`- item`, `1. item`, `- [ ] item`), or one kind of list another; `numbers` counts each indent on its own, and `numbers 5` starts at 5. Any task box stays (`1. [x] item`), and `unlist` takes the markers off
+- **Lists with `lines`**: `lines notes.md 4-9 bullets`, `numbers` and `tasks` make the lines a Markdown list (`- item`, `1. item`, `- [ ] item`), or one kind of list another; `numbers` counts each indent on its own, and `numbers 5` starts at 5. Any task box stays (`1. [x] item`), and `unlist` takes the markers off. `shift!` finds a task box as the list words do: after `-`, `*`, `+` or a number, with a blank or a tab after the marker and after the box
 
 - **`monochrome`**: a setting to show the window in one color tone, blue, green, orange or purple (`set monochrome green`), on top of any color scheme; off unless set
 
 - **`recent` tells where you are**: two lines under the peeks show the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold, for a window with the line across and the info line off. In the window `recent` and `hist` show the names in color, and `Peeks:` as a heading, as `status` does
 
-- **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one)
+- **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one). A register named `split` from before is now a name Beeline sets: `reg` tells so, and the line stays in `registers.txt`
 
 - **`status` and `reg` list `$nav`, `$grab` and `$split`** with the first file and how many, as the other names Beeline sets; `help grab` shows `grab [+=]`. `status` lists every name Beeline sets, the same as `help`, with `--` for one with no value yet, and the last list under _Where you are_ (`list  find (4)`), as the line across the window tells it
 

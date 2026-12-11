@@ -47,13 +47,15 @@ internal static partial class MarkdownLists
             // (bullets and numbers keep any task box, "1. [x] item", so nothing ticked is lost, and the same word twice
             // changes nothing)
             var (indent, box, text) = Parts(line);
-            listed.Add(kind switch
+            var item = kind switch
             {
                 "bullets" => indent + "- " + box + text,
                 "tasks" => indent + "- " + (box.Length > 0 ? box : "[ ] ") + text,
                 "numbers" => indent + NextNumber(indent.Length).ToString(CultureInfo.InvariantCulture) + ". " + box + text,
                 _ => indent + text
-            });
+            };
+            // (an item with no text ends at its marker or box: "- [ ]", not "- [ ] ")
+            listed.Add(text.Length == 0 && kind != "unlist" ? item.TrimEnd(' ') : item);
         }
 
         return listed;

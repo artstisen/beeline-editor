@@ -11510,6 +11510,23 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("not this", output);
     }
 
+    [Fact]
+    public void Drop_LeavesNoListOfNoFiles_AndLetsTheBufferGoFromDollarSplit_WhichShowsTheBufferByName()
+    {
+        File.WriteAllText(In("work", "a.md"), "a\n");
+        File.WriteAllText(In("work", "b.md"), "b\n");
+
+        // ($split shows the buffer as $buffer, as $file does)
+        var statusOutput = Run("buffer a.md\nsplit % b.md\nstatus\n").Output;
+        Assert.Contains(statusOutput.Split('\n'), line => line.StartsWith("  $split", StringComparison.Ordinal) && line.Contains("$buffer"));
+        // (drop: no "0 files" as the last list, and $split lets the buffer go)
+        var run = Run("buffer a.md\nsplit % b.md\ndrop\nstatus\necho $split\n", yes: true);
+        var (output, errors) = (run.Output, run.Errors);
+        Assert.Contains(output.Split('\n'), line => line.TrimStart().StartsWith("list", StringComparison.Ordinal) && line.TrimEnd().EndsWith("--", StringComparison.Ordinal));
+        Assert.DoesNotContain(Lang.F("{0} files", 0), output);
+        Assert.Contains(Lang.T("No split yet: split shows two files for $split"), errors);
+    }
+
     // ---- 0.4.9: lines as a Markdown list
 
     [Fact]

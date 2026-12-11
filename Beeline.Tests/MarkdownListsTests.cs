@@ -22,7 +22,7 @@ public class MarkdownListsTests
         // (the same word twice changes nothing, also for a text that starts as a box would)
         foreach (var kind in MarkdownLists.Kinds)
         {
-            var once = MarkdownLists.Listed(["[ ] box only", "- [x] done", "plain"], kind);
+            var once = MarkdownLists.Listed(["[ ] box only", "[ ]", "- [x] done", "1.", "plain"], kind);
             Assert.Equal(once, MarkdownLists.Listed(once, kind));
         }
         Assert.Equal(["- [ ] Milk", "- [ ] Bread", "  - [ ] Rye", "  - [ ] Spelt", "", "- [x] Eggs", "- [ ] Coffee", "- [ ] Tea"],
@@ -40,6 +40,8 @@ public class MarkdownListsTests
         Assert.Equal(-1, MarkdownLists.TaskBoxAt("[ ] Milk"));
         // (numbers 5 on a first line deeper than a later one: 5 once, at the first indent counted)
         Assert.Equal(["  5. a", "1. b"], MarkdownLists.Listed(["  a", "b"], "numbers", 5));
+        // (an item with no text ends at its marker or box)
+        Assert.Equal(["- [ ]", "2. [x]", "-"], [.. MarkdownLists.Listed(["- [ ]"], "tasks"), .. MarkdownLists.Listed(["1. a", "- [x]"], "numbers").Skip(1), .. MarkdownLists.Listed(["-"], "bullets")]);
         // (shift! ticks it there)
         Assert.Equal("-\t[x] Milk", ShellSession.Ticked("-\t[ ] Milk"));
         Assert.Equal("1) [ ] Milk", ShellSession.Ticked("1) [X] Milk"));

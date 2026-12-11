@@ -322,6 +322,8 @@ internal sealed partial class ShellSession
         if (!File.Exists(buffer.Path))
         {
             ForgetBufferSteps();
+            // (a split of the buffer lets it go, as for a file deleted)
+            ForgetSplitOf(buffer.Path);
             if (_lastList.Exists(item => FileOperations.SamePath(item.Path, buffer.Path)))
             {
                 // (a row that is gone keeps the number, so the rows below it keep theirs)

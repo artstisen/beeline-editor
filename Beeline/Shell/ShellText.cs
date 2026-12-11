@@ -1601,7 +1601,8 @@ internal sealed partial class ShellSession
         (string, string)? FilesRow(string name, Func<string?>? source, Func<string, string> one, Func<string, int, string> many)
         {
             if (source?.Invoke() is not { } files) return null;
-            var (shown, count) = FirstLine(files);
+            // (the buffer by its name, $buffer, as $file shows it)
+            var (shown, count) = FirstLine(Buffers.Shown(files));
             return RowOf(name, count == 1 ? one(shown) : many(shown, count));
         }
     }

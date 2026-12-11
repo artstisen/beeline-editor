@@ -783,7 +783,8 @@ internal sealed partial class ShellSession
     // The last list without "list:" ("recent (12)", "plot.md"), as status shows it: null before there is one
     private string? ListName()
     {
-        if (!_listShown) return null;
+        // (a list without a name that has no rows left, as after drop of the buffer listed: none)
+        if (!_listShown || _listName is null && _lastList.Count == 0) return null;
         var rows = _lastList.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var name = _listName is not null ? _listName + " (" + rows + ")"
             : _lastList is [var only] ? NameShown(only.Path, only.IsDirectory)
