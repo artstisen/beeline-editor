@@ -2,7 +2,7 @@
 
 ## v0.4.9 (not released)
 
-- **`recent` tells where you are**: two lines under the peeks show the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold, for a window with the line across and the info line off
+- **`recent` tells where you are**: two lines under the peeks show the file and the line `@` is at, the last list as the line across shows it, and how many files `$nav`, `$grab` and `$split` hold, for a window with the line across and the info line off. In the window `recent` and `hist` show the names in color, and `Peeks:` as a heading, as `status` does
 
 - **`$split`**: the two files the last `split` showed, the upper first (`open $split[2]` opens the lower one)
 

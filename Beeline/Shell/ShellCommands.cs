@@ -2438,10 +2438,13 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // (the length of the name at the start of each row: in the window in the color of the names of status)
+        List<int> nameLengths = [.. names.Select(shown => shown.Length)];
         if (windows.Count == 0)
         {
             if (peeks) List([], Lang.T("No recent peeks yet: peek a file"), RecentPeeksCommand);
-            else List(rows, Lang.T("No files changed yet"), name);
+            else if (rows.Count == 0) List(rows, Lang.T("No files changed yet"), name);
+            else ListPeeks(rows, [], false, name, nameLengths);
             if (!history && !peeks) WhereYouAre();
             return;
         }
@@ -2456,37 +2459,52 @@ internal sealed partial class ShellSession
         // (lined up with the files; -p has no files)
         List<(Item Item, string Text)> peekRows = [.. windows.Select(window => (new Item(window.Path, false, Window: window),
             Padded(nameOf[window.Path], width) + "  " + RangeText(window with { Count = (window.LastShown ?? window.First) - window.First + 1 })))];
-        ListPeeks(rows, peekRows, peeks, peeks ? RecentPeeksCommand : name);
+        ListPeeks(rows, peekRows, peeks, peeks ? RecentPeeksCommand : name,
+            [.. nameLengths, .. windows.Select(window => nameOf[window.Path].Length)]);
         if (!peeks) WhereYouAre();
     }
 
     // Under "recent": where you are in two lines, for a window with the line across and the info line off. The file and
     // the line @ is, the last list as the line across tells it, and how many files $nav, $grab and $split hold (English:
-    // the signs and the names are the same in all languages, as on the info line)
+    // the signs and the names are the same in all languages, as on the info line). In the window the signs and the
+    // names in the color of the names of status, the values as they are
     private void WhereYouAre()
     {
-        Line("@ " + AtShown() + "   " + ListShown());
+        var list = ListShown();
+        var at = "@ " + AtShown() + "   ";
+        var first = at + list;
+        var styles = new SyntaxStyle[first.Length];
+        styles[0] = SyntaxStyle.Name;
+        // ("list:" in any language: up to the colon)
+        var colon = list.IndexOf(':');
+        Array.Fill(styles, SyntaxStyle.Name, at.Length, colon >= 0 ? colon + 1 : 0);
+        StyledTextLine(new StyledLine(first, 0, styles));
         FileNavigation.Load();
-        Line("$nav " + FileNavigation.Items.Count.ToString(CultureInfo.InvariantCulture) + "   $grab " +
-             _grabbed.Count.ToString(CultureInfo.InvariantCulture) + "   $split " + _splitShown.Count.ToString(CultureInfo.InvariantCulture));
+        (string Name, int Count)[] counts = [("$nav", FileNavigation.Items.Count), ("$grab", _grabbed.Count), ("$split", _splitShown.Count)];
+        var second = string.Join("   ", counts.Select(count => count.Name + " " + count.Count.ToString(CultureInfo.InvariantCulture)));
+        styles = new SyntaxStyle[second.Length];
+        foreach (var (shownName, _) in counts) Array.Fill(styles, SyntaxStyle.Name, second.IndexOf(shownName, StringComparison.Ordinal), shownName.Length);
+        StyledTextLine(new StyledLine(second, 0, styles));
     }
 
-    // The rows of the peeks after those of the files, numbered on
-    private void ListPeeks(List<(Item Item, string Text)> rows, List<(Item Item, string Text)> peekRows, bool peeks, string name)
+    // The rows of the peeks after those of the files, numbered on. In the window the names in the color of the names of
+    // status ("nameLengths": the length of the name at the start of each row, the files first), and "Peeks:" a heading
+    private void ListPeeks(List<(Item Item, string Text)> rows, List<(Item Item, string Text)> peekRows, bool peeks, string name,
+        IReadOnlyList<int> nameLengths)
     {
         ShowRows([.. rows.Concat(peekRows).Select(row => row.Item)], name);
         var digits = DigitsOf(rows.Count + peekRows.Count);
         for (var i = 0; i < rows.Count; i++)
         {
-            Row(i + 1, digits, rows[i].Text);
+            NamedListRow(i + 1, digits, rows[i].Text, nameLengths[i]);
             RowShown(rows[i].Item);
         }
 
         // (recent > $files keeps the files alone, so a file is there once)
-        if (!peeks) Line(Lang.T("Peeks:"));
+        if (!peeks && peekRows.Count > 0) HeadingLine(Lang.T("Peeks:"));
         for (var i = 0; i < peekRows.Count; i++)
         {
-            Row(rows.Count + i + 1, digits, peekRows[i].Text);
+            NamedListRow(rows.Count + i + 1, digits, peekRows[i].Text, nameLengths[rows.Count + i]);
             if (peeks) RowShown(peekRows[i].Item);
         }
     }

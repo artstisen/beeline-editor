@@ -10851,6 +10851,34 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Recent_InTheWindow_ColorsTheNames_ThePeeksHeading_AndTheSignsOfTheLinesUnder_AsStatusDoes()
+    {
+        List<StyledLine> styled = [];
+        var session = new ShellSession(new StringReader("insert plot.md bottom x\npeek Ending.md 1\nrecent\n"), new StringWriter(),
+            new StringWriter(), In("work"), true)
+        {
+            ShowStyledLine = styled.Add
+        };
+        Shell.Run(session);
+
+        // (a file row: the name in the color of the names, the date after it as it is)
+        var file = styled.Last(line => line.Text.Contains("plot.md  ", StringComparison.Ordinal) && line.TextStart > 0);
+        Assert.All(Enumerable.Range(0, "plot.md".Length), i => Assert.Equal(SyntaxStyle.Name, file.Styles![i]));
+        Assert.Equal(SyntaxStyle.None, file.Styles![file.Text.Length - file.TextStart - 1]);
+        Assert.Equal(SyntaxStyle.Heading4, styled.Last(line => line.Text == Lang.T("Peeks:")).Styles![0]);
+        // (the lines under: the signs and the names colored, the values not)
+        var at = styled.Last(line => line.Text.StartsWith("@ ", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Name, at.Styles![0]);
+        Assert.Equal(SyntaxStyle.None, at.Styles![2]);
+        var list = at.Text.LastIndexOf("   ", StringComparison.Ordinal) + 3;
+        Assert.Equal(SyntaxStyle.Name, at.Styles![list]);
+        Assert.Equal(SyntaxStyle.None, at.Styles![^1]);
+        var counts = styled.Last(line => line.Text.StartsWith("$nav ", StringComparison.Ordinal));
+        Assert.Equal(SyntaxStyle.Name, counts.Styles![counts.Text.IndexOf("$split", StringComparison.Ordinal)]);
+        Assert.Equal(SyntaxStyle.None, counts.Styles![counts.Text.Length - 1]);
+    }
+
+    [Fact]
     public void Status_WithNothingKept_SaysNoneInEachSection_AndLeavesTheLastList()
     {
         var (output, _, _, session) = Run("ls\nstatus\n");

@@ -1000,6 +1000,16 @@ internal sealed partial class ShellSession
     private void Row(int number, int width, string text, int indent = 0) =>
         TextLine(new string(' ', indent) + number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + TabsShown(text));
 
+    // A numbered row as Row writes it, with the name at the start of the text in the window in the color of the names of
+    // status (as recent shows the files and the peeks); the text as it is
+    private void NamedListRow(int number, int width, string text, int nameLength)
+    {
+        var shown = TabsShown(text);
+        var row = number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " + shown;
+        var start = row.Length - shown.Length;
+        StyledTextLine(new StyledLine(row, start, Styled(shown.Length, nameLength, SyntaxStyle.Name)));
+    }
+
     /// <summary>
     /// A line of a file as it is shown: at a terminal its tabs as blanks up to the tab stops (setting tabspaces, counted
     /// from the start of the line, so the number in front of it does not move them); to a file or a program as it is,
