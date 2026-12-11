@@ -1,5 +1,7 @@
 # Changes
 
+## v0.5.0 (not released)
+
 ## v0.4.9 (2026-12-11)
 
 - **`.!` takes the marks of a search off**: `.!` (`peek unmark`) shows the last peek again without the gray `>` and the matches in color; the next search marks again

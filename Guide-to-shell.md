@@ -30,7 +30,7 @@ When Beeline starts, it shows the splash screen, a bee seen from above (as on th
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.4.9
+Line Editor v0.5.0
 help             List commands
 set              List settings
 set prompt mode  Change a setting
@@ -38,7 +38,7 @@ exit             Leave Beeline
 ```
 
 - The commands are in a column, in the color `help` gives commands, and what they do is beside them
-- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.4.9: help lists the commands, exit leaves`
+- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.0: help lists the commands, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
 ## Window
