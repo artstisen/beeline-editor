@@ -1089,6 +1089,9 @@ internal sealed partial class ShellSession
     // from it, in the file peeked last)
     private (string Path, string Text, int Line, bool Expression)? _lastSearch;
 
+    // The file of the last print, and the lines as numbers, a place (top, all ...) or a text ("print again", pp)
+    private (string Path, string Word, string? Search)? _lastPrint;
+
     // The file whose peeks mark the lines with what was searched for last ("/storm", a row of find -t), and the pattern:
     // as long as the windows of that search are moved or shown again. Null: none
     private (string Path, System.Text.RegularExpressions.Regex Pattern)? _marked;
@@ -1306,7 +1309,7 @@ internal sealed partial class ShellSession
 
     /// <summary>
     /// A file or directory renamed or moved: what the shell that runs keeps of it follows, the last peek, $file in a
-    /// directory renamed, the files grabbed and the files of the last split
+    /// directory renamed, the files grabbed, the files of the last split and the file of the last print
     /// </summary>
     internal static void SessionFollows(string from, string to) => Shell.Current?.FollowMoved(from, to);
 
@@ -1318,6 +1321,7 @@ internal sealed partial class ShellSession
         if (_file is not null && FileOperations.IsInside(_file, from) && FileOperations.FollowedPath(_file, from, to) is { } file) _file = file;
         FollowGrabbed(from, to);
         FollowLastSplit(from, to);
+        if (_lastPrint is { } print && FileOperations.FollowedPath(print.Path, from, to) is { } printed) _lastPrint = print with { Path = printed };
     }
 
     // The last peek follows its file when it is renamed or moved (or the directory it is in), so "." and "+" go on in

@@ -11476,6 +11476,42 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.5.0: print again (pp), the lines printed last
+
+    [Fact]
+    public void PrintAgain_PrintsTheSameLinesAsTheFileIsNow_AndFollowsARename()
+    {
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\nthree\nfour\n");
+        File.WriteAllText(In("work", "o.md"), "other\n");
+
+        // The lines read again: what was changed since shows, with the same numbers
+        var output = Run("file t.md\np2-3\n+2> more\npp\n").Output;
+        Assert.Contains("2  two more", output);
+        Assert.Equal(2, output.Split('\n').Count(line => line.Contains("3  three", StringComparison.Ordinal)));
+        // The same numbers after a line put in above them: the text moves, not the numbers
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\nthree\nfour\n");
+        output = Run("file t.md\np2\ninsert t.md top zero\npp\n").Output;
+        Assert.Contains("2  one", output);
+        // @ kept as its number, and the file printed kept when $file is another file
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\nthree\nfour\n");
+        output = Run("file t.md 3\np\nline 1\nfile o.md\npp\n").Output;
+        Assert.Equal(2, output.Split('\n').Count(line => line.Contains("3  three", StringComparison.Ordinal)));
+        // A text searched again, in the file as it is now; a file of another directory given first
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\nthree\nfour\n");
+        output = Run("p t.md /fo\ninsert t.md bottom four more\npp\n").Output;
+        Assert.Contains("5  four more", output);
+        // A file renamed is followed; a file gone is told
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\nthree\nfour\n");
+        Assert.Equal(2, Run("p t.md 1\nrename t.md u.md\npp\n", yes: true).Output.Split('\n').Count(line => line.Contains("1  one", StringComparison.Ordinal)));
+        Assert.Contains(Lang.F("{0} is not there: pp prints the lines of the last print", "o.md"),
+            Run("p o.md 1\ndelete o.md\npp\n", yes: true).Errors);
+        // Nothing printed yet, and pp with something after it
+        Assert.Contains(Lang.T("Nothing printed yet: pp prints the lines printed last again"), Run("pp\n").Errors);
+        Assert.Contains(Lang.T("pp takes nothing after it: pp alone prints the lines printed last again"), Run("pp x\n").Errors);
+        Assert.Contains("  print again\n", Run("explain pp\n").Output);
+        Assert.Equal("print again", Tab(Completion(), "print ag"));
+    }
+
     // ---- 0.4.9: peek unmark (.!), the marks of a search taken off
 
     [Fact]

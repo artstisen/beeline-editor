@@ -257,7 +257,7 @@ internal sealed class ShellCompletion
             case "print":
                 return position switch
                 {
-                    0 => (Kind.PathThenWords, ["@", .. PeekPlaces]),
+                    0 => (Kind.PathThenWords, ["@", .. PeekPlaces, "again"]),
                     // (after a file or a row alone: not after a place, @, lines or a text, "p top", "p 4-6")
                     1 when after[0] is not "@" && (!after[0].StartsWith('/') || after[0].IndexOfAny(['/', '\\'], 1) > 0) && !PeekPlaces.Contains(after[0], StringComparer.OrdinalIgnoreCase) &&
                            (after[0].All(char.IsAsciiDigit) || !after[0].All(c => char.IsAsciiDigit(c) || c is '-' or ',' or '+')) =>

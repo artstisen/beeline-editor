@@ -138,6 +138,9 @@ internal static class CommandLanguage
             // (".!": the last peek again, without the marks of a search)
             case ".!":
                 return argument.Length == 0 ? ("peek unmark", null) : (null, Lang.T(".! takes nothing after it: .! alone shows the last peek again without the marks"));
+            // ("pp": the lines printed last again)
+            case "pp":
+                return argument.Length == 0 ? ("print again", null) : (null, Lang.T("pp takes nothing after it: pp alone prints the lines printed last again"));
             // ("<" and ">": a file back and forward, nav; "< 3" and "<3": three files)
             case ['<' or '>', .. var count] when count.All(char.IsAsciiDigit) && (count.Length == 0 || argument.Length == 0):
                 var navSteps = count.Length > 0 ? count : argument;

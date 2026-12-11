@@ -2,6 +2,8 @@
 
 ## v0.5.0 (not released)
 
+- **`pp` prints the same lines again**: `pp` (`print again`) shows the lines of the last print again, read from the file as it is now: the same file and the same line numbers (`p 12-24`, then `pp`), the same place (`p_`) or the same text searched (`p /storm`). It follows a file renamed or moved, and says so when the file is gone
+
 ## v0.4.9 (2026-12-11)
 
 - **`.!` takes the marks of a search off**: `.!` (`peek unmark`) shows the last peek again without the gray `>` and the matches in color; the next search marks again

@@ -31,6 +31,7 @@ internal sealed partial class ShellSession
         ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
         ("print [file] all", Lang.T("Print all lines of a file")),
         ("print [file] /text", Lang.T("Print every line with the text, with the numbers (print / a/b: a text with /)")),
+        ("print again", Lang.T("Print the lines printed last again, as the file is now (pp)")),
         ("peek file|n [lines]", Shell.PeekLinesAuto
             ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
             : Shell.PeekLines == 1
@@ -1189,6 +1190,13 @@ internal sealed partial class ShellSession
     private void PrintLines(string argument)
     {
         var words = Words(argument);
+        // ("print again", pp: the lines printed last, read again. "p again 4-6" is a file named again)
+        if (words.Count == 1 && words[0].Equals("again", StringComparison.OrdinalIgnoreCase))
+        {
+            PrintAgain();
+            return;
+        }
+
         // ("p -x /pattern": a regular expression is for peek)
         if (words.Count > 0 && words[0].Equals("-x", StringComparison.OrdinalIgnoreCase))
         {
@@ -1244,15 +1252,46 @@ internal sealed partial class ShellSession
         }
 
         if (FileToWorkOn(fileWord, "print") is not { } path) return;
-        var name = Buffers.Shown(Path.GetFileName(path));
-        var atLine = search is null && word == "@";
-        if (atLine && FileLine is not > 0)
+        if (search is null && word == "@")
         {
-            Error(Lang.F("{0} has no line yet: line 3 sets one", name));
+            if (FileLine is not > 0)
+            {
+                Error(Lang.F("{0} has no line yet: line 3 sets one", Buffers.Shown(Path.GetFileName(path))));
+                return;
+            }
+
+            // (@ kept as the number of the line: pp prints the same line, also after $line has moved)
+            word = FileLine.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (PrintFrom(path, word, search)) _lastPrint = (path, word, search);
+    }
+
+    // "print again" (pp): the lines of the last print, read again, so what was typed or changed since shows. The same
+    // file and the same line numbers (lines added above them move the text, not the numbers), the same place or text
+    private void PrintAgain()
+    {
+        if (_lastPrint is not { } last)
+        {
+            Error(Lang.T("Nothing printed yet: pp prints the lines printed last again"));
             return;
         }
 
-        if (ReadableFile(new Item(path, false)) is not { } file) return;
+        if (!FileOperations.IsFileThere(last.Path))
+        {
+            Error(Lang.F("{0} is not there: pp prints the lines of the last print", Buffers.Shown(last.Path)));
+            return;
+        }
+
+        PrintFrom(last.Path, last.Word, last.Search);
+    }
+
+    // The lines of a file print shows: the numbers of lines (word), a place (top, all ...) or the lines with a text
+    // (search). False, and told, when there are none
+    private bool PrintFrom(string path, string word, string? search)
+    {
+        var name = Buffers.Shown(Path.GetFileName(path));
+        if (ReadableFile(new Item(path, false)) is not { } file) return false;
         var text = file.Text;
         var lines = LinesOfText(text);
         List<int> numbers = [];
@@ -1263,7 +1302,7 @@ internal sealed partial class ShellSession
             if (FileSearch.SearchPattern(search, false, out var problem) is not { } pattern)
             {
                 Error(problem);
-                return;
+                return false;
             }
 
             found = ShowStyledLine is not null ? pattern : null;
@@ -1271,12 +1310,8 @@ internal sealed partial class ShellSession
             if (numbers.Count == 0)
             {
                 Error(Lang.F("No line with {0} in {1}", search, name));
-                return;
+                return false;
             }
-        }
-        else if (atLine)
-        {
-            numbers.Add(FileLine!.Value);
         }
         else if (PrintPlace(word.ToLowerInvariant()) is { } place)
         {
@@ -1285,16 +1320,17 @@ internal sealed partial class ShellSession
         else if (!LineSet(word.TrimStart('+'), lines.Count, out numbers) || numbers.Count == 0)
         {
             Error(Lang.F("Not lines: {0} (p 12, p 4-6, p 4,7, p @, p top, p all)", word));
-            return;
+            return false;
         }
 
         if (numbers.Count == 0 || numbers[^1] > lines.Count)
         {
             Error(HasLines(name, lines.Count));
-            return;
+            return false;
         }
 
         PrintNumbered(path, text, lines, numbers, found);
+        return true;
     }
 
     // Lines of a file with the line numbers, in the colors of the kind of file in the window, with the words spell found
@@ -2809,6 +2845,7 @@ internal sealed partial class ShellSession
         .. Plain(rows.Where(row => row.Command.StartsWith("+ ", StringComparison.Ordinal))),
         Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
         Verbose(".!", "peek unmark", Lang.T("Show the last peek again without the marks of a search")),
+        Verbose("pp", "print again", Lang.T("Print the lines printed last again, as the file is now")),
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
         Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
             Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),

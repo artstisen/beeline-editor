@@ -296,7 +296,7 @@ Here `open` shows `02-storm.md` at the line just put in. `open +2` would show it
 
 To switch between files, `<` goes back to the file you worked on before, at the line you were at, and `>` goes forward again. `nav` lists those files, the newest first. To see both files at once, `split` shows the file you are at above the file you worked on before it. See [Back and forward between files](Guide-to-shell.md#back-and-forward-between-files) and [Two files at once](Guide-to-shell.md#two-files-at-once).
 
-After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `p_` (`print bottom`) shows the end of `$file`, as many lines as fit in the window, `p*` (`print all`) all lines, and `p/storm` (`print /storm`) every line with _storm_.
+After moving around in the file (`+`, `/text`), `pr` brings back the window `open` showed, and `pr` again goes back to where you were. `p` shows the line you are at, with the line number, and `p 4-6` shows lines 4 to 6 of `$file`: the window of the last peek stays as it was. `pp` prints the same lines again, as the file is now. `p_` (`print bottom`) shows the end of `$file`, as many lines as fit in the window, `p*` (`print all`) all lines, and `p/storm` (`print /storm`) every line with _storm_.
 
 ## Making, copying and moving
 Beeline keeps your files safe: nothing is overwritten, and what is deleted goes to the trash.

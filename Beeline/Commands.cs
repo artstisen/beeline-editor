@@ -25,7 +25,7 @@ internal static class Commands
 
         // Looking into files
         new("open", ["<file>|<row> [<line>]", "[<line>]"]),
-        new("print", ["[<lines>|@]", "<file>|<row> <lines>", "[<file>|<row>] top|middle|bottom|all", "[<file>|<row>] /<text>", "/ <text>"]),
+        new("print", ["[<lines>|@]", "again", "<file>|<row> <lines>", "[<file>|<row>] top|middle|bottom|all", "[<file>|<row>] /<text>", "/ <text>"]),
         new("peek", ["<file>|<row> [<lines>]", "[<file>|<row>] +|++|-|-- [<number>]", "-w|-n [<file>|<row>] [<lines>]",
             "+=|-=|= [<number>]", "[<file>|<row>] top|middle|bottom|all|<number>%", "[<file>|<row>] /<text>", "/ [<text>]", "?",
             "-x [<file>|<row>] /<pattern>", "save [-d] [<name>]", "back [<name>|<row>]", "recall", "unmark", "saved [filter|-t] [<text>]",

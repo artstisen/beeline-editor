@@ -269,6 +269,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `print file\|n lines` | Show lines of another file, or of a row of the last list: `p notes.md 4-6`. `$file` stays as it was |
 | `print [file] top\|middle\|bottom\|all` | Show as many lines as there is room for in the window, at the top, in the middle or at the bottom of `$file` (or of a file given first), or all lines (`p^`, `p:`, `p_`, `p*`) |
 | `print [file] /text` | Show every line with the text, with the line numbers: `p /storm`, `p notes.md /storm` (`p/storm`) |
+| `print again` (`pp`) | Show the lines of the last print again, as the file is now: the same file and the same line numbers, place or text |
 | `clip [path\|name] file\|dir\|n\|.` | Copy the full path of a file or directory (`clip 3`: row 3 of the last list; `clip .`: the directory you are in), or the name, to the clipboard (see [Clipboard](#clipboard)) |
 | `clip text file\|n` | Copy the text of a file to the clipboard |
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
@@ -473,6 +474,7 @@ o3x6-7 runs:
 | `b` | `peek back` | a row of the saved windows (`b2`) |
 | `.`, `+`, `++`, `-`, `--` | `peek`, and the window moved | |
 | `.!` | `peek unmark`: the last peek again, without the marks of a search | |
+| `pp` | `print again`: the lines printed last, again | |
 | `^`, `_` | `peek top`, `peek bottom` | |
 | `*` | `buffer new`, then `input`: lines typed in a new buffer | (alone, nothing after it) |
 | `/text`, `/`, `?` | `peek / text`, and the next match or the one before (`peek /`, `peek ?`) | (the rest of the line) |
@@ -1827,6 +1829,20 @@ shift @ up                                   ... and up again
 - `p top`, `p middle` and `p bottom` (`p^`, `p:`, `p_`) show as many lines of `$file` as there is room for in the upper part of the window, below the command, and `p all` (`p*`) shows all the lines (a page at a time, with the setting `paging`). In a script they show as many lines as the setting `peeklines`
 - `p /storm` (`p/storm`) shows every line with _storm_, with the line numbers, and in the window _storm_ in color, as a search with `peek` shows it. The text is found as `peek` finds it: in any letter case, with `*` and `?` as wildcards. It can have blanks (`p /chapter 3`). A word with `/` first is a path when it has another `/` in it (`p /home/anna/notes.md 4-6`) or is a file that is there; else it is the text, also where a folder has the name (`p /tmp` searches _tmp_). To search for a text with `/` in it, put a blank after the first `/` (`p / and/or`). A search with a regular expression is for `peek -x`
 - A file first prints from another file, and `$file` stays as it was: `p notes.md 10-25`, `p notes.md bottom`, `p $draft /storm`. In a short program the file comes after a blank, in quotes when the name has blanks: `p10-25 notes.md`, `p_ "my notes.md"`. A file alone is refused: give the lines or a place after it
+- `pp` (`print again`) shows the lines of the last print again, read from the file as it is now, so you see what you typed or changed since. It is the same file, also after `$file` has become another, and the same line numbers: after `p 12-24`, `pp` shows lines 12 to 24 again, also when lines were put in above them. `p` alone is kept as the number of the line it showed, and `p /storm` searches again. A file renamed or moved is followed
+
+```
+~/novel> p 41-42
+  41  The ferry was late.
+  42  Nobody waited on the quay.
+~/novel> +42> Not even the dog.
+  42  Nobody waited on the quay. Not even the dog.
+/home/anna/novel/chapter-3.md: line 42 changed
+~/novel> pp
+  41  The ferry was late.
+  42  Nobody waited on the quay. Not even the dog.
+```
+
 - `line` only sets the line, and `lines` changes the text in lines. As the names are a letter apart, `line` given a file or a word of `lines` (`line $file +4 replace old new`) does nothing, and tells you to use `lines`
 - A file you pick before any command has worked on a line in that file (`recent`, then `file 2`; `file plot.md`) has no line until a command works on one, and `@` says so (`peek` it, `line 12`, or give the line: `file plot.md 12`)
 - `%` alone, in the place of a file, is `$file`, as in Vim: `peek %`, `copy % backup`, `lines % 4-6 dup`, `tag add % draft`, `cd %` (the directory of the file). Where a command takes a line too, `@` is still the file and the line together. In a text `%` stays as it is (`insert notes.md bottom 100% done`), and so does `peek notes.md 50%`; a file named `%` is written `./%`
