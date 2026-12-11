@@ -11464,6 +11464,33 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.4.9: peek unmark (.!), the marks of a search taken off
+
+    [Fact]
+    public void PeekUnmark_ShowsTheLastPeekAgainWithoutTheMarks_AndTheNextSearchMarksAgain()
+    {
+        File.WriteAllText(In("work", "m.md"), "storm one\ncalm\nstorm two\n");
+
+        // The last line with storm a script shows: with the matches in color, or not
+        bool LastMarked(string script)
+        {
+            List<StyledLine> styled = [];
+            Shell.Run(new ShellSession(new StringReader(script), new StringWriter(), new StringWriter(), In("work"), true)
+            {
+                ShowStyledLine = styled.Add
+            });
+            return styled.Last(line => line.Text.Contains("storm two", StringComparison.Ordinal)).Styles?.Contains(SyntaxStyle.Match) == true;
+        }
+
+        Assert.True(LastMarked("peek m.md /storm\n.\n"));
+        Assert.False(LastMarked("peek m.md /storm\n.!\n"));
+        Assert.False(LastMarked("peek m.md /storm\n.!\n.\n"));
+        Assert.True(LastMarked("peek m.md /storm\n.!\n/\n"));
+        Assert.Contains("  peek unmark\n", Run("explain .!\n").Output);
+        Assert.Contains(Lang.T(".! takes nothing after it: .! alone shows the last peek again without the marks"), Run(".! x\n").Errors);
+        Assert.Equal("peek unmark", Tab(Completion(), "peek unm"));
+    }
+
     // ---- 0.4.9: lines as a Markdown list
 
     [Fact]

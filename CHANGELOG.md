@@ -2,6 +2,8 @@
 
 ## v0.4.9 (not released)
 
+- **`.!` takes the marks of a search off**: `.!` (`peek unmark`) shows the last peek again without the gray `>` and the matches in color; the next search marks again
+
 - **Lists with `lines`**: `lines notes.md 4-9 bullets`, `numbers` and `tasks` make the lines a Markdown list (`- item`, `1. item`, `- [ ] item`), or one kind of list another; `numbers` counts each indent on its own, and `numbers 5` starts at 5. `unlist` takes the markers off
 
 - **`monochrome`**: a setting to show the window in one color tone, blue, green, orange or purple (`set monochrome green`), on top of any color scheme; off unless set

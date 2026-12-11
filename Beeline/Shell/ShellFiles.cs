@@ -480,6 +480,17 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // "peek unmark" (.! in short): the last peek again, without the marks of a search (the gray > and the matches in
+        // color), which stay off until the next search; / and ? still find the text searched last (a file named
+        // "unmark" here is that file)
+        if (words is [var unmark] && unmark.Equals("unmark", StringComparison.OrdinalIgnoreCase) && !File.Exists(PathOf(unmark)) &&
+            !System.IO.Directory.Exists(PathOf(unmark)))
+        {
+            _marked = null;
+            Peek(string.Empty, count);
+            return;
+        }
+
         // "peek + 20", "peek -- 3" (+ 20): so many steps of the window of the last peek; "peek /" and "peek ?" (/ and ?):
         // the next line with the text searched last, or the one before
         if (words is [var sign, var many] && PeekStep(sign) != 0 && IsNumber(many, out var steps) && steps >= 1)

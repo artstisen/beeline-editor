@@ -296,7 +296,7 @@ internal sealed class ShellCompletion
                 if (position == 2 && after[0] is "-w" or "-x" or "-n") return (Kind.Words, PeekPlaces);
                 return position switch
                 {
-                    0 => (Kind.PathThenWords, PeekPlaces.Concat(ShellSession.PeekMarkWords).Append("-w").Append("-x").Append("-n")),
+                    0 => (Kind.PathThenWords, PeekPlaces.Concat(ShellSession.PeekMarkWords).Append("unmark").Append("-w").Append("-x").Append("-n")),
                     1 => (Kind.Words, PeekPlaces),
                     _ => (Kind.None, none)
                 };

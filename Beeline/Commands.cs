@@ -28,7 +28,7 @@ internal static class Commands
         new("print", ["[<lines>|@]", "<file>|<row> <lines>", "[<file>|<row>] top|middle|bottom|all", "[<file>|<row>] /<text>", "/ <text>"]),
         new("peek", ["<file>|<row> [<lines>]", "[<file>|<row>] +|++|-|-- [<number>]", "-w|-n [<file>|<row>] [<lines>]",
             "+=|-=|= [<number>]", "[<file>|<row>] top|middle|bottom|all|<number>%", "[<file>|<row>] /<text>", "/ [<text>]", "?",
-            "-x [<file>|<row>] /<pattern>", "save [-d] [<name>]", "back [<name>|<row>]", "recall", "saved [filter|-t] [<text>]",
+            "-x [<file>|<row>] /<pattern>", "save [-d] [<name>]", "back [<name>|<row>]", "recall", "unmark", "saved [filter|-t] [<text>]",
             "[<line>]"]),
         new("find", ["[-l|-f|-b|-d|-h|-r] [<name>] [-t <text>] [>|>> <register>]", "-x [<pattern>] [-t <pattern>] [>|>> <register>]"]),
         new("info", ["[<file>|<dir>|<row>]"]),
