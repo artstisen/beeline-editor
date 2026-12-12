@@ -205,7 +205,7 @@ internal sealed partial class ShellSession
     // of the file kept, only a file in UTF-8, and not one Beeline uses; the file is then the last list, at the first
     // line put in, and $line is the last. "replacing" (c, see ChangeTyped): the lines typed go in before those lines,
     // which are taken out when input ends
-    private void Input(string argument, string name, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
+    private void Input(string argument, (int First, int Last)? replacing = null, (int First, int Last)? getting = null)
     {
         (string Path, int First, int Last)? shown;
         _breaksLines = true;
@@ -402,7 +402,7 @@ internal sealed partial class ShellSession
             ended = edit && !DotCommand('e');
         }
         // (the line read is text, whatever it reads as)
-        var asText = false;
+        bool asText;
         // The next line: the text given after the place first, at the prompt to edit (Ctrl+C clears it, and the prompt
         // is empty; without line editing it is shown above the prompt, and Enter alone keeps it), then the lines typed
         string? ReadInputLine()
@@ -882,7 +882,7 @@ internal sealed partial class ShellSession
         }
 
         last = Math.Min(last, count);
-        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "get", null, (first, last));
+        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), null, (first, last));
     }
 
     // "get $out", "get $out +30", "get $out 3-5": the lines the last command wrote brought to the prompt one by one, as get
@@ -1016,14 +1016,15 @@ internal sealed partial class ShellSession
         if (Shell.Markers) MarkerLine((first > 1 ? AboveMarker : TopMarker) + Path.GetFileName(item.Path));
         Rows(lines, first, last);
         if (Shell.Markers) MarkerLine((last < count ? BelowMarker : EndMarker) + Lang.F("lines {0}-{1} of {2}", first, last, count));
-        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), "c", (first, last));
+        Input(PathTyped(item.Path) + " +" + first.ToString(System.Globalization.CultureInfo.InvariantCulture), (first, last));
     }
 
     // "change notes.md +12 A new line", "change notes.md 12-15 One line instead": the lines become the text (one line;
-    // more with $clip of lines copied);
-    // "change notes.md 12-15" without a text: the lines are deleted, after they are shown and the question is
-    // answered yes (No selected; in a script of the tests only with yes). As insert: the line endings and byte order mark of the
-    // file are kept, only a file in UTF-8 and not one Beeline uses, and the file is then the last list at the place
+    // more with $clip of lines copied); "change notes.md 42,50,58 text", "change notes.md 4-6,9 text": each line or range of
+    // the list becomes the text. Without a text the lines are deleted, after they are shown and the question is answered
+    // yes (No selected; in a script of the tests only with yes). A line given twice is refused, and all is one step of
+    // undo. As insert: the line endings and byte order mark of the file are kept, only a file in UTF-8 and not one Beeline
+    // uses, and the file is then the last list at the place
     private void ChangeLines(string argument)
     {
         var words = Words(argument);
@@ -1033,42 +1034,36 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // ("change notes.md 42,50,58 text": a list of lines and ranges)
-        if (words[1].Contains(','))
-        {
-            ChangeList(words[0], words[1], AfterWords(argument, 2));
-            return;
-        }
-
-        if (!LinesToChange(words[1], out var first, out var last))
-        {
-            Error(Lang.F("Not lines: {0} (as +12, or 12-15)", words[1]));
-            return;
-        }
-
+        if (ChangeParts(words[1]) is not { } parts) return;
         var text = AfterWords(argument, 2);
         if (EditableFile(words[0]) is not { } editable) return;
         var (item, file) = editable;
-
         var lines = LinesOfText(file.Text);
-        var count = lines.Count;
-        if (first > count)
+        if (parts[^1].First > lines.Count)
         {
-            Error(HasLines(item.Path, count));
+            Error(HasLines(item.Path, lines.Count));
             return;
         }
 
-        last = Math.Min(last, count);
+        parts = [.. parts.Select(part => (part.First, Math.Min(part.Last, lines.Count)))];
+        var list = parts.Count > 1;
+        var shown = string.Join(", ", parts.Select(part => part.First == part.Last ? Number(part.First) : Number(part.First) + "-" + Number(part.Last)));
+        var (first, last) = (parts[0].First, parts[^1].Last);
         var delete = text.Length == 0;
         if (delete)
         {
             // The lines that would go, and the question (they are back only with undo, while Beeline runs). Between the
-            // markers of peek (the setting markers)
+            // markers of peek (the setting markers), the numbers as wide as the widest
             if (Shell.Markers) MarkerLine((first > 1 ? AboveMarker : TopMarker) + Path.GetFileName(item.Path));
-            Rows(lines, first, last);
-            if (Shell.Markers) MarkerLine((last < count ? BelowMarker : EndMarker) + Lang.F("lines {0}-{1} of {2}", first, last, count));
-            var question = first == last
-                ? Lang.F("Delete line {0} of {1}?", first, Path.GetFileName(item.Path))
+            var width = Number(last).Length;
+            foreach (var (from, to) in parts)
+            {
+                for (var number = from; number <= to; number++) Row(number, width, lines[number - 1]);
+            }
+
+            if (Shell.Markers) MarkerLine((last < lines.Count ? BelowMarker : EndMarker) + Lang.F("lines {0}-{1} of {2}", first, last, lines.Count));
+            var question = list ? Lang.F("Delete lines {0} of {1}?", shown, Path.GetFileName(item.Path))
+                : first == last ? Lang.F("Delete line {0} of {1}?", first, Path.GetFileName(item.Path))
                 : Lang.F("Delete lines {0}-{1} of {2}?", first, last, Path.GetFileName(item.Path));
             if (!ChoiceBox.Confirm(Lang.T("Delete lines"), question, string.Empty, true))
             {
@@ -1084,38 +1079,34 @@ internal sealed partial class ShellSession
             }
         }
 
-        var (changed, at) = WithLinesChanged(file.Text, first, last, delete ? null : text);
+        // (from the last part to the first, so the numbers of the parts before stay as given; the place is that of the first)
+        var (changed, at) = (file.Text, first);
+        for (var i = parts.Count - 1; i >= 0; i--) (changed, at) = WithLinesChanged(changed, parts[i].First, parts[i].Last, delete ? null : text);
         // (the path and the lines, never the text)
-        if (!SavedEdit(file, changed, delete ? "Delete lines" : "Change lines", item.Path + ":" + first + "-" + last)) return;
+        if (!SavedEdit(file, changed, delete ? "Delete lines" : "Change lines", item.Path + ":" + (list ? shown : Number(first) + "-" + Number(last)))) return;
 
         LastList = [new(item.Path, false, (at, 1))];
-        if (delete)
-        {
-            Line(first == last
-                ? Lang.F("{0}: line {1} deleted", item.Path, first)
-                : Lang.F("{0}: lines {1}-{2} deleted", item.Path, first, last));
-        }
-        else
-        {
-            TellChanged(item.Path, first, last);
-            // ("change notes.md 4 replace old new": lines was meant, most likely, as the names are near. Done, as a
-            // line can start with such a word, but told)
-            if (LinesMeantByChange(text)) Line(Lang.T("change puts the text in place of the whole line: lines changes a text in it (undo takes it back)"));
-        }
+        if (list) Line(delete ? Lang.F("{0}: lines {1} deleted", item.Path, shown) : Lang.F("{0}: lines {1} changed", item.Path, shown));
+        else if (delete) Line(first == last ? Lang.F("{0}: line {1} deleted", item.Path, first) : Lang.F("{0}: lines {1}-{2} deleted", item.Path, first, last));
+        else TellChanged(item.Path, first, last);
+        // ("change notes.md 4 replace old new": lines was meant, most likely, as the names are near. Done, as a line can
+        // start with such a word, but told)
+        if (!delete && LinesMeantByChange(text)) Line(Lang.T("change puts the text in place of the whole line: lines changes a text in it (undo takes it back)"));
     }
 
-    // "change notes.md 42,50,58 New line", "change notes.md 4-6,9 One line": each line or range of the list becomes the
-    // text, as change makes one; "change notes.md 42,50,58" without a text: all of them deleted, after they are shown and
-    // the question is answered yes. A line given twice is refused, and all is one step of undo
-    private void ChangeList(string fileWord, string listWord, string text)
+    // The lines of change: a line, a range, or a list of them ("42,50,58", "4-6,9"), in order; null (and told) for what is
+    // not lines, or a line given twice
+    private List<(int First, int Last)>? ChangeParts(string word)
     {
         List<(int First, int Last)> parts = [];
-        foreach (var part in listWord.TrimStart('+').Split(','))
+        // (one "+" before the lines: "+12", "+4,7"; "++1" and "4,+7" are no lines)
+        var list = word.Contains(',');
+        foreach (var part in list ? (word.StartsWith('+') ? word[1..] : word).Split(',') : [word])
         {
-            if (!LinesToChange(part, out var first, out var last))
+            if ((list && part.StartsWith('+')) || !LinesToChange(part, out var first, out var last))
             {
-                Error(Lang.F("Not lines: {0} (as 12, 12-15, or 42,50,58)", listWord));
-                return;
+                Error(Lang.F("Not lines: {0} (as +12, 12-15, or 42,50,58)", word));
+                return null;
             }
 
             parts.Add((first, last));
@@ -1126,49 +1117,10 @@ internal sealed partial class ShellSession
         {
             if (parts[i].First > parts[i - 1].Last) continue;
             Error(Lang.F("Line {0} is given twice: give each line once", parts[i].First));
-            return;
+            return null;
         }
 
-        if (EditableFile(fileWord) is not { } editable) return;
-        var (item, file) = editable;
-        var lines = LinesOfText(file.Text);
-        if (parts[^1].First > lines.Count)
-        {
-            Error(HasLines(item.Path, lines.Count));
-            return;
-        }
-
-        parts = [.. parts.Select(part => (part.First, Math.Min(part.Last, lines.Count)))];
-        var shown = string.Join(", ", parts.Select(part => part.First == part.Last
-            ? part.First.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : part.First.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + part.Last.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        var delete = text.Length == 0;
-        if (delete)
-        {
-            // (the lines that would go, part by part, and the question: they are back only with undo, while Beeline runs)
-            foreach (var (first, last) in parts) Rows(lines, first, last);
-            if (!ChoiceBox.Confirm(Lang.T("Delete lines"), Lang.F("Delete lines {0} of {1}?", shown, Path.GetFileName(item.Path)), string.Empty, true))
-            {
-                Line(Lang.T("Nothing was deleted"));
-                return;
-            }
-
-            if (Changed(item.Path, file))
-            {
-                Error(Lang.F("{0} was changed meanwhile: nothing was deleted", item.Path));
-                return;
-            }
-        }
-
-        // (from the last part to the first, so the numbers of the parts before stay as given)
-        var changed = file.Text;
-        for (var i = parts.Count - 1; i >= 0; i--) changed = WithLinesChanged(changed, parts[i].First, parts[i].Last, delete ? null : text).Text;
-        // (the path and the lines, never the text)
-        if (!SavedEdit(file, changed, delete ? "Delete lines" : "Change lines", item.Path + ":" + shown)) return;
-
-        LastList = [new(item.Path, false, (parts[0].First, 1))];
-        Line(delete ? Lang.F("{0}: lines {1} deleted", item.Path, shown) : Lang.F("{0}: lines {1} changed", item.Path, shown));
-        if (!delete && LinesMeantByChange(text)) Line(Lang.T("change puts the text in place of the whole line: lines changes a text in it (undo takes it back)"));
+        return parts;
     }
 
     // The words of lines that take a text after them

@@ -973,7 +973,7 @@ internal sealed partial class ShellSession
             if (matches is not null && !_blanksShown) styles = WithMatches(lines[i - 1], styles, matches);
             // (the selection, or the cursor, in reverse colors: in a peek without the line of "^" print puts under it, which
             // would take rows the window has fitted the lines to)
-            if (ShowStyledLine is not null && !_blanksShown) styles = WithSelection(path, i, lines[i - 1], styles);
+            if (ShowStyledLine is not null && !_blanksShown) styles = WithSelection(lines[i - 1], styles, Marked(path, i, lines[i - 1]));
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)
             if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))

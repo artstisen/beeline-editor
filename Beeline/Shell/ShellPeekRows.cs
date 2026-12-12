@@ -47,15 +47,21 @@ internal sealed partial class ShellSession
         return Math.Max(1, fresh ? room - 1 : room - Math.Max(1, _rows));
     }
 
+    // The margin before a line of a peek or print: the number, as wide as the widest, and two blanks; two blanks alone
+    // without numbers, or in a window as narrow as the numbers, with no room for the text
+    private string NumberMargin(int number, int width, bool numbered)
+    {
+        var margin = numbered ? number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width + 2) + "  " : "  ";
+        return WindowSize?.Invoke() is { Width: > 0 } size && size.Width < margin.Length + 2 ? "  " : margin;
+    }
+
     // A line of a peek: the margin with the number, and the text as it is shown. The line found has ">" in the margin.
     // Without numbers (the setting peeknumbers off) the text is after two blanks, so it is still told apart from the lines
     // around it
     private StyledLine PeekLine(IReadOnlyList<string> lines, string text, int number, int width, bool numbered, bool marked,
         SyntaxStyle[]? styles)
     {
-        var margin = numbered ? number.ToString().PadLeft(width + 2) + "  " : "  ";
-        // (a window as narrow as the numbers, with no room for the text: without them)
-        if (WindowSize?.Invoke() is { Width: > 0 } size && size.Width < margin.Length + 2) margin = "  ";
+        var margin = NumberMargin(number, width, numbered);
         if (marked) margin = ">" + margin[1..];
         var line = lines[number - 1];
         // (a last line without a line break has no "$"; the window shows the marks gray)

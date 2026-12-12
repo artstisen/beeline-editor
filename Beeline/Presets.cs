@@ -49,8 +49,8 @@ internal static class Presets
         ("classic", LookOf(Shell.DefaultFont, Shell.DefaultFontSize, Shell.DefaultFrame, Shell.DefaultFrameStyle,
             ColorSchemes.Default, CursorColors.DefaultInsert, WindowTexture.DefaultOn, WindowTexture.DefaultColor, WindowTexture.DefaultStrength,
             WindowTexture.DefaultFade, WindowTexture.DefaultDither)),
-        ("lush", LookOf(1, 20, Shell.DrawnFrame, "box", "ayu", "green", true, "ocean", 8, 100, false)),
-        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "tokyonight", "yellow", true, "sunset", 8, 80, false))
+        ("lush", LookOf(1, 20, Shell.DrawnFrame, "box", "ayu", "green", texture: true, "ocean", 8, 100, false)),
+        ("dusk", LookOf(2, Shell.DefaultFontSize, Shell.DrawnFrame, "line", "tokyonight", "yellow", texture: true, "sunset", 8, 80, false))
     ];
 
     private static (string Name, string Value)[] LookOf(int font, int fontSize, string frame, string frameStyle,

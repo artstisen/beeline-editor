@@ -101,11 +101,11 @@ internal static partial class ShellRegisters
     /// <summary>
     /// The names of $cursor ("12:9"), $selection ("12:9-20") and $selected (the text selected): cursor and select
     /// </summary>
-    internal const string CursorName = "cursor";
+    private const string CursorName = "cursor";
 
-    internal const string SelectionName = "selection";
+    private const string SelectionName = "selection";
 
-    internal const string SelectedName = "selected";
+    private const string SelectedName = "selected";
 
     /// <summary>
     /// The cursor, the selection and the text selected, for $cursor, $selection and $selected (null: none; set by the shell)

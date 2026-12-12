@@ -7140,6 +7140,8 @@ public class ShellTests : IDisposable
         string Told(string script) => Run("file l.md\n" + script + "\n").Output.TrimEnd('\n').Split('\n')[^1];
 
         Assert.Equal(Lang.F("$line: {0} of {1} ({2}, 1 character)", 1, 4, "l.md"), Told("line 1"));
+        File.WriteAllText(In("work", "e.md"), "\U0001F600\n");
+        Assert.Equal(Lang.F("$line: {0} of {1} ({2}, 1 character, {3} columns)", 1, 1, "e.md", 2), Run("file e.md\nline 1\n").Output.TrimEnd('\n').Split('\n')[^1]);
         Assert.Equal(Lang.F("$line: {0} of {1} ({2}, empty)", 2, 4, "l.md"), Told("line 2"));
         // (an emoji: one character, two columns)
         Assert.Equal(Lang.F("$line: {0} of {1} ({2}, {3} characters, {4} columns)", 3, 4, "l.md", 3, 4), Told("line 3"));
@@ -7150,36 +7152,36 @@ public class ShellTests : IDisposable
     [Fact]
     public void Change_TakesAListOfLinesAndRanges_EachBecomesTheText_OrAllAreDeleted()
     {
-        string Text() => File.ReadAllText(In("work", "l.md"));
         void Reset() => File.WriteAllText(In("work", "l.md"), "1\n2\n3\n4\n5\n6\n7\n");
 
         // Each line of the list, and each range, becomes the text; the numbers are those given, also after a range
         Reset();
         var output = Run("change l.md 2,4-5,7 x\n").Output;
-        Assert.Equal("1\nx\n3\nx\n6\nx\n", Text());
+        Assert.Equal("1\nx\n3\nx\n6\nx\n", Text("l.md"));
         Assert.Contains(Lang.F("{0}: lines {1} changed", In("work", "l.md"), "2, 4-5, 7"), output);
         // In any order (deleted, the lines after go up), and one step of undo
         Reset();
         Run("change l.md 6,2\n", yes: true);
-        Assert.Equal("1\n3\n4\n5\n7\n", Text());
+        Assert.Equal("1\n3\n4\n5\n7\n", Text("l.md"));
         Reset();
         Run("change l.md 7,2 x\nundo\n");
-        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text());
+        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text("l.md"));
         // Without a text: all deleted, after the question
         Reset();
         output = Run("change l.md 2,4-5\n", yes: true).Output;
-        Assert.Equal("1\n3\n6\n7\n", Text());
+        Assert.Equal("1\n3\n6\n7\n", Text("l.md"));
         Assert.Contains(Lang.F("{0}: lines {1} deleted", In("work", "l.md"), "2, 4-5"), output);
         // The short form, +2,4! text, on $file
         Reset();
         Run("file l.md\n+2,4! y\n");
-        Assert.Equal("1\ny\n3\ny\n5\n6\n7\n", Text());
+        Assert.Equal("1\ny\n3\ny\n5\n6\n7\n", Text("l.md"));
         // A line given twice, past the end, and not lines: told, and nothing changed
         Reset();
         Assert.Contains(Lang.F("Line {0} is given twice: give each line once", 5), Run("change l.md 4-6,5 x\n").Errors);
         Assert.Contains(Lang.F("{0} has {1} lines", In("work", "l.md"), 7), Run("change l.md 2,9 x\n").Errors);
-        Assert.Contains(Lang.F("Not lines: {0} (as 12, 12-15, or 42,50,58)", "2,x"), Run("change l.md 2,x y\n").Errors);
-        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text());
+        Assert.Contains(Lang.F("Not lines: {0} (as +12, 12-15, or 42,50,58)", "2,x"), Run("change l.md 2,x y\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (as +12, 12-15, or 42,50,58)", "2,+4"), Run("change l.md 2,+4 y\n").Errors);
+        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text("l.md"));
     }
 
     [Fact]
@@ -11590,7 +11592,7 @@ public class ShellTests : IDisposable
         // A wide character is two columns, and a column in the middle of one is no place
         File.WriteAllText(In("work", "w.md"), "a\U0001F600b\n");
         Assert.Equal("[\U0001F600]", Run("file w.md\nselect 1:2-3\necho [$selected]\n").Output.Split('\n')[^2]);
-        Assert.Contains(Lang.F("No column {0} in line {1}: it has columns 1 to {2}", 3, 1, 4), Run("file w.md\nselect 1:3-3\n").Errors);
+        Assert.Contains(Lang.F("Column {0} of line {1} is in the middle of a wide character", 3, 1), Run("file w.md\nselect 1:3-3\n").Errors);
     }
 
     [Fact]
@@ -11613,7 +11615,8 @@ public class ShellTests : IDisposable
         Assert.Equal("[storm]", Selected("~+2w\n~-2w"));
         // Never empty, and the line ends it
         Assert.Contains(Lang.T("The selection would be empty: shrink it less, or select none"), Run("file t.md\nselect 1:5-9\nselect shrink 5\n").Errors);
-        Assert.Contains(Lang.T("Nothing changed: the selection ends at the end of the line"), Run("file t.md\nselect 1\nselect grow 3\n").Output);
+        Assert.Contains(Lang.T("Nothing changed: nothing more after the selection"), Run("file t.md\nselect 1\nselect grow 3\n").Output);
+        Assert.Contains(Lang.T("Nothing changed: the selection ends at the end of the line"), Run("file t.md\nselect 1\nselect to end\n").Output);
         Assert.Contains("  select grow end 3\n", Run("explain ~+3\n").Output);
         Assert.Contains("  select shrink start 2w\n", Run("explain ~<-2w\n").Output);
     }
@@ -11621,33 +11624,32 @@ public class ShellTests : IDisposable
     [Fact]
     public void Selection_CutCopyPastePut_ChangeTheLine_AndUndoTakesItBack()
     {
-        string Text() => File.ReadAllText(In("work", "t.md"));
         void Reset() => File.WriteAllText(In("work", "t.md"), "The storm came at night.\n");
 
         // A text in place of the selection (~!), and the cursor after it
         Reset();
         var output = Run("file t.md\nselect 1:5-9\n~! wind\necho $cursor\n").Output;
-        Assert.Equal("The wind came at night.\n", Text());
+        Assert.Equal("The wind came at night.\n", Text("t.md"));
         Assert.Contains("1:9\n", output);
         // Cut to $clip, then paste it at the cursor (nothing selected): the cut word moved
         Reset();
         Run("file t.md\nselect /storm\n~+1\n~x\ncursor end\n~p\n");
-        Assert.Equal("The came at night.storm \n", Text());
+        Assert.Equal("The came at night.storm \n", Text("t.md"));
         // Copy leaves the line; paste puts $clip in place of the selection
         Reset();
         Run("file t.md\nselect /night\n~y\nselect /storm\n~p\n");
-        Assert.Equal("The night came at night.\n", Text());
+        Assert.Equal("The night came at night.\n", Text("t.md"));
         // Upper, lower and delete; undo takes back the last
         Reset();
         Run("file t.md\nselect /storm\nselection upper\n");
-        Assert.Equal("The STORM came at night.\n", Text());
+        Assert.Equal("The STORM came at night.\n", Text("t.md"));
         Run("file t.md\nselect /STORM\nselection delete\nundo\n");
-        Assert.Equal("The STORM came at night.\n", Text());
+        Assert.Equal("The STORM came at night.\n", Text("t.md"));
         // A selection whose text has changed is let go, and nothing is changed
         Reset();
         var errors = Run("file t.md\nselect /storm\n+1! Another line.\n~x\n").Errors;
         Assert.Contains(Lang.F("The selection in {0} has changed: select it again", In("work", "t.md")), errors);
-        Assert.Equal("Another line.\n", Text());
+        Assert.Equal("Another line.\n", Text("t.md"));
         // A file renamed: the selection goes with it; deleted: let go
         Reset();
         var renamed = Run("file t.md\nselect /storm\nrename t.md u.md\n~\n", yes: true);
@@ -11665,14 +11667,13 @@ public class ShellTests : IDisposable
         Reset();
         File.WriteAllText(In("work", "m.md"), "one\ntwo\n");
         Run("file t.md\nclip text m.md\nselect /storm\n~p\n");
-        Assert.Equal("The one\ntwo came at night.\n", Text());
+        Assert.Equal("The one\ntwo came at night.\n", Text("t.md"));
     }
 
     [Fact]
     public void Select_OverLines_MarksEachLine_AndCutAndPasteTakeAndPutLines()
     {
         File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\nThe storm came at night.\n");
-        string Text() => File.ReadAllText(In("work", "t.md"));
 
         // From column 5 of line 1 to column 4 of line 2: each line printed with its part marked
         var (output, errors, _, _) = Run("file t.md\nselect 1:5-2:4\necho $selection\necho [$selected]\n");
@@ -11682,9 +11683,9 @@ public class ShellTests : IDisposable
         Assert.Contains("[one.\nThey]\n", output);
         // Whole lines, and the cut leaves an empty line where they were; paste puts the lines in again
         Run("file t.md\nselect 2-3\n~x\n~p\n");
-        Assert.Equal("Day one.\nThey left before dawn.\nThe storm came at night.\n", Text());
+        Assert.Equal("Day one.\nThey left before dawn.\nThe storm came at night.\n", Text("t.md"));
         Run("file t.md\nselect 2-3\nselection delete\n");
-        Assert.Equal("Day one.\n\n", Text());
+        Assert.Equal("Day one.\n\n", Text("t.md"));
         // Growing over lines: by words on into the next line, by lines to the end of a line, back by lines
         File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\nThe storm came at night.\n");
         string Selected(string script) => Run("file t.md\n" + script + "\necho [$selected]\n").Output.Split('\n')[^2];
@@ -11751,6 +11752,52 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Selection_ReviewOf050_SearchWideCharactersCountsMessagesAndTheCursor()
+    {
+        File.WriteAllText(In("work", "t.md"), "The storm came.\nab \u4E2D\u6587\n");
+        string Last(string script) => Run("file t.md\n" + script + "\n").Output.TrimEnd('\n').Split('\n')[^1];
+        string Errors(string script) => Run("file t.md\n" + script + "\n").Errors;
+
+        // /text finds the one match the cursor is in, or at the start of
+        Assert.Equal("[storm]", Last("cursor 1:7\nselect /storm\necho [$selected]"));
+        Assert.Equal("1:5", Last("cursor 1:5\ncursor /storm\necho $cursor"));
+        // A wide character last in the line: selected by its columns, and $selection typed back selects the same
+        Assert.Equal("2:4-6 [\u4E2D\u6587]", Last("cursor 2:4\n~$\necho $selection [$selected]"));
+        Assert.Equal("[\u4E2D\u6587]", Last("select 2:4-7\necho [$selected]"));
+        Assert.Equal("[\u4E2D\u6587]", Last("select 2:4-6\necho [$selected]"));
+        // No empty selection: a count of 0 is no count
+        Assert.Contains(Lang.T("Give what to select: select 12:9-20, select /text, select word, select 12 #3-5, select grow 3"), Errors("select 1:2 0"));
+        // What there is no more of: told for what was asked
+        Assert.Contains(Lang.T("Nothing to select: nothing more after the cursor"), Errors("cursor 2:8\n~+1"));
+        Assert.Contains(Lang.T("Nothing to select: the cursor is at the end of the line"), Errors("cursor 1:16\n~$"));
+        Assert.Contains(Lang.T("Nothing changed: nothing more before the selection"), Run("file t.md\nselect 1:1-3\n~<+1\n").Output);
+        // By lines: the cursor keeps the column; an end after a line break counts from the line before it
+        Assert.Equal("1:4", Last("cursor 2:4\ncursor -1l\necho $cursor"));
+        File.WriteAllText(In("work", "x.md"), "ab\ncd\nef\n");
+        Assert.Equal("1:1-2:2", Run("file x.md\nselect 1:1-2\n~+1\n~+l\necho $selection\n").Output.TrimEnd('\n').Split('\n')[^1]);
+        // A cursor left in the middle of a wide character after the line changed: let go, nothing written in two halves
+        File.WriteAllText(In("work", "w.md"), "a\U0001F600b\n");
+        Assert.Contains(Lang.F("The line of the cursor in {0} has changed: put the cursor again", In("work", "w.md")),
+            Run("file w.md\ncursor 1:4\n+1! \U0001F600\U0001F600\n~! x\n").Errors);
+        Assert.Equal("\U0001F600\U0001F600\n", File.ReadAllText(In("work", "w.md")));
+        // /text matches whole characters only: not the "e" of an "e" with an accent written as two chars
+        File.WriteAllText(In("work", "c.md"), "cafe\u0301 and e\n");
+        Assert.Equal("1:10-10", Run("file c.md\nselect /e\necho $selection\n").Output.TrimEnd('\n').Split('\n')[^1]);
+        // $selection and $selected let go of a text another command has changed, as the commands of the selection do
+        Assert.Equal("[$selection]", Run("file t.md\nselect 1:1-3\n+1! Other\necho [$selection]\n").Output.TrimEnd('\n').Split('\n')[^1]);
+    }
+
+    [Fact]
+    public void Split_ShowsNoLineOfCarets_SoTheTwoFilesKeepTheirRows()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "three\n");
+        var output = Run("file a.md\nselect 1\nsplit a.md b.md\n").Output;
+        // (the line of ^ select printed, and none in the split)
+        Assert.Single(output.Split('\n'), line => line.Trim() == "^^^");
+    }
+
+    [Fact]
     public void Peek_ShowsTheSelection_InTheColorsOfIt_WithoutALineOfCarets()
     {
         File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\n");
@@ -11813,7 +11860,7 @@ public class ShellTests : IDisposable
         Assert.Equal("y one x\n\nthree x\n", File.ReadAllText(In("work", "e.md")));
 
         // Past the end of $file: told, with the line insert puts in next
-        Assert.Contains(Lang.F("{0}: +{1} {2} puts in line {1}", Lang.F("{0} has {1} lines", In("work", "e.md"), 3), 4, "nine"),
+        Assert.Contains(Lang.F("{0}: +_ {1} puts it in after the last line", Lang.F("{0} has {1} lines", In("work", "e.md"), 3), "nine"),
             Run("file e.md\n+9> nine\n").Errors);
         // Another file than $file: told as before
         var errors = Run("file e.md\nlines o.md 4 end q\n").Errors;

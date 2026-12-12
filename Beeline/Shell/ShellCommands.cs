@@ -165,16 +165,16 @@ internal sealed partial class ShellSession
         ("word file|n line n break", Lang.T("Break the line in two: word n starts the new line")),
         ("word @ n action", Lang.T("@ is the file and line worked on last")),
         ("cursor [line:column]", Lang.T("Show the cursor, or put it at a place of $file: cursor 12:9 (+12:9)")),
-        ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words)")),
-        ("cursor += n, -= n, ^, $", Lang.T("The cursor n columns on or back in the line, or to the start or the end of it")),
+        ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words, +1l: lines)")),
+        ("cursor += n, -= n, ^, $", Lang.T("The cursor n columns on or back in the line, or to the start or the end of the line")),
         ("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
-        ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of it (select 12 #3-5)")),
+        ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of a line (select 12 #3-5)")),
         ("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
         ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
         ("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
         ("select none", Lang.T("Select nothing")),
         ("selection", Lang.T("Show the line with the selection marked (~)")),
-        ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in its place (~x, ~y, ~p)")),
+        ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in place of the selection (~x, ~y, ~p)")),
         ("selection put text", Lang.T("Put a text in place of the selection, or at the cursor (~! text)")),
         ("selection delete|upper|lower|title", Lang.T("Take the selection out, or make it UPPERCASE, lowercase or Title Case")),
         ("selection clear", Lang.T("Select nothing, and leave the text as it is (~c; also select none)")),
@@ -986,7 +986,7 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static string ProtectTargetAtEnd(string argument)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(argument,
+        var match = Regex.Match(argument,
             @"(^|\s)>>?\s+\$(?=[A-Za-z][A-Za-z0-9_]*\s*$)");
         return match.Success
             ? argument[..(match.Index + match.Length - 1)] + "$" + argument[(match.Index + match.Length - 1)..]
@@ -994,8 +994,8 @@ internal sealed partial class ShellSession
     }
 
     // A "> $name" or ">> $name" at the end of the command as typed (not "$$name")
-    [System.Text.RegularExpressions.GeneratedRegex(@"(^|\s)>>?\s+\$[A-Za-z][A-Za-z0-9_]*\s*$")]
-    private static partial System.Text.RegularExpressions.Regex TypedTarget();
+    [GeneratedRegex(@"(^|\s)>>?\s+\$[A-Za-z][A-Za-z0-9_]*\s*$")]
+    private static partial Regex TypedTarget();
 
     // The command as typed has a register at the end ("calc 2 * 3 > $x"): the handlers take it only then
     private bool _typedTarget;
@@ -1010,7 +1010,7 @@ internal sealed partial class ShellSession
     /// </summary>
     internal static (string Before, string Name, bool Adds)? TargetAtEnd(string argument)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(argument,
+        var match = Regex.Match(argument,
             @"(^|\s)(>>?)\s+\$\$?([A-Za-z][A-Za-z0-9_]*)\s*$");
         if (!match.Success) return null;
         return (argument[..match.Index].Trim(), match.Groups[3].Value.ToLowerInvariant(), match.Groups[2].Value == ">>");
@@ -1205,17 +1205,28 @@ internal sealed partial class ShellSession
     private string LineTold(string path, int number)
     {
         var name = Buffers.Shown(Path.GetFileName(path));
-        var lines = ReadableFile(new Item(path, false)) is { } file ? LinesOfText(file.Text) : [];
-        // (the top of the file, before line 1, or a file that cannot be read now: the number and the name alone)
+        // (read without telling why it cannot be: the line is told with the number and the name alone then, as at the top
+        // of the file, before line 1)
+        List<string> lines;
+        try
+        {
+            lines = LinesOfText(TextFile.Load(path).Text);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            lines = [];
+        }
+
         if (number < 1 || number > lines.Count) return Lang.F("$line: {0} ({1})", number, name);
         var line = lines[number - 1];
-        var characters = System.Globalization.StringInfo.ParseCombiningCharacters(line).Length;
+        var characters = StringInfo.ParseCombiningCharacters(line).Length;
         var columns = LineWords.ColumnOf(line, line.Length) - 1;
-        return characters switch
+        return (characters, columns) switch
         {
-            0 => Lang.F("$line: {0} of {1} ({2}, empty)", number, lines.Count, name),
+            (0, _) => Lang.F("$line: {0} of {1} ({2}, empty)", number, lines.Count, name),
+            (1, 1) => Lang.F("$line: {0} of {1} ({2}, 1 character)", number, lines.Count, name),
+            (1, _) => Lang.F("$line: {0} of {1} ({2}, 1 character, {3} columns)", number, lines.Count, name, columns),
             _ when columns != characters => Lang.F("$line: {0} of {1} ({2}, {3} characters, {4} columns)", number, lines.Count, name, characters, columns),
-            1 => Lang.F("$line: {0} of {1} ({2}, 1 character)", number, lines.Count, name),
             _ => Lang.F("$line: {0} of {1} ({2}, {3} characters)", number, lines.Count, name, characters)
         };
     }
@@ -1332,9 +1343,9 @@ internal sealed partial class ShellSession
         if (ReadableFile(new Item(path, false)) is not { } file) return false;
         var text = file.Text;
         var lines = LinesOfText(text);
-        List<int> numbers = [];
+        List<int> numbers;
         // (what was searched for, in color in the lines, in the window)
-        System.Text.RegularExpressions.Regex? found = null;
+        Regex? found = null;
         if (search is not null)
         {
             if (FileSearch.SearchPattern(search, false, out var problem) is not { } pattern)
@@ -1367,15 +1378,17 @@ internal sealed partial class ShellSession
             return false;
         }
 
-        PrintNumbered(path, text, lines, numbers, found);
+        PrintNumbered(path, text, lines, numbers, found, carets: true);
         return true;
     }
 
     // Lines of a file with the line numbers, in the colors of the kind of file in the window, with the words spell found
     // and what was searched for (found) marked; the numbers as wide as the last
     // ("lastRows": the rows the last line may take, cut with "…" past them: a line longer than a split has room for)
+    // ("carets": a line of "^" under a line with the cursor or the selection, as print and select show them; not in a split,
+    // which is fitted to the rows it has)
     private void PrintNumbered(string path, string text, List<string> lines, IReadOnlyList<int> numbers, Regex? found = null,
-        int? lastRows = null)
+        int? lastRows = null, bool carets = false)
     {
         var syntax = SyntaxOf(path, lines);
         // (the words not in the dictionaries of spell, in color in the window, when spell checked the file)
@@ -1397,10 +1410,10 @@ internal sealed partial class ShellSession
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             // (the selection, or the cursor, in reverse colors in the window, and a line of "^" under the line)
             var marked = Marked(path, number, lines[number - 1]);
-            styles = WithSelection(path, number, lines[number - 1], styles);
+            styles = WithSelection(lines[number - 1], styles, marked);
 
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
-            if (marked is { } shown && MarkerLine(lines[number - 1], NumberMargin(width), shown) is { } marker) StyledTextLine(marker);
+            if (carets && marked is { } shown && CaretLine(lines[number - 1], number, width, shown) is { } caret) StyledTextLine(caret);
         }
     }
 
@@ -1417,7 +1430,7 @@ internal sealed partial class ShellSession
 
     // The place of a file a word after print is (top, middle, bottom, all), as peek takes it, or null
     private static PeekPlace? PrintPlace(string word) =>
-        PlaceOf(word) is ({ } place and (PeekPlace.Top or PeekPlace.Middle or PeekPlace.Bottom or PeekPlace.All), _) ? place : null;
+        PlaceOf(word) is (var place and (PeekPlace.Top or PeekPlace.Middle or PeekPlace.Bottom or PeekPlace.All), _) ? place : null;
 
     // The lines print shows at a place of a file: all of them, or as many as the window has room for at the top, in the
     // middle or at the bottom, below the command (a long line takes several rows, and the last line is never cut). Not in
@@ -2023,7 +2036,7 @@ internal sealed partial class ShellSession
                 Blank(argument);
                 break;
             case "input":
-                Input(argument, name);
+                Input(argument);
                 break;
             case "shift":
                 Shift(argument, false);
@@ -2899,7 +2912,7 @@ internal sealed partial class ShellSession
         Verbose(".!", "peek unmark", Lang.T("Show the last peek again without the marks of a search")),
         Verbose("pp", "print again", Lang.T("Print the lines printed last again, as the file is now")),
         Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
-        Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show the selection, cut it, copy it, or put $clip in its place")),
+        Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
         Verbose("~c", "selection clear", Lang.T("Select nothing")),
         Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
         Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),

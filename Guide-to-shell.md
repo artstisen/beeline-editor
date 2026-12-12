@@ -261,7 +261,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+_ text`, `+^ text` | Put the text in `$file` after the last line, or before the first, as `insert bottom text` and `insert top text`. In an empty file, both put in line 1 |
 | `+12! text`, `+4-6! text`, `+4,7! text` | Put the text in place of the line or lines, as `change +12 text`; with a list, in place of each line of it |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
-| `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start`. A blank line gets the text alone, so `+12> text` also fills an empty line. Past the last line of `$file` it is refused, and Beeline tells you `+13 text` instead, which puts in a new line |
+| `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start`. A blank line gets the text alone, so `+12> text` also fills an empty line. Past the last line of `$file` it is refused, and Beeline tells you `+_ text` instead, which puts in a new line after the last |
 | `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. Blank lines among them are left blank. `=` takes ranges and lists too (`+4,7= old new`) |
 | `+12#` | Show the words of the line, numbered, as `words +12` |
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
@@ -1269,7 +1269,7 @@ Here a todo list is made into task items, given a date, changed and tidied again
 
 - The lines are given as for `shift` and the other forms of `lines`: `4`, `4-6`, `4,7,9-10`, `+10 5` (5 lines from line 10), or a text that finds one line (`lines todo.md "some task" start Note:`). Every line given is changed
 - `start` and `end` put the text with a blank between it and the line. In quotes it is put as it is: no blank, or the blanks in the quotes (`"- [ ] "`). Among several lines, a blank line is left as it is; a blank line given alone (`lines notes.md 12 end text`, `+12> text`) gets the text, after any blanks in the line
-- `start` and `end` change lines that are there: for a line past the end of `$file`, Beeline tells you the line that `insert` puts in next (`e.md has 3 lines: +4 text puts in line 4`)
+- `start` and `end` change lines that are there: for a line past the end of `$file`, Beeline tells you how to put in a new line after the last (`e.md has 3 lines: +_ text puts it in after the last line`)
 - `unstart` and `unend` take the text off the lines that start or end with it, with the blank `start` and `end` put there (in quotes: the text only), so they undo `start` and `end`. The other lines are left as they are
 - `replace old new` replaces the text everywhere in the lines, with the letter case as typed (`draft`, not `Draft`). A text with blanks is written in quotes, and `""` is an empty text: what is replaced is removed
 - `remove text` takes the text out everywhere in the lines, with the letter case as typed. The text is all that follows `remove`, as for `start`; in quotes it is taken as written, blanks too. A `"` is written `""""` in quotes (see [Quotes in a text](#quotes-in-a-text)), or alone: `lines notes.md 1 remove "`
@@ -2157,17 +2157,18 @@ Copied to the clipboard
 |---|---|
 | `cursor 12:9` (`+12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
 | `cursor start`, `cursor end` (`cursor ^`, `cursor $`) | The cursor to the start or the end of the line it is in |
-| `cursor /text` | The cursor to the next place with the text, after the cursor (letter case alike; from the top again after the last line) |
-| `cursor +3`, `cursor -2w`, `cursor +1l` | The cursor 3 characters on, 2 words back, or to the end of the next line: on over the line breaks |
+| `cursor /text` | The cursor to the next place with the text in `$file`, after the cursor (the text as typed, letter case alike; from the top again after the last line) |
+| `cursor +3`, `cursor -2w` | The cursor 3 characters on, or 2 words back: on over the line breaks |
+| `cursor +1l`, `cursor -2l` | The cursor a line down, or two up, at the same column (at the end of a shorter line) |
 | `cursor += 3`, `cursor -= 2` | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line |
 | `cursor` | Show the line with the cursor |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
-| `select /text` | Select the next place with the text, after the selection or from the cursor |
+| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text as typed: `*` and `?` are not wildcards here) |
 | `select word` | Select the word the cursor is in |
-| `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of it, numbered as `words` shows them |
+| `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of the line, numbered as `words` shows them. `select .` is the line of `$line`, and `select .:9-20` columns of it |
 | `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more |
 | `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection |
 | `select to end`, `select to start` (`~$`, `~^`) | Take the end of the selection to the end of the line, or the start to the start of the line |
@@ -2184,7 +2185,7 @@ Copied to the clipboard
 - After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
 - Growing by words takes the selection to the end of the next word, on into the next lines when the line has no more (at the start: to the start of the word before). Shrinking by words takes off the last word (or the first) and the blanks next to it. By lines, the end goes to the end of a line, and the start to the start of one. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). A `$clip` with several lines puts lines in: `~p` with lines copied adds them as lines of the file
-- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and the commands still work on them there. They follow the file when it is renamed or moved, and are let go when it is deleted
+- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and the commands still work on them there. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. They follow the file when it is renamed or moved, and are let go when it is deleted
 - The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is let go, and Beeline tells you to select again, rather than change the wrong text
 - `$cursor` is the place of the cursor (`12:9`), `$selection` the place of the selection (`12:9-20`), and `$selected` the text selected: `find -t $selected`, `insert todo.md bottom $selected`
 - `undo` takes back a change made with `selection`, as any other change

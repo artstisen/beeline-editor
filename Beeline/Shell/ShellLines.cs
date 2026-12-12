@@ -180,17 +180,15 @@ internal sealed partial class ShellSession
         if (EditableFile(words[0]) is not { } editable) return;
         var (item, file) = editable;
         var lines = LinesOfText(file.Text);
-        // ("+4> four" in a file of 3 lines: start and end change lines that are there, and insert puts in new ones,
-        // told with the line after the last, in $file)
-        if (kind is "start" or "end" && at != 3 && words[1].TrimStart('+') is { Length: > 0 } alone && alone.All(char.IsAsciiDigit) &&
-            int.TryParse(alone, System.Globalization.CultureInfo.InvariantCulture, out var past) && past > lines.Count &&
-            _file is not null && FileOperations.SamePath(item.Path, _file))
+        // (at 3: "+10 5", a count of lines after the first)
+        var counted = at == 3;
+        if (kind is "start" or "end" && !counted && IsPastTheEnd(words[1], lines, item.Path))
         {
-            Error(Lang.F("{0}: +{1} {2} puts in line {1}", HasLines(item.Path, lines.Count), lines.Count + 1, text));
+            Error(Lang.F("{0}: +_ {1} puts it in after the last line", HasLines(item.Path, lines.Count), text));
             return;
         }
 
-        if (PickedLines(words[1], at == 3 ? words[2] : null, lines, item.Path) is not { } picked) return;
+        if (PickedLines(words[1], counted ? words[2] : null, lines, item.Path) is not { } picked) return;
         if (kind == "dup")
         {
             Duplicate(item, file, lines, picked, copies);
@@ -240,7 +238,7 @@ internal sealed partial class ShellSession
             string edited;
             // (a line given alone gets the text also when it is blank, "+12> text" on an empty line, after any blanks in
             // it; the lines of a range or a list are left blank)
-            if (kind is "start" or "end" && picked.Count == 1 && lines[number - 1].Trim().Length == 0) edited = lines[number - 1] + text;
+            if (kind is "start" or "end" && picked.Count == 1 && string.IsNullOrWhiteSpace(lines[number - 1])) edited = lines[number - 1] + text;
             else if (sorted is not null) edited = sorted[i];
             else if (listed is not null) edited = listed[i];
             else if (pattern is null) edited = EditedLine(lines[number - 1], kind, text, exact, replacement, atColumn);
@@ -424,6 +422,11 @@ internal sealed partial class ShellSession
         Rows(LinesOfText(text), first, last);
         TellPutIn(item.Path, first, added.Count);
     }
+
+    // "+4> four" in a file of 3 lines, on $file: start and end change lines that are there, and +_ puts in a new one after
+    // the last, as told then. Another file than $file is told as before, as +_ is on $file
+    private bool IsPastTheEnd(string lineWord, List<string> lines, string path) =>
+        IsNumber(lineWord.TrimStart('+'), out var line) && line > lines.Count && _file is not null && FileOperations.SamePath(path, _file);
 
     /// <summary>
     /// A line with a text put at its start or end ("start", "end": with a blank between, or "exact" as it is; a blank
