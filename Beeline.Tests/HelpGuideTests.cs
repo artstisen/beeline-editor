@@ -1,0 +1,155 @@
+﻿using System.Text;
+
+namespace Beeline.Tests;
+
+/// <summary>
+/// Guide-to-commands.md: the rows of help as tables, in the order help shows them, in English and with the default
+/// settings. The help of Beeline is where the rows are written, and the guide is made from it: the test fails when the
+/// guide is not as help is, and writes it again, to look at and commit
+/// </summary>
+[Collection("Static state")]
+public sealed class HelpGuideTests : IDisposable
+{
+    public HelpGuideTests()
+    {
+        FileIo.ApplyDefaultSettings();
+        Lang.Set(Lang.English);
+    }
+
+    public void Dispose() => FileIo.ApplyDefaultSettings();
+
+    [Fact]
+    public void TheGuideToTheCommands_IsTheHelpOfBeeline()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln"))) directory = directory.Parent;
+        Assert.NotNull(directory);
+        var path = Path.Combine(directory.FullName, "Guide-to-commands.md");
+        var guide = Guide();
+        var found = File.Exists(path) ? File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal) : string.Empty;
+        if (found == guide) return;
+
+        File.WriteAllText(path, guide);
+        Assert.Fail("Guide-to-commands.md was not as help is: it is written again from help. Look at the change, and run the tests again");
+    }
+
+    // Help tells every word a command takes: each word of the forms in the table of commands (an option, "save", "top")
+    // is in a row of help of that command, so a form added to the table and not to help is found
+    [Fact]
+    public void Help_TellsEveryWordOfTheFormsOfEachCommand()
+    {
+        var rows = ShellSession.HelpRows().ToList();
+        List<string> missing = [];
+        foreach (var signature in Commands.Signatures())
+        {
+            // (the rows of the command, as help finds them: those that start with it or a short name of it, also among others,
+            // "move|copy ...", "find|recent|hist ...", "path ..., name ...", shift! with shift, and the signs of peek, "/, ?")
+            HashSet<string> names = [signature.Name.TrimEnd('!'), .. ShellSession.ShortFormsOf.Where(form => form.Command == signature.Name).Select(form => form.Short)];
+            var told = string.Join("\n", rows.Where(row => row.Command.Split(", ").Any(part =>
+                        part.Split(' ')[0].TrimEnd('!', ':').Split('|').Any(names.Contains)) ||
+                    (signature.Name == "peek" && (row.Command[0] == '/' || row.Command.StartsWith("+ ", StringComparison.Ordinal))))
+                .Select(row => row.Command + " " + row.Text));
+            var words = signature.Forms.SelectMany(form => form.Split([' ', '|', '[', ']'], StringSplitOptions.RemoveEmptyEntries))
+                .Select(word => System.Text.RegularExpressions.Regex.Replace(word, "<[^>]*>", string.Empty))
+                // (@ is a place in any command, told by a row of its own)
+                .Where(word => word.Length > 0 && word is not ("..." or "@")).Distinct();
+            missing.AddRange(words.Where(word => !told.Contains(word, StringComparison.Ordinal)).Select(word => signature.Name + " " + word));
+        }
+
+        Assert.True(missing.Count == 0, string.Join(", ", missing));
+    }
+
+    // Every command and short name Beeline knows has a row in help: the commands, the short names ("hist", "pb"), the
+    // letters of short programs, and the signs ("+", "/"); a key of a macro is told by the row "1 ... 64"
+    [Fact]
+    public void Help_HasARowForEveryNameBeelineKnows()
+    {
+        var rows = ShellSession.HelpRows().ToList();
+        HashSet<string> forms =
+        [
+            .. ShellSession.ShortFormGroups(rows).SelectMany(group => group.Rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]),
+            .. ShellSession.VerboseRows(rows).SelectMany(row => row.Command.Split(", ")).SelectMany(part => part.Split(' ')[0].TrimEnd(':').Split('|'))
+        ];
+        var missing = Commands.All().Concat(CommandLanguage.LetterNames.Select(letter => letter.ToString()))
+            .Where(name => !forms.Contains(name) && !name.All(char.IsAsciiDigit)).ToList();
+        Assert.True(missing.Count == 0, string.Join(", ", missing));
+    }
+
+    // The guide, made from the rows of help
+    private static string Guide()
+    {
+        var rows = ShellSession.HelpRows().ToList();
+        var guide = new StringBuilder();
+        guide.Append("""
+            # Commands at a glance
+            The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys that edit the line you type, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+
+            ## Short forms
+            The short way to type a command, and the verbose command it runs. A line typed with a short form runs as that command.
+
+            """);
+        foreach (var (heading, groupRows) in ShellSession.ShortFormGroups(rows))
+        {
+            // (the column of the command a short form runs, in a group where one runs a command)
+            var runs = groupRows.Any(row => row.Code > 0);
+            guide.Append("\n### ").Append(heading).Append(runs ? "\n| Short form | Runs | What it does |\n|---|---|---|\n" : "\n| Short form | What it does |\n|---|---|\n");
+            foreach (var (command, text, code) in groupRows)
+            {
+                guide.Append("| ").Append(Code(command)).Append(" | ");
+                if (runs) guide.Append(code > 0 ? Code(text[..code]) : string.Empty).Append(" | ");
+                guide.Append(Text(code > 0 ? text[(code + 2)..] : text)).Append(" |\n");
+            }
+        }
+
+        guide.Append("\n## Commands\n").Append(Text(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)")))
+            .Append(".\n\n| Command | What it does |\n|---|---|\n");
+        Table(guide, ShellSession.VerboseRows(rows));
+        guide.Append("""
+
+            ## Editing the line with the keys of Vim
+            With `set editmode vim`, these keys edit the line you type, as in Vim (`help keys` shows them).
+
+            | Keys | What they do |
+            |---|---|
+
+            """);
+        Table(guide, ShellSession.KeyRows());
+        guide.Append("""
+
+            ## Names set by Beeline
+            Put a name in any command, and Beeline puts in the value (`reg` lists them with their values).
+
+            | Name | What it holds |
+            |---|---|
+
+            """);
+        Table(guide, [.. ShellSession.NameRows().Where(row => row.Command != "%")]);
+        return guide.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+
+    private static void Table(StringBuilder guide, List<(string Command, string Text)> rows)
+    {
+        foreach (var (command, text) in rows)
+        {
+            guide.Append("| ").Append(Code(command)).Append(" | ").Append(Text(text)).Append(" |\n");
+        }
+    }
+
+    // A command in a cell, as code: a | in it written \| (as the guides write it), so it is no column
+    private static string Code(string command) => "`" + command.Replace("|", "\\|", StringComparison.Ordinal) + "`";
+
+    // A text in a cell, with the signs that mean something in Markdown taken as they are: emphasis, code, a column, and
+    // < where it could start a tag (<p>, not <3)
+    private static string Text(string text)
+    {
+        var written = new StringBuilder();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is '\\' or '`' or '*' or '_' or '|' ||
+                (text[i] == '<' && i + 1 < text.Length && (char.IsLetter(text[i + 1]) || text[i + 1] is '/' or '!' or '?'))) written.Append('\\');
+            written.Append(text[i]);
+        }
+
+        return written.ToString();
+    }
+}

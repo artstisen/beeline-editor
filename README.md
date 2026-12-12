@@ -149,6 +149,7 @@ The short forms change lines of the file you work on with a few keys: a `+`, the
 - [Download and installation](Guide-to-installation.md)
 - [Configuring Beeline](Guide-to-configuring.md): the window and the line you type, set up one part at a time
 - [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)
+- [Commands at a glance](Guide-to-commands.md): all the commands and short forms, as `help` lists them
 - [Settings file](Guide-to-settings-file.md): every setting, with the values and the default
 - [Changes](CHANGELOG.md)
 

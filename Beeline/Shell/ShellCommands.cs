@@ -67,7 +67,7 @@ internal sealed partial class ShellSession
         ("find [-l|-f|-b|-d]", Lang.T("Show the last search again, as it was found")),
         ("find -r", Lang.T("Search again for the same, where it was searched")),
         ("find -x [pattern] [-t pattern]", Lang.T("Find by regular expressions: the name, the text")),
-        ("find|recent|hist ... > $name", Lang.T("Keep the paths of the rows shown in a register")),
+        ("find|recent|hist ... >|>> $name", Lang.T("Keep the paths of the rows shown in a register (>>: add them to it)")),
         ("new name", Lang.T("Make a new, empty file here (.md if no extension)")),
         ("buffer [file|n|new]", Lang.T("Work on a copy of a file, or a new text (e): $buffer")),
         ("write [file]", Lang.T("Write the buffer to the file it came from, or to another (w)")),
@@ -131,7 +131,7 @@ internal sealed partial class ShellSession
         ("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
         ("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
         ("shift -s file|n heading place", Lang.T("Move a section: the heading and what is under it")),
-        ("lines [file|n] lines > file|n place", Lang.T("Copy lines to a place, also in the same file (cut: move)")),
+        ("lines [file|n] lines > file|n place", Lang.T("Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move)")),
         ("lines [file|n] lines dup [n]", Lang.T("Copy lines right below them (n: that many copies)")),
         ("lines [file|n] lines >|>> $name", Lang.T("Keep lines in a register (>>: add them to it)")),
         ("lines [file|n] lines start|end text", Lang.T("Put a text at the start or end of lines, with a blank")),
@@ -2804,7 +2804,7 @@ internal sealed partial class ShellSession
         // "help -t start": the rows with the text in the command or in what it does (the names set by Beeline too)
         if (TextOption(argument) is { Text: { } search } option)
         {
-            HelpSearch([.. ShortFormRows(rows), .. Plain(rows.Where(row => !IsShortFormRow(row.Command))), .. Plain(NameRows()),
+            HelpSearch([.. ShortFormRows(rows), .. Plain(VerboseRows(rows)), .. Plain(NameRows()),
                 .. Plain(KeyRows())], option.Before, search);
             return;
         }
@@ -2891,7 +2891,7 @@ internal sealed partial class ShellSession
         HeadingLine(Lang.T("Commands:"));
         // (how the rows are written: n is no short form, but a row of a list in the place of a file)
         WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
-        CommandRows([.. rows.Where(row => !IsShortFormRow(row.Command))], "  ");
+        CommandRows(VerboseRows(rows), "  ");
         Line();
         KeysOfTheLine();
         Line();
@@ -2904,6 +2904,10 @@ internal sealed partial class ShellSession
     // peek ("+12 text", "+ n", "/text"), and the short program
     private static bool IsShortFormRow(string command) => command[0] is '+' or '/' || command == "o10p1l20";
 
+    // The rows of the commands, as help lists them after the short forms (and the guide to the commands)
+    internal static List<(string Command, string Text)> VerboseRows(List<(string Command, string Text)> rows) =>
+        [.. rows.Where(row => !IsShortFormRow(row.Command))];
+
     // Rows of help with no part of what they tell in the color of the commands
     private static IEnumerable<(string Command, string Text, int Code)> Plain(IEnumerable<(string Command, string Text)> rows) =>
         rows.Select(row => (row.Command, row.Text, 0));
@@ -2913,7 +2917,7 @@ internal sealed partial class ShellSession
     // undo, and running commands. The short names and the letters of short programs are by the verbose command they run
     // ("h, hist  history: ..."), in the color of the commands; one that no group names is in the last group, so none is
     // left out. The headings are looked up when shown: the language can change
-    private static List<(string Heading, List<(string Command, string Text, int Code)> Rows)> ShortFormGroups(List<(string Command, string Text)> rows)
+    internal static List<(string Heading, List<(string Command, string Text, int Code)> Rows)> ShortFormGroups(List<(string Command, string Text)> rows)
     {
         var named = ShortNameRows(rows).ToList();
         var taken = new HashSet<string>(StringComparer.Ordinal) { "print" };
@@ -3086,7 +3090,7 @@ internal sealed partial class ShellSession
     /// The keys of Vim that edit the line typed (setting "editmode" vim): Normal, Insert and Visual mode, the motions,
     /// the changes, and the keys that move between the lines of input and get. The keys are the same in all languages
     /// </summary>
-    private static List<(string Command, string Text)> KeyRows() =>
+    internal static List<(string Command, string Text)> KeyRows() =>
     [
         ("Esc", Lang.T("Normal mode (again: empties the line; in input, get: asks to leave)")),
         ("i, a, I, A", Lang.T("Insert mode: before or after the cursor, at the start, at the end")),
