@@ -41,11 +41,11 @@ internal static partial class CommandLanguage
 {
     // "~+3", "~-3", "~>+2w", "~<-1", "~+l": the selection grown (+) or shrunk (-) at the end (> or nothing) or the start
     // (<), by characters, words (w) or lines (l); no number is one
-    [GeneratedRegex(@"^~([<>]?)([+-])([1-9]\d{0,8})?([wl]?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^~([<>]?)([+-])([1-9][0-9]{0,8})?([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex SelectStep();
 
-    // "+12:9", "+.:9" (a place), "+12:9-20" (a part of a line)
-    [GeneratedRegex(@"^\+(\d{1,9}|\.):\d{1,9}(-\d{1,9})?$")]
+    // "+12:9", "+.:9" (a place), "+12:9-20" (a part of a line), "+12:9-14:3" (over lines)
+    [GeneratedRegex(@"^\+([0-9]{1,9}|\.):[0-9]{1,9}(-([0-9]{1,9}:)?[0-9]{1,9})?$")]
     private static partial Regex PlaceForm();
 
     // What a letter takes right after it

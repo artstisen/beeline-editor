@@ -1610,6 +1610,13 @@ internal sealed partial class ShellSession
                 : Lang.F("{0}  ({1} lines, the last output)", shown, lines));
         }
 
+        // (the text selected: the first line, and how many there are, as for $peek)
+        if (ShellRegisters.SelectedSource?.Invoke() is { } selected)
+        {
+            var (shown, lines) = FirstLine(selected);
+            yield return RowOf(ShellRegisters.SelectedName, lines == 1 ? shown : Lang.F("{0}  ({1} lines, the text selected)", shown, lines));
+        }
+
         // (the files of nav, grab and split: the first, and how many; nav and grab list them all)
         if (FilesRow(ShellRegisters.NavName, ShellRegisters.NavSource,
                 shown => Lang.F("{0}  (the file worked on, nav)", shown),

@@ -1,5 +1,5 @@
 # Configuring Beeline
-Beeline starts plain: the window has a background without a texture, the commands show their lines above the prompt, and the line you type is edited with the usual keys. This guide turns on the other parts one at a time, so you can choose what you want around the prompt.
+Beeline starts plain: the window has a background without a texture, the commands show lines above the prompt, and the line you type is edited with the usual keys. This guide turns on the other parts one at a time, so you can choose what you want around the prompt.
 
 Each change is a `set` typed at the prompt. It is shown at once and kept in the settings file, so Beeline starts the same way next time. `set` alone lists all the settings, and `help set` the ways to change them. The settings are described one by one in the [guide to the settings file](Guide-to-settings-file.md).
 

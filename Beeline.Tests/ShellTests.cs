@@ -6522,7 +6522,7 @@ public class ShellTests : IDisposable
         {
             MemoryBefore();
             var (output, errors, _, session) = Run(Memory + "forget\nfind -r\nundo\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"),
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search, the undo steps, the cursor and the selection"),
                 output);
             Assert.Empty(CommandHistory.Of());
             Assert.Null(ShellRegisters.Clip);
@@ -9192,7 +9192,7 @@ public class ShellTests : IDisposable
             Assert.Contains(DialogText.FileUsedByBeeline, errors);
             // forget deletes it
             var (output, _, _, _) = Run("forget\n", yes: true);
-            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"), output);
+            Assert.Contains(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search, the undo steps, the cursor and the selection"), output);
             Assert.False(File.Exists(ShellHistory.FilePath));
             // 0: the commands are kept while Beeline runs, not in the file
             Shell.HistoryCount = 0;
@@ -11838,6 +11838,11 @@ public class ShellTests : IDisposable
         foreach (var form in new[] { "~!", "~<+1w", "~+l", "~-2w", "+.:9", "+^" }) Assert.Equal(string.Empty, Run("help " + form + "\n").Errors);
         // A copied text of several lines: each line after the margin
         Assert.Contains("  one\n  The storm came.\n", Run("file t.md\nselect 1-2\n~y\n").Output);
+        // reg shows a text selected of several lines as $peek: the first line, and how many
+        Assert.Contains(Lang.F("{0}  ({1} lines, the text selected)", "one ...", 2), Run("file t.md\nselect 1-2\nreg\n").Output);
+        // +12:9-14:3 selects over lines; +_ with a sign right after it takes no text
+        Assert.Contains("  select 1:2-2:3\n", Run("explain +1:2-2:3\n").Output);
+        Assert.Contains(Lang.F("{0}{1} takes a text: {0}{1} text", "+_", string.Empty), Run("file t.md\n+_! x\n").Errors);
         // One empty line by lines: nothing to select, as select 2
         File.WriteAllText(In("work", "e.md"), "one\n\nthree\n");
         Assert.Contains(Lang.F("Line {0} is empty: nothing to select", 2), Run("file e.md\nselect 2-2\n").Errors);
@@ -11847,6 +11852,37 @@ public class ShellTests : IDisposable
         Assert.Equal("cafe\u0301 and \ne\u0301t\n", Text("a.md"));
         Run("lines a.md 1 replace a A\n");
         Assert.Equal("cAfe\u0301 And \ne\u0301t\n", Text("a.md"));
+    }
+
+    [Fact]
+    public void CaretLine_FitsTheWindowAsItIs_TabsAndAWideCharacterAtTheCursor_AndDigitsAreZeroToNine()
+    {
+        File.WriteAllText(In("work", "t.md"), "The storm came at night and stayed\n123456789012345678901234567890123\na\tbc\n");
+        // A session in a window of so many columns, as the window gives it
+        string InWindow(int columns, string script)
+        {
+            var output = new StringWriter();
+            Shell.Run(new ShellSession(new StringReader("file t.md\n" + script + "\n"), output, new StringWriter(), In("work"), true)
+            {
+                WindowSize = () => (columns, 30)
+            });
+            return output.ToString().Replace("\r\n", "\n");
+        }
+
+        // A window narrower than the line: no line of carets, also in a very narrow one
+        Assert.DoesNotContain("^", InWindow(18, "select /night"));
+        // A line that fills the row exactly keeps the carets, and the cursor after it too when there is a cell for it
+        Assert.Contains("^^^", InWindow(38, "select 2:3-5"));
+        Assert.Contains(new string(' ', 38) + "^", InWindow(39, "cursor 2:34"));
+        // Under a tab at the cursor, as many carets as the tab is wide in the window (tabspaces 4: from column 2 to 5)
+        Assert.Contains("  3  a   bc\n      ^^^\n", InWindow(80, "cursor 3:2"));
+        // (and under a wide character at the cursor, as many as it is wide)
+        File.WriteAllText(In("work", "e.md"), "a\U0001F600b\n");
+        Assert.Contains("  1  a\U0001F600b\n      ^^\n", Run("file e.md\ncursor 1:2\n").Output);
+        // Without the window, a tab stays a tab under it too, so the carets stay under the part
+        Assert.Contains("  3  a\tbc\n      \t^\n", Run("file t.md\nselect 3:3-3\n").Output);
+        // A digit other than 0 to 9 is no number
+        Assert.Equal(string.Empty, Run("file t.md\ncursor 1:1\ncursor += \u0662\n").Errors.Contains("failed", StringComparison.Ordinal) ? "failed" : string.Empty);
     }
 
     [Fact]
@@ -17312,7 +17348,7 @@ public class ShellTests : IDisposable
         using (Blocked(PeekMarks.FilePath, read: true))
         {
             var (output, _, _, _) = Run("clip lines a.md 1\nforget\ny\n", terminal: true, yes: true);
-            Assert.DoesNotContain(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"), output);
+            Assert.DoesNotContain(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search, the undo steps, the cursor and the selection"), output);
             Assert.NotNull(ShellRegisters.Clip);
         }
 

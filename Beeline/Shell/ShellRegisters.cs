@@ -105,7 +105,7 @@ internal static partial class ShellRegisters
 
     private const string SelectionName = "selection";
 
-    private const string SelectedName = "selected";
+    internal const string SelectedName = "selected";
 
     /// <summary>
     /// The cursor, the selection and the text selected, for $cursor, $selection and $selected (null: none; set by the shell)
@@ -153,7 +153,7 @@ internal static partial class ShellRegisters
     /// alike).
     /// The others hold one value (a path, a line, a date)
     /// </summary>
-    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName or GrabName or SplitName;
+    internal static bool HoldsLines(string name) => IsClip(name) || name.ToLowerInvariant() is PeekName or OutName or NavName or GrabName or SplitName or SelectedName;
 
     /// <summary>
     /// True for a name set by Beeline (letter case alike)

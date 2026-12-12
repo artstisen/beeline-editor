@@ -68,8 +68,8 @@ internal static partial class PlusCommand
         _ => lines
     };
 
-    // ("+_ text", "+^ text": a blank, then the text; "+_" alone is refused, as it takes a text)
-    [GeneratedRegex(@"^(\+[_^])(?:\s+(.*))?$", RegexOptions.Singleline)]
+    // ("+_ text", "+^ text": a blank, then the text; "+_" alone, or a sign after it ("+_! x"), is refused: it takes a text)
+    [GeneratedRegex(@"^(\+[_^])(\s+.*|[^\s].*)?$", RegexOptions.Singleline)]
     private static partial Regex EndPattern();
 
     // (the lines: a line, a range or a list of them, "+4,7-9"; what follows is nothing, a blank or a sign: "+12th" is
@@ -103,7 +103,13 @@ internal static partial class PlusCommand
     /// </summary>
     internal static Read? Of(string line)
     {
-        if (EndPattern().Match(line) is { Success: true } end) return AtAnEnd(end.Groups[1].Value, end.Groups[2].Value.Trim());
+        // (no blank after the sign: no text, as "+_" alone)
+        if (EndPattern().Match(line) is { Success: true } end)
+        {
+            var after = end.Groups[2].Value;
+            return AtAnEnd(end.Groups[1].Value, after.Length > 0 && !char.IsWhiteSpace(after[0]) ? string.Empty : after.Trim());
+        }
+
         var match = Pattern().Match(line);
         if (!match.Success) return null;
         var lines = match.Groups[1].Value;

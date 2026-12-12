@@ -195,7 +195,7 @@ internal sealed partial class ShellSession
         ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to them (1 to 8)")),
         ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
         ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
-        ("set prompt full|mode|arrow|none", Lang.T("The prompt: whole path, [N]> mode, > alone, or nothing")),
+        ("set prompt short|full|mode|arrow|none", Lang.T("The prompt: last folder, whole path, [N]> mode, > alone, or nothing")),
         ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
         ("set separator true", Lang.T("A line across the window, with the last list on it")),
         ("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
@@ -227,7 +227,7 @@ internal sealed partial class ShellSession
         ("calc expression", Lang.T("Calculate: + - * / % ^ ( ), the result kept in $calc")),
         ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add it)")),
         ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
-        ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it")),
+        ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it with the length of the line")),
         ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
         ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
         ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
@@ -1909,7 +1909,7 @@ internal sealed partial class ShellSession
         _undo.Clear();
         _redo.Clear();
         _changeLost = false;
-        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search and the undo steps"));
+        Line(Lang.T("Forgotten: the commands typed, $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search, the undo steps, the cursor and the selection"));
     }
 
     // "echo $file", "echo Tidied on $date": the text written as typed, with the $names put in ("$$": a "$"), a value

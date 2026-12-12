@@ -40,27 +40,27 @@ internal sealed partial class ShellSession
     private Selection? _selection;
 
     // "12:9", "+12:9", ".:9" (the line of $line): a line and a column
-    [GeneratedRegex(@"^\+?(\d{1,9}|\.):(\d{1,9})$")]
+    [GeneratedRegex(@"^\+?([0-9]{1,9}|\.):([0-9]{1,9})$")]
     private static partial Regex PlacePattern();
 
     // "12:9-20": a line, and the first and last column of a part of it; "12:9-14:3": from a place to a place
-    [GeneratedRegex(@"^\+?(\d{1,9}|\.):(\d{1,9})-(?:(\d{1,9}):)?(\d{1,9})$")]
+    [GeneratedRegex(@"^\+?([0-9]{1,9}|\.):([0-9]{1,9})-(?:([0-9]{1,9}):)?([0-9]{1,9})$")]
     private static partial Regex SpanPattern();
 
     // "12-14": lines
-    [GeneratedRegex(@"^\+?(\d{1,9})-(\d{1,9})$")]
+    [GeneratedRegex(@"^\+?([0-9]{1,9})-([0-9]{1,9})$")]
     private static partial Regex LinesPattern();
 
     // "+3", "-2w", "+1l": how many chars, words or lines (at least one), forward or back
-    [GeneratedRegex(@"^([+-])([1-9]\d{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^([+-])([1-9][0-9]{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex StepPattern();
 
     // "+= 3", "-=2": how many columns on, or back, on the line
-    [GeneratedRegex(@"^([+-])=\s*(\d{1,9})$")]
+    [GeneratedRegex(@"^([+-])=\s*([0-9]{1,9})$")]
     private static partial Regex ColumnStepPattern();
 
     // "3", "2w", "1l": how many chars, words or lines (at least one)
-    [GeneratedRegex(@"^([1-9]\d{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^([1-9][0-9]{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex CountPattern();
 
     // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines (the last column the last one the selection
@@ -914,22 +914,41 @@ internal sealed partial class ShellSession
         return null;
     }
 
-    // The line of "^" print writes under a line with the selection (under each character of it) or the cursor (one, also
-    // past the end of the line), after the margin of the numbers. Null when the line is wider than the window, which
-    // breaks it: the colors alone show the selection there
+    // The line of "^" print writes under a line with the selection (under each character of it) or the cursor (under the
+    // character there, a tab as wide as it is shown; one past the end of the line), after the margin of the numbers. Null
+    // when the line, or the carets, are wider than the window, which breaks them: the colors alone show them there
     private StyledLine? CaretLine(string line, int number, int width, (int Start, int Length) marked)
     {
         var margin = NumberMargin(number, width, true).Length;
-        if (WindowColumns(0) is > 0 and var columns && margin + TextMetrics.WidthOf(TabsShown(line)) + (marked.Length == 0 ? 1 : 0) > columns)
+        var end = marked.Length > 0 ? marked.Start + marked.Length
+            : marked.Start < line.Length ? marked.Start + TextMetrics.ElementLength(line, marked.Start)
+            : marked.Start;
+        var before = TextMetrics.WidthOf(TabsShown(line[..marked.Start]));
+        var carets = new string('^', Math.Max(1, TextMetrics.WidthOf(TabsShown(line[..end])) - before));
+        if (Terminal && WindowSize?.Invoke() is { Width: > 0 } size &&
+            margin + Math.Max(TextMetrics.WidthOf(TabsShown(line)), before + carets.Length) > size.Width)
         {
             return null;
         }
 
-        var before = TextMetrics.WidthOf(TabsShown(line[..marked.Start]));
-        var widthOf = marked.Length == 0 ? 1 : Math.Max(1, TextMetrics.WidthOf(TabsShown(line[..(marked.Start + marked.Length)])) - before);
-        var carets = new string('^', widthOf);
-        return StyledLine.Of(new string(' ', margin + before), carets, carets, [.. Enumerable.Repeat(SyntaxStyle.Match, carets.Length)],
+        // (without the window a tab of the line stays a tab, so under it a tab too: the carets stay under the part, as
+        // wide as tabs are shown where the text is read)
+        var pad = Terminal ? new string(' ', before) : PadOf(line[..marked.Start]);
+        return StyledLine.Of(new string(' ', margin) + pad, carets, carets, [.. Enumerable.Repeat(SyntaxStyle.Match, carets.Length)],
             Shell.TabSpaces);
+    }
+
+    // Blanks as wide as a part of a line, with its tabs as they are
+    private static string PadOf(string part)
+    {
+        var pad = new System.Text.StringBuilder();
+        for (var i = 0; i < part.Length; i += TextMetrics.ElementLength(part, i))
+        {
+            if (part[i] == '\t') pad.Append('\t');
+            else pad.Append(' ', TextMetrics.Width(part, i, TextMetrics.ElementLength(part, i)));
+        }
+
+        return pad.ToString();
     }
 
     // The styles of a line with the part marked (the selection, or the character at the cursor) in the style of the
