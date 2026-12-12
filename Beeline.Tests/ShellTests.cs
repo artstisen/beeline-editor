@@ -179,6 +179,26 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Help_ListsTheShortFormsByWhatTheyDo_AndHelpPShowsTheFormsOfPrint()
+    {
+        var output = Run("help\n").Output;
+        var shortForms = output[..output.IndexOf(Lang.T("Commands:"), StringComparison.Ordinal)];
+        // (the rows of print together, after peek and before the cursor; +_ text with the commands on a line)
+        // (each group under a heading: "  Print", then the rows)
+        string[] inOrder = ["  " + Lang.T("Places") + "\n", "  +12 text ", "  +_ text ", "  " + Lang.T("Input") + "\n", "  a ", "  v ", "  pr ",
+            "  " + Lang.T("Print") + "\n", "  p ", "  p*, p^, p:, p_ ", "  p/text ", "  pp ", "  +12:9, ", "  o ", "  " + Lang.T("Running commands") + "\n", "  q, quit "];
+        var at = inOrder.Select(row => shortForms.IndexOf("\n" + row, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, at);
+        Assert.Equal([.. at.Order()], at);
+
+        var p = Run("help p\n").Output;
+        Assert.Contains("p*, p^, p:, p_", p);
+        Assert.Contains("p/text", p);
+        Assert.Contains("pp ", p);
+        Assert.DoesNotContain("pb", p);
+    }
+
+    [Fact]
     public void Help_ListsEveryCommandOfTheTable()
     {
         var (output, _, _, _) = Run("help\n");
@@ -8909,7 +8929,9 @@ public class ShellTests : IDisposable
             Assert.Contains(shortForm, shown[0].Split(", "));
             Assert.Matches(@"^  \S.*? +" + System.Text.RegularExpressions.Regex.Escape(command) + ": ", Run("help " + shortForm + "\n").Output);
             Assert.NotEmpty(shown.Skip(1));
-            Assert.All(shown.Skip(1), row => Assert.Contains(row, HelpCommands(command.Split(' ')[0])));
+            // (or the other short forms of it, with a sign after it: p*, p/text and pp below p)
+            Assert.All(shown.Skip(1), row => Assert.True(HelpCommands(command.Split(' ')[0]).Contains(row) ||
+                                                         (row.Length > shortForm.Length && row.StartsWith(shortForm, StringComparison.Ordinal)), row));
         }
     }
 

@@ -2,6 +2,8 @@
 
 ## v0.5.1 (not released)
 
+- **`help` lists the short forms in groups by what they do**, each with a heading: Places, Lines of $file, Input, Peek, Print, Cursor and selection, Files, Replace and undo, and Running commands, so `p`, `p*`, `p/text` and `pp` are together, and `help p` shows all of them. The row of `+_ text` was missing from `help`, and is there
+
 ## v0.5.0 (2026-12-12)
 
 - **`lines … remove`, `replace`, `unstart` and `unend` take whole characters**: a text is no longer found inside a letter with an accent written as two characters, so `lines notes.md 4 remove e` leaves "é" as it is (`+4= e x` too)

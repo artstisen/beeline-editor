@@ -2784,9 +2784,10 @@ internal sealed partial class ShellSession
 
     // The same, with the first "Code" chars of what a row tells in the color of the commands too (the verbose command a
     // short form runs: "history: ...")
-    private void CommandRows(IReadOnlyList<(string Command, string Text, int Code)> rows, string indent)
+    // ("widest": the column of what the rows do, when rows in parts are to line up; 0: after the widest command here)
+    private void CommandRows(IReadOnlyList<(string Command, string Text, int Code)> rows, string indent, int widest = 0)
     {
-        var widest = rows.Max(row => row.Command.Length) + 2;
+        widest = widest > 0 ? widest : rows.Max(row => row.Command.Length) + 2;
         foreach (var (command, text, code) in rows)
         {
             var row = indent + command.PadRight(widest) + text;
@@ -2877,18 +2878,25 @@ internal sealed partial class ShellSession
 
         // The short forms first, then the verbose commands, the keys of the line typed, and the names set by Beeline
         HeadingLine(Lang.T("Short forms:"));
-        CommandRows(ShortFormRows(rows), "  ");
+        // (a heading for each group, in the color of the headings, and the rows of all groups in the same columns)
+        var groups = ShortFormGroups(rows);
+        var widest = groups.SelectMany(group => group.Rows).Max(row => row.Command.Length) + 2;
+        foreach (var (heading, groupRows) in groups)
+        {
+            StyledTextLine(new StyledLine("  " + heading, 2, Styled(heading.Length, heading.Length, SyntaxStyle.Heading4)));
+            CommandRows(groupRows, "  ", widest);
+        }
         Line();
         HeadingLine(Lang.T("Commands:"));
         // (how the rows are written: n is no short form, but a row of a list in the place of a file)
         WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
-        CommandRows(rows.Where(row => !IsShortFormRow(row.Command)).ToList(), "  ");
+        CommandRows([.. rows.Where(row => !IsShortFormRow(row.Command))], "  ");
         Line();
         KeysOfTheLine();
         Line();
         HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"));
         // (% is with the short forms)
-        CommandRows(NameRows().Where(row => row.Command != "%").ToList(), "  ");
+        CommandRows([.. NameRows().Where(row => row.Command != "%")], "  ");
     }
 
     // A row of help that is a short form, shown with the short forms: a command that starts with a line or a sign of
@@ -2899,40 +2907,92 @@ internal sealed partial class ShellSession
     private static IEnumerable<(string Command, string Text, int Code)> Plain(IEnumerable<(string Command, string Text)> rows) =>
         rows.Select(row => (row.Command, row.Text, 0));
 
-    // The short forms, as help lists them first: the places (@, %, a line), the commands that start with a line,
-    // the signs of peek and of again, the short names and the letters of short programs by the verbose command they
-    // run ("h, hist  history: ..."), and the short program. The verbose command is in the color of the commands
+    // The short forms, as help lists them first, in groups by what they do, each under a heading: the places (@, %, a
+    // line), the commands that start with a line, input, peek, print, the cursor and the selection, files, replace and
+    // undo, and running commands. The short names and the letters of short programs are by the verbose command they run
+    // ("h, hist  history: ..."), in the color of the commands; one that no group names is in the last group, so none is
+    // left out. The headings are looked up when shown: the language can change
+    private static List<(string Heading, List<(string Command, string Text, int Code)> Rows)> ShortFormGroups(List<(string Command, string Text)> rows)
+    {
+        var named = ShortNameRows(rows).ToList();
+        var taken = new HashSet<string>(StringComparer.Ordinal) { "print" };
+
+        // (the rows of the short names that run these commands, in this order)
+        IEnumerable<(string Command, string Text, int Code)> Named(params string[] commands)
+        {
+            taken.UnionWith(commands);
+            return [.. named.Where(row => commands.Contains(row.Text[..row.Code])).OrderBy(row => Array.IndexOf(commands, row.Text[..row.Code]))];
+        }
+
+        List<(string Heading, List<(string Command, string Text, int Code)> Rows)> groups =
+        [
+            (Lang.T("Places"),
+            [
+                ("@", Lang.T("File and line you are at: $file at $line (word @ 3 delete)"), 0),
+                ("%", NameRows().First(row => row.Command == "%").Text, 0),
+                ("+12, 16-24", Lang.T("Line 12, or lines 16 to 24, in any command: open notes.md +12"), 0),
+                ("a%+6", Lang.T("Line commands also work without blanks: a%+6 is input % +6"), 0)
+            ]),
+            // ("+_ text" too)
+            (Lang.T("Lines of $file"),
+            [
+                .. Plain(rows.Where(row => row.Command.Length > 1 && row.Command[0] == '+' && (char.IsAsciiDigit(row.Command[1]) || row.Command[1] is '.' or '_')))
+            ]),
+            (Lang.T("Input"),
+            [
+                .. Named("input", "input before", "retype", "get", "repeat"),
+                Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
+                    Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)"))
+            ]),
+            (Lang.T("Peek"),
+            [
+                .. Named("peek"),
+                Verbose("+, ++, -, --", "peek +|++|-|--", PeekStepText()),
+                .. Plain(rows.Where(row => row.Command.StartsWith("+ ", StringComparison.Ordinal))),
+                Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
+                Verbose(".!", "peek unmark", Lang.T("Show the last peek again without the marks of a search")),
+                Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
+                .. Plain(rows.Where(row => row.Command[0] == '/')),
+                .. Named("peek save", "peek back", "peek recall")
+            ]),
+            (Lang.T("Print"),
+            [
+                Verbose("p", "print", Lang.T("Print the line you are at, or lines of $file: p 4-6, p 4,7 (and p*, p_, p/text, pp)")),
+                Verbose("p*, p^, p:, p_", "print all|top|middle|bottom", Lang.T("Print all of $file, or the lines that fit at the top, middle or bottom")),
+                Verbose("p/text", "print /text", Lang.T("Print every line of $file with the text, with the numbers")),
+                Verbose("pp", "print again", Lang.T("Print the lines printed last again, as the file is now"))
+            ]),
+            (Lang.T("Cursor and selection"),
+            [
+                Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
+                Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
+                Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
+                Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),
+                Verbose("~$, ~^", "select to end|start", Lang.T("The selection to the end or the start of the line")),
+                Verbose("~c", "selection clear", Lang.T("Select nothing"))
+            ]),
+            (Lang.T("Files"),
+            [
+                .. Named("open", "buffer", "write", "ls", "find", "recent", "history", "hotlist", "delete"),
+                Verbose("<, >", "nav back|forward", Lang.T("Go to the file worked on before, or after (<3: three back)"))
+            ]),
+            (Lang.T("Replace and undo"), [.. Named("replace", "clip lines ... cut", "undo", "redo")]),
+            (Lang.T("Running commands"),
+            [
+                Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
+                Verbose(MacroKeys, "macro " + MacroKeys, Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
+                .. Plain(rows.Where(row => row.Command == "o10p1l20")),
+                ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0),
+                .. Named("explain", "clear", "exit")
+            ])
+        ];
+        groups[^1].Rows.AddRange(named.Where(row => !taken.Contains(row.Text[..row.Code])));
+        return groups;
+    }
+
+    // The short forms, one row after another, without the headings (help -t, help with a short form)
     private static List<(string Command, string Text, int Code)> ShortFormRows(List<(string Command, string Text)> rows) =>
-    [
-        ("@", Lang.T("File and line you are at: $file at $line (word @ 3 delete)"), 0),
-        ("%", NameRows().First(row => row.Command == "%").Text, 0),
-        ("+12, 16-24", Lang.T("Line 12, or lines 16 to 24, in any command: open notes.md +12"), 0),
-        ("a%+6", Lang.T("Line commands also work without blanks: a%+6 is input % +6"), 0),
-        .. Plain(rows.Where(row => row.Command.Length > 1 && row.Command[0] == '+' && (char.IsAsciiDigit(row.Command[1]) || row.Command[1] == '.'))),
-        Verbose("+, ++, -, --", "peek +|++|-|--", PeekStepText()),
-        .. Plain(rows.Where(row => row.Command.StartsWith("+ ", StringComparison.Ordinal))),
-        Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
-        Verbose(".!", "peek unmark", Lang.T("Show the last peek again without the marks of a search")),
-        Verbose("pp", "print again", Lang.T("Print the lines printed last again, as the file is now")),
-        Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
-        Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
-        Verbose("~c", "selection clear", Lang.T("Select nothing")),
-        Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
-        Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),
-        Verbose("~$, ~^", "select to end|start", Lang.T("The selection to the end or the start of the line")),
-        Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
-        Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
-            Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),
-        .. Plain(rows.Where(row => row.Command[0] == '/')),
-        Verbose("!!, !n", "again 1|n", Lang.T("Run the last command typed again, or command n")),
-        Verbose("<, >", "nav back|forward", Lang.T("Go to the file worked on before, or after (<3: three back)")),
-        Verbose(MacroKeys, "macro " + MacroKeys, Lang.T("Run the command kept for the key (macro 1 = pb intro keeps one)")),
-        .. ShortNameRows(rows),
-        .. Plain(rows.Where(row => row.Command == "o10p1l20")),
-        ("l", Lang.T("In a short program, after p: the number of lines (p1l20)"), 0),
-        Verbose("p*, p^, p:, p_", "print all|top|middle|bottom", Lang.T("Print all of $file, or the lines that fit at the top, middle or bottom")),
-        Verbose("p/text", "print /text", Lang.T("Print every line of $file with the text, with the numbers"))
-    ];
+        [.. ShortFormGroups(rows).SelectMany(group => group.Rows)];
 
     // The keys of the macros, as help lists them: "1 ... 64"
     private static string MacroKeys => "1 ... " + Macros.Count.ToString(CultureInfo.InvariantCulture);
@@ -2957,13 +3017,17 @@ internal sealed partial class ShellSession
         return null;
     }
 
-    // The other rows of the short forms that start with a sign: "/text" for "/", "+ n" for "+" (none for a letter)
+    // The other rows of the short forms that start with a sign: "/text" for "/", "+ n" for "+". For a letter, the forms
+    // of it with a sign after it, and the letter twice: "p*", "p/text" and "pp" for p (none for "pb", and "a%+6" is not a
+    // form of a: % is the file)
     private static IEnumerable<(string Command, string Text, int Code)> SignRowsOf(List<(string Command, string Text)> rows,
         string sign, (string Command, string Text, int Code) shown) =>
-        sign.Length == 0 || char.IsLetter(sign[0])
+        sign.Length == 0
             ? []
             : ShortFormRows(rows).Where(row => row != shown && row.Command.Split(", ").Any(form =>
-                form.Length > sign.Length && form.StartsWith(sign, StringComparison.Ordinal) && (form[sign.Length] == ' ' || char.IsLetter(form[sign.Length]))));
+                form.Length > sign.Length && form.StartsWith(sign, StringComparison.Ordinal) && (char.IsLetter(sign[0])
+                    ? sign.Length == 1 && (form[1] is not '%' && !char.IsLetterOrDigit(form[1]) || form == sign + sign)
+                    : form[sign.Length] == ' ' || char.IsLetter(form[sign.Length]))));
 
     // The rows of help of the verbose command a short form runs ("retype" for c): those that name the short form
     // ("peek, ." for .), or else those with the rest of the command in them ("peek [f] top|middle|bottom|n%" for ^,
