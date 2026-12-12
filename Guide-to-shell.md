@@ -302,7 +302,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
 | `cursor line:column` (`+12:9`) | Put the cursor at a place of `$file`: `cursor 12:9`, `cursor end`, `cursor /text`. See [Cursor and selection](#cursor-and-selection) |
 | `select line:column-column` (`+12:9-20`) | Select a part of `$file`: `select 12:9-20`, `select 12:9-14:3` over lines, `select 12-14`, `select /text`, `select word`, `select 12 #3-5`; `select grow 3`, `select shrink 2w` and `select to end` make it larger or smaller. See [Cursor and selection](#cursor-and-selection) |
-| `selection cut\|copy\|paste\|put text` (`~x`, `~y`, `~p`, `~! text`) | Cut or copy the selection, or put `$clip` or a text in place of it (at the cursor when nothing is selected); `selection delete`, `upper` and `lower` too. `~` shows it |
+| `selection cut\|copy\|paste\|put text` (`~x`, `~y`, `~p`, `~! text`) | Cut or copy the selection, or put `$clip` or a text in place of it (at the cursor when nothing is selected); `selection delete`, `upper`, `lower` and `title` too, and `selection clear` (`~c`) selects nothing. `~` shows it |
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
 | `format [file\|n]` | Format an HTML, CSS or XML file: the indents and where the lines break, after a question that tells how many lines change; `undo` puts it back (see [Formatting HTML, CSS and XML](#formatting-html-css-and-xml)) |
 | `trim file\|n` | Remove blank space at the end of lines; two spaces or more before a line of text are a line break of Markdown, and a Markdown file keeps them. `trim!` removes those too (see [Text and settings](#text-and-settings)) |
@@ -537,7 +537,7 @@ o3x6-7 runs:
 | `.!` | `peek unmark`: the last peek again, without the marks of a search | |
 | `pp` | `print again`: the lines printed last, again | |
 | `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` | |
-| `~`, `~x`, `~y`, `~p`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `put text` | |
+| `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `clear`, `put text` | |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow 3`, `select shrink 2w`, `select grow start 1w`, `select grow 1l` | |
 | `~$`, `~^` | `select to end`, `select to start` | |
 | `^`, `_` | `peek top`, `peek bottom` | |
@@ -2155,9 +2155,10 @@ Copied to the clipboard
 | Command | What it does |
 |---|---|
 | `cursor 12:9` (`+12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
-| `cursor start`, `cursor end` | The cursor to the start or the end of the line it is in |
+| `cursor start`, `cursor end` (`cursor ^`, `cursor $`) | The cursor to the start or the end of the line it is in |
 | `cursor /text` | The cursor to the next place with the text, after the cursor (letter case alike; from the top again after the last line) |
-| `cursor +3`, `cursor -2w`, `cursor +1l` | The cursor 3 characters on, 2 words back, or to the end of the next line |
+| `cursor +3`, `cursor -2w`, `cursor +1l` | The cursor 3 characters on, 2 words back, or to the end of the next line: on over the line breaks |
+| `cursor += 3`, `cursor -= 2` | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line |
 | `cursor` | Show the line with the cursor |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
@@ -2174,11 +2175,12 @@ Copied to the clipboard
 | `selection cut`, `selection copy` (`~x`, `~y`) | Cut or copy the selection, to `$clip` and the clipboard |
 | `selection paste` (`~p`) | Put `$clip` in place of the selection, or at the cursor when nothing is selected |
 | `selection put text` (`~! text`) | Put the text in place of the selection, or at the cursor |
-| `selection delete`, `selection upper`, `selection lower` | Take the selection out, or make it UPPERCASE or lowercase |
+| `selection delete`, `selection upper`, `selection lower`, `selection title` | Take the selection out, or make it UPPERCASE, lowercase or Title Case (the first letter of each word capital, as `lines … title` makes it) |
+| `selection clear` (`~c`) | Select nothing: the text stays as it is, and the cursor at the start of what was selected (`select none` does the same) |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused
 - `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor: `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
-- After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper` and `lower` keep the text selected
+- After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
 - Growing by words takes the selection to the end of the next word, on into the next lines when the line has no more (at the start: to the start of the word before). Shrinking by words takes off the last word (or the first) and the blanks next to it. By lines, the end goes to the end of a line, and the start to the start of one. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). A `$clip` with several lines puts lines in: `~p` with lines copied adds them as lines of the file
 - The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and the commands still work on them there. They follow the file when it is renamed or moved, and are let go when it is deleted

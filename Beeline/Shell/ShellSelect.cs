@@ -42,6 +42,10 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^([+-])(\d{1,9})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex StepPattern();
 
+    // "+= 3", "-=2": how many columns on, or back, on the line
+    [GeneratedRegex(@"^([+-])=\s*(\d{1,9})$")]
+    private static partial Regex ColumnStepPattern();
+
     // "3", "2w", "1l": how many chars, words or lines
     [GeneratedRegex(@"^(\d{1,9})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex CountPattern();
@@ -58,8 +62,9 @@ internal sealed partial class ShellSession
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor start|end", "cursor /text" (the next
-    // text after the cursor), "cursor +3", "cursor -2w", "cursor +1l" (characters, words or lines)
+    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor start|end" (or ^ and $), "cursor /text"
+    // (the next text after the cursor), "cursor +3", "cursor -2w", "cursor +1l" (characters, words or lines, on over the
+    // lines), "cursor += 3", "cursor -= 2" (columns, on the line the cursor is in)
     private void CursorCommand(string argument)
     {
         var words = Words(argument);
@@ -70,6 +75,20 @@ internal sealed partial class ShellSession
         }
 
         var usage = Lang.T("Give a place: cursor 12:9 (line 12, column 9), cursor end, cursor /text, cursor +3");
+        // ("cursor += 3", "cursor -=2": columns on the line the cursor is in)
+        if (ColumnStepPattern().Match(argument.Trim()) is { Success: true } columnStep)
+        {
+            if (CurrentCursor() is not { } now) return;
+            var line = now.Lines[now.At.Line - 1];
+            var columns = int.Parse(columnStep.Groups[2].Value, CultureInfo.InvariantCulture);
+            var column = Math.Clamp(LineWords.ColumnOf(line, now.At.Index) + (columnStep.Groups[1].Value == "+" ? columns : -columns), 1,
+                LineWords.ColumnOf(line, line.Length));
+            // (a column in the middle of a wide character: the start of it)
+            while (column > 1 && LineWords.IndexOfColumn(line, column) is null) column--;
+            SetCursor(now.Item, now.File, now.Lines, now.At with { Index = LineWords.IndexOfColumn(line, column) ?? 0 });
+            return;
+        }
+
         var word = words[0];
         if (word.StartsWith('/'))
         {
@@ -108,13 +127,14 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (word.ToLowerInvariant() is "start" or "end" || StepPattern().IsMatch(word))
+        // ("cursor ^" and "cursor $": the start and the end of the line, as ~^ and ~$ take the selection there)
+        if (word.ToLowerInvariant() is "start" or "end" or "^" or "$" || StepPattern().IsMatch(word))
         {
             if (CurrentCursor() is not { } now) return;
             var to = word.ToLowerInvariant() switch
             {
-                "start" => now.At with { Index = 0 },
-                "end" => now.At with { Index = now.Lines[now.At.Line - 1].Length },
+                "start" or "^" => now.At with { Index = 0 },
+                "end" or "$" => now.At with { Index = now.Lines[now.At.Line - 1].Length },
                 _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
             };
             SetCursor(now.Item, now.File, now.Lines, to);
@@ -403,9 +423,23 @@ internal sealed partial class ShellSession
         }
 
         var action = words[0].ToLowerInvariant();
-        if (action is not ("cut" or "copy" or "paste" or "put" or "delete" or "upper" or "lower"))
+        if (action is not ("cut" or "copy" or "paste" or "put" or "delete" or "upper" or "lower" or "title" or "clear"))
         {
-            Error(Lang.F("Not taken: {0} (cut, copy, paste, put, delete, upper or lower)", words[0]));
+            Error(Lang.F("Not taken: {0} (cut, copy, paste, put, delete, upper, lower, title or clear)", words[0]));
+            return;
+        }
+
+        // ("selection clear", ~c: nothing selected, as select none; the text as it is, and the cursor at the start of it)
+        if (action == "clear")
+        {
+            if (words.Count > 1)
+            {
+                Error(Lang.F("Nothing goes after {0}: selection {0}", action));
+                return;
+            }
+
+            _selection = null;
+            Line(Lang.T("Nothing selected"));
             return;
         }
 
@@ -459,11 +493,22 @@ internal sealed partial class ShellSession
                 break;
             case "upper":
             case "lower":
-                text = action == "upper" ? selected.ToUpperInvariant() : selected.ToLowerInvariant();
+            case "title":
+                // (Title Case as lines ... title makes it, line by line: the first letter of each word capital)
+                text = action switch
+                {
+                    "upper" => selected.ToUpperInvariant(),
+                    "lower" => selected.ToLowerInvariant(),
+                    _ => string.Join("\n", selected.Split('\n').Select(LineWords.TitleLine))
+                };
                 if (text == selected)
                 {
-                    Line(action == "upper" ? Lang.T("Nothing changed: no lowercase letters in the lines")
-                        : Lang.T("Nothing changed: no uppercase letters in the lines"));
+                    Line(action switch
+                    {
+                        "upper" => Lang.T("Nothing changed: no lowercase letters in the lines"),
+                        "lower" => Lang.T("Nothing changed: no uppercase letters in the lines"),
+                        _ => Lang.T("Nothing changed: the words start with capitals already")
+                    });
                     return;
                 }
 
@@ -474,8 +519,8 @@ internal sealed partial class ShellSession
     }
 
     // The text from a place to a place given another text (none: taken out; lines in it become lines of the file), written
-    // as the commands write (undo takes it back), and the lines shown: the text put in stays selected after upper and
-    // lower, and the cursor goes after it after the others
+    // as the commands write (undo takes it back), and the lines shown: the text put in stays selected after upper, lower
+    // and title, and the cursor goes after it after the others
     private void Replaced(Item item, TextFile file, List<string> lines, Place start, Place end, string text, string action)
     {
         var joined = lines[start.Line - 1][..start.Index] + text + lines[end.Line - 1][end.Index..];
@@ -491,7 +536,7 @@ internal sealed partial class ShellSession
         LastList = [new(item.Path, false, (first, 1))];
         var breaks = text.Count(c => c == '\n');
         var after = new Place(start.Line + breaks, breaks == 0 ? start.Index + text.Length : text.Length - text.LastIndexOf('\n') - 1);
-        if (action is "upper" or "lower") Selected(item.Path, lines, start, after);
+        if (action is "upper" or "lower" or "title") Selected(item.Path, lines, start, after);
         else
         {
             _selection = null;

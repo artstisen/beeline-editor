@@ -365,7 +365,7 @@ internal sealed class ShellCompletion
                 return position == 0 ? (Kind.Words, ["grow", "shrink", "to", "word", "none"])
                     : position == 1 && after[0].ToLowerInvariant() is "grow" or "shrink" or "to" ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
             case "selection":
-                return position == 0 ? (Kind.Words, ["cut", "copy", "paste", "put", "delete", "upper", "lower"]) : (Kind.None, none);
+                return position == 0 ? (Kind.Words, ["cut", "copy", "paste", "put", "delete", "upper", "lower", "title", "clear"]) : (Kind.None, none);
             case "cursor":
                 return position == 0 ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
             case "grab":

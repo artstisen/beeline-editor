@@ -11673,6 +11673,35 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void SelectionTitleAndClear_AndTheCursorMovedByColumnsOnTheLine()
+    {
+        File.WriteAllText(In("work", "t.md"), "they left before dawn.\nnext line\n");
+
+        // Title Case, over lines too, and the text stays selected
+        var output = Run("file t.md\nselect 1:6-2:4\nselection title\necho [$selected]\n").Output;
+        Assert.Equal("they Left Before Dawn.\nNext line\n", File.ReadAllText(In("work", "t.md")));
+        Assert.Contains("[Left Before Dawn.\nNext]\n", output);
+        // Clear: nothing selected, the text as it is, and the cursor at the start of what was selected
+        output = Run("file t.md\nselect 1:6-9\n~c\necho $cursor\n~\n").Output;
+        Assert.Contains(Lang.T("Nothing selected") + "\n1:6\n", output);
+        Assert.Contains("  selection clear\n", Run("explain ~c\n").Output);
+        // += and -= move by columns on the line of the cursor, and stop at its ends; ^ and $ are the start and the end
+        string Cursor(string script) => Run("file t.md\ncursor 1:6\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
+        Assert.Equal("1:9", Cursor("cursor += 3"));
+        Assert.Equal("1:4", Cursor("cursor -=2"));
+        Assert.Equal("1:1", Cursor("cursor -= 99"));
+        Assert.Equal("1:23", Cursor("cursor += 99"));
+        Assert.Equal("1:23", Cursor("cursor $"));
+        Assert.Equal("1:1", Cursor("cursor $\ncursor ^"));
+        // (+3 goes on over the line break; += stays on the line)
+        Assert.Equal("2:1", Cursor("cursor end\ncursor +1"));
+        Assert.Equal("1:23", Cursor("cursor end\ncursor += 1"));
+        // A wide character is two columns: a column in the middle of one is the start of it
+        File.WriteAllText(In("work", "w.md"), "a\U0001F600b\n");
+        Assert.Equal("1:2", Run("file w.md\ncursor 1:1\ncursor += 2\necho $cursor\n").Output.Split('\n')[^2]);
+    }
+
+    [Fact]
     public void Peek_ShowsTheSelection_InTheColorsOfIt_WithoutALineOfCarets()
     {
         File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\n");

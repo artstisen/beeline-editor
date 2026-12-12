@@ -147,12 +147,12 @@ internal static partial class CommandLanguage
             // (".!": the last peek again, without the marks of a search)
             case ".!":
                 return argument.Length == 0 ? ("peek unmark", null) : (null, Lang.T(".! takes nothing after it: .! alone shows the last peek again without the marks"));
-            // ("~": the selection; "~x", "~y", "~p": cut, copy, paste; "~! text": a text in its place)
+            // ("~": the selection; "~x", "~y", "~p": cut, copy, paste; "~c": nothing selected; "~! text": a text in its place)
             case "~":
                 return argument.Length == 0 ? ("selection", null) : (null, Lang.T("~ takes nothing after it: ~! text puts a text in place of the selection"));
-            case "~x" or "~y" or "~p":
+            case "~x" or "~y" or "~p" or "~c":
                 return argument.Length == 0
-                    ? ("selection " + name switch { "~x" => "cut", "~y" => "copy", _ => "paste" }, null)
+                    ? ("selection " + name switch { "~x" => "cut", "~y" => "copy", "~c" => "clear", _ => "paste" }, null)
                     : (null, Lang.F("{0} takes nothing after it", name));
             case "~!":
                 return argument.Length > 0 ? ("selection put " + argument, null) : (null, Lang.T("~! takes the text: ~! new text"));
