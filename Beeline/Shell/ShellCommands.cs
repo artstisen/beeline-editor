@@ -1894,6 +1894,8 @@ internal sealed partial class ShellSession
         _peekRecalled = null;
         _peekShownLines = null;
         _marked = null;
+        _cursor = null;
+        _selection = null;
         _peekSeen = null;
         _peekRows = null;
         // (the window saved or brought back last stays, as "pb" on the info line: the saved windows are kept)
@@ -2941,6 +2943,10 @@ internal sealed partial class ShellSession
         var again = form.StartsWith('!') && AgainNumber(form) is not null ? "!n"
             : form.StartsWith("p/", StringComparison.Ordinal) ? "p/text"
             : Macros.IsKey(form, out _) ? MacroKeys
+            // (the forms of the selection by the row that tells them: "~<+1w" by "~+3", "+.:9" by "+12:9")
+            : form == "~!" ? "~! text"
+            : form.Length > 1 && form[0] == '~' && form[1] is '+' or '-' or '<' or '>' ? "~+3"
+            : form.StartsWith('+') && form.Contains(':') ? "+12:9"
             : form;
         foreach (var row in ShortFormRows(rows))
         {

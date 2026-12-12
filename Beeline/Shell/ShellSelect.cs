@@ -22,13 +22,12 @@ internal sealed partial class ShellSession
         public int CompareTo(Place other) => Line != other.Line ? Line.CompareTo(other.Line) : Index.CompareTo(other.Index);
     }
 
-    // The cursor: the file, the place, and the column there, as words counts them
-    private readonly record struct Cursor(string Path, Place At, int Column);
+    // The cursor: the file and the place (the column is worked out from the line as it is, when it is shown)
+    private readonly record struct Cursor(string Path, Place At);
 
-    // The selection: the file, where it starts and where it ends (the end not in it), the text selected (lines joined
-    // with "\n", and the parts of it in each line), and the first column and the column the last character starts at (0:
-    // the selection ends with the line break before the end line)
-    private sealed record Selection(string Path, Place Start, Place End, string Text, int From, int To)
+    // The selection: the file, where it starts and where it ends (the end not in it), and the text selected (lines joined
+    // with "\n", and the parts of it in each line)
+    private sealed record Selection(string Path, Place Start, Place End, string Text)
     {
         internal string[] Parts { get; } = Text.Split('\n');
     }
@@ -64,24 +63,29 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^([1-9]\d{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex CountPattern();
 
-    // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines; $selected: the text selected. Null for none, and
-    // for one another command has changed the text of (as the commands of the selection would let it go)
+    // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines (the last column the last one the selection
+    // covers; 0: it ends with the line break before that line); $selected: the text selected. The columns of the lines as
+    // they are now; null for none, and for a text another command has changed (as the commands of the selection let it go)
     private string? CursorValue() => _cursor is { } cursor && LinesNow(cursor.Path) is { } lines && IsIn(lines, cursor.At)
-        ? Number(cursor.At.Line) + ":" + Number(cursor.Column)
+        ? Number(cursor.At.Line) + ":" + Number(LineWords.ColumnOf(lines[cursor.At.Line - 1], cursor.At.Index))
         : null;
 
-    private string? SelectionValue() => SelectionNow() is { } selection
-        ? Number(selection.Start.Line) + ":" + Number(selection.From) + "-" +
-          (selection.End.Line == selection.Start.Line ? string.Empty : Number(selection.End.Line) + ":") + Number(selection.To)
-        : null;
+    private string? SelectionValue()
+    {
+        if (SelectionNow() is not ({ } selection, var lines)) return null;
+        var (start, end) = (selection.Start, selection.End);
+        var to = end.Index == 0 ? 0 : LineWords.ColumnOf(lines[end.Line - 1], end.Index) - 1;
+        return Number(start.Line) + ":" + Number(LineWords.ColumnOf(lines[start.Line - 1], start.Index)) + "-" +
+               (end.Line == start.Line ? string.Empty : Number(end.Line) + ":") + Number(to);
+    }
 
-    private string? SelectedValue() => SelectionNow()?.Text;
+    private string? SelectedValue() => SelectionNow()?.Selection.Text;
 
-    // The selection, when the text selected is still there in the file
-    private Selection? SelectionNow() =>
+    // The selection, when the text selected is still there in the file, with the lines of the file
+    private (Selection Selection, List<string> Lines)? SelectionNow() =>
         _selection is { } selection && LinesNow(selection.Path) is { } lines && IsIn(lines, selection.Start) && IsIn(lines, selection.End) &&
         TextBetween(lines, selection.Start, selection.End) == selection.Text
-            ? selection
+            ? (selection, lines)
             : null;
 
     // The lines of a file as they are now, read without telling why they cannot be (null then)
@@ -145,7 +149,7 @@ internal sealed partial class ShellSession
         if (FileLineOf(place.Groups[1].Value) is not { } at) return;
         var line = at.Lines[at.Line - 1];
         var column = int.Parse(place.Groups[2].Value, CultureInfo.InvariantCulture);
-        if (LineWords.IndexOfColumn(line, column) is not { } index)
+        if (StartOfColumn(line, column) is not { } index)
         {
             Error(NoColumn(at.Line, line, column, true));
             return;
@@ -194,8 +198,26 @@ internal sealed partial class ShellSession
     private static int IndexAtColumn(string line, int column)
     {
         column = Math.Clamp(column, 1, LineWords.ColumnOf(line, line.Length));
-        while (column > 1 && LineWords.IndexOfColumn(line, column) is null) column--;
-        return LineWords.IndexOfColumn(line, column) ?? 0;
+        while (column > 1 && StartOfColumn(line, column) is null) column--;
+        return StartOfColumn(line, column) ?? 0;
+    }
+
+    // Where the character at a column starts, also one of no width there (a zero-width space, a mark of its own), or the
+    // end of the line for the column after the last; null for a column past that, or in the middle of a wide character
+    private static int? StartOfColumn(string line, int column)
+    {
+        if (column < 1) return null;
+        var cells = 0;
+        var i = 0;
+        while (cells + 1 < column)
+        {
+            if (i >= line.Length) return null;
+            var length = TextMetrics.ElementLength(line, i);
+            cells += TextMetrics.Width(line, i, length);
+            i += length;
+        }
+
+        return cells + 1 == column ? i : null;
     }
 
     // "select": the lines with the selection marked; "select 12:9-20", "select 12:9-14:3" (from a place to a place),
@@ -277,6 +299,13 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // (one empty line has nothing to select, as select 12 tells)
+        if (from == last.Line && last.Lines[from - 1].Length == 0)
+        {
+            Error(Lang.F("Line {0} is empty: nothing to select", from));
+            return;
+        }
+
         SetSelection(last.Item, last.File, last.Lines, new Place(from, 0), new Place(last.Line, last.Lines[last.Line - 1].Length));
     }
 
@@ -286,9 +315,10 @@ internal sealed partial class ShellSession
         if (FileLineOf(place.Groups[1].Value) is not { } at) return;
         var line = at.Lines[at.Line - 1];
         var column = int.Parse(place.Groups[2].Value, CultureInfo.InvariantCulture);
-        if (column > LastColumn(line) || LineWords.IndexOfColumn(line, column) is not { } start)
+        // (the end of the line too: the line break after it is then the first character)
+        if (StartOfColumn(line, column) is not { } start)
         {
-            Error(NoColumn(at.Line, line, column, false));
+            Error(NoColumn(at.Line, line, column, true));
             return;
         }
 
@@ -360,7 +390,7 @@ internal sealed partial class ShellSession
 
         // (over lines, the start can be the end of its line: the line break after it is selected)
         var line = at.Lines[at.Line - 1];
-        if (from > LastColumn(line) + (endLine > at.Line ? 1 : 0) || LineWords.IndexOfColumn(line, from) is not { } start)
+        if (StartOfColumn(line, from) is not { } start || (start == line.Length && endLine == at.Line))
         {
             Error(NoColumn(at.Line, line, from, endLine > at.Line));
             return;
@@ -385,7 +415,10 @@ internal sealed partial class ShellSession
             var length = TextMetrics.ElementLength(line, i);
             cells += TextMetrics.Width(line, i, length);
             i += length;
-            if (cells >= column) return i;
+            if (cells < column) continue;
+            // (and the characters of no width after it, which take no column of their own)
+            while (i < line.Length && TextMetrics.Width(line, i, TextMetrics.ElementLength(line, i)) == 0) i += TextMetrics.ElementLength(line, i);
+            return i;
         }
 
         return null;
@@ -574,7 +607,7 @@ internal sealed partial class ShellSession
         else
         {
             _selection = null;
-            _cursor = new Cursor(Path.GetFullPath(item.Path), after, LineWords.ColumnOf(lines[after.Line - 1], after.Index));
+            _cursor = new Cursor(Path.GetFullPath(item.Path), after);
         }
 
         ShowMarked(item.Path, JoinedAs(file, lines), lines, first, last);
@@ -585,7 +618,7 @@ internal sealed partial class ShellSession
     private void SetCursor(Item item, TextFile file, List<string> lines, Place at)
     {
         _selection = null;
-        _cursor = new Cursor(Path.GetFullPath(item.Path), at, LineWords.ColumnOf(lines[at.Line - 1], at.Index));
+        _cursor = new Cursor(Path.GetFullPath(item.Path), at);
         ShowMarked(item.Path, file.Text, lines, at.Line, at.Line);
     }
 
@@ -599,11 +632,8 @@ internal sealed partial class ShellSession
     private void Selected(string path, List<string> lines, Place start, Place end)
     {
         var full = Path.GetFullPath(path);
-        var endLine = lines[end.Line - 1];
-        // (the last column: where the last character starts, so a wide character ends the selection in full)
-        var to = end.Index == 0 ? 0 : LineWords.ColumnOf(endLine, end.Index - TextMetrics.PreviousElementLength(endLine, end.Index));
-        _selection = new Selection(full, start, end, TextBetween(lines, start, end), LineWords.ColumnOf(lines[start.Line - 1], start.Index), to);
-        _cursor = new Cursor(full, start, _selection.From);
+        _selection = new Selection(full, start, end, TextBetween(lines, start, end));
+        _cursor = new Cursor(full, start);
     }
 
     // The lines of the selection shown, as print shows them
@@ -785,7 +815,10 @@ internal sealed partial class ShellSession
         {
             // (an end at the start of a line, after the line break, counts from the line before it)
             var from = !atStart && at.Index == 0 && at.Line > 1 ? at.Line - 1 : at.Line;
-            var line = Math.Clamp(forward ? from + count : from - count, 1, lines.Count);
+            var target = forward ? from + count : from - count;
+            // (made smaller by more lines than there are on that side: nothing is left, as told then)
+            if (inward && (target < 1 || target > lines.Count)) return atStart ? new Place(lines.Count, lines[^1].Length) : new Place(1, 0);
+            var line = Math.Clamp(target, 1, lines.Count);
             return new Place(line, atStart ? 0 : lines[line - 1].Length);
         }
 
@@ -845,9 +878,6 @@ internal sealed partial class ShellSession
         return at;
     }
 
-    // The last column of a line, where its last character starts (0: an empty line)
-    private static int LastColumn(string line) => line.Length == 0 ? 0 : LineWords.ColumnOf(line, StringInfo.ParseCombiningCharacters(line)[^1]);
-
     // A column not in a line: told with the columns it has ("cursor": also the one after the last character), or as in the
     // middle of a wide character when it is in the line
     private static string NoColumn(int number, string line, int column, bool cursor)
@@ -871,6 +901,8 @@ internal sealed partial class ShellSession
             var start = number == selection.Start.Line ? selection.Start.Index : 0;
             var end = number == selection.End.Line ? selection.End.Index : line.Length;
             if (end > line.Length || start > end) return null;
+            // (only the line break after the first line of the selection: one ^ after the line)
+            if (start == end && start == line.Length && number == selection.Start.Line && selection.End.Line > number) return (start, 0);
             return end > start && line[start..end] == selection.Parts[number - selection.Start.Line] ? (start, end - start) : null;
         }
 
@@ -919,10 +951,11 @@ internal sealed partial class ShellSession
         }
     }
 
-    // A file deleted: the cursor and the selection in it are let go
+    // A file deleted (or the directory it is in), or the buffer dropped or made anew: the cursor and the selection in it
+    // are let go
     private void ForgetSelectionOf(string path)
     {
-        if (_cursor is { } cursor && FileOperations.SamePath(cursor.Path, path)) _cursor = null;
-        if (_selection is { } selection && FileOperations.SamePath(selection.Path, path)) _selection = null;
+        if (_cursor is { } cursor && (FileOperations.SamePath(cursor.Path, path) || FileOperations.IsInside(cursor.Path, path))) _cursor = null;
+        if (_selection is { } selection && (FileOperations.SamePath(selection.Path, path) || FileOperations.IsInside(selection.Path, path))) _selection = null;
     }
 }

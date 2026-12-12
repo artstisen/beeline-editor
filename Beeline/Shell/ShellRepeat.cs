@@ -59,6 +59,22 @@ internal sealed partial class ShellSession
             // (after the line put in last, so the lines come in the order they are typed: as input goes on)
             head[1] = "+" + ((_line ?? 0) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
+        else if (name == "change" && words[1].Contains(',') && PartsOfLines(words[1], out var parts, out _))
+        {
+            // (a list: the lines each part is now, each part the lines of the text, the parts after it moved by the lines
+            // the parts before gained or lost: "change notes.md 1-2,4 X" leaves X at 1 and 3)
+            var lines = LinesPutIn(text).Count;
+            var shift = 0;
+            List<string> now = [];
+            foreach (var (from, to) in parts)
+            {
+                var at = from + shift;
+                now.Add(lines == 1 ? Number(at) : Number(at) + "-" + Number(at + lines - 1));
+                shift += lines - (to - from + 1);
+            }
+
+            head[1] = string.Join(',', now);
+        }
         else if (name is "change" or "c" or "retype" && LinesToChange(words[1], out var first, out _))
         {
             // (the lines the text is now: "change notes.md 4-6 One line" leaves one line, 4)

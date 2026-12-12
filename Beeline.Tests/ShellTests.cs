@@ -11762,7 +11762,7 @@ public class ShellTests : IDisposable
         Assert.Equal("[storm]", Last("cursor 1:7\nselect /storm\necho [$selected]"));
         Assert.Equal("1:5", Last("cursor 1:5\ncursor /storm\necho $cursor"));
         // A wide character last in the line: selected by its columns, and $selection typed back selects the same
-        Assert.Equal("2:4-6 [\u4E2D\u6587]", Last("cursor 2:4\n~$\necho $selection [$selected]"));
+        Assert.Equal("2:4-7 [\u4E2D\u6587]", Last("cursor 2:4\n~$\necho $selection [$selected]"));
         Assert.Equal("[\u4E2D\u6587]", Last("select 2:4-7\necho [$selected]"));
         Assert.Equal("[\u4E2D\u6587]", Last("select 2:4-6\necho [$selected]"));
         // No empty selection: a count of 0 is no count
@@ -11785,6 +11785,68 @@ public class ShellTests : IDisposable
         Assert.Equal("1:10-10", Run("file c.md\nselect /e\necho $selection\n").Output.TrimEnd('\n').Split('\n')[^1]);
         // $selection and $selected let go of a text another command has changed, as the commands of the selection do
         Assert.Equal("[$selection]", Run("file t.md\nselect 1:1-3\n+1! Other\necho [$selection]\n").Output.TrimEnd('\n').Split('\n')[^1]);
+    }
+
+    [Fact]
+    public void Selection_SecondReviewOf050_LinesZeroWidthColumnsNowAndTheRepeatOfAList()
+    {
+        string Last(string file, string script) => Run("file " + file + "\n" + script + "\n").Output.TrimEnd('\n').Split('\n')[^1];
+
+        // Shrinking by lines never makes the selection larger: no line to go to leaves nothing, as told
+        File.WriteAllText(In("work", "s.md"), "abcdef\nxyz\n");
+        Assert.Contains(Lang.T("The selection would be empty: shrink it less, or select none"), Run("file s.md\nselect 1:1-3\nselect shrink 1l\n").Errors);
+        Assert.Contains(Lang.T("The selection would be empty: shrink it less, or select none"), Run("file s.md\nselect 2:2-3\nselect shrink start 1l\n").Errors);
+        // A zero-width character first or last in the line: $selection typed back selects the same
+        File.WriteAllText(In("work", "z.md"), "ab\u200B\n\u200Bab\n");
+        Assert.Equal("1:1-2 [ab\u200B]", Last("z.md", "select 1\necho $selection [$selected]"));
+        Assert.Equal("[ab\u200B]", Last("z.md", "select 1:1-2\necho [$selected]"));
+        Assert.Equal("[\u200Bab]", Last("z.md", "select 2:1-2\necho [$selected]"));
+        // Over lines from the end of a line that ends in a wide character
+        File.WriteAllText(In("work", "w.md"), "a\u4E2D\nxy\n");
+        Assert.Equal("1:4-2:0", Last("w.md", "cursor 1:4\n~+1\necho $selection"));
+        Assert.Contains("[\n]\n", Run("file w.md\nselect 1:4-2:0\necho [$selected]\n").Output);
+        // (only the line break selected: one ^ after the line)
+        Assert.Contains("  1  a\u4E2D\n" + new string(' ', 8) + "^\n", Run("file w.md\nselect 1:4-2:0\n").Output);
+        // The columns of $cursor and $selection as the line is now, after a wide character came in before them
+        File.WriteAllText(In("work", "c.md"), "abcXYZ\n");
+        Assert.Equal("1:5-7 1:5", Last("c.md", "select 1:4-6\n+1! \u65E5bcXYZ\necho $selection $cursor"));
+        // & after change with a list: on the lines the parts are now
+        File.WriteAllText(In("work", "l.md"), "a\nb\nc\nd\ne\nf\n");
+        Run("change l.md 1-2,4 X\n& Y\n");
+        Assert.Equal("Y\nc\nY\ne\nf\n", Text("l.md"));
+    }
+
+    [Fact]
+    public void Selection_LetGo_WithTheBufferDroppedOrMadeAnew_ADirectoryDeleted_AndForget()
+    {
+        File.WriteAllText(In("work", "t.md"), "one\nThe storm came.\n");
+        File.WriteAllText(In("work", "u.md"), "two\nThe storm came again.\n");
+        string Errors(string script) => Run(script, yes: true).Errors;
+        var none = Lang.T("Nothing selected: select 12:9-20, or select /text");
+
+        // A selection in the buffer is not taken to the next buffer, which has the same path
+        Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\ndrop\nbuffer u.md\n~x\n"));
+        Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\ndrop\n~\n"));
+        Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\nbuffer u.md\n~x\n"));
+        Assert.Contains(Lang.T("No cursor yet: cursor 12:9 puts it at column 9 of line 12 of $file"), Errors("buffer t.md\ncursor 2:5\ndrop\nbuffer u.md\n~! X\n"));
+        // A directory deleted with the file in it; forget
+        Directory.CreateDirectory(In("work", "Draft"));
+        File.WriteAllText(In("work", "Draft", "d.md"), "a word\n");
+        Assert.Contains(none, Errors("file Draft/d.md\nselect 1:3-6\ndelete Draft\n~\n"));
+        Assert.Contains(none, Errors("file t.md\nselect 2:5-9\nforget\n~\n"));
+        // help knows each form of the short forms of the selection
+        foreach (var form in new[] { "~!", "~<+1w", "~+l", "~-2w", "+.:9", "+^" }) Assert.Equal(string.Empty, Run("help " + form + "\n").Errors);
+        // A copied text of several lines: each line after the margin
+        Assert.Contains("  one\n  The storm came.\n", Run("file t.md\nselect 1-2\n~y\n").Output);
+        // One empty line by lines: nothing to select, as select 2
+        File.WriteAllText(In("work", "e.md"), "one\n\nthree\n");
+        Assert.Contains(Lang.F("Line {0} is empty: nothing to select", 2), Run("file e.md\nselect 2-2\n").Errors);
+        // lines remove, replace and unstart take whole characters only: not the "e" of an "e" with an accent
+        File.WriteAllText(In("work", "a.md"), "cafe\u0301 and e\ne\u0301t\n");
+        Run("lines a.md 1 remove e\nlines a.md 2 unstart e\n");
+        Assert.Equal("cafe\u0301 and \ne\u0301t\n", Text("a.md"));
+        Run("lines a.md 1 replace a A\n");
+        Assert.Equal("cAfe\u0301 And \ne\u0301t\n", Text("a.md"));
     }
 
     [Fact]
@@ -11834,7 +11896,7 @@ public class ShellTests : IDisposable
         // explain shows the command; +_ alone is the short program it was
         Assert.Contains("  insert $file bottom milk\n", Run("explain +_ milk\n").Output);
         Assert.Contains("  insert $file top milk\n", Run("explain +^ milk\n").Output);
-        Assert.Contains("  peek bottom\n", Run("explain +_\n").Output);
+        Assert.Contains(Lang.F("{0}{1} takes a text: {0}{1} text", "+_", string.Empty), Run("explain +_\n").Errors);
         // Without a file: told, nothing done
         Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("+_ text\n").Errors);
     }

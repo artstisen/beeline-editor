@@ -111,14 +111,14 @@ internal sealed partial class ShellSession
         if (!Clipboard && !SystemClipboard.PasteBin)
         {
             Line(Lang.T("Kept for $clip (no clipboard here)"));
-            TextLine("  " + shown);
+            TextLine("  " + shown.Replace("\n", "\n  "));
             return true;
         }
 
         if (!SystemClipboard.UseClipboard && !SystemClipboard.PasteBin)
         {
             Line(Lang.T("Kept for $clip (the clipboard is off: set clipboard true, or set pastebin true)"));
-            TextLine("  " + shown);
+            TextLine("  " + shown.Replace("\n", "\n  "));
             return true;
         }
 
@@ -130,7 +130,7 @@ internal sealed partial class ShellSession
         }
 
         Line(message);
-        TextLine("  " + shown);
+        TextLine("  " + shown.Replace("\n", "\n  "));
         return true;
     }
 

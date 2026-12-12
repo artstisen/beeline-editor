@@ -1098,17 +1098,21 @@ internal sealed partial class ShellSession
     // not lines, or a line given twice
     private List<(int First, int Last)>? ChangeParts(string word)
     {
-        List<(int First, int Last)> parts = [];
+        if (PartsOfLines(word, out var parts, out var twice)) return parts;
+        Error(twice > 0 ? Lang.F("Line {0} is given twice: give each line once", twice) : Lang.F("Not lines: {0} (as +12, 12-15, or 42,50,58)", word));
+        return null;
+    }
+
+    // The parts of the lines of change, in order; false for what is not lines, or a line given twice (that line)
+    private static bool PartsOfLines(string word, out List<(int First, int Last)> parts, out int twice)
+    {
+        parts = [];
+        twice = 0;
         // (one "+" before the lines: "+12", "+4,7"; "++1" and "4,+7" are no lines)
         var list = word.Contains(',');
         foreach (var part in list ? (word.StartsWith('+') ? word[1..] : word).Split(',') : [word])
         {
-            if ((list && part.StartsWith('+')) || !LinesToChange(part, out var first, out var last))
-            {
-                Error(Lang.F("Not lines: {0} (as +12, 12-15, or 42,50,58)", word));
-                return null;
-            }
-
+            if ((list && part.StartsWith('+')) || !LinesToChange(part, out var first, out var last)) return false;
             parts.Add((first, last));
         }
 
@@ -1116,11 +1120,11 @@ internal sealed partial class ShellSession
         for (var i = 1; i < parts.Count; i++)
         {
             if (parts[i].First > parts[i - 1].Last) continue;
-            Error(Lang.F("Line {0} is given twice: give each line once", parts[i].First));
-            return null;
+            twice = parts[i].First;
+            return false;
         }
 
-        return parts;
+        return true;
     }
 
     // The words of lines that take a text after them

@@ -2,6 +2,8 @@
 
 ## v0.5.0 (not released)
 
+- **`lines … remove`, `replace`, `unstart` and `unend` take whole characters**: a text is no longer found inside a letter with an accent written as two characters, so `lines notes.md 4 remove e` leaves "é" as it is (`+4= e x` too)
+
 - **`change` takes a list of lines**: `change notes.md 42,50,58 text` puts the text in place of each of those lines, and a range in the list (`4-6,9`) becomes the text once, as `change 4-6 text` does. Without a text all of them are deleted, after the question. It is one step of `undo`, and a line given twice is refused. The short form `+42,50,58! text` does the same on `$file`
 
 - **`line` tells how long the line is**: `line` and `line 43` show how many lines the file has and the length of the line, `$line: 43 of 120 (notes.md, 58 characters)`, with the columns too when they differ (an emoji is one character and two columns), and `empty` for an empty line

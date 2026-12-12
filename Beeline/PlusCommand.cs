@@ -68,8 +68,8 @@ internal static partial class PlusCommand
         _ => lines
     };
 
-    // ("+_ text", "+^ text": a blank, then the text; "+_" alone is the short program peek +, peek bottom)
-    [GeneratedRegex(@"^(\+[_^])\s+(\S.*)$", RegexOptions.Singleline)]
+    // ("+_ text", "+^ text": a blank, then the text; "+_" alone is refused, as it takes a text)
+    [GeneratedRegex(@"^(\+[_^])(?:\s+(.*))?$", RegexOptions.Singleline)]
     private static partial Regex EndPattern();
 
     // (the lines: a line, a range or a list of them, "+4,7-9"; what follows is nothing, a blank or a sign: "+12th" is
@@ -143,6 +143,7 @@ internal static partial class PlusCommand
     // like a slip (a number alone, or a sign after the blank)
     private static Read AtAnEnd(string lines, string text)
     {
+        if (text.Length == 0) return new Read(string.Empty, Slip.NoTextAdded, lines, string.Empty, text);
         if (text.All(char.IsAsciiDigit)) return new Read(string.Empty, Slip.Number, lines, string.Empty, text);
         if (text[0] == '/' || text.Split(null, 2)[0] is "!" or "=" or "<") return new Read(string.Empty, Slip.Blank, lines, string.Empty, text);
         return new Read("insert $file " + InsertPlace(lines) + " " + text, Slip.None, lines, string.Empty, text);

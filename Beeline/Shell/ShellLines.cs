@@ -452,18 +452,18 @@ internal sealed partial class ShellSession
                 return line.Trim().Length == 0 ? line : line + (exact ? string.Empty : " ") + text;
             case "unstart":
                 {
-                    if (!line.StartsWith(text, StringComparison.Ordinal)) return line;
+                    if (!line.StartsWith(text, StringComparison.Ordinal) || !IsWhole(line, 0, text.Length)) return line;
                     var rest = line[text.Length..];
                     return !exact && rest.StartsWith(' ') ? rest[1..] : rest;
                 }
             case "unend":
                 {
-                    if (!line.EndsWith(text, StringComparison.Ordinal)) return line;
+                    if (!line.EndsWith(text, StringComparison.Ordinal) || !IsWhole(line, line.Length - text.Length, text.Length)) return line;
                     var rest = line[..^text.Length];
                     return !exact && rest.EndsWith(' ') ? rest[..^1] : rest;
                 }
             case "remove":
-                return text.Length == 0 ? line : line.Replace(text, string.Empty, StringComparison.Ordinal);
+                return text.Length == 0 ? line : ReplacedWhole(line, text, string.Empty);
             case "at":
                 {
                     // (a blank line as it is)
@@ -471,9 +471,29 @@ internal sealed partial class ShellSession
                     return LineWords.IndexOfColumn(line, column) is { } index ? line[..index] + text + line[index..] : line;
                 }
             default:
-                return text.Length == 0 ? line : line.Replace(text, replacement, StringComparison.Ordinal);
+                return text.Length == 0 ? line : ReplacedWhole(line, text, replacement);
         }
     }
+
+    // A text replaced in a line where it is whole characters (not the "e" of an "e" with an accent written as two chars,
+    // which would leave the accent on another letter), as String.Replace does it elsewhere: each place from the left
+    private static string ReplacedWhole(string line, string text, string replacement)
+    {
+        var result = new System.Text.StringBuilder();
+        var from = 0;
+        for (var at = line.IndexOf(text, StringComparison.Ordinal); at >= 0; at = line.IndexOf(text, at + 1, StringComparison.Ordinal))
+        {
+            if (at < from || !IsWhole(line, at, text.Length)) continue;
+            result.Append(line, from, at - from).Append(replacement);
+            from = at + text.Length;
+        }
+
+        return result.Append(line, from, line.Length - from).ToString();
+    }
+
+    // A part of a line starts and ends where characters start and end
+    private static bool IsWhole(string line, int at, int length) =>
+        TextMetrics.ElementStart(line, at) == at && (at + length == line.Length || TextMetrics.ElementStart(line, at + length) == at + length);
 
     // "lines notes.md 4-6 > plan.md bottom", "lines notes.md +1 14 > plan.md top cut", "lines todo.md "Buy milk" >
     // done.md Done+": the lines (as shift takes them, or "+1 14": 14 lines from line 1, as peek takes them) put in the

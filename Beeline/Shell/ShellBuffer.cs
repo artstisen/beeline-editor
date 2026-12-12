@@ -72,8 +72,10 @@ internal sealed partial class ShellSession
         FileRules.LogFileOperation("Buffer", source ?? "(new)", result);
         if (Failed(result) || Buffers.Of(Buffers.Main) is not { } buffer) return;
 
-        // (the changes of the buffer before are not undone any more)
+        // (the changes of the buffer before are not undone any more, and a cursor or selection in it is let go: the new
+        // buffer has the same path, and another text)
         ForgetBufferSteps();
+        ForgetSelectionOf(buffer.Path);
         // ($file is the buffer, at its last line: "a" goes on at the end, "c" takes the last line)
         _file = buffer.Path;
         _line = count;
@@ -322,8 +324,9 @@ internal sealed partial class ShellSession
         if (!File.Exists(buffer.Path))
         {
             ForgetBufferSteps();
-            // (a split of the buffer lets it go, as for a file deleted)
+            // (a split and a cursor or selection in the buffer let it go, as for a file deleted)
             ForgetSplitOf(buffer.Path);
+            ForgetSelectionOf(buffer.Path);
             if (_lastList.Exists(item => FileOperations.SamePath(item.Path, buffer.Path)))
             {
                 // (a row that is gone keeps the number, so the rows below it keep theirs)
