@@ -1188,14 +1188,35 @@ internal sealed partial class ShellSession
 
         if (words.Count == 0)
         {
-            if (FileLine is { } shown) Line(Lang.F("$line: {0} ({1})", shown, Path.GetFileName(_file)));
+            if (FileLine is { } shown) Line(LineTold(_file, shown));
             else Error(Lang.F("{0} has no line yet: line 3 sets one", Path.GetFileName(_file)));
             return;
         }
 
         if (LineIn(_file, words[0]) is not { } line) return;
         _line = line;
-        Line(Lang.F("$line: {0} ({1})", line, Path.GetFileName(_file)));
+        Line(LineTold(_file, line));
+    }
+
+    // What line tells of a line of a file: the number, how many lines the file has, its name and how long the line is, in
+    // characters as they are seen (an emoji, a letter with an accent: one), and in columns when they differ (a wide
+    // character two, as cursor and select count them): "$line: 43 of 120 (notes.md, 58 characters)"
+    private string LineTold(string path, int number)
+    {
+        var name = Buffers.Shown(Path.GetFileName(path));
+        var lines = ReadableFile(new Item(path, false)) is { } file ? LinesOfText(file.Text) : [];
+        // (the top of the file, before line 1, or a file that cannot be read now: the number and the name alone)
+        if (number < 1 || number > lines.Count) return Lang.F("$line: {0} ({1})", number, name);
+        var line = lines[number - 1];
+        var characters = System.Globalization.StringInfo.ParseCombiningCharacters(line).Length;
+        var columns = LineWords.ColumnOf(line, line.Length) - 1;
+        return characters switch
+        {
+            0 => Lang.F("$line: {0} of {1} ({2}, empty)", number, lines.Count, name),
+            _ when columns != characters => Lang.F("$line: {0} of {1} ({2}, {3} characters, {4} columns)", number, lines.Count, name, characters, columns),
+            1 => Lang.F("$line: {0} of {1} ({2}, 1 character)", number, lines.Count, name),
+            _ => Lang.F("$line: {0} of {1} ({2}, {3} characters)", number, lines.Count, name, characters)
+        };
     }
 
     // "p": the line of $file you are at ($line), its number and its text; "p 12", "p 4-6", "p 4,7", "p @": those lines of

@@ -7125,12 +7125,26 @@ public class ShellTests : IDisposable
                                          "insert @ last\nline top\nline +2\necho $line\n");
         Assert.Equal(string.Empty, errors);
         Assert.Equal("one\ntwo\nafter two\nthree\nlast\n", File.ReadAllText(In("work", "l.md")));
-        Assert.Contains(Lang.F("$line: {0} ({1})", 2, "l.md"), output);
+        Assert.Contains(Lang.F("$line: {0} of {1} ({2}, {3} characters)", 2, 3, "l.md", 3), output);
         // (line alone: the line insert put in)
-        Assert.Contains(Lang.F("$line: {0} ({1})", 3, "l.md"), output);
-        Assert.Contains(Lang.F("$line: {0} ({1})", 4, "l.md"), output);
-        Assert.Contains(Lang.F("$line: {0} ({1})", 1, "l.md"), output);
+        Assert.Contains(Lang.F("$line: {0} of {1} ({2}, {3} characters)", 3, 4, "l.md", 9), output);
+        Assert.Contains(Lang.F("$line: {0} of {1} ({2}, {3} characters)", 4, 4, "l.md", 5), output);
+        Assert.Contains(Lang.F("$line: {0} of {1} ({2}, {3} characters)", 1, 5, "l.md", 3), output);
         Assert.EndsWith("\n2\n", output);
+    }
+
+    [Fact]
+    public void LineCommand_TellsHowLongTheLineIs_InCharactersAndColumnsWhenTheyDiffer()
+    {
+        File.WriteAllText(In("work", "l.md"), "a\n\na\U0001F600b\ncafe\u0301\n");
+        string Told(string script) => Run("file l.md\n" + script + "\n").Output.TrimEnd('\n').Split('\n')[^1];
+
+        Assert.Equal(Lang.F("$line: {0} of {1} ({2}, 1 character)", 1, 4, "l.md"), Told("line 1"));
+        Assert.Equal(Lang.F("$line: {0} of {1} ({2}, empty)", 2, 4, "l.md"), Told("line 2"));
+        // (an emoji: one character, two columns)
+        Assert.Equal(Lang.F("$line: {0} of {1} ({2}, {3} characters, {4} columns)", 3, 4, "l.md", 3, 4), Told("line 3"));
+        // (a letter with an accent written as two chars: one character, one column)
+        Assert.Equal(Lang.F("$line: {0} of {1} ({2}, {3} characters)", 4, 4, "l.md", 4), Told("line 4\nline"));
     }
 
     [Fact]
