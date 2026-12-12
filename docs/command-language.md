@@ -187,6 +187,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+20-36> text`, `+4,7,9< text` | `lines $file 20-36 end text`, `lines $file 4,7,9 start text` (also with `=`) |
 | `+12/text`, `+12#` | `words $file +12 /text`, `words $file +12` |
 | `+. ...` | the same, with `$line` in the place of the number |
+| `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

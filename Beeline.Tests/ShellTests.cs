@@ -11498,6 +11498,31 @@ public class ShellTests : IDisposable
         Assert.Contains("<- 6 words, " + told + "\n", Run(script + "\n").Output);
     }
 
+    // ---- 0.5.0: +_ text and +^ text, a line at the bottom or the top of $file
+
+    [Fact]
+    public void PlusBottomAndTop_PutALineAtTheEndsOfFile_AlsoOfAnEmptyFile()
+    {
+        File.WriteAllText(In("work", "z.md"), string.Empty);
+
+        // An empty file (the line endings of the system): the bottom is line 1; & goes on after it; +^ before the first line; Markdown signs are text
+        Run("file z.md\n+_ first\n& second\n+^ # Title\n+_ > a quote\n");
+        Assert.Equal("# Title\nfirst\nsecond\n> a quote\n", File.ReadAllText(In("work", "z.md")).ReplaceLineEndings("\n"));
+        // undo takes back the last
+        Run("file z.md\n+_ more\nundo\n");
+        Assert.Equal("# Title\nfirst\nsecond\n> a quote\n", File.ReadAllText(In("work", "z.md")).ReplaceLineEndings("\n"));
+
+        // As +12 text: a number alone, and a sign after the blank, look like slips
+        Assert.Contains(Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", "bottom", "42"), Run("file z.md\n+_ 42\n").Errors);
+        Assert.Contains(Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", "top"), Run("file z.md\n+^ ! x\n").Errors);
+        // explain shows the command; +_ alone is the short program it was
+        Assert.Contains("  insert $file bottom milk\n", Run("explain +_ milk\n").Output);
+        Assert.Contains("  insert $file top milk\n", Run("explain +^ milk\n").Output);
+        Assert.Contains("  peek bottom\n", Run("explain +_\n").Output);
+        // Without a file: told, nothing done
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("+_ text\n").Errors);
+    }
+
     // ---- 0.5.0: > and < on a blank line, and past the end
 
     [Fact]

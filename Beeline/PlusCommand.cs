@@ -17,6 +17,7 @@ namespace Beeline;
 /// +12/text         words $file +12 /text
 /// +12#             words $file +12
 /// +. text          $line in the place of the number, with any of these
+/// +_ text          insert $file bottom text             (+^ text: insert $file top text)
 /// </code>
 /// The sign is right after the number: "+ 12" is 12 steps of the peek. What looks like a slip is refused, as what is
 /// typed goes in a file: a text that is only a number, or that starts with a sign
@@ -49,6 +50,28 @@ internal static partial class PlusCommand
     /// </summary>
     internal const string Here = "+.";
 
+    /// <summary>
+    /// The lines of "+_ text" and "+^ text": a line put in after the last line of $file, or before the first, as the
+    /// signs _ and ^ are the bottom and the top for peek and print
+    /// </summary>
+    internal const string Bottom = "+_";
+
+    internal const string Top = "+^";
+
+    /// <summary>
+    /// Where insert puts a line for the lines of such a command: "bottom" and "top" for "+_" and "+^", else the lines
+    /// </summary>
+    internal static string InsertPlace(string lines) => lines switch
+    {
+        Bottom => "bottom",
+        Top => "top",
+        _ => lines
+    };
+
+    // ("+_ text", "+^ text": a blank, then the text; "+_" alone is the short program peek +, peek bottom)
+    [GeneratedRegex(@"^(\+[_^])\s+(\S.*)$", RegexOptions.Singleline)]
+    private static partial Regex EndPattern();
+
     // (the lines: a line, a range or a list of them, "+4,7-9"; what follows is nothing, a blank or a sign: "+12th" is
     // no command; ">>" is not a sign: it adds to a register in other commands)
     [GeneratedRegex(@"^(\+(?:[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*|\.))(?:([\s!=/#]|>(?!>)|<(?!<))(.*))?$", RegexOptions.Singleline)]
@@ -57,7 +80,7 @@ internal static partial class PlusCommand
     /// <summary>
     /// True for a line that is such a command (also one that is refused)
     /// </summary>
-    internal static bool Is(string line) => Pattern().IsMatch(line);
+    internal static bool Is(string line) => Pattern().IsMatch(line) || EndPattern().IsMatch(line);
 
     /// <summary>
     /// True for a line with a text that changes the file ("+12 text", "+12! text", "+12= old new" ...)
@@ -80,6 +103,7 @@ internal static partial class PlusCommand
     /// </summary>
     internal static Read? Of(string line)
     {
+        if (EndPattern().Match(line) is { Success: true } end) return AtAnEnd(end.Groups[1].Value, end.Groups[2].Value.Trim());
         var match = Pattern().Match(line);
         if (!match.Success) return null;
         var lines = match.Groups[1].Value;
@@ -113,5 +137,14 @@ internal static partial class PlusCommand
 
         Read Run(string command) => new(command, Slip.None, lines, sign, text);
         Read Refused(Slip slip) => new(string.Empty, slip, lines, sign, text);
+    }
+
+    // "+_ text" and "+^ text": the text put in at the bottom or the top of $file, refused as "+12 text" is when it looks
+    // like a slip (a number alone, or a sign after the blank)
+    private static Read AtAnEnd(string lines, string text)
+    {
+        if (text.All(char.IsAsciiDigit)) return new Read(string.Empty, Slip.Number, lines, string.Empty, text);
+        if (text[0] == '/' || text.Split(null, 2)[0] is "!" or "=" or "<") return new Read(string.Empty, Slip.Blank, lines, string.Empty, text);
+        return new Read("insert $file " + InsertPlace(lines) + " " + text, Slip.None, lines, string.Empty, text);
     }
 }

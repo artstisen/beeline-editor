@@ -93,6 +93,7 @@ internal sealed partial class ShellSession
         ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
         ("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
         ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
+        ("+_ text", Lang.T("Put the text in $file after the last line (+^ text: before the first)")),
         ("+12! text", Lang.T("Put the text in place of line 12 (+4-6! too; as change)")),
         ("+12= old new", Lang.T("Replace a text in line 12 (+4-6=, +4,7= too; as lines)")),
         ("+12/text", Lang.T("Show the words of line 12, those with the text in color")),
@@ -718,8 +719,8 @@ internal sealed partial class ShellSession
         PlusCommand.Slip.NoTextAdded => Lang.F("{0}{1} takes a text: {0}{1} text", plus.Lines, plus.Sign),
         PlusCommand.Slip.NoHeading => Lang.F("{0}# takes nothing after it: {0} # text puts in a heading", plus.Lines),
         PlusCommand.Slip.TwoSigns => Lang.F("Nothing changed: two signs can be a slip ({0}! text, with a blank, takes any text)", plus.Lines),
-        PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", plus.Lines, plus.Text),
-        PlusCommand.Slip.Blank => Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", plus.Lines),
+        PlusCommand.Slip.Number => Lang.F("Nothing put in: a number alone can be a slip (insert {0} {1} puts it in)", PlusCommand.InsertPlace(plus.Lines), plus.Text),
+        PlusCommand.Slip.Blank => Lang.F("Nothing put in: leave out the blank before ! = < or / (insert {0} text puts in any text)", PlusCommand.InsertPlace(plus.Lines)),
         _ => null
     };
 

@@ -207,6 +207,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `insert file\|n top\|bottom\|+line text` | Put a line of text in a file: before the first line, after the last, or as line 12 (`+12`). See [Text and settings](#text-and-settings) |
 | `+12` | Show `$file` from line 12, as `open +12`; `+4-6` shows those lines. See [Commands that start with a line](#commands-that-start-with-a-line) |
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
+| `+_ text`, `+^ text` | Put the text in `$file` after the last line, or before the first, as `insert bottom text` and `insert top text`. In an empty file, both put in line 1 |
 | `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
 | `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start`. A blank line gets the text alone, so `+12> text` also fills an empty line. Past the last line of `$file` it is refused, and Beeline tells you `+13 text` instead, which puts in a new line |
@@ -1941,6 +1942,7 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
 | `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
+| `+_ text` | `insert $file bottom text` | Puts the text in after the last line, also in an empty file. `+^ text` puts it in before the first line (`insert $file top text`). `+_` and `+^` take a text after a blank, and no sign |
 
 After `open chapter-3.md`, the file is `$file`:
 
@@ -2050,6 +2052,7 @@ What to type for each change:
 | Replace a text in lines | `+12-24= old new`, `+4,9= old new` | `lines $file 12-24 replace old new` |
 | Take a text out of lines | `+12-24= old ""` | `lines $file 12-24 replace old ""` |
 | Put in a new line 12 | `+12 text` | `insert $file +12 text` |
+| Put in a line after the last, or before the first | `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
 | Put a line in place of line 12, or of lines 12 to 14 | `+12! text`, `+12-14! text` | `change $file +12 text` |
 | The same at the line you are at | `+.> text`, `+.! text` ... | the same, with `$line` |
 | Replace a text in all lines | `s old new` | `replace % old new` |
