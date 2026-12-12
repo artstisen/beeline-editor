@@ -35,7 +35,8 @@ internal enum SyntaxStyle
     PeekEnd, // The marker of a peek at the last line ("<-")
     PeekMore, // The markers of a peek with more lines above or below ("-^", "-v")
     Match, // A word that was searched for ("words @ /storm")
-    Misspelled // A word that is not in the dictionaries of spell
+    Misspelled, // A word that is not in the dictionaries of spell
+    Selected // The selection, or the character at the cursor ("select 12:9-20")
 }
 
 /// <summary>

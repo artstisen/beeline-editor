@@ -360,6 +360,14 @@ internal sealed class ShellCompletion
                     return (position == p ? Kind.Path : Kind.None, none);
                 }
             // ("grab r" and Tab: remove; then the file)
+            // ("select grow end 3", "selection cut", "cursor end")
+            case "select":
+                return position == 0 ? (Kind.Words, ["grow", "shrink", "word", "none"])
+                    : position == 1 && after[0].ToLowerInvariant() is "grow" or "shrink" ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
+            case "selection":
+                return position == 0 ? (Kind.Words, ["cut", "copy", "paste", "put", "delete", "upper", "lower"]) : (Kind.None, none);
+            case "cursor":
+                return position == 0 ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
             case "grab":
                 return position == 0 ? (Kind.PathThenWords, ["remove", "clear"]) : (Kind.Path, none);
             // (a file, lines, the other file and lines: the files completed)

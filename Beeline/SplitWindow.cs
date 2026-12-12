@@ -386,8 +386,13 @@ internal sealed class SplitWindow : IDisposable
                 var part = line.Text[at..next];
                 if (style == SyntaxStyle.None) Output.Write(part);
                 // (a word not in the dictionaries of spell: underlined too, as spell checkers mark one)
-                else Output.Write(part, new CellStyle(ColorOf(style), CellColor.Default,
-                    style == SyntaxStyle.Misspelled ? CellAttributes.Underline : CellAttributes.None));
+                else Output.Write(part, new CellStyle(ColorOf(style), CellColor.Default, style switch
+                {
+                    SyntaxStyle.Misspelled => CellAttributes.Underline,
+                    // (the selection in reverse colors: the text in the color of the background, on the color of the text)
+                    SyntaxStyle.Selected => CellAttributes.Reverse,
+                    _ => CellAttributes.None
+                }));
                 at = next;
             }
 
@@ -455,6 +460,8 @@ internal sealed class SplitWindow : IDisposable
         SyntaxStyle.Match => MarkStyle.Foreground,
         // A word not in the dictionaries of spell, red (and underlined)
         SyntaxStyle.Misspelled => CellColor.BrightRed,
+        // The selection: the color of the text, drawn in reverse
+        SyntaxStyle.Selected => CellColor.Default,
         // 6: comments, quotes, web addresses and rules
         _ => CellColor.BrightBlack
     };

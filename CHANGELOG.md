@@ -2,6 +2,8 @@
 
 ## v0.5.0 (not released)
 
+- **Cursor and selection**: a cursor and a selection in a line of `$file`, for the insert and print way. `cursor 12:9` (`+12:9`) puts the cursor at column 9 of line 12, and `select 12:9-20` (`+12:9-20`), `select /text`, `select word` and `select 12 #3-5` select a part of a line. `select grow` and `select shrink` (`~+3`, `~-2w`, `~<+1w`) make the selection larger or smaller at the end or the start, by characters or words. `selection cut`, `copy`, `paste`, `put text`, `delete`, `upper` and `lower` (`~x`, `~y`, `~p`, `~! text`) work on it, and `undo` takes the change back. `print` marks the selection with a line of `^` under the line, and the window shows it in reverse colors. `$cursor`, `$selection` and `$selected` hold the cursor, the selection and the text selected
+
 - **Two ways of working**: a section in the README and in the guide to the line editor (and so the manual) on the two ways of working with a file, input and peek, and insert and print, with an example of each and a table of the commands that go with them
 
 - **`+_ text` and `+^ text`**: put a line in after the last line of `$file`, or before the first (`insert $file bottom text` and `top`), without a line number and without typing lines in with `input`. In an empty file both put in line 1, and `&` goes on after the line put in

@@ -42,7 +42,7 @@ text      = everything after the first blank: the text of the last step (after p
 
 `=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line in the file of the row, and comes only after `o` and `v` (`o10+5` opens row 10 at line 5).
 
-Some short forms are typed alone and are not steps of a program: `*`, `.!`, `pp`, `<` and `>`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
+Some short forms are typed alone and are not steps of a program: `*`, `.!`, `pp`, `~` and the forms with it, `+12:9`, `<` and `>`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
 
 | Part | What it is | Example |
 |---|---|---|
@@ -188,6 +188,9 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+12/text`, `+12#` | `words $file +12 /text`, `words $file +12` |
 | `+. ...` | the same, with `$line` in the place of the number |
 | `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
+| `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` |
+| `~`, `~x`, `~y`, `~p`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection put text` |
+| `~+3`, `~-2w`, `~<+1w` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w` |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

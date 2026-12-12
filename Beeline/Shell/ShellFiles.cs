@@ -1322,6 +1322,7 @@ internal sealed partial class ShellSession
         FollowGrabbed(from, to);
         FollowLastSplit(from, to);
         if (_lastPrint is { } print && FileOperations.FollowedPath(print.Path, from, to) is { } printed) _lastPrint = print with { Path = printed };
+        FollowSelection(from, to);
     }
 
     // The last peek follows its file when it is renamed or moved (or the directory it is in), so "." and "+" go on in

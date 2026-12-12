@@ -66,7 +66,7 @@ internal static partial class ShellRegisters
     /// and $buffer (the buffer: in the place of a file it is the buffer, and $buffer[3] is line 3 of its text).
     /// They cannot be set or taken away, and a line of one of them in the file is kept as a line that is not a register
     /// </summary>
-    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, NavName, GrabName, SplitName, "pwd", "prev", "file", "line", "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
+    internal static readonly string[] Reserved = [ClipName, PeekName, OutName, NavName, GrabName, SplitName, "pwd", "prev", "file", "line", CursorName, SelectionName, SelectedName, "tag", "cmd", CalcName, "date", "time", "now", Buffers.Main];
 
     /// <summary>
     /// The name of $nav: the files of the navigation, the newest first (nav)
@@ -97,6 +97,24 @@ internal static partial class ShellRegisters
     /// The files of the last split, for $split, one on each line (null: no split yet; set by the shell)
     /// </summary>
     internal static Func<string?>? SplitSource { get; set; }
+
+    /// <summary>
+    /// The names of $cursor ("12:9"), $selection ("12:9-20") and $selected (the text selected): cursor and select
+    /// </summary>
+    internal const string CursorName = "cursor";
+
+    internal const string SelectionName = "selection";
+
+    internal const string SelectedName = "selected";
+
+    /// <summary>
+    /// The cursor, the selection and the text selected, for $cursor, $selection and $selected (null: none; set by the shell)
+    /// </summary>
+    internal static Func<string?>? CursorSource { get; set; }
+
+    internal static Func<string?>? SelectionSource { get; set; }
+
+    internal static Func<string?>? SelectedSource { get; set; }
 
     /// <summary>
     /// The name of $calc: the result of the last "calc"
@@ -194,6 +212,9 @@ internal static partial class ShellRegisters
         "pwd" => DirectorySource?.Invoke(),
         "file" => FileSource?.Invoke(),
         "line" => LineSource?.Invoke()?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        CursorName => CursorSource?.Invoke(),
+        SelectionName => SelectionSource?.Invoke(),
+        SelectedName => SelectedSource?.Invoke(),
         "tag" => TagSource?.Invoke(),
         "prev" => PreviousSource?.Invoke(),
         "cmd" => CommandsSource?.Invoke(),

@@ -274,6 +274,9 @@ internal sealed partial class ShellSession
         ShellRegisters.SplitSource = SplitValue;
         ShellRegisters.LineSource = () => FileLine;
         ShellRegisters.TagSource = () => _tag;
+        ShellRegisters.CursorSource = CursorValue;
+        ShellRegisters.SelectionSource = SelectionValue;
+        ShellRegisters.SelectedSource = SelectedValue;
         ShellRegisters.PreviousSource = () => _previousDirectory;
         ShellRegisters.CommandsSource = () => CommandsFileNow;
         Terminal = terminal;

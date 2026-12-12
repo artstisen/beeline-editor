@@ -163,6 +163,16 @@ internal sealed partial class ShellSession
         ("word ... move before|after n", Lang.T("Move the words in the line, before or after word n")),
         ("word file|n line n break", Lang.T("Break the line in two: word n starts the new line")),
         ("word @ n action", Lang.T("@ is the file and line worked on last")),
+        ("cursor [line:column]", Lang.T("Show the cursor, or put it at a place of $file: cursor 12:9 (+12:9)")),
+        ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words)")),
+        ("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
+        ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of it (select 12 #3-5)")),
+        ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words; ~+3, ~<-2w)")),
+        ("select none", Lang.T("Select nothing")),
+        ("selection", Lang.T("Show the line with the selection marked (~)")),
+        ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in its place (~x, ~y, ~p)")),
+        ("selection put text", Lang.T("Put a text in place of the selection, or at the cursor (~! text)")),
+        ("selection delete|upper|lower", Lang.T("Take the selection out, or make it UPPERCASE or lowercase")),
         ("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
         ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
         ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
@@ -1359,7 +1369,16 @@ internal sealed partial class ShellSession
 
             if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = Painted(lines[number - 1], styles, wrong, SyntaxStyle.Misspelled);
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
+            // (the selection, or the cursor, in reverse colors in the window, and a line of "^" under the line)
+            var marked = Marked(path, number, lines[number - 1]);
+            if (marked is { } part && part.Start < lines[number - 1].Length)
+            {
+                var length = part.Length > 0 ? part.Length : TextMetrics.ElementLength(lines[number - 1], part.Start);
+                styles = Painted(lines[number - 1], styles, [(part.Start, part.Start + length)], SyntaxStyle.Selected);
+            }
+
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
+            if (marked is { } shown && MarkerLine(lines[number - 1], NumberMargin(width), shown) is { } marker) StyledTextLine(marker);
         }
     }
 
@@ -2092,6 +2111,15 @@ internal sealed partial class ShellSession
                 break;
             case "word":
                 WordCommand(argument);
+                break;
+            case "cursor":
+                CursorCommand(argument);
+                break;
+            case "select":
+                SelectCommand(argument);
+                break;
+            case "selection":
+                SelectionCommand(argument);
                 break;
             case "spell":
                 SpellCommand(argument);
@@ -2848,6 +2876,10 @@ internal sealed partial class ShellSession
         Verbose(".", "peek", Lang.T("Show the last peek again, as the file is now")),
         Verbose(".!", "peek unmark", Lang.T("Show the last peek again without the marks of a search")),
         Verbose("pp", "print again", Lang.T("Print the lines printed last again, as the file is now")),
+        Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
+        Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show the selection, cut it, copy it, or put $clip in its place")),
+        Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
+        Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words)")),
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
         Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
             Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),
@@ -2978,6 +3010,9 @@ internal sealed partial class ShellSession
         ("$split", Lang.T("The two files the last split showed ($split[2]: the lower one)")),
         ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the second newest)")),
         ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
+        ("$cursor", Lang.T("The line and column of the cursor, as 12:9 (cursor sets it)")),
+        ("$selection", Lang.T("The line and columns of the selection, as 12:9-20 (select sets it)")),
+        ("$selected", Lang.T("The text selected")),
         ("$tag", Lang.T("The tag you work with (tag draft sets it)")),
         ("$date", Lang.T("Today, as 2026-11-15")),
         ("$time", Lang.T("The time now, as 14:05")),

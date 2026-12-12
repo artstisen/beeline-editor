@@ -103,6 +103,7 @@ internal sealed partial class ShellSession
     {
         LetGrabbedGo(path);
         ForgetSplitOf(path);
+        ForgetSelectionOf(path);
     }
 
     // The files grabbed follow a file or directory renamed or moved

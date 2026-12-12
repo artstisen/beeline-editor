@@ -36,8 +36,17 @@ namespace Beeline;
 /// A text after the first blank goes with o, v, p, d, e and b (a file, a directory or a name: "o notes.md"), f, a, i,
 /// c, s and &amp;
 /// </summary>
-internal static class CommandLanguage
+internal static partial class CommandLanguage
 {
+    // "~+3", "~-3", "~>+2w", "~<-1": the selection grown (+) or shrunk (-) at the end (> or nothing) or the start (<), by
+    // characters or words (w)
+    [System.Text.RegularExpressions.GeneratedRegex(@"^~([<>]?)([+-])(\d{1,9})(w?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex SelectStep();
+
+    // "+12:9", "+.:9" (a place), "+12:9-20" (a part of a line)
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\+(\d{1,9}|\.):\d{1,9}(-\d{1,9})?$")]
+    private static partial System.Text.RegularExpressions.Regex PlaceForm();
+
     // What a letter takes right after it
     private enum Takes
     {
@@ -138,6 +147,26 @@ internal static class CommandLanguage
             // (".!": the last peek again, without the marks of a search)
             case ".!":
                 return argument.Length == 0 ? ("peek unmark", null) : (null, Lang.T(".! takes nothing after it: .! alone shows the last peek again without the marks"));
+            // ("~": the selection; "~x", "~y", "~p": cut, copy, paste; "~! text": a text in its place)
+            case "~":
+                return argument.Length == 0 ? ("selection", null) : (null, Lang.T("~ takes nothing after it: ~! text puts a text in place of the selection"));
+            case "~x" or "~y" or "~p":
+                return argument.Length == 0
+                    ? ("selection " + name switch { "~x" => "cut", "~y" => "copy", _ => "paste" }, null)
+                    : (null, Lang.F("{0} takes nothing after it", name));
+            case "~!":
+                return argument.Length > 0 ? ("selection put " + argument, null) : (null, Lang.T("~! takes the text: ~! new text"));
+            // ("~+3", "~-3", "~>+2w", "~<-1": the selection grown or shrunk at the end, or at the start)
+            case var step when SelectStep().Match(step) is { Success: true } grown:
+                return argument.Length == 0
+                    ? ("select " + (grown.Groups[2].Value == "+" ? "grow " : "shrink ") + (grown.Groups[1].Value == "<" ? "start " : "end ") +
+                       grown.Groups[3].Value + grown.Groups[4].Value.ToLowerInvariant(), null)
+                    : (null, Lang.F("{0} takes nothing after it", name));
+            // ("+12:9": the cursor at column 9 of line 12; "+12:9-20": columns 9 to 20 selected; ".:9" on $line)
+            case ['+', ..] when PlaceForm().IsMatch(name):
+                return argument.Length == 0
+                    ? ((name.Contains('-') ? "select " : "cursor ") + name[1..], null)
+                    : (null, Lang.F("{0} takes nothing after it", name));
             // ("pp": the lines printed last again)
             case "pp":
                 return argument.Length == 0 ? ("print again", null) : (null, Lang.T("pp takes nothing after it: pp alone prints the lines printed last again"));
