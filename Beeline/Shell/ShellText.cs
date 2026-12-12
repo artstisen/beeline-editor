@@ -1033,6 +1033,13 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // ("change notes.md 42,50,58 text": a list of lines and ranges)
+        if (words[1].Contains(','))
+        {
+            ChangeList(words[0], words[1], AfterWords(argument, 2));
+            return;
+        }
+
         if (!LinesToChange(words[1], out var first, out var last))
         {
             Error(Lang.F("Not lines: {0} (as +12, or 12-15)", words[1]));
@@ -1095,6 +1102,73 @@ internal sealed partial class ShellSession
             // line can start with such a word, but told)
             if (LinesMeantByChange(text)) Line(Lang.T("change puts the text in place of the whole line: lines changes a text in it (undo takes it back)"));
         }
+    }
+
+    // "change notes.md 42,50,58 New line", "change notes.md 4-6,9 One line": each line or range of the list becomes the
+    // text, as change makes one; "change notes.md 42,50,58" without a text: all of them deleted, after they are shown and
+    // the question is answered yes. A line given twice is refused, and all is one step of undo
+    private void ChangeList(string fileWord, string listWord, string text)
+    {
+        List<(int First, int Last)> parts = [];
+        foreach (var part in listWord.TrimStart('+').Split(','))
+        {
+            if (!LinesToChange(part, out var first, out var last))
+            {
+                Error(Lang.F("Not lines: {0} (as 12, 12-15, or 42,50,58)", listWord));
+                return;
+            }
+
+            parts.Add((first, last));
+        }
+
+        parts.Sort();
+        for (var i = 1; i < parts.Count; i++)
+        {
+            if (parts[i].First > parts[i - 1].Last) continue;
+            Error(Lang.F("Line {0} is given twice: give each line once", parts[i].First));
+            return;
+        }
+
+        if (EditableFile(fileWord) is not { } editable) return;
+        var (item, file) = editable;
+        var lines = LinesOfText(file.Text);
+        if (parts[^1].First > lines.Count)
+        {
+            Error(HasLines(item.Path, lines.Count));
+            return;
+        }
+
+        parts = [.. parts.Select(part => (part.First, Math.Min(part.Last, lines.Count)))];
+        var shown = string.Join(", ", parts.Select(part => part.First == part.Last
+            ? part.First.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : part.First.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + part.Last.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var delete = text.Length == 0;
+        if (delete)
+        {
+            // (the lines that would go, part by part, and the question: they are back only with undo, while Beeline runs)
+            foreach (var (first, last) in parts) Rows(lines, first, last);
+            if (!ChoiceBox.Confirm(Lang.T("Delete lines"), Lang.F("Delete lines {0} of {1}?", shown, Path.GetFileName(item.Path)), string.Empty, true))
+            {
+                Line(Lang.T("Nothing was deleted"));
+                return;
+            }
+
+            if (Changed(item.Path, file))
+            {
+                Error(Lang.F("{0} was changed meanwhile: nothing was deleted", item.Path));
+                return;
+            }
+        }
+
+        // (from the last part to the first, so the numbers of the parts before stay as given)
+        var changed = file.Text;
+        for (var i = parts.Count - 1; i >= 0; i--) changed = WithLinesChanged(changed, parts[i].First, parts[i].Last, delete ? null : text).Text;
+        // (the path and the lines, never the text)
+        if (!SavedEdit(file, changed, delete ? "Delete lines" : "Change lines", item.Path + ":" + shown)) return;
+
+        LastList = [new(item.Path, false, (parts[0].First, 1))];
+        Line(delete ? Lang.F("{0}: lines {1} deleted", item.Path, shown) : Lang.F("{0}: lines {1} changed", item.Path, shown));
+        if (!delete && LinesMeantByChange(text)) Line(Lang.T("change puts the text in place of the whole line: lines changes a text in it (undo takes it back)"));
     }
 
     // The words of lines that take a text after them

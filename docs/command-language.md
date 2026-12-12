@@ -182,7 +182,7 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `*` | `buffer new`, then `input` (alone) |
 | `+12`, `+4-6` | `open $file +12`, `peek $file 4-6` |
 | `+12 text` | `insert $file +12 text` |
-| `+12! text` | `change $file +12 text` |
+| `+12! text` | `change $file +12 text` (a list too: `+4,7! text`) |
 | `+12= old new`, `+12> text`, `+12< text` | `lines $file 12 replace old new`, `lines $file 12 end text`, `lines $file 12 start text` |
 | `+20-36> text`, `+4,7,9< text` | `lines $file 20-36 end text`, `lines $file 4,7,9 start text` (also with `=`) |
 | `+12/text`, `+12#` | `words $file +12 /text`, `words $file +12` |

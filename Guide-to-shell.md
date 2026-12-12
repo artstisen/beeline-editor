@@ -259,7 +259,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12` | Show `$file` from line 12, as `open +12`; `+4-6` shows those lines. See [Commands that start with a line](#commands-that-start-with-a-line) |
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
 | `+_ text`, `+^ text` | Put the text in `$file` after the last line, or before the first, as `insert bottom text` and `insert top text`. In an empty file, both put in line 1 |
-| `+12! text`, `+4-6! text` | Put the text in place of the line or lines, as `change +12 text` |
+| `+12! text`, `+4-6! text`, `+4,7! text` | Put the text in place of the line or lines, as `change +12 text`; with a list, in place of each line of it |
 | `+12= old new`, `+4-6= old new` | Replace a text in the line or lines, as `lines +12 replace old new` |
 | `+12> text`, `+12< text` | Put the text at the end or the start of the line, as `lines +12 end text` and `start`. A blank line gets the text alone, so `+12> text` also fills an empty line. Past the last line of `$file` it is refused, and Beeline tells you `+13 text` instead, which puts in a new line |
 | `+20-36> text`, `+4,7,9< text` | Put the text at the end or the start of each of the lines: lines 20 to 36, or lines 4, 7 and 9. Blank lines among them are left blank. `=` takes ranges and lists too (`+4,7= old new`) |
@@ -267,7 +267,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
-| `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). See [Text and settings](#text-and-settings) |
+| `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). A list of lines and ranges (`change notes.md 42,50,58 text`, `4-6,9`): each line or range becomes the text, or all of them are deleted, in one step of `undo`. See [Text and settings](#text-and-settings) |
 | `retype [file\|n] [+line\|from-to] [text]` | Type new lines in place of lines, up to a line with only `.` (`c` for short). `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. `Shift+Enter` breaks the line at the cursor. See [Editing lines in place](#editing-lines-in-place) |
 | `get [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. A line of another file: `get notes.md +12 /text`. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
@@ -1989,7 +1989,7 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+12` | `open $file +12` | Shows the file from line 12, which becomes `$line` |
 | `+4-6` | `peek $file 4-6` | Shows lines 4 to 6 (`$line` stays) |
 | `+12 text` | `insert $file +12 text` | Puts the text in as line 12. The line that was there goes down |
-| `+12! text` | `change $file +12 text` | Puts the text in place of line 12 |
+| `+12! text` | `change $file +12 text` | Puts the text in place of line 12. `+4,7,9! text` puts it in place of each of lines 4, 7 and 9 |
 | `+4-6! text` | `change $file +4-6 text` | Puts one line in place of lines 4 to 6 |
 | `+12= old new` | `lines $file 12 replace old new` | Replaces a text in line 12 |
 | `+4-6= old new` | `lines $file 4-6 replace old new` | Replaces a text in lines 4 to 6 |
@@ -2112,6 +2112,7 @@ What to type for each change:
 | Put in a new line 12 | `+12 text` | `insert $file +12 text` |
 | Put in a line after the last, or before the first | `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
 | Put a line in place of line 12, or of lines 12 to 14 | `+12! text`, `+12-14! text` | `change $file +12 text` |
+| Put a line in place of each of lines 4, 7 and 9 | `+4,7,9! text` | `change $file +4,7,9 text` |
 | The same at the line you are at | `+.> text`, `+.! text` ... | the same, with `$line` |
 | Replace a text in all lines | `s old new` | `replace % old new` |
 | Cut lines 4 to 6 (to paste with `clip`) | `x4-6` | `clip lines % 4-6 cut` |

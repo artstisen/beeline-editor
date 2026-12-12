@@ -7148,6 +7148,41 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Change_TakesAListOfLinesAndRanges_EachBecomesTheText_OrAllAreDeleted()
+    {
+        string Text() => File.ReadAllText(In("work", "l.md"));
+        void Reset() => File.WriteAllText(In("work", "l.md"), "1\n2\n3\n4\n5\n6\n7\n");
+
+        // Each line of the list, and each range, becomes the text; the numbers are those given, also after a range
+        Reset();
+        var output = Run("change l.md 2,4-5,7 x\n").Output;
+        Assert.Equal("1\nx\n3\nx\n6\nx\n", Text());
+        Assert.Contains(Lang.F("{0}: lines {1} changed", In("work", "l.md"), "2, 4-5, 7"), output);
+        // In any order (deleted, the lines after go up), and one step of undo
+        Reset();
+        Run("change l.md 6,2\n", yes: true);
+        Assert.Equal("1\n3\n4\n5\n7\n", Text());
+        Reset();
+        Run("change l.md 7,2 x\nundo\n");
+        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text());
+        // Without a text: all deleted, after the question
+        Reset();
+        output = Run("change l.md 2,4-5\n", yes: true).Output;
+        Assert.Equal("1\n3\n6\n7\n", Text());
+        Assert.Contains(Lang.F("{0}: lines {1} deleted", In("work", "l.md"), "2, 4-5"), output);
+        // The short form, +2,4! text, on $file
+        Reset();
+        Run("file l.md\n+2,4! y\n");
+        Assert.Equal("1\ny\n3\ny\n5\n6\n7\n", Text());
+        // A line given twice, past the end, and not lines: told, and nothing changed
+        Reset();
+        Assert.Contains(Lang.F("Line {0} is given twice: give each line once", 5), Run("change l.md 4-6,5 x\n").Errors);
+        Assert.Contains(Lang.F("{0} has {1} lines", In("work", "l.md"), 7), Run("change l.md 2,9 x\n").Errors);
+        Assert.Contains(Lang.F("Not lines: {0} (as 12, 12-15, or 42,50,58)", "2,x"), Run("change l.md 2,x y\n").Errors);
+        Assert.Equal("1\n2\n3\n4\n5\n6\n7\n", Text());
+    }
+
+    [Fact]
     public void LineCommand_TellsWhatItCannotDo_AndKeepsTheLine()
     {
         File.WriteAllText(In("work", "l.md"), "one\ntwo\n");
@@ -14168,7 +14203,7 @@ public class ShellTests : IDisposable
         Assert.Equal("one more, and more .\n- two\n- three\n", Text("n.md"));
         // A list of lines: each line of it, as lines does; with another sign it is told, and nothing changes
         (_, errors, _, _) = Run("open n.md\n+1,3> (done)\n+2,3< *\n+1,3 text\n");
-        Assert.Contains(Lang.F("A list of lines, as {0}, goes with the signs = > and <: {0}> text", "+1,3"), errors);
+        Assert.Contains(Lang.F("A list of lines, as {0}, goes with the signs ! = > and <: {0}> text", "+1,3"), errors);
         Assert.Equal("one more, and more . (done)\n* - two\n* - three (done)\n", Text("n.md"));
     }
 
