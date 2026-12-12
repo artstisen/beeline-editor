@@ -118,7 +118,7 @@ internal static class Commands
         // Commands typed before, and scripts
         new("again", ["[<number>]", "filter <text>", "edit [<number>|<rows>]", "<rows> >|>> <register>"], ChangesFiles: true, Asks: true),
         new("run", ["[-y] [-r <number>] <register>|<file> [<text>]"], ChangesFiles: true, Asks: true),
-        new("macro", ["", "<number>", "<number> = <text>", "-d <number>"], ChangesFiles: true, Asks: true),
+        new("macro", ["", "filter <text>", "<number>", "<number> = <text>", "-d <number>"], ChangesFiles: true, Asks: true),
         new("forget", [], Asks: true),
 
         // Beeline

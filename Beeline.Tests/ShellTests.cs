@@ -3483,7 +3483,7 @@ public class ShellTests : IDisposable
         // (and the other short forms that start with the sign: /text for /)
         Assert.Equal(["/, ?", "/text"], HelpCommands("/"));
         Assert.Equal([".", "peek, ."], HelpCommands("."));
-        Assert.Equal(["i", "input before"], HelpCommands("i"));
+        Assert.Equal(["i", "input before [file|n] [top|bottom|+line]"], HelpCommands("i"));
         // One that runs no command of its own: its row alone
         Assert.Equal(["@"], HelpCommands("@"));
         Assert.Equal(["a%+6"], HelpCommands("a%+6"));
@@ -8554,8 +8554,8 @@ public class ShellTests : IDisposable
         Assert.Contains("\n  pwd ", output[commands..keys]);
         // (n is no short form: how the rows of the commands are written, above them)
         Assert.DoesNotContain("\n  n  ", output);
-        // (broken between words, as wide as the window: 79 columns in a script)
-        var notation = output[(commands + 1)..output.IndexOf("\n  pwd ", commands, StringComparison.Ordinal)];
+        // (broken between words, as wide as the window: 79 columns in a script; then the row of [file|n], what is left out)
+        var notation = output[(commands + 1)..output.IndexOf("\n  [file|n] ", commands, StringComparison.Ordinal)];
         Assert.Equal(Lang.T("Commands:") + " " + Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"),
             notation.Replace('\n', ' '));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\n  \+12 text "));

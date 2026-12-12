@@ -256,6 +256,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `.u`, `.e`, `.d`, `.p`, `.?` | While you type lines with `input`: bring the last line back without the last word (`.u`) or whole (`.e`), delete it (`.d`), show the lines typed (`.p`), or list these commands (`.?`). See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `.e n`, `.d n`, `.u n`, `.k`, `.j` | While you type lines with `input`: change or delete line 13 of the lines typed (`.e 13`, `.d 13`, `.u 13`, the numbers `.p` shows), or go up a line at a time with `.k` and down with `.j`. See [Fixing a line while you type](#fixing-a-line-while-you-type) |
 | `insert file\|n top\|bottom\|+line text` | Put a line of text in a file: before the first line, after the last, or as line 12 (`+12`). See [Text and settings](#text-and-settings) |
+| `insert @ text` | Put a line of text in `$file` after the line you are at (`$line`), and go on from the line put in. See [Working on one line](#working-on-one-line) |
 | `+12` | Show `$file` from line 12, as `open +12`; `+4-6` shows those lines. See [Commands that start with a line](#commands-that-start-with-a-line) |
 | `+12 text` | Put the text in `$file` as line 12, as `insert +12 text` |
 | `+_ text`, `+^ text` | Put the text in `$file` after the last line, or before the first, as `insert bottom text` and `insert top text`. In an empty file, both put in line 1 |

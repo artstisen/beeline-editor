@@ -2,7 +2,7 @@
 
 ## v0.5.1 (not released)
 
-- **`help` lists the short forms in groups by what they do**, each with a heading: Places, Lines of $file, Input, Peek, Print, Cursor and selection, Files, Replace and undo, and Running commands, so `p`, `p*`, `p/text` and `pp` are together, and `help p` shows all of them. The row of `+_ text` was missing from `help`, and is there
+- **`help` lists the short forms in groups by what they do**, each with a heading: Places, Lines of $file, Input, Peek, Print, Cursor and selection, Files, Replace and undo, and Running commands, so `p`, `p*`, `p/text` and `pp` are together, and `help p` shows all of them. Rows missing from `help` are there: `+_ text`, `insert @ text` and `+.:9`, and `input before` shows where it puts the lines. The rows of `spell`, `undo`, `forget` and the commands typed before are with the commands they go with, and `macro filter` is completed with `Tab`
 
 ## v0.5.0 (2026-12-12)
 
