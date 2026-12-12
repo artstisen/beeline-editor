@@ -42,7 +42,7 @@ The prompt shows where you are: `~` is your home directory, and a deeper folder 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
 ## First steps
-Five minutes with Beeline: create a file, write in it, change it, and delete it. Make a folder to practice in first, and go into it (wherever you are, `home` takes you to your home directory):
+Five minutes with Beeline: create a file, write in it, change it, and delete it. The first steps work with `input` and `peek`; Beeline can also be used with `insert` and `print`, one command for each line (see [Two ways of working](Guide-to-shell.md#two-ways-of-working)). Make a folder to practice in first, and go into it (wherever you are, `home` takes you to your home directory):
 
 ```
 ~/../Beeline> home

@@ -2,6 +2,8 @@
 
 ## v0.5.0 (not released)
 
+- **Two ways of working**: a section in the README and in the guide to the line editor (and so the manual) on the two ways of working with a file, input and peek, and insert and print, with an example of each and a table of the commands that go with them
+
 - **`+_ text` and `+^ text`**: put a line in after the last line of `$file`, or before the first (`insert $file bottom text` and `top`), without a line number and without typing lines in with `input`. In an empty file both put in line 1, and `&` goes on after the line put in
 
 - **`+12> text` on a blank line**: `>` and `<` (and `lines … end` and `start`) put the text on a blank line given alone, so `+12> text` and `+.> text` also fill an empty line. The lines of a range or a list are still left blank. Past the last line of `$file`, Beeline tells you the line `insert` puts in next: `e.md has 3 lines: +4 text puts in line 4`

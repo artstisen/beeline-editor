@@ -41,6 +41,57 @@ exit             Leave Beeline
 - `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.0: help lists the commands, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
+## Two ways of working
+Beeline has two ways of working with a file: **input and peek**, and **insert and print**. They mix freely, and many commands come in pairs, one for each way: `input` and `insert` put lines in, and `peek` and `print` show lines.
+
+**Input and peek.** You look at the file through a window, `peek`, and type lines in with `input` (`a`), one after another, until a line with only `.`. The window moves through the file (`+`, `-`, `/text`), `.` shows it again as the file is now, and with `set autopeek true` it is shown again after each change. It is close to writing on a page, with a view that follows you:
+
+```
+~/trip> peek notes.md
+-> notes.md
+  1  Day one.
+<- lines 1-1 of 1
+~/trip> a
+$file:2> They left before dawn.
+$file:3> The road was empty.
+$file:4> .
+/home/anna/trip/notes.md: lines 2-3 put in
+~/trip> .
+-> notes.md
+  1  Day one.
+  2  They left before dawn.
+  3  The road was empty.
+<- lines 1-3 of 3
+```
+
+**Insert and print.** Each change is one command on a line of the file: `insert`, or a short form such as `+12 text`, `+_ text` (after the last line), `+12! text`, `+12> text` and `+12= old new`, and `&` repeats the last with a new text. `print` (`p`) shows the lines, numbered and plain, and `pp` shows them again, while the window of the last peek stays as it was. Every change is a command you can see, repeat, `undo`, or keep in a macro or a script:
+
+```
+~/trip> +_ The sea was calm.
+/home/anna/trip/notes.md: line 4 put in
+~/trip> & The ferry was late.
+/home/anna/trip/notes.md: line 5 put in
+~/trip> p 4-5
+  4  The sea was calm.
+  5  The ferry was late.
+~/trip> +5= late early
+  5  The ferry was early.
+/home/anna/trip/notes.md: line 5 changed
+~/trip> pp
+  4  The sea was calm.
+  5  The ferry was early.
+```
+
+| | Input and peek | Insert and print |
+|---|---|---|
+| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
+| Changing | `get` (`g`) brings a line to the prompt to edit; while you type, `.k` (or `k` with the keys of Vim) goes back up to a line | `+12! text`, `+12> text`, `+12= old new`; `&` repeats with a new text |
+| Looking | `peek`: a window that moves (`+`, `-`, `/text`, `.`), and with `autopeek` comes back after a change | `print` (`p 12-24`): the numbered lines, plain; `pp` again. Nothing else changes |
+| Good for | Drafts and longer passages of text | Exact changes, todo lists, notes added during the day, scripts and macros, and learning line editing |
+
+- Mix them as you like: draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`; or find a line with `peek /text`, then change it with `+.! text`
+- [Typing lines in](#typing-lines-in) and [Peeking into a file](#peeking-into-a-file) tell the rest of input and peek, and [Working on one line](#working-on-one-line) and [Changing text with short forms](#changing-text-with-short-forms) the rest of insert and print
+
 ## Window
 The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom:
 

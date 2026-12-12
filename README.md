@@ -19,6 +19,17 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type is edited with the usual keys, or with the keys of Vim (Normal, Insert and Visual mode, `set editmode vim`). Short programs save typing: the commands used the most have a letter each (`o10p1l20`), but you never need them.
 - **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
+## Two ways of working
+Beeline has two ways of working with a file, and they mix freely. Many commands come in pairs, one for each way:
+
+| | Input and peek | Insert and print |
+|---|---|---|
+| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
+| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats |
+| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`) | `print` (`p 12-24`): the numbered lines, plain; `pp` again |
+
+Input and peek is close to writing on a page, with a view that follows you. Insert and print is line editing in the classic way: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`. See [Two ways of working](Guide-to-shell.md#two-ways-of-working) in the guide.
+
 ## Key features
 
 **A line editor**
