@@ -1,6 +1,6 @@
 # Changes
 
-## v0.5.0 (not released)
+## v0.5.0 (2026-12-12)
 
 - **`lines … remove`, `replace`, `unstart` and `unend` take whole characters**: a text is no longer found inside a letter with an accent written as two characters, so `lines notes.md 4 remove e` leaves "é" as it is (`+4= e x` too)
 
