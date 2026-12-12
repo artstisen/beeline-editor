@@ -127,7 +127,7 @@ internal static class Commands
         new("status", []),
         new("version", []),
         new("about", ["[license]"]),
-        new("help", ["[<command>]", "-t <text>"]),
+        new("help", ["", "short|commands [<number>]", "keys|vim|names|all", "<command>", "-t <text>"]),
         new("explain", ["<text>"]),
         new("exit", [], Asks: true)
     ];

@@ -147,7 +147,7 @@ Moved to the trash: /home/anna/letters/boat.md
 
 - To work on a file that is there already, type `ls` to list the folder, and `open 2` to open row 2 of the list
 - A mistake on the line you type: `Backspace`, or the arrow keys. `Up` brings back the command you typed before
-- `help` lists the commands, `help +12` those that start with a line, and `exit` leaves Beeline
+- `help` shows the parts of help (`help commands`, `help short`, `help all` ...), `help +12` the commands that start with a line, and `exit` leaves Beeline
 
 The rest of this tutorial shows more of each step.
 
@@ -492,7 +492,7 @@ o4x2-3 runs:
 
 - Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program
 - A program has a number or a sign in it: a word of letters alone (`dir`) is no program, so a command of another program typed by habit runs nothing
-- `help` lists the letters first, with the commands they run (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
+- `help short` lists the letters, each with the verbose command that runs (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
 
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:
@@ -755,7 +755,7 @@ $nav 2   $grab 0   $split 0
 Added to the hotlist: /home/anna/novel
 ```
 
-- `hist` (or `h`) lists the files you have made or changed (newest first), and `recent` (or `rec`, `r`) the latest nine. `help` lists all the short forms first. `open 1`, `peek 1` and `cd 1` work in each list
+- `hist` (or `h`) lists the files you have made or changed (newest first), and `recent` (or `rec`, `r`) the latest nine. `help short` lists all the short forms. `open 1`, `peek 1` and `cd 1` work in each list
 - `recent -t storm` shows only the latest files with _storm_ in a line, and the line, as `find -t` does; `recent -t *` shows the first line of each file, a quick look at what the files hold. `hist` takes `-t` too
 - `recent -s` adds the size of each file, `recent -f` shows the folder before the name (`novel/plot.md`), and `recent -n` sorts the list by name. They work together (`recent -n -f -s`), and with `hist` too
 - The lists show names only. `info 1` tells where the file of row 1 is and shows the size and dates, and the list stays, so `info 2` and `open 2` work after it. `hist -l` shows the full paths

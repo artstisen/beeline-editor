@@ -2,6 +2,8 @@
 
 ## v0.5.1 (not released)
 
+- **`help` shows the parts of help**: `help` alone lists the parts and the groups of short forms and commands, `help short` the short forms, `help commands` the commands, `help keys` the keys, `help names` the names set by Beeline, and `help all` all of help, as `help` showed it. The commands are in 12 groups, each under a numbered heading (Directories, Looking into files, Files and directories, Buffer, Changing lines, Words and spelling, Cursor and selection, Settings, Registers and the clipboard, Lists, Commands typed before, Beeline), as the short forms are in 9, and `help commands 2` or `help short 5` shows one group. `help peek`, `help p`, `help 1` and `help -t text` are as they were. Commands at a glance has the groups of the commands too The texts of `help` name what they are about, instead of "it" and "them": "show the lines", "(>>: add to the register)", "(set by cursor)"
+
 - **`help` lists the keys of the line and the window**: completion, the commands typed before, moving and deleting on the line, `Ctrl+C`, `Ctrl+D`, pasting, the pages of a long list, scrolling back and full screen, under a heading of their own before the keys of Vim. `help keys` shows them with the keys of Vim, `help vim` the keys of Vim alone, and `help ctrl+d` the row of a key
 
 - **Commands at a glance**: a guide with all the commands and short forms as `help` lists them, in tables, in the same order and groups, with the keys of Vim and the names set by Beeline. It is made from the help of Beeline, so the two are the same. It is also in the user manual. In `help`, `find`, `recent` and `hist` tell that `>>` adds the paths to a register, and `lines ... > file place` that the place is the top, the bottom, a line or a heading

@@ -75,6 +75,18 @@ public sealed class HelpGuideTests : IDisposable
         Assert.True(missing.Count == 0, string.Join(", ", missing));
     }
 
+    // The words of the parts of help ("help short", "help names") are no command, short form, letter, sign or name set
+    // by Beeline: "help" with one of them would show the part, and never the rows of the command
+    [Fact]
+    public void ThePartsOfHelp_AreNoNameBeelineKnows()
+    {
+        var rows = ShellSession.HelpRows().ToList();
+        var known = Commands.All().Concat(CommandLanguage.LetterNames.Select(letter => letter.ToString()))
+            .Concat(ShellSession.ShortFormGroups(rows).SelectMany(group => group.Rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]))
+            .Concat(ShellRegisters.Reserved).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(ShellSession.Parts, known.Contains);
+    }
+
     // The guide, made from the rows of help
     private static string Guide()
     {
@@ -82,10 +94,10 @@ public sealed class HelpGuideTests : IDisposable
         var guide = new StringBuilder();
         guide.Append("""
             # Commands at a glance
-            The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+            All of help in Beeline (`help all`) as tables, in the same order and groups: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help` shows the parts of help and the groups of short forms and commands, `help commands 2` one group, `help peek` the rows of one command, `help p` the rows of a short form and of the verbose command, and `help -t text` the rows that contain a text. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
 
             ## Short forms
-            The short way to type a command, and the verbose command it runs. A line typed with a short form runs as that command.
+            The short way to type a command, and the verbose command that runs. A line typed with a short form runs as the verbose command.
 
             """);
         foreach (var (heading, groupRows) in ShellSession.ShortFormGroups(rows))
@@ -102,12 +114,16 @@ public sealed class HelpGuideTests : IDisposable
         }
 
         guide.Append("\n## Commands\n").Append(Text(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)")))
-            .Append(".\n\n| Command | What it does |\n|---|---|\n");
-        Table(guide, ShellSession.VerboseRows(rows));
+            .Append(".\n");
+        foreach (var (heading, groupRows) in ShellSession.CommandGroups())
+        {
+            guide.Append("\n### ").Append(heading).Append("\n| Command | What it does |\n|---|---|\n");
+            Table(guide, ShellSession.VerboseRows(groupRows));
+        }
         guide.Append("""
 
             ## Keys of the line and the window
-            Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows them).
+            Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows the same rows).
 
             | Keys | What they do |
             |---|---|
@@ -117,7 +133,7 @@ public sealed class HelpGuideTests : IDisposable
         guide.Append("""
 
             ## Editing the line with the keys of Vim
-            With `set editmode vim`, these keys edit the line you type, as in Vim (`help keys` shows them).
+            With `set editmode vim`, these keys edit the line you type, as in Vim (`help vim` shows the same rows).
 
             | Keys | What they do |
             |---|---|
@@ -127,7 +143,7 @@ public sealed class HelpGuideTests : IDisposable
         guide.Append("""
 
             ## Names set by Beeline
-            Put a name in any command, and Beeline puts in the value (`reg` lists them with their values).
+            Put a name in any command, and Beeline puts in the value (`reg` lists the names with the values).
 
             | Name | What it holds |
             |---|---|

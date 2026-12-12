@@ -10,272 +10,316 @@ namespace Beeline;
 internal sealed partial class ShellSession
 {
     /// <summary>
-    /// The commands, as "help" lists them (the names in Commands.cs)
+    /// The rows of help of the commands, in groups by what they do, each under a heading (looked up when shown: the
+    /// language can change). The rows that start with a line or a sign of peek ("+12 text", "/text") are in the groups
+    /// too, and help lists them with the short forms
     /// </summary>
-    internal static IEnumerable<(string Command, string Text)> HelpRows() =>
+    internal static List<(string Heading, List<(string Command, string Text)> Rows)> CommandGroups() =>
     [
-        ("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
-        ("pwd", Lang.T("Show the directory you are in")),
-        ("ls [-a] [-l] [-d] [-s] [dir|n]", Lang.T("List a directory (-a: hidden ones too, -l: full paths)")),
-        ("ls -d, ls -s", Lang.T("Show when each file was last changed, and the size")),
-        ("cd [dir|file|n]", Lang.T("Go to a directory, or that of a file (alone: home)")),
-        ("cd -", Lang.T("Go back to the directory before this one ($prev)")),
-        ("up", Lang.T("Go to the directory above")),
-        ("home", Lang.T("Go to your home directory")),
-        ("data", Lang.T("Go to Beeline's data directory (settings, lists, log)")),
-        ("protect [on|off]", Lang.T("Let the commands change Beeline's own files, until it ends (off)")),
-        ("protect", Lang.T("Tell whether Beeline's own files are protected")),
-        ("open file|n [+line]", Lang.T("Make a file $file and show its lines (from +line)")),
-        ("open [+line]", Lang.T("Show $file again, where you are in it (or from +line)")),
-        ("print [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
-        ("print file|n lines", Lang.T("Print lines of another file: $file stays as it was (p notes.md 4-6)")),
-        ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
-        ("print [file] all", Lang.T("Print all lines of a file")),
-        ("print [file] /text", Lang.T("Print every line with the text, with the numbers (print / a/b: a text with /)")),
-        ("print again", Lang.T("Print the lines printed last again, as the file is now (pp)")),
-        ("peek file|n [lines]", Shell.PeekLinesAuto
-            ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
-            : Shell.PeekLines == 1
-            ? Lang.T("Show the lines of a file (the first line, 40, 100-120, or +100 30)")
-            : Lang.F("Show the lines of a file (the first {0}, 40, 100-120, or +100 30)", Shell.PeekLines)),
-        ("peek [file|n] +|++|-|--", PeekStepText()),
-        ("peek -w [file|n] [lines]", Lang.T("Show blank space: a space as ., a tab as >, a line end as $")),
-        ("peek -n [file|n] [lines]", Lang.T("Show the line numbers for this peek (set peeknumbers false hides them)")),
-        ("peek += n, peek -= n", Lang.T("Make the last peek n lines taller or shorter (this window only)")),
-        ("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
-        ("Shift+Enter", Lang.T("After a peek: move the window up, enterstep lines")),
-        ("peek = n, peek =", Lang.T("Make the peek n lines high, or as peeklines; peek save keeps it")),
-        ("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
-        ("peek [file|n] all", Lang.T("Show the whole file; the window stays as it was")),
-        ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
-        ("peek save -d [name]", Lang.T("Delete a window kept")),
-        ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
-        ("peek back [name|n]", Lang.T("Show a window kept again (pb; peek saved lists them)")),
-        ("peek recall", Lang.T("Back to the window the file was opened with (pr; again: back)")),
-        ("peek unmark", Lang.T("Last peek again without the marks of a search (.!)")),
-        ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
-        ("+ n, - n, ++ n, -- n", Lang.T("Move the window n steps (+ 20)")),
-        ("peek, .", Lang.T("Show the last peek again, as the file is now")),
-        ("peek [file|n] /text", Lang.T("Show the first line with the text")),
-        ("peek -x [file|n] /pattern", Lang.T("Show the first line a regular expression matches")),
-        ("/, ?", Lang.T("Next match (/), or the one before (?)")),
-        ("/text", Lang.T("Search the file peeked last (peek / text)")),
-        ("find [-l|-f|-b|-d] [name] [-t text]", Lang.T("Find files here and below, by name (*.md) and by text")),
-        ("find -f, find -b", Lang.T("Show the folder and name, or the name only")),
-        ("find -d", Lang.T("Show when each file was last changed")),
-        ("find -h [name] [-t text]", Lang.T("Find files here only, not in the directories below")),
-        ("find [-l|-f|-b|-d]", Lang.T("Show the last search again, as it was found")),
-        ("find -r", Lang.T("Search again for the same, where it was searched")),
-        ("find -x [pattern] [-t pattern]", Lang.T("Find by regular expressions: the name, the text")),
-        ("find|recent|hist ... >|>> $name", Lang.T("Keep the paths of the rows shown in a register (>>: add them to it)")),
-        ("new name", Lang.T("Make a new, empty file here (.md if no extension)")),
-        ("buffer [file|n|new]", Lang.T("Work on a copy of a file, or a new text (e): $buffer")),
-        ("write [file]", Lang.T("Write the buffer to the file it came from, or to another (w)")),
-        ("drop", Lang.T("Throw the buffer away (asks when it has changes not written)")),
-        ("set startbuffer false", Lang.T("No empty buffer made when Beeline starts")),
-        ("mkdir name", Lang.T("Make a new directory here")),
-        ("rename file|n name", Lang.T("Give a file or directory a new name")),
-        ("copy file|n dir|n", Lang.T("Copy a file or directory into a directory")),
-        ("move file|n dir|n", Lang.T("Move a file or directory into a directory")),
-        ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
-        ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
-        ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
-        ("grab [+=] file|rows ...", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
-        ("grab", Lang.T("List the files grabbed: open 2 opens one. $grab holds the paths")),
-        ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @; grab clear lets all go")),
-        ("split", Lang.T("Show the last split again, or the file you are at and the one before it, one above the other")),
-        ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
-        ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
-        ("diff [-w]", Lang.T("Compare the file of $buffer with the buffer: what write would change")),
-        ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),
-        ("convert file|n utf8", Lang.T("Convert to UTF-8 (from UTF-16, UTF-32, Windows-1252), asked first")),
-        ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
-        ("convert file|n lf|crlf", Lang.T("Make all line endings LF or CRLF, asked first")),
-        ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
-        ("insert @ text", Lang.T("Put a line of text after the line you are at")),
-        ("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
-        ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
-        ("+_ text", Lang.T("Put the text in $file after the last line (+^ text: before the first)")),
-        ("+12! text", Lang.T("Put the text in place of line 12 (+4-6!, +4,7! too; as change)")),
-        ("+12= old new", Lang.T("Replace a text in line 12 (+4-6=, +4,7= too; as lines)")),
-        ("+12/text", Lang.T("Show the words of line 12, those with the text in color")),
-        ("+12> text", Lang.T("Put the text at the end of line 12, also a blank line (+12<: at the start; +4-6>, +4,7,9> too)")),
-        ("+12#", Lang.T("Number the words of line 12 (as words)")),
-        ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#, +.:9")),
-        ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
-        ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
-        ("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),
-        ("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
-        ("input before [file|n] [top|bottom|+line]", Lang.T("Type lines into a file before $line; a line with . ends")),
-        ("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after it (a -e too)")),
-        ("input -e [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
-        ("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
-        ("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show them")),
-        ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
-        // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
-        ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
-        ("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
-        ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete them")),
-        ("change [file|n] 42,50,58 [text]", Lang.T("A list of lines and ranges (4-6,9): each becomes the text, or all are deleted")),
-        ("retype [file|n] [+line|from-to]", Lang.T("Type lines in place of the lines (alone: $line)")),
-        ("retype ... text", Lang.T("With a text after the lines: as change")),
-        ("retype: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
-        ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
-        ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
-        // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
-        ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
-        ("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
-        ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
-        ("repeat text", Lang.T("The last insert, change, retype, word or lines again, with a new text")),
-        ("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
-        ("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
-        ("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
-        ("shift -s file|n heading place", Lang.T("Move a section: the heading and what is under it")),
-        ("lines [file|n] lines > file|n place", Lang.T("Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move)")),
-        ("lines [file|n] lines dup [n]", Lang.T("Copy lines right below them (n: that many copies)")),
-        ("lines [file|n] lines >|>> $name", Lang.T("Keep lines in a register (>>: add them to it)")),
-        ("lines [file|n] lines start|end text", Lang.T("Put a text at the start or end of lines, with a blank")),
-        ("lines [file|n] lines end \", text\"", Lang.T("In quotes: the text as typed, no blank added")),
-        ("lines [file] lines unstart|unend text", Lang.T("Take a text off the start or the end of lines")),
-        ("lines [file|n] lines replace old new", Lang.T("Replace a text in lines, the rest kept")),
-        ("lines [file|n] lines remove text", Lang.T("Remove a text from lines, wherever it is in them")),
-        ("lines ... replace|remove -x", Lang.T("The text a regular expression; \\1 in the new text a group")),
-        ("lines [file|n] lines remove \"\"\"\"", Lang.T("In quotes, \"\" is a quote: this removes every \"")),
-        ("lines [file|n] lines at column text", Lang.T("Put a text in lines at a column (words shows them)")),
-        ("lines [file|n] lines sort [-a|-d]", Lang.T("Sort lines: -a A to Z, capitals first (default), -d Z to A")),
-        ("lines [file|n] lines upper|lower|title", Lang.T("Make lines UPPERCASE, lowercase or Title Case")),
-        ("lines [file|n] lines bullets|numbers|tasks", Lang.T("Make lines a Markdown list: - item, 1. item, - [ ] item (numbers 5 counts from 5)")),
-        ("lines [file|n] lines unlist", Lang.T("Take the list markers and any task boxes off lines")),
-        ("lines [file|n] lines squeeze", Lang.T("Make each run of blank lines one blank line")),
-        ("lines [file|n] lines join", Lang.T("Join lines into one, a blank between (one line: with the next)")),
-        ("lines [file|n] lines break text", Lang.T("Break lines in two: the text starts the new line")),
-        ("replace [-n] [-i] [-x] [file|n] old new", Lang.T("Replace a text everywhere in a file (undo takes it back)")),
-        ("replace -n", Lang.T("Show what would change, and ask")),
-        ("replace -i", Lang.T("Replace in any letter case")),
-        ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
-        ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
-        ("words [file|n] [line] /text", Lang.T("Show the words, those with a text in color (keep, keep*; / alone: text of peek)")),
-        ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
-        ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
-        ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
-        ("word ... move before|after n", Lang.T("Move the words in the line, before or after word n")),
-        ("word file|n line n break", Lang.T("Break the line in two: word n starts the new line")),
-        ("word @ n action", Lang.T("@ is the file and line worked on last")),
-        ("spell [file|n] [lang]", Lang.T("List the words not in the dictionary (in color in peek): spell da,en sets the languages")),
-        ("spell n [m]", Lang.T("Fix row n of the list: pick a suggestion, skip, or add the word (m: suggestion m)")),
-        ("spell -a [file|n]", Lang.T("Go through the words not in the dictionary, one at a time")),
-        ("spell add word", Lang.T("Add a word to the word list of the first language in spelllang")),
-        ("spell off", Lang.T("Show peeks without the colors of spell")),
-        ("cursor [line:column]", Lang.T("Show the cursor, or put it at a place of $file: cursor 12:9 (+12:9)")),
-        ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words, +1l: lines)")),
-        ("cursor += n, -= n, ^, $", Lang.T("The cursor n columns on or back in the line, or to the start or the end of the line")),
-        ("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
-        ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of a line (select 12 #3-5)")),
-        ("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
-        ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
-        ("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
-        ("select none", Lang.T("Select nothing (the same as selection clear, ~c)")),
-        ("selection", Lang.T("Show the line with the selection marked (~)")),
-        ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in place of the selection (~x, ~y, ~p)")),
-        ("selection put text", Lang.T("Put a text in place of the selection, or at the cursor (~! text)")),
-        ("selection delete|upper|lower|title", Lang.T("Take the selection out, or make it UPPERCASE, lowercase or Title Case")),
-        ("selection clear", Lang.T("Select nothing, and leave the text as it is (~c; also select none)")),
-        ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
-        ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
-        ("format [file|n]", Lang.T("Format an HTML, CSS or XML file: the indents and line breaks, after a question")),
-        ("undo [n]", Lang.T("Undo the last change of a file (insert, change, write ...)")),
-        ("redo [n]", Lang.T("Undo the last undo")),
-        ("changes", Lang.T("List the changes undo goes back through")),
-        ("set [name [value]]", Lang.T("Show the settings, or change one")),
-        ("preset", Lang.T("List presets: built-in looks and settings you saved")),
-        ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, colors and texture alone)")),
-        ("preset save name", Lang.T("Save all settings as a preset")),
-        ("preset show name|n [look]", Lang.T("Show what loading a preset would change")),
-        ("preset delete name|n", Lang.T("Delete a preset you saved (asks first)")),
-        ("preset back", Lang.T("Undo the last load of a preset (again: redo it)")),
-        ("reset", Lang.T("Reset all settings to the defaults (asks first)")),
-        ("reload", Lang.T("Read the settings file and the registers again, after editing them")),
-        ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to them (1 to 8)")),
-        ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
-        ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in their order (false: no line)")),
-        ("set prompt short|full|mode|arrow|none", Lang.T("The prompt: last folder, whole path, [N]> mode, > alone, or nothing")),
-        ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
-        ("set separator true", Lang.T("A line across the window, with the last list on it")),
-        ("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
-        ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
-        ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
-        ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
-        ("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
-        // (the keys of Vim on the line typed, setting editmode)
-        ("set editmode vim", Lang.T("The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ...")),
-        (" command", Lang.T("A blank in front: the command is not kept")),
-        ("clip [path|name] file|dir|n|.", Lang.T("Copy a path, or a name, to the clipboard")),
-        ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
-        ("clip lines [file|n] lines", Lang.T("Copy lines of a file (4, 4-6, 4,7, +100 20)")),
-        ("clip words [-p] [file|n] line n|n-m", Lang.T("Copy words of a line, numbered as words shows them")),
-        ("clip lines ... cut", Lang.T("Copy the lines, then take them out of the file")),
-        ("clip words ... cut", Lang.T("Copy the words, then take them out of the line")),
-        ("clip $name", Lang.T("Copy the value of a register to the clipboard")),
-        ("clip $name[n-m]", Lang.T("Copy lines of a register (clip $notes[2-4])")),
-        ("clip lines|text $name ...", Lang.T("Lines or all of a register, as of a file (clip lines $notes 2-4)")),
-        ("clip ... $clip", Lang.T("The text copied last, in a command")),
-        ("path [file|n], name [file|n]", Lang.T("Copy the path, or name, of $file (or of a file)")),
-        ("reg [name [text|.|#n]]", Lang.T("Keep a text or a path in a register: $name puts it in a command")),
-        ("reg name += text", Lang.T("Add a text to a register, as lines (reg notes += $peek)")),
-        ("reg -d name|all", Lang.T("Take away one register, or all")),
-        ("reg -t text", Lang.T("Find registers with a text in the name or value (*, ?)")),
-        ("$name[n], $name[n-m]", Lang.T("Line n of a register, or lines n to m (from 1): echo $notes[2]")),
-        ("echo text", Lang.T("Write a text, with $names put in (echo $file)")),
-        ("calc expression", Lang.T("Calculate: + - * / % ^ ( ), the result kept in $calc")),
-        ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add it)")),
-        ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
-        ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show it with the length of the line")),
-        ("file file|n > $name", Lang.T("Keep the full path of a file in a register")),
-        ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
-        ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
-        ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
-        ("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
-        ("recent|hist ... -t text", Lang.T("Only the files with a text in a line, and the line (-t *: line 1)")),
-        ("nav", Lang.T("List the files worked on, the newest first: open 3 opens row 3")),
-        ("nav back|forward [n]", Lang.T("Go to the file worked on before, or after (< and >, <3)")),
-        ("tag name", Lang.T("List the files with a tag (tag alone: the files of $tag)")),
-        ("tag -l [name]", Lang.T("The files of a tag with the full paths")),
-        ("tag [name] filter|-t text", Lang.T("Files of a tag with a text in the path, or in a line")),
-        ("tag add file|n|2,4|2-5 name", Lang.T("Give files a tag (@: the file worked on)")),
-        ("tag remove file|n [name]", Lang.T("Take a tag off files (no name: all tags)")),
-        ("tag rename|clear name", Lang.T("Rename a tag, or take it off all files")),
-        ("tags [-f]", Lang.T("List the tags, or the files with tags (-f)")),
-        ("tags clear", Lang.T("Take all tags off all files")),
-        ("tags filter|-t text", Lang.T("Files with any tag: a text in the path, or in a line")),
-        ("hotlist", Lang.T("List the directory hotlist (hot)")),
-        ("hotlist filter text", Lang.T("Show the directories with a text in them")),
-        ("hotlist add|remove [dir|n]", Lang.T("Add a directory to the hotlist (this one), or take it off")),
-        ("again [n]", Lang.T("List the commands typed, or run one again (!n, !!)")),
-        ("again filter text", Lang.T("Show the commands typed with a text in them")),
-        ("again edit [n|n-m]", Lang.T("Put commands in a file to change, then run $cmd")),
-        ("again n|n-m > $name", Lang.T("Keep commands typed in a register, for run (>>: add)")),
-        ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
-        ("run $name|file words", Lang.T("Run it with words for $1, $2 ... ($*: all of them)")),
-        ("run -r n $name|file", Lang.F("Run it n times in a row (1 to {0}), until a command fails or is answered no", MaxRunTimes)),
-        ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
-        ("macro", Lang.F("List macros: commands kept for the keys 1 to {0}", Macros.Count)),
-        ("macro filter text", Lang.T("List the macros with a text in the command (or *.txt)")),
-        ("macro n = command", Lang.F("Keep a command for the key n, 1 to {0} (macro 1 = pb intro)", Macros.Count)),
-        ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
-        ("macro -d n", Lang.T("Take the command off the key n")),
-        ("$name words", Lang.T("A register of one line as the start of a command")),
-        ("log [n]", Lang.T("Show the last lines of the log (20)")),
-        ("clear", Lang.T("Clear the screen and the rows to scroll back to (also cls)")),
-        ("status", Lang.T("Show the values kept: where you are, registers, tags, saved peeks, macros, hotlist, languages, spell files")),
-        ("forget", Lang.T("Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks)")),
-        ("version", Lang.T("Show the version of Beeline")),
-        ("about [license]", Lang.T("Show the version and where to read more, or the license")),
-        ("help [command]", Lang.T("List the commands, or tell what one does")),
-        ("help -t text", Lang.T("The rows of help with a text in them (help -t start)")),
-        ("explain program", Lang.T("Show the commands a short program runs, without running them (exp o10p1l20)")),
-        ("o10p1l20", Lang.T("A short program: letters typed together, here open 10 and print 1-20")),
-        ("exit", Lang.T("Leave Beeline (also quit, q)"))
+        (Lang.T("Directories"),
+        [
+            ("pwd", Lang.T("Show the directory you are in")),
+            ("ls [-a] [-l] [-d] [-s] [dir|n]", Lang.T("List a directory (-a: hidden ones too, -l: full paths)")),
+            ("ls -d, ls -s", Lang.T("Show when each file was last changed, and the size")),
+            ("cd [dir|file|n]", Lang.T("Go to a directory, or that of a file (alone: home)")),
+            ("cd -", Lang.T("Go back to the directory before this one ($prev)")),
+            ("up", Lang.T("Go to the directory above")),
+            ("home", Lang.T("Go to your home directory")),
+            ("data", Lang.T("Go to Beeline's data directory (settings, lists, log)")),
+            ("protect [on|off]", Lang.T("Let the commands change Beeline's own files, until Beeline ends (off)")),
+            ("protect", Lang.T("Tell whether Beeline's own files are protected"))
+        ]),
+        (Lang.T("Looking into files"),
+        [
+            ("open file|n [+line]", Lang.T("Make a file $file and show the lines (from +line)")),
+            ("open [+line]", Lang.T("Show $file again, at the line you are at (or from +line)")),
+            ("print [lines|@]", Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")),
+            ("print file|n lines", Lang.T("Print lines of another file: $file stays the same (p notes.md 4-6)")),
+            ("print [file] top|middle|bottom", Lang.T("Print the lines that fit in the window at the top, middle or bottom")),
+            ("print [file] all", Lang.T("Print all lines of a file")),
+            ("print [file] /text", Lang.T("Print every line with the text, with the numbers (print / a/b: a text with /)")),
+            ("print again", Lang.T("Print the lines printed last again, as the file is now (pp)")),
+            ("peek file|n [lines]", Shell.PeekLinesAuto
+                ? Lang.T("Show the lines of a file (as many as fit, 40, 100-120, or +100 30)")
+                : Shell.PeekLines == 1
+                ? Lang.T("Show the lines of a file (the first line, 40, 100-120, or +100 30)")
+                : Lang.F("Show the lines of a file (the first {0}, 40, 100-120, or +100 30)", Shell.PeekLines)),
+            ("peek [file|n] +|++|-|--", PeekStepText()),
+            ("peek -w [file|n] [lines]", Lang.T("Show blank space: a space as ., a tab as >, a line end as $")),
+            ("peek -n [file|n] [lines]", Lang.T("Show the line numbers for this peek (set peeknumbers false hides the numbers)")),
+            ("peek += n, peek -= n", Lang.T("Make the last peek n lines taller or shorter (this window only)")),
+            ("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
+            ("Shift+Enter", Lang.T("After a peek: move the window up, enterstep lines")),
+            ("peek = n, peek =", Lang.T("Make the peek n lines high, or as peeklines; peek save keeps the window")),
+            ("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
+            ("peek [file|n] all", Lang.T("Show the whole file; the window stays the same")),
+            ("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
+            ("peek save -d [name]", Lang.T("Delete a window kept")),
+            ("peek saved filter|-t text", Lang.T("List windows kept: a text in the name or path, or the lines")),
+            ("peek back [name|n]", Lang.T("Show a window kept again (pb; peek saved lists the windows kept)")),
+            ("peek recall", Lang.T("Back to the window the file was opened with (pr; again: back)")),
+            ("peek unmark", Lang.T("Last peek again without the marks of a search (.!)")),
+            ("peek +line", Lang.T("Peek the last file again from a line (peek +120)")),
+            ("+ n, - n, ++ n, -- n", Lang.T("Move the window n steps (+ 20)")),
+            ("peek, .", Lang.T("Show the last peek again, as the file is now")),
+            ("peek [file|n] /text", Lang.T("Show the first line with the text")),
+            ("peek -x [file|n] /pattern", Lang.T("Show the first line a regular expression matches")),
+            ("/, ?", Lang.T("Next match (/), or the one before (?)")),
+            ("/text", Lang.T("Search the file peeked last (peek / text)")),
+            ("find [-l|-f|-b|-d] [name] [-t text]", Lang.T("Find files here and below, by name (*.md) and by text")),
+            ("find -f, find -b", Lang.T("Show the folder and name, or the name only")),
+            ("find -d", Lang.T("Show when each file was last changed")),
+            ("find -h [name] [-t text]", Lang.T("Find files here only, not in the directories below")),
+            ("find [-l|-f|-b|-d]", Lang.T("Show the last search again, as found")),
+            ("find -r", Lang.T("Search again for the same, in the same place")),
+            ("find -x [pattern] [-t pattern]", Lang.T("Find by regular expressions: the name, the text")),
+            ("find|recent|hist ... >|>> $name", Lang.T("Keep the paths of the rows shown in a register (>>: add to the register)")),
+            ("info [file|n]", Lang.T("Describe a file or directory (alone: this one)")),
+            ("split", Lang.T("Show the last split again, or the file you are at and the file before, one above the other")),
+            ("split file|n [lines] [file|n [lines]]", Lang.T("Show two files one above the other: split notes.md 4-40 plan.md +12")),
+            ("diff [-w] file|n file|n", Lang.T("Compare two files, as git diff does (-w: blank space not compared)")),
+            ("diff [-w]", Lang.T("Compare the file of $buffer with the buffer: what write would change"))
+        ]),
+        (Lang.T("Files and directories"),
+        [
+            ("new name", Lang.T("Make a new, empty file here (.md if no extension)")),
+            ("mkdir name", Lang.T("Make a new directory here")),
+            ("rename file|n name", Lang.T("Give a file or directory a new name")),
+            ("copy file|n dir|n", Lang.T("Copy a file or directory into a directory")),
+            ("move file|n dir|n", Lang.T("Move a file or directory into a directory")),
+            ("move|copy 1-5|2,4,7 dir|n", Lang.T("Move or copy rows of the last list (move asks first)")),
+            ("delete file|n", Lang.T("Delete a file or directory, to the trash (del)")),
+            ("convert file|n", Lang.T("Show the encoding, byte order mark and line endings of a file")),
+            ("convert file|n utf8", Lang.T("Convert to UTF-8 (from UTF-16, UTF-32, Windows-1252), asked first")),
+            ("convert file|n bom on|off", Lang.T("Save with a byte order mark, or without one, asked first")),
+            ("convert file|n lf|crlf", Lang.T("Make all line endings LF or CRLF, asked first"))
+        ]),
+        (Lang.T("Buffer"),
+        [
+            ("buffer [file|n|new]", Lang.T("Work on a copy of a file, or a new text (e): $buffer")),
+            ("write [file]", Lang.T("Write the buffer to the file the buffer came from, or to another (w)")),
+            ("drop", Lang.T("Throw the buffer away (asks when the buffer has changes not written)")),
+            ("set startbuffer false", Lang.T("No empty buffer made when Beeline starts"))
+        ]),
+        (Lang.T("Changing lines"),
+        [
+            ("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
+            ("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
+            ("insert @ text", Lang.T("Put a line of text after the line you are at")),
+            ("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
+            ("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
+            ("+_ text", Lang.T("Put the text in $file after the last line (+^ text: before the first)")),
+            ("+12! text", Lang.T("Put the text in place of line 12 (+4-6!, +4,7! too; as change)")),
+            ("+12= old new", Lang.T("Replace a text in line 12 (+4-6=, +4,7= too; as lines)")),
+            ("+12/text", Lang.T("Show the words of line 12, those with the text in color")),
+            ("+12> text", Lang.T("Put the text at the end of line 12, also a blank line (+12<: at the start; +4-6>, +4,7,9> too)")),
+            ("+12#", Lang.T("Number the words of line 12 (as words)")),
+            ("+.", Lang.T("$line in the place of the number: +. text, +.! text, +.#, +.:9")),
+            ("blank [+line] [n]", Lang.T("Put in blank lines after $line, to make room (n: that many)")),
+            ("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
+            ("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),
+            ("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
+            ("input before [file|n] [top|bottom|+line]", Lang.T("Type lines into a file before $line; a line with . ends")),
+            ("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after the line (a -e too)")),
+            ("input -e [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
+            ("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
+            ("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show the lines typed")),
+            ("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
+            // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
+            ("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
+            ("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
+            ("change [file|n] +line|from-to [text]", Lang.T("Replace lines of a file with text, or delete the lines")),
+            ("change [file|n] 42,50,58 [text]", Lang.T("A list of lines and ranges (4-6,9): each becomes the text, or all are deleted")),
+            ("retype [file|n] [+line|from-to]", Lang.T("Type lines in place of the lines (alone: $line)")),
+            ("retype ... text", Lang.T("With a text after the lines: as change")),
+            ("retype: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
+            ("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
+            ("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
+            // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
+            ("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
+            ("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
+            ("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
+            ("repeat text", Lang.T("The last insert, change, retype, word or lines again, with a new text")),
+            ("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
+            ("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
+            ("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
+            ("shift -s file|n heading place", Lang.T("Move a section: a heading and the lines under the heading")),
+            ("lines [file|n] lines > file|n place", Lang.T("Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move)")),
+            ("lines [file|n] lines dup [n]", Lang.T("Copy lines, and put the copy right below (n: that many copies)")),
+            ("lines [file|n] lines >|>> $name", Lang.T("Keep lines in a register (>>: add to the register)")),
+            ("lines [file|n] lines start|end text", Lang.T("Put a text at the start or end of lines, with a blank")),
+            ("lines [file|n] lines end \", text\"", Lang.T("In quotes: the text as typed, no blank added")),
+            ("lines [file] lines unstart|unend text", Lang.T("Take a text off the start or the end of lines")),
+            ("lines [file|n] lines replace old new", Lang.T("Replace a text in lines, the rest kept")),
+            ("lines [file|n] lines remove text", Lang.T("Remove a text from lines, wherever the text is")),
+            ("lines ... replace|remove -x", Lang.T("The text a regular expression; \\1 in the new text a group")),
+            ("lines [file|n] lines remove \"\"\"\"", Lang.T("In quotes, \"\" is a quote: this removes every \"")),
+            ("lines [file|n] lines at column text", Lang.T("Put a text in lines at a column (words shows the columns)")),
+            ("lines [file|n] lines sort [-a|-d]", Lang.T("Sort lines: -a A to Z, capitals first (default), -d Z to A")),
+            ("lines [file|n] lines upper|lower|title", Lang.T("Make lines UPPERCASE, lowercase or Title Case")),
+            ("lines [file|n] lines bullets|numbers|tasks", Lang.T("Make lines a Markdown list: - item, 1. item, - [ ] item (numbers 5 counts from 5)")),
+            ("lines [file|n] lines unlist", Lang.T("Take the list markers and any task boxes off lines")),
+            ("lines [file|n] lines squeeze", Lang.T("Make each run of blank lines one blank line")),
+            ("lines [file|n] lines join", Lang.T("Join lines into one, a blank between (one line: with the next)")),
+            ("lines [file|n] lines break text", Lang.T("Break lines in two: the text starts the new line")),
+            ("replace [-n] [-i] [-x] [file|n] old new", Lang.T("Replace a text everywhere in a file (undo takes the change back)")),
+            ("replace -n", Lang.T("Show what would change, and ask")),
+            ("replace -i", Lang.T("Replace in any letter case")),
+            ("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
+            ("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
+            ("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
+            ("format [file|n]", Lang.T("Format an HTML, CSS or XML file: the indents and line breaks, after a question")),
+            ("undo [n]", Lang.T("Undo the last change of a file (insert, change, write ...)")),
+            ("redo [n]", Lang.T("Undo the last undo")),
+            ("changes", Lang.T("List the changes undo goes back through"))
+        ]),
+        (Lang.T("Words and spelling"),
+        [
+            ("words [-p] [file|n] [line]", Lang.T("Show the words of a line: #number:column, for word")),
+            ("words [file|n] [line] /text", Lang.T("Show the words, those with a text in color (keep, keep*; / alone: text of peek)")),
+            ("words -p, word -p", Lang.T("A word is all between blanks: give -p to both")),
+            ("word [file|n] [line] n|n-m action [text]", Lang.T("Change words by number: replace, before, after, delete")),
+            ("word ... upper|lower|title", Lang.T("Make words UPPERCASE, lowercase or Title Case")),
+            ("word ... move before|after n", Lang.T("Move the words in the line, before or after word n")),
+            ("word file|n line n break", Lang.T("Break the line in two: word n starts the new line")),
+            ("word @ n action", Lang.T("@ is the file and line worked on last")),
+            ("spell [file|n] [lang]", Lang.T("List the words not in the dictionary (in color in peek): spell da,en sets the languages")),
+            ("spell n [m]", Lang.T("Fix row n of the list: pick a suggestion, skip, or add the word (m: suggestion m)")),
+            ("spell -a [file|n]", Lang.T("Go through the words not in the dictionary, one at a time")),
+            ("spell add word", Lang.T("Add a word to the word list of the first language in spelllang")),
+            ("spell off", Lang.T("Show peeks without the colors of spell"))
+        ]),
+        (Lang.T("Cursor and selection"),
+        [
+            ("cursor [line:column]", Lang.T("Show the cursor, or put the cursor at a place of $file: cursor 12:9 (+12:9)")),
+            ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words, +1l: lines)")),
+            ("cursor += n, -= n, ^, $", Lang.T("The cursor n columns on or back in the line, or to the start or the end of the line")),
+            ("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
+            ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of a line (select 12 #3-5)")),
+            ("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
+            ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
+            ("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
+            ("select none", Lang.T("Select nothing (the same as selection clear, ~c)")),
+            ("selection", Lang.T("Show the line with the selection marked (~)")),
+            ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in place of the selection (~x, ~y, ~p)")),
+            ("selection put text", Lang.T("Put a text in place of the selection, or at the cursor (~! text)")),
+            ("selection delete|upper|lower|title", Lang.T("Take the selection out, or make the selection UPPERCASE, lowercase or Title Case")),
+            ("selection clear", Lang.T("Select nothing, and leave the text unchanged (~c; also select none)"))
+        ]),
+        (Lang.T("Settings"),
+        [
+            ("set [name [value]]", Lang.T("Show the settings, or change one")),
+            ("preset", Lang.T("List presets: built-in looks and settings you saved")),
+            ("preset name|n [look]", Lang.T("Load a preset (look: the font, frame, colors and texture alone)")),
+            ("preset save name", Lang.T("Save all settings as a preset")),
+            ("preset show name|n [look]", Lang.T("Show what loading a preset would change")),
+            ("preset delete name|n", Lang.T("Delete a preset you saved (asks first)")),
+            ("preset back", Lang.T("Undo the last load of a preset (again: redo the load)")),
+            ("reset", Lang.T("Reset all settings to the defaults (asks first)")),
+            ("reload", Lang.T("Read the settings file and the registers again, after you edit the files")),
+            ("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to the next stop (1 to 8)")),
+            ("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
+            ("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in the order given (false: no line)")),
+            ("set prompt short|full|mode|arrow|none", Lang.T("The prompt: last folder, whole path, [N]> mode, > alone, or nothing")),
+            ("set pathline true", Lang.T("The whole path of the directory above the prompt")),
+            ("set separator true", Lang.T("A line across the window, with the name of the last list")),
+            ("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
+            ("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
+            ("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
+            ("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
+            ("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
+            // (the keys of Vim on the line typed, setting editmode)
+            ("set editmode vim", Lang.T("The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ...")),
+            (" command", Lang.T("A blank in front: the command is not kept"))
+        ]),
+        (Lang.T("Registers and the clipboard"),
+        [
+            ("clip [path|name] file|dir|n|.", Lang.T("Copy a path, or a name, to the clipboard")),
+            ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
+            ("clip lines [file|n] lines", Lang.T("Copy lines of a file (4, 4-6, 4,7, +100 20)")),
+            ("clip words [-p] [file|n] line n|n-m", Lang.T("Copy words of a line, by the numbers words shows")),
+            ("clip lines ... cut", Lang.T("Copy the lines, then take the lines out of the file")),
+            ("clip words ... cut", Lang.T("Copy the words, then take the words out of the line")),
+            ("clip $name", Lang.T("Copy the value of a register to the clipboard")),
+            ("clip $name[n-m]", Lang.T("Copy lines of a register (clip $notes[2-4])")),
+            ("clip lines|text $name ...", Lang.T("Lines or all of a register, as of a file (clip lines $notes 2-4)")),
+            ("clip ... $clip", Lang.T("The text copied last, in a command")),
+            ("path [file|n], name [file|n]", Lang.T("Copy the path, or name, of $file (or of a file)")),
+            ("reg [name [text|.|#n]]", Lang.T("Keep a text or a path in a register: $name puts the value in a command")),
+            ("reg name += text", Lang.T("Add a text to a register, as lines (reg notes += $peek)")),
+            ("reg -d name|all", Lang.T("Take away one register, or all")),
+            ("reg -t text", Lang.T("Find registers with a text in the name or value (*, ?)")),
+            ("$name[n], $name[n-m]", Lang.T("Line n of a register, or lines n to m (from 1): echo $notes[2]")),
+            ("echo text", Lang.T("Write a text, with $names put in (echo $file)")),
+            ("calc expression", Lang.T("Calculate: + - * / % ^ ( ), the result kept in $calc")),
+            ("calc expression > $name", Lang.T("Also keep the result in a register (>>: add to the register)")),
+            ("file [file|n [line]]", Lang.T("Set $file to a file or row (file 3), or show $file")),
+            ("line [n|top|bottom]", Lang.T("Set $line, the line of $file for @ (line 3), or show $line and the length of the line")),
+            ("file file|n > $name", Lang.T("Keep the full path of a file in a register"))
+        ]),
+        (Lang.T("Lists"),
+        [
+            ("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
+            ("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
+            ("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
+            ("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
+            ("recent|hist ... -t text", Lang.T("Only the files with a text in a line, and the line (-t *: line 1)")),
+            ("nav", Lang.T("List the files worked on, the newest first: open 3 opens row 3")),
+            ("nav back|forward [n]", Lang.T("Go to the file worked on before, or after (< and >, <3)")),
+            ("tag name", Lang.T("List the files with a tag (tag alone: the files of $tag)")),
+            ("tag -l [name]", Lang.T("The files of a tag with the full paths")),
+            ("tag [name] filter|-t text", Lang.T("Files of a tag with a text in the path, or in a line")),
+            ("tag add file|n|2,4|2-5 name", Lang.T("Give files a tag (@: the file worked on)")),
+            ("tag remove file|n [name]", Lang.T("Take a tag off files (no name: all tags)")),
+            ("tag rename|clear name", Lang.T("Rename a tag, or take the tag off all files")),
+            ("tags [-f]", Lang.T("List the tags, or the files with tags (-f)")),
+            ("tags clear", Lang.T("Take all tags off all files")),
+            ("tags filter|-t text", Lang.T("Files with any tag: a text in the path, or in a line")),
+            ("hotlist", Lang.T("List the directory hotlist (hot)")),
+            ("hotlist filter text", Lang.T("Show the directories with a text in the path")),
+            ("hotlist add|remove [dir|n]", Lang.T("Add a directory to the hotlist (this one), or take a directory off")),
+            ("grab [+=] file|rows ...", Lang.T("Grab files for a quick list while Beeline runs: grab 1,3 (rows of the last list)")),
+            ("grab", Lang.T("List the files grabbed: open 2 opens one. $grab holds the paths")),
+            ("grab remove file|rows, grab clear", Lang.T("Let grabbed files go: grab remove @; grab clear lets all go"))
+        ]),
+        (Lang.T("Commands typed before"),
+        [
+            ("again [n]", Lang.T("List the commands typed, or run one again (!n, !!)")),
+            ("again filter text", Lang.T("Show the commands typed that contain a text")),
+            ("again edit [n|n-m]", Lang.T("Put commands in a file to change, then run $cmd")),
+            ("again n|n-m > $name", Lang.T("Keep commands typed in a register, for run (>>: add)")),
+            ("run $name|file", Lang.T("Run commands from a register or file, one per line")),
+            ("run $name|file words", Lang.T("Run the commands with words for $1, $2 ... ($*: all the words)")),
+            ("run -r n $name|file", Lang.F("Run the commands n times in a row (1 to {0}), until a command fails or is answered no", MaxRunTimes)),
+            ("run [-y] $cmd", Lang.T("Show the commands of again edit and ask: run, edit or cancel (-y: run)")),
+            ("macro", Lang.F("List macros: commands kept for the keys 1 to {0}", Macros.Count)),
+            ("macro filter text", Lang.T("List the macros with a text in the command (or *.txt)")),
+            ("macro n = command", Lang.F("Keep a command for the key n, 1 to {0} (macro 1 = pb intro)", Macros.Count)),
+            ("macro n", Lang.T("Run the command of macro n (3 alone runs macro 3)")),
+            ("macro -d n", Lang.T("Take the command off the key n")),
+            ("$name words", Lang.T("A register of one line as the start of a command"))
+        ]),
+        (Lang.T("Beeline"),
+        [
+            ("log [n]", Lang.T("Show the last lines of the log (20)")),
+            ("clear", Lang.T("Clear the screen and the rows to scroll back to (also cls)")),
+            ("status", Lang.T("Show the values kept: where you are, registers, tags, saved peeks, macros, hotlist, languages, spell files")),
+            ("forget", Lang.T("Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks)")),
+            ("version", Lang.T("Show the version of Beeline")),
+            ("about [license]", Lang.T("Show the version and where to read more, or the license")),
+            ("help", Lang.T("Show the parts of help, and the groups of short forms and commands")),
+            ("help short|commands [n]", Lang.T("Show the short forms or the commands, or one group by number (help commands 2)")),
+            ("help keys|vim|names|all", Lang.T("Show the keys (vim: the keys of Vim alone), the names set by Beeline, or all of help")),
+            ("help command", Lang.T("Tell what a command or a short form does: help peek, help p")),
+            ("help -t text", Lang.T("The rows of help that contain a text (help -t start)")),
+            ("explain program", Lang.T("Show the commands a short program runs, without running the commands (exp o10p1l20)")),
+            ("o10p1l20", Lang.T("A short program: letters typed together, here open 10 and print 1-20")),
+            ("exit", Lang.T("Leave Beeline (also quit, q)"))
+        ])
     ];
+
+    // The rows of help of the commands, one after another (the groups without the headings)
+    internal static IEnumerable<(string Command, string Text)> HelpRows() => CommandGroups().SelectMany(group => group.Rows);
 
     /// <summary>
     /// Run a line typed (a command and what follows it)
@@ -2822,6 +2866,15 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // "help short", "help commands 3", "help names", "help all": a part of help, or a group of a part. The words are
+        // no command, short form or name, so a command is never taken for them (HelpGuideTests)
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 0 && Parts.Contains(words[0]))
+        {
+            HelpPart(rows, words);
+            return;
+        }
+
         // "help $line": the name set by Beeline; $clip, $peek and $calc also with their commands
         if (NameRows().FirstOrDefault(row => row.Command == name) is { Command: not null } named)
         {
@@ -2883,29 +2936,125 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // The short forms first, then the verbose commands, the keys of the line typed, and the names set by Beeline
-        HeadingLine(Lang.T("Short forms:"));
-        // (a heading for each group, in the color of the headings, and the rows of all groups in the same columns)
-        var groups = ShortFormGroups(rows);
-        var widest = groups.SelectMany(group => group.Rows).Max(row => row.Command.Length) + 2;
-        foreach (var (heading, groupRows) in groups)
-        {
-            StyledTextLine(new StyledLine("  " + heading, 2, Styled(heading.Length, heading.Length, SyntaxStyle.Heading4)));
-            CommandRows(groupRows, "  ", widest);
-        }
+        // "help" alone: the parts of help (the rows of help of help itself), and the groups of short forms and commands
+        HeadingLine(Lang.T("Parts of help:"));
+        CommandRows([.. rows.Where(row => row.Command.StartsWith("help", StringComparison.Ordinal))], "  ");
         Line();
-        HeadingLine(Lang.T("Commands:"));
-        // (how the rows are written: n is no short form, but a row of a list in the place of a file)
-        WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
-        CommandRows(VerboseRows(rows), "  ");
+        HeadingLine(Lang.T("Groups of short forms (help short 5):"));
+        NumberedLine(ShortFormGroups(rows).Select(group => group.Heading));
+        Line();
+        HeadingLine(Lang.T("Groups of commands (help commands 2):"));
+        NumberedLine(CommandGroups().Select(group => group.Heading));
+    }
+
+    /// <summary>
+    /// The words of the parts of help: "help short", "help commands", "help names", "help all" (and "help keys" and
+    /// "help vim", told before them). The same in all languages, as the commands
+    /// </summary>
+    internal static readonly string[] Parts = ["short", "commands", "names", "all"];
+
+    // A part of help: the short forms, the commands, the names or all of help, or a group of the short forms or the
+    // commands by number ("help commands 2")
+    private void HelpPart(List<(string Command, string Text)> rows, string[] words)
+    {
+        var part = words[0];
+        var count = part switch
+        {
+            "short" => ShortFormGroups(rows).Count,
+            "commands" => CommandGroups().Count,
+            _ => 0
+        };
+        int? group = null;
+        if (words.Length > 1)
+        {
+            if (count > 0 && words.Length == 2 && int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var number) &&
+                number >= 1 && number <= count)
+            {
+                group = number;
+            }
+            else
+            {
+                Error(count > 0
+                    ? Lang.F("Give the number of a group, 1 to {0}: help {1} 2", count, part)
+                    : Lang.F("Type help {0} alone", part));
+                return;
+            }
+        }
+
+        switch (part)
+        {
+            case "short":
+                ShortFormsPart(rows, group);
+                return;
+            case "commands":
+                CommandsPart(group);
+                return;
+            case "names":
+                NamesPart();
+                return;
+        }
+
+        // "help all": the short forms first, then the verbose commands, the keys of the line typed and of the window,
+        // the keys of Vim, and the names set by Beeline
+        ShortFormsPart(rows, null);
+        Line();
+        CommandsPart(null);
         Line();
         KeysOfTheWindow();
         Line();
         KeysOfTheLine();
         Line();
-        HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"));
-        // (% is with the short forms)
+        NamesPart();
+    }
+
+    // The short forms, in groups, each under a numbered heading (or the one group asked for), in the same columns
+    private void ShortFormsPart(List<(string Command, string Text)> rows, int? group)
+    {
+        HeadingLine(Lang.T("Short forms:"));
+        GroupRows(ShortFormGroups(rows), group);
+    }
+
+    // The verbose commands, in groups, each under a numbered heading (or the one group asked for), in the same columns
+    private void CommandsPart(int? group)
+    {
+        HeadingLine(Lang.T("Commands:"));
+        // (how the rows are written: n is no short form, but a row of a list in the place of a file)
+        WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
+        GroupRows([.. CommandGroups().Select(found => (found.Heading, Plain(VerboseRows(found.Rows)).ToList()))], group);
+    }
+
+    // The names set by Beeline, with their heading (% is with the short forms)
+    private void NamesPart()
+    {
+        HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists the names with the values):"));
         CommandRows([.. NameRows().Where(row => row.Command != "%")], "  ");
+    }
+
+    // Groups of rows, each under its number and heading in the color of the headings, and the rows of all groups in the
+    // same columns; or the group with the number alone
+    private void GroupRows(List<(string Heading, List<(string Command, string Text, int Code)> Rows)> groups, int? only)
+    {
+        var widest = groups.SelectMany(found => found.Rows).Max(row => row.Command.Length) + 2;
+        for (var i = 0; i < groups.Count; i++)
+        {
+            if (only is { } number && number != i + 1) continue;
+            // (the heading broken between words in a narrow window, as the other lines of help)
+            var heading = (i + 1).ToString(CultureInfo.InvariantCulture) + " " + groups[i].Heading;
+            foreach (var part in Tools.Wrap(heading, Math.Max(1, WindowColumns(DefaultColumns) - 2)))
+            {
+                StyledTextLine(new StyledLine("  " + part, 2, Styled(part.Length, part.Length, SyntaxStyle.Heading4)));
+            }
+
+            CommandRows(groups[i].Rows, "  ", widest);
+        }
+    }
+
+    // Names with their numbers, as lines under a heading: "  1 Places, 2 Lines of $file, ...", broken between the names,
+    // never inside one (a no-break space holds a name together while it is broken, and is a blank again after)
+    private void NumberedLine(IEnumerable<string> names)
+    {
+        var text = string.Join(", ", names.Select((name, i) => ((i + 1).ToString(CultureInfo.InvariantCulture) + " " + name).Replace(' ', '\u00A0')));
+        foreach (var part in Tools.Wrap(text, Math.Max(1, WindowColumns(DefaultColumns) - 2))) Line("  " + part.Replace('\u00A0', ' '));
     }
 
     // A row of help that is a short form, shown with the short forms: a command that starts with a line or a sign of
@@ -3105,8 +3254,8 @@ internal sealed partial class ShellSession
         ("Up, Down", Lang.T("Bring back the commands typed before that start with what is typed")),
         ("Left, Right, Home, End", Lang.T("Move on the line (Ctrl+A, Ctrl+E: the start, the end)")),
         ("Ctrl+Left, Ctrl+Right", Lang.T("A word to the left or right (Alt+B, Alt+F; Option on macOS)")),
-        ("Backspace, Delete", Lang.T("Delete the char before the cursor, or at it")),
-        ("Ctrl+U, Ctrl+W", Lang.T("Delete the line before the cursor, or the word before it")),
+        ("Backspace, Delete", Lang.T("Delete the char before the cursor, or at the cursor")),
+        ("Ctrl+U, Ctrl+W", Lang.T("Delete the line before the cursor, or the word before the cursor")),
         ("Esc", Lang.T("Empty the line; with set editmode vim: go to Normal mode")),
         ("Ctrl+C", Lang.T("Drop the line typed")),
         ("Ctrl+D", Lang.T("On an empty line: leave Beeline, as exit")),
@@ -3132,9 +3281,9 @@ internal sealed partial class ShellSession
         ("Esc", Lang.T("Normal mode (again: empties the line; in input, get: asks to leave)")),
         ("i, a, I, A", Lang.T("Insert mode: before or after the cursor, at the start, at the end")),
         ("h, l, 0, ^, $", Lang.T("Left, right, the start, the first word, the end")),
-        ("w, b, e (W, B, E)", Lang.T("The next word, the word before, its end (W ...: between blanks)")),
-        ("f, F, t, T + char; ;, ,", Lang.T("To a char, right or left (t, T: next to it); ; again, , back")),
-        ("x, X, r, ~", Lang.T("Delete the char (X: the one before), replace it, switch its case")),
+        ("w, b, e (W, B, E)", Lang.T("The next word, the word before, the end of the word (W ...: between blanks)")),
+        ("f, F, t, T + char; ;, ,", Lang.T("To a char, right or left (t, T: next to the char); ; again, , back")),
+        ("x, X, r, ~", Lang.T("Delete the char (X: the one before), replace the char, switch the case")),
         ("d, c, y + motion", Lang.T("Delete, change (and Insert mode) or yank: dw, c$, yb, dt,")),
         ("dd, cc, yy, D, C, s, S", Lang.T("The whole line; D, C to the end; s, S and Insert mode")),
         ("iw, aw, i\", a\", i(, a(", Lang.T("After d, c, y or in Visual mode: the word, in quotes, in brackets")),
@@ -3156,23 +3305,23 @@ internal sealed partial class ShellSession
         ("$pwd", Lang.T("The directory you are in")),
         ("$prev", Lang.T("The directory you were in before (cd - goes there)")),
         ("$file", Lang.T("The file worked on last (opened, peeked, changed)")),
-        ("$grab", Lang.T("The files grabbed, in the order they were grabbed ($grab[2]: the second)")),
+        ("$grab", Lang.T("The files grabbed, in the order of grabbing ($grab[2]: the second)")),
         ("$split", Lang.T("The two files the last split showed ($split[2]: the lower one)")),
         ("$nav", Lang.T("The files worked on, the newest first ($nav[2]: the second newest)")),
-        ("$line", Lang.T("The line of $file worked on last; with $file it is @")),
-        ("$cursor", Lang.T("The line and column of the cursor, as 12:9 (cursor sets it)")),
-        ("$selection", Lang.T("The line and columns of the selection, as 12:9-20 (select sets it)")),
+        ("$line", Lang.T("The line of $file worked on last; $file and $line together are @")),
+        ("$cursor", Lang.T("The line and column of the cursor, as 12:9 (set by cursor)")),
+        ("$selection", Lang.T("The line and columns of the selection, as 12:9-20 (set by select)")),
         ("$selected", Lang.T("The text selected")),
-        ("$tag", Lang.T("The tag you work with (tag draft sets it)")),
+        ("$tag", Lang.T("The tag you work with (set by tag draft)")),
         ("$date", Lang.T("Today, as 2026-11-15")),
         ("$time", Lang.T("The time now, as 14:05")),
         ("$now", Lang.T("The date and the time now, as 2026-11-15 14:05:33")),
         ("$clip", Lang.T("The text clip copied last")),
         ("$peek", Lang.T("The lines peek showed last")),
-        ("$out", Lang.T("The lines the last command wrote (get $out brings them)")),
+        ("$out", Lang.T("The lines the last command wrote (get $out brings the lines to the prompt)")),
         ("$calc", Lang.T("The result of the last calc")),
         ("$cmd", Lang.T("The file of again edit, with the commands to fix and run")),
-        ("$buffer", Lang.T("The buffer, in the place of a file; $buffer[3] is line 3 of it")),
+        ("$buffer", Lang.T("The buffer, in the place of a file; $buffer[3] is line 3 of the buffer")),
         // (not a $name: a word alone in the place of a file)
         ("%", Lang.T("$file, in the place of a file: peek %, copy % backup"))
     ];

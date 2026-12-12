@@ -181,12 +181,12 @@ public class ShellTests : IDisposable
     [Fact]
     public void Help_ListsTheShortFormsByWhatTheyDo_AndHelpPShowsTheFormsOfPrint()
     {
-        var output = Run("help\n").Output;
+        var output = Run("help all\n").Output;
         var shortForms = output[..output.IndexOf(Lang.T("Commands:"), StringComparison.Ordinal)];
         // (the rows of print together, after peek and before the cursor; +_ text with the commands on a line)
         // (each group under a heading: "  Print", then the rows)
-        string[] inOrder = ["  " + Lang.T("Places") + "\n", "  +12 text ", "  +_ text ", "  " + Lang.T("Input") + "\n", "  a ", "  v ", "  pr ",
-            "  " + Lang.T("Print") + "\n", "  p ", "  p*, p^, p:, p_ ", "  p/text ", "  pp ", "  +12:9, ", "  o ", "  " + Lang.T("Running commands") + "\n", "  q, quit "];
+        string[] inOrder = ["  1 " + Lang.T("Places") + "\n", "  +12 text ", "  +_ text ", "  3 " + Lang.T("Input") + "\n", "  a ", "  v ", "  pr ",
+            "  5 " + Lang.T("Print") + "\n", "  p ", "  p*, p^, p:, p_ ", "  p/text ", "  pp ", "  +12:9, ", "  o ", "  9 " + Lang.T("Running commands") + "\n", "  q, quit "];
         var at = inOrder.Select(row => shortForms.IndexOf("\n" + row, StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, at);
         Assert.Equal([.. at.Order()], at);
@@ -199,9 +199,45 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Help_Alone_ShowsThePartsAndTheGroups_AndAPartOrAGroupIsShownByItsWord()
+    {
+        var (index, errors, _, _) = Run("help\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.T("Parts of help:"), index);
+        Assert.Contains("  help short|commands [n]  ", index);
+        Assert.Contains("5 " + Lang.T("Print") + ",", index);
+        Assert.Contains("2 " + Lang.T("Looking into files"), index);
+        // (the index alone: no rows of the commands)
+        Assert.DoesNotContain("  pwd ", index);
+
+        // A part: the commands, in numbered groups; and a group alone
+        var commands = Run("help commands\n").Output;
+        Assert.Contains("  1 " + Lang.T("Directories") + "\n", commands);
+        Assert.Contains("  pwd ", commands);
+        Assert.DoesNotContain("  +12 text ", commands);
+        var group = Run("help commands 2\n").Output;
+        Assert.Contains("  2 " + Lang.T("Looking into files") + "\n", group);
+        Assert.Contains("  peek file|n [lines] ", group);
+        Assert.DoesNotContain("  pwd ", group);
+        var shortForms = Run("help short 5\n").Output;
+        Assert.Contains("  pp ", shortForms);
+        Assert.DoesNotContain("  @ ", shortForms);
+        Assert.Contains("  $file ", Run("help names\n").Output);
+        var all = Run("help all\n").Output;
+        Assert.True(all.IndexOf(Lang.T("Short forms:"), StringComparison.Ordinal) < all.IndexOf(Lang.T("Commands:"), StringComparison.Ordinal));
+        Assert.Contains("  $file ", all);
+
+        // A group that is not there, or words after names, are told; help 1 is still the macro of the key 1
+        Assert.Contains(Lang.F("Give the number of a group, 1 to {0}: help {1} 2", ShellSession.CommandGroups().Count, "commands"),
+            Run("help commands 99\n").Errors);
+        Assert.Contains(Lang.F("Type help {0} alone", "names"), Run("help names x\n").Errors);
+        Assert.Contains("macro 1 ... 64", Run("help 1\n").Output);
+    }
+
+    [Fact]
     public void Help_ListsEveryCommandOfTheTable()
     {
-        var (output, _, _, _) = Run("help\n");
+        var (output, _, _, _) = Run("help all\n");
         foreach (var name in Commands.Names())
         {
             Assert.True(output.Contains("  " + name) || output.Contains("also " + name) || output.Contains(", " + name) ||
@@ -2319,7 +2355,7 @@ public class ShellTests : IDisposable
     {
         var output = new StringWriter();
         List<StyledLine> styled = [];
-        var session = new ShellSession(new StringReader("help\n"), output, new StringWriter(), In("work"), false)
+        var session = new ShellSession(new StringReader("help all\n"), output, new StringWriter(), In("work"), false)
         {
             ShowStyledLine = styled.Add
         };
@@ -2344,13 +2380,13 @@ public class ShellTests : IDisposable
         Assert.Equal(SyntaxStyle.Code, command.Styles![0]);
         Assert.Equal(SyntaxStyle.None, command.Styles[command.Hanging!.Value - 2]);
         // Without the window, the same rows are written as lines, whole
-        Assert.Contains(row.Text + "\n", Run("help\n").Output);
+        Assert.Contains(row.Text + "\n", Run("help all\n").Output);
     }
 
     [Fact]
     public void Help_TellsTheVimKeys()
     {
-        var help = Run("help\n").Output;
+        var help = Run("help all\n").Output;
         Assert.Contains(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), help);
         Assert.Contains("set editmode vim", Run("help set\n").Output);
         Assert.Contains(Lang.T("While editing lines: o, O put in a blank line below or above"), help);
@@ -2361,7 +2397,7 @@ public class ShellTests : IDisposable
     [Fact]
     public void Help_HasASectionOfTheKeysOfTheLine_AndHelpKeysShowsIt()
     {
-        var help = Run("help\n").Output;
+        var help = Run("help all\n").Output;
         var keys = Run("help keys\n").Output;
 
         Assert.Contains("Editing the line with the keys of Vim", help);
@@ -4034,7 +4070,7 @@ public class ShellTests : IDisposable
     {
         foreach (var width in new[] { 80, 60 })
         {
-            foreach (var typed in new[] { "help", "help lines", "help -t start" })
+            foreach (var typed in new[] { "help", "help all", "help commands 5", "help lines", "help -t start" })
             {
                 var shown = HelpAt(width, typed);
                 // (the lines of the prompt left out: the line editor scrolls the line typed sideways)
@@ -4047,14 +4083,14 @@ public class ShellTests : IDisposable
         Assert.Contains("p/text", HelpAt(80, "help p/"));
         Assert.Contains("p/text", HelpAt(80, "help p/storm"));
         // A text that goes on, under its column
-        var lines = HelpAt(80).Split('\n');
+        var lines = HelpAt(80, "help all").Split('\n');
         var at = Array.FindIndex(lines, line => line.StartsWith("  print [lines|@] ", StringComparison.Ordinal));
         var column = lines[at].IndexOf(Lang.T("Print the line you are at, or lines of $file (p 4-6): a plain print, not a peek")[..5], StringComparison.Ordinal);
         Assert.True(column > 20, lines[at]);
         Assert.Equal(new string(' ', column), lines[at + 1][..column]);
         Assert.NotEqual(' ', lines[at + 1][column]);
         // To a file, $out and clip a row is one line, however long
-        Assert.Contains(Run("help\n").Output.Split('\n'), line => TextMetrics.WidthOf(line) > 79);
+        Assert.Contains(Run("help all\n").Output.Split('\n'), line => TextMetrics.WidthOf(line) > 79);
     }
 
     // Two files whose names differ only in letter case, where the file system tells them apart (Linux); false
@@ -8526,7 +8562,7 @@ public class ShellTests : IDisposable
     [Fact]
     public void Help_StartsWithTheShortForms_ThenTheCommandsTheKeysAndTheNames_AndRecIsRecent()
     {
-        var output = Run("help\n").Output;
+        var output = Run("help all\n").Output;
         Assert.StartsWith(Lang.T("Short forms:") + "\n", output);
         Assert.DoesNotContain("A line editor", output);
         // Each short name and letter, with the verbose command it runs and what that does
@@ -8549,13 +8585,13 @@ public class ShellTests : IDisposable
         // with the short forms
         var commands = output.IndexOf("\n" + Lang.T("Commands:") + "\n", StringComparison.Ordinal);
         var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
-        var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"), StringComparison.Ordinal);
+        var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists the names with the values):"), StringComparison.Ordinal);
         Assert.True(commands > 0 && keys > commands && names > keys, output);
         Assert.Contains("\n  pwd ", output[commands..keys]);
         // (n is no short form: how the rows of the commands are written, above them)
         Assert.DoesNotContain("\n  n  ", output);
-        // (broken between words, as wide as the window: 79 columns in a script; then the row of [file|n], what is left out)
-        var notation = output[(commands + 1)..output.IndexOf("\n  [file|n] ", commands, StringComparison.Ordinal)];
+        // (broken between words, as wide as the window: 79 columns in a script; then the first group)
+        var notation = output[(commands + 1)..output.IndexOf("\n  1 " + Lang.T("Directories") + "\n", commands, StringComparison.Ordinal)];
         Assert.Equal(Lang.T("Commands:") + " " + Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"),
             notation.Replace('\n', ' '));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, @"\n  \+12 text "));
@@ -10015,15 +10051,15 @@ public class ShellTests : IDisposable
     [Fact]
     public void Help_ListsTheNamesSetByBeeline_AndTellsOne_AndFindsThem()
     {
-        var (output, _, _, _) = Run("help\n");
-        Assert.Contains(Lang.T("Names set by Beeline, put in any command (reg lists them with their values):"), output);
+        var (output, _, _, _) = Run("help all\n");
+        Assert.Contains(Lang.T("Names set by Beeline, put in any command (reg lists the names with the values):"), output);
         // Every name Beeline sets has a row
         Assert.All(ShellRegisters.Reserved, name => Assert.Contains("  $" + name + " ", output));
         // (and "%", which is $file in the place of a file)
         Assert.Equal(ShellRegisters.Reserved.Length + 1, ShellSession.NameRows().Count);
         Assert.Contains("  %  ", output);
         (output, _, _, _) = Run("help $line\nhelp $CLIP\nhelp -t time\n");
-        Assert.Contains("$line  " + Lang.T("The line of $file worked on last; with $file it is @"), output);
+        Assert.Contains("$line  " + Lang.T("The line of $file worked on last; $file and $line together are @"), output);
         // ($clip, $peek and $calc with their commands too)
         Assert.Contains("clip words [-p] [file|n] line n|n-m", output);
         // (the column of the commands as wide as the widest found: "that many times" of the keys too)
@@ -10281,7 +10317,7 @@ public class ShellTests : IDisposable
     {
         File.WriteAllText(In("work", "n.md"), "one\n");
         File.WriteAllText(In("work", "s.txt"), "a n.md bottom\nCost $1\n.\ni n.md top\n# Title $2\n.\n");
-        var (output, errors, _, _) = Run("run s.txt\nhelp i\nhelp\n");
+        var (output, errors, _, _) = Run("run s.txt\nhelp i\nhelp all\n");
         Assert.Equal(string.Empty, errors);
         Assert.Equal("# Title $2\none\nCost $1\n", Text("n.md"));
         Assert.Contains("input before", output);
@@ -10581,7 +10617,7 @@ public class ShellTests : IDisposable
     public void Help_InANarrowWindow_PutsTheTextUnderTheCommand_BrokenBetweenWords()
     {
         // (30 columns: too narrow for the column of the texts beside the commands)
-        var keys = new Queue<ConsoleKeyInfo>(LineKeys("help<CR>exit<CR>"));
+        var keys = new Queue<ConsoleKeyInfo>(LineKeys("help<CR>help all<CR>exit<CR>"));
         var output = new StringWriter();
         // (tall enough for all of help on one page)
         var session = new ShellSession(new StringReader(string.Empty), output, new StringWriter(), In("work"), true)
@@ -10591,7 +10627,7 @@ public class ShellTests : IDisposable
         session.ReadLinesWith(() => keys.Dequeue(), () => 30);
         Shell.Run(session);
         var shown = output.ToString().Replace("\r\n", "\n");
-        Assert.Contains("  help [command]\n    List the commands, or\n    tell what one does\n", shown);
+        Assert.Contains("  help command\n    Tell what a command or a\n    short form does: help\n    peek, help p\n", shown);
         // (every line of the greeting and of help: the prompts are the line editor, which scrolls the line sideways)
         Assert.Contains(DialogText.ApplicationName + " " + DialogText.ApplicationVersion + ": help lists\nthe commands, exit leaves\n", shown);
         // (a command wider than the window broken too)
@@ -10917,7 +10953,7 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, refused);
         var builtIn = statusOut[statusOut.IndexOf(Lang.T("Set by Beeline:"), StringComparison.Ordinal)..statusOut.IndexOf(Lang.T("Tags:"), StringComparison.Ordinal)];
         var reg = statusOut[statusOut.LastIndexOf(Lang.T("Set by Beeline:"), StringComparison.Ordinal)..];
-        var help = Run("help\n").Output;
+        var help = Run("help all\n").Output;
         foreach (var name in ShellRegisters.Reserved)
         {
             // (each in help; $buffer, the buffer, is shown by status under Where you are, not as a name with a value)
@@ -15139,7 +15175,7 @@ public class ShellTests : IDisposable
     {
         Shell.Paging = true;
 
-        var pictures = await Pictures("help", canvas => RowsOf(canvas).Contains("-- More"));
+        var pictures = await Pictures("help all", canvas => RowsOf(canvas).Contains("-- More"));
 
         Assert.Contains("-- More", pictures[^1]);
     }
@@ -15191,7 +15227,7 @@ public class ShellTests : IDisposable
             // line read has some too)
             var pictures = await Pictures("echo typed", canvas => RowsOf(canvas).Contains(" typed\n") && AtThePrompt(canvas));
             Assert.EndsWith("work>", pictures[^1]);
-            pictures = await Pictures("help", AtThePrompt, "help");
+            pictures = await Pictures("help all", AtThePrompt, "help all");
             Assert.InRange(pictures.Count, 1, 8);
         }
         finally
@@ -20215,7 +20251,7 @@ public class ShellTests : IDisposable
         // (a line typed is put in as it is: $1 is no word given to the script)
         Assert.Equal("ONE costs $1\nTWO\nTHREE\nfour\nfive\n", Text("v.md"));
         // help tells the verbose names, and the short forms are their short forms
-        var (help, _, _, _) = Run("help\n");
+        var (help, _, _, _) = Run("help all\n");
         Assert.Contains("print [lines|@]", help);
         Assert.Contains("print file|n lines", help);
         Assert.Contains("retype [file|n] [+line|from-to]", help);
