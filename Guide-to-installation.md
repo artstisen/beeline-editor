@@ -88,7 +88,7 @@ Start Beeline, and the window opens with the prompt at the bottom. Everything is
 - At the start the buffer is the file you work on (`$file` and `@`): `a` types a note into it, and `write notes.md` writes it to a file. `set startbuffer false` starts with the file you worked on last instead (see [Buffer](Guide-to-shell.md#buffer))
 - The size of the window, the font, the font size and the colors are settings: `set columns 120`, `set fontsize 22`, `set font 2`, `set colorscheme nord` (see [Window](Guide-to-settings-file.md#window)). `preset lush` changes the whole look at once (see [Presets](Guide-to-shell.md#presets))
 - `Alt+Enter` or `F11` switches the window to full screen and back (on macOS `Ctrl+Cmd+F`)
-- Beeline starts plain: no line across the window, no info line, no texture, and the usual keys on the line you type. [Configuring Beeline](Guide-to-configuring.md) turns them on one at a time
+- Beeline starts plain: no line across the window, no info line, no texture, and the usual keys on the line you type. [Configuring Beeline](Guide-to-configuring.md) shows how to turn on each one: the line across the window, the info line, the texture and the keys of Vim
 
 The [guide to the line editor](Guide-to-shell.md) describes the commands, and the [tutorial](Guide-to-shell-tutorial.md) shows how to work with Beeline.
 

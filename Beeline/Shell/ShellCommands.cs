@@ -172,7 +172,7 @@ internal sealed partial class ShellSession
         ("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
         ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
         ("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
-        ("select none", Lang.T("Select nothing")),
+        ("select none", Lang.T("Select nothing (the same as selection clear, ~c)")),
         ("selection", Lang.T("Show the line with the selection marked (~)")),
         ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in place of the selection (~x, ~y, ~p)")),
         ("selection put text", Lang.T("Put a text in place of the selection, or at the cursor (~! text)")),
@@ -1867,9 +1867,10 @@ internal sealed partial class ShellSession
         var commands = Math.Max(0, CommandHistory.Of().Count - (_typed && !_notKept ? 1 : 0));
         var note = ShellHistory.Kept
             ? Lang.F("Commands typed: {0}, also those kept in commandhistory.txt. Undo steps: {1}. And $clip, $peek, " +
-                     "recent peeks, $out, $calc, what & repeats and the last search. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count)
-            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, recent peeks, $out, $calc, what & repeats and the last search. " +
-                     "Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
+                     "recent peeks, $out, $calc, what & repeats, the last search, the cursor and the selection. Registers, settings, $file and $tag stay.",
+                commands, _undo.Count + _redo.Count)
+            : Lang.F("Commands typed: {0}. Undo steps: {1}. And $clip, $peek, recent peeks, $out, $calc, what & repeats, the last search, " +
+                     "the cursor and the selection. Registers, settings, $file and $tag stay.", commands, _undo.Count + _redo.Count);
         if (!ChoiceBox.Confirm(Lang.T("Memory"), Lang.T("Forget what Beeline keeps?"), note, true))
         {
             Line(Lang.T("Nothing forgotten"));

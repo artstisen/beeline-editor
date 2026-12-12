@@ -25,10 +25,10 @@ Beeline has two ways of working with a file, and they mix freely. Many commands 
 | | Input and peek | Insert and print |
 |---|---|---|
 | Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
-| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats |
-| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`) | `print` (`p 12-24`): the numbered lines, plain; `pp` again |
+| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats; `+12:9-20` selects a part of a line, and `~! text` types over it |
+| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`) | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again |
 
-Input and peek is close to writing on a page, with a view that follows you. Insert and print is line editing in the classic way: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`. See [Two ways of working](Guide-to-shell.md#two-ways-of-working) in the guide.
+Input and peek is close to writing on a page, with a view that follows you. Insert and print changes the file one line at a time: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`. See [Two ways of working](Guide-to-shell.md#two-ways-of-working) in the guide.
 
 ## Key features
 
@@ -46,7 +46,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
-- With the keys of Vim, `Esc` in Normal mode asks before it leaves a line you type, and `..` ends the typing and shows the lines typed
+- With the keys of Vim, `Esc` in Normal mode asks before it gives up the line you are typing, and `..` ends the typing and shows the lines typed
 - The info line above the prompt (`set infoline true`) tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
 
 **For writing and code**
@@ -76,7 +76,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - A frame drawn in the cells of the window, in place of the frame of the system: a retro box with the title in the top line, a title bar or a line (`set frame canvas`)
 - Six color schemes: the classic colors, and schemes after Dracula, Tokyo Night, Nord, Monokai and ayu (`set colorscheme nord`), and any of them in one color tone (`set monochrome green`)
 - Presets: three built-in looks to pick from (`preset lush`), and your own settings saved under a name (`preset save mine`)
-- The line across the window (`set separator true`) tells what the last list is, so you know what a row number takes (`open 3`). The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
+- The line across the window (`set separator true`) tells what the last list is, so you know which list a row number (`open 3`) is taken from. The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
 - 1000 rows to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install
@@ -91,6 +91,13 @@ The screenshots are from a made-up writing project.
 |---|---|
 | ![A C# tool peeked in the colors of C#](docs/screenshots/shell-csharp.png) | ![An HTML page peeked in the colors of HTML](docs/screenshots/shell-html.png) |
 | `peek` on a C# file: keywords, strings, comments and a regular expression in color | `peek` on an HTML page: tags, attributes, values and a comment in color |
+
+![A word of a line selected with +6:41 and ~+1w, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp](docs/screenshots/shell-select.png)
+
+The cursor put in line 6 with `+6:41`, the selection grown a word at a time with `~+1w`, the lines printed with the selection marked by `^` (`p 6-8`), the selection typed over with `~! beacon stood`, and the lines printed again with `pp`
+
+| | |
+|---|---|
 | ![A todo list kept with insert and shift!](docs/screenshots/shell-todo.png) | ![Lines typed in with input](docs/screenshots/shell-input.png) |
 | A task added with `insert`, and ticked and moved to _Done_ with `shift!` | `input`: lines typed in after `@` |
 | ![The words of a line, numbered](docs/screenshots/shell-words.png) | ![Peeks kept to come back to](docs/screenshots/shell-peeks.png) |

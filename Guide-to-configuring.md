@@ -1,5 +1,5 @@
 # Configuring Beeline
-Beeline starts plain: the window has a background without a texture, the commands show lines above the prompt, and the line you type is edited with the usual keys. This guide turns on the other parts one at a time, so you can choose what you want around the prompt.
+Beeline starts plain: a background without a texture, what the commands show right above the prompt, and the usual keys on the line you type. This guide shows how to turn on the other parts one at a time, so you can choose what you want around the prompt.
 
 Each change is a `set` typed at the prompt. It is shown at once and kept in the settings file, so Beeline starts the same way next time. `set` alone lists all the settings, and `help set` the ways to change them. The settings are described one by one in the [guide to the settings file](Guide-to-settings-file.md).
 
@@ -8,7 +8,7 @@ Each change is a `set` typed at the prompt. It is shown at once and kept in the 
 ~/novel> set separator true
 ```
 
-A line across the window sets what the commands show apart from the line you type. At the right end it tells what the last list is: where a row number is taken from, so you know what `open 3` opens:
+A line across the window separates what the commands show from the line you type. At the right end it tells what the last list is: where a row number is taken from, so you know what `open 3` opens:
 
 ```
 ~/novel> ls
@@ -21,7 +21,7 @@ A line across the window sets what the commands show apart from the line you typ
 ```
 
 - `set separatorinvert true` turns the line into a bar, with the last list on it in the color of the background
-- `set listline false` keeps the line without the last list
+- `set listline false` leaves the last list off the line
 - Without the line, `status` and `recent` tell the last list too (`list` in `status`, and `list:` under `recent`)
 
 ## Info line
@@ -37,7 +37,7 @@ The info line goes above the prompt, and tells what `@`, `pb` and `&` stand for:
 ~/novel>
 ```
 
-- Before there is a file, it says `@ --`, and the same for `pb` and `&`
+- A part without a value shows `--`: `@ --` before there is a file, and `pb --` and `& --` the same way
 - `set infoline @ tag &` shows the parts you give, in that order: `@`, `&`, `pb` and `tag` (`$tag`, the tag you work with). `set infoline false` leaves the line out
 - `set infolineinvert true` turns the info line into a bar from edge to edge
 - `set pathline true` adds a line below the info line with the whole path of the directory you are in, and `set pathlineinvert true` makes it a bar too
@@ -48,16 +48,16 @@ The info line goes above the prompt, and tells what `@`, `pb` and `&` stand for:
 ~/novel> set editmode vim
 ```
 
-The line you type gets the modes of Vim. It starts in Insert mode, where you type as usual. `Esc` goes to Normal mode, where keys move on the line and change it:
+The line you type gets the modes of Vim. It starts in Insert mode, where you type as usual. `Esc` goes to Normal mode, where keys move the cursor on the line and change the line:
 
 - `w` and `b` go a word forward and back, `0` and `$` to the start and the end
 - `x` deletes the character, `dw` the word, `cw` changes the word, and `u` takes back the last change
 - `i` and `a` go back to Insert mode, before or after the cursor
 - `Enter` runs the line in any mode
 
-With the info line on, it starts with the mode (`INSERT`, `NORMAL`, `VISUAL` or `V-LINE`), and the cursor has a color for each mode (`set cursorinsert yellow`, `set cursornormal cyan`). `set cursorbar thin` gives Insert mode a thin bar instead of the whole cell.
+With the info line on, the info line starts with the mode (`INSERT`, `NORMAL`, `VISUAL` or `V-LINE`). The cursor has a color for each mode (`set cursorinsert yellow`, `set cursornormal cyan`). `set cursorbar thin` gives Insert mode a thin bar instead of the whole cell.
 
-While you type lines into a file (`input`, `a`, `get`), `k` and `j` in Normal mode go up and down the lines, and `Esc` in Normal mode asks before it leaves a line. `help keys` lists all the keys, and [Editing the line with Vim keys](Guide-to-shell.md#editing-the-line-with-vim-keys) in the guide to the line editor tells the rest. `set editmode plain` goes back to the usual keys.
+While you type lines into a file (`input`, `a`, `get`), `k` and `j` in Normal mode go up and down the lines, and `Esc` in Normal mode asks before it gives up the line you are typing (see [Leaving a line](Guide-to-shell.md#leaving-a-line)). `help keys` lists all the keys, and [Editing the line with Vim keys](Guide-to-shell.md#editing-the-line-with-vim-keys) in the guide to the line editor tells the rest. `set editmode plain` goes back to the usual keys.
 
 ## Texture
 ```

@@ -189,16 +189,19 @@ internal sealed partial class ShellSession
         if (CurrentCursor() is not { } now) return;
         var line = now.Lines[now.At.Line - 1];
         var columns = int.Parse(step.Groups[2].Value, CultureInfo.InvariantCulture);
-        var column = LineWords.ColumnOf(line, now.At.Index) + (step.Groups[1].Value == "+" ? columns : -columns);
-        SetCursor(now.Item, now.File, now.Lines, now.At with { Index = IndexAtColumn(line, column) });
+        var forward = step.Groups[1].Value == "+";
+        var column = LineWords.ColumnOf(line, now.At.Index) + (forward ? columns : -columns);
+        SetCursor(now.Item, now.File, now.Lines, now.At with { Index = IndexAtColumn(line, column, forward) });
     }
 
-    // The place of a column in a line: the end for a column past it, the start for one before it, and the start of a wide
-    // character for a column in the middle of it
-    private static int IndexAtColumn(string line, int column)
+    // The place of a column in a line: the end for a column past it, the start for one before it, and for a column in the
+    // middle of a wide character the start of it, or ("forward", the cursor moved on) the character after it, so the
+    // cursor gets past it
+    private static int IndexAtColumn(string line, int column, bool forward = false)
     {
-        column = Math.Clamp(column, 1, LineWords.ColumnOf(line, line.Length));
-        while (column > 1 && StartOfColumn(line, column) is null) column--;
+        var end = LineWords.ColumnOf(line, line.Length);
+        column = Math.Clamp(column, 1, end);
+        while (StartOfColumn(line, column) is null && (forward ? column < end : column > 1)) column += forward ? 1 : -1;
         return StartOfColumn(line, column) ?? 0;
     }
 

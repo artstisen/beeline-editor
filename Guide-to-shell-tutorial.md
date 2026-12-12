@@ -37,7 +37,7 @@ exit             Leave Beeline
 
 `set splash false` leaves the splash screen out.
 
-The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back. Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out. `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
+The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back to the prompt Beeline starts with. Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out. `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
@@ -402,10 +402,11 @@ $file:7> .
 - `input plot.md` puts the lines at the end of that file instead, after the last line (`input plot.md top` and `input plot.md +12` put them at the top or as line 12)
 - `a` is short for `input`, and `i` (`input before`) puts the lines in before the line you are at
 - A text after the place is the first line, at the prompt to change: `a +5 The ferryman knows.`
-- `Esc` twice asks before it leaves a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
+- With the keys of Vim (`set editmode vim`), `Esc` twice asks before it gives up a line you do not want (`Drop this line? (y/n)`), and at an empty prompt before it ends `input`. With the usual keys, `Esc` empties the line, and `Ctrl+C` leaves it. See [Leaving a line](Guide-to-shell.md#leaving-a-line)
 - `input -e plot.md +4` puts line 4 at the prompt to change, and the lines you type after it go in below it. With a text, the cursor starts there: `a-e+4/letter` is `input -e +4 /letter`
 - `c plot.md 4-5` (`retype`) shows lines 4 and 5, and the lines you type then take the place of those lines: one line can become several. With a text after the lines, `c` is `change` (`c plot.md +4 New text`)
 - The commands that start with a line, from [First steps](#first-steps), work on any line of `$file`. `+.` is the line you are at: `+.> Again.` adds to the end of that line. `+4#` numbers the words of line 4, and `+4` shows the file from there (see [Commands that start with a line](Guide-to-shell.md#commands-that-start-with-a-line))
+- `+_ The end.` puts a line in after the last line of `$file`, and `+^ # Notes` before the first. Inside a line, `select /mother` selects the word, `~! aunt` types over it, and `pp` prints the lines again (see [Cursor and selection](Guide-to-shell.md#cursor-and-selection))
 - `&` (`repeat`) repeats the last `insert`, `change`, `retype`, `word` or `lines` with a new text: after `insert plot.md bottom Then the phone rings.`, `& Nobody answers.` goes in below that line
 - The line commands can also be typed without blanks: `a+4` is `a +4`, and `peek%` is `peek %`
 - Text copied in another program can be pasted at the prompt of `input`: each line of the text goes in as a line, so a whole paragraph goes in at once. A pasted line that is only `.` ends `input`, so look for one first. `clip lines plot.md 4-9` copies lines the other way, to paste somewhere else. See [Pasting lines in](Guide-to-shell.md#pasting-lines-in)
@@ -470,7 +471,7 @@ $file:3> Maren finds a letter in the attic, under a loose board.
 
 The line came as `Maren finds a letter in the attic.`, and the end was typed before `Enter`. `g 3-6` brings lines 3 to 6, one after another: `Enter` on a line you leave as it is writes nothing. With the keys of Vim, `k` and `j` go up and down the lines, and `o` puts in a new line below.
 
-What a command wrote can be taken back to the prompt too. `get $out` brings the lines the last command wrote, one by one: after `find -t storm`, `j` goes down to the row you want, `yiw` copies a word of that row, and `Enter` puts the line at the prompt, to change and run. Nothing is written by `get $out`.
+What a command wrote can be taken back to the prompt too. `get $out` brings the lines the last command wrote, one by one: after `find -t storm`, `get $out +3` brings line 3 of what `find` wrote, and `Enter` puts it at the prompt, to change and run. With the keys of Vim, `j` goes down the lines and `yiw` copies a word. Nothing is written by `get $out`.
 
 In a long line, give a text to start at: `g+3/letter` brings line 3 with the cursor on _letter_, and the text around it in view (see [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)).
 
@@ -698,7 +699,7 @@ A register is also the way to keep a second file at hand. `$file` follows the fi
 - `reg -d note` removes a register, and `reg -d all` removes every register
 - `reg -t storm` finds the registers with _storm_ in the name or the value, when there are many
 - `calc 22 * 3500 > $words` keeps a result under a name, so several can be kept (`$calc` holds only the last)
-- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek`, the last peek and the recent peeks, `$out`, `$calc`, what `&` repeats, the last search, the undo steps), after asking; the registers and the peeks saved with `peek save` stay
+- `forget` clears what Beeline keeps (the commands typed, also those kept for the next start, `$clip`, `$peek`, the last peek and the recent peeks, `$out`, `$calc`, what `&` repeats, the last search, the undo steps, the cursor and the selection), after asking; the registers and the peeks saved with `peek save` stay
 - Put a path with blanks in quotes: `reg docs "~/my docs"`
 - `Tab` completes the names of the registers after a `$` and after `reg`
 - `status` shows everything at a glance: where you are, the registers, the values set by Beeline, the tags, the saved peeks, the macros, the hotlist, and the languages and spell files

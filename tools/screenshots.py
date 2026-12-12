@@ -569,6 +569,12 @@ SCENES = [
     ('shell-html', 'Beeline: an HTML page peeked, in the colors of HTML',
      {'peeklines': '22'},
      [PROJECT], ['<wait>', 'cd ../Website<Enter>', 'peek index.html<Enter>'], True),
+    # Insert and print inside a line, in short forms: the cursor put in a line, a word selected and grown by a word, the
+    # lines printed with the selection marked by ^, the selection typed over, and the lines printed again with pp
+    ('shell-select', 'Beeline: a part of a line selected, printed with the selection marked, and typed over',
+     {},
+     [PROJECT], ['<wait>', 'file chapter-01.md<Enter>', '+6:41<Enter>', '~+1w<Enter>', '~+1w<Enter>', 'p 6-8<Enter>',
+                            '~! beacon stood<Enter>', 'pp<Enter>'], True),
     # The dot commands further up: .k at the prompt brings the line above back, .k typed after it goes up again,
     # where a typo is fixed; the lines shown with .p
     ('shell-fix-lines', 'Beeline: a typo two lines up fixed with .k, and the lines shown with .p',
@@ -638,6 +644,7 @@ LOOK_OF = {
     # (the colors of code: C# without a texture, the window plain)
     'shell-csharp': look('tokyonight', 'box', 'blue', texture=False),
     'shell-html': look('ayu', 'line', 'sunset'),
+    'shell-select': look('nord', 'bar', 'frost', font=2),
 }
 
 

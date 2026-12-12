@@ -64,7 +64,7 @@ $file:4> .
 <- lines 1-3 of 3
 ```
 
-**Insert and print.** Each change is one command on a line of the file: `insert`, or a short form such as `+12 text`, `+_ text` (after the last line), `+12! text`, `+12> text` and `+12= old new`, and `&` repeats the last with a new text. `print` (`p`) shows the lines, numbered and plain, and `pp` shows them again, while the window of the last peek stays as it was. Every change is a command you can see, repeat, `undo`, or keep in a macro or a script:
+**Insert and print.** Each change is one command on a line of the file: `insert`, or a short form such as `+12 text`, `+_ text` (after the last line), `+12! text`, `+12> text` and `+12= old new`, and `&` repeats the last with a new text. `print` (`p`) shows the lines, numbered and plain, and `pp` shows them again, while the window of the last peek stays as it was. Inside a line, `+12:9-20` selects columns 9 to 20, and `~! text` types over them (see [Cursor and selection](#cursor-and-selection)). Every change is a command you can see, repeat, `undo`, or keep in a macro or a script:
 
 ```
 ~/trip> +_ The sea was calm.
@@ -85,8 +85,8 @@ $file:4> .
 | | Input and peek | Insert and print |
 |---|---|---|
 | Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
-| Changing | `get` (`g`) brings a line to the prompt to edit; while you type, `.k` (or `k` with the keys of Vim) goes back up to a line | `+12! text`, `+12> text`, `+12= old new`; `&` repeats with a new text; `select` a part of a line, and `~x`, `~p` or `~! text` (see [Cursor and selection](#cursor-and-selection)) |
-| Looking | `peek`: a window that moves (`+`, `-`, `/text`, `.`), and with `autopeek` comes back after a change | `print` (`p 12-24`): the numbered lines, plain; `pp` again; the peek and `$line` stay as they were |
+| Changing | `get` (`g`) brings a line to the prompt to edit; while you type, `.k` (or `k` with the keys of Vim) goes back up to a line | `+12! text`, `+12> text`, `+12= old new`; `&` repeats with a new text; `+12:9` puts the cursor in a line, `select` (`+12:9-20`) a part of it, and `~x`, `~p` or `~! text` change it (see [Cursor and selection](#cursor-and-selection)) |
+| Looking | `peek`: a window that moves (`+`, `-`, `/text`, `.`), and with `autopeek` comes back after a change | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again. `.` shows the last peek again and `pp` the last print: neither changes the other |
 | Good for | Drafts and longer passages of text | Exact changes, todo lists, notes added during the day, scripts and macros, and learning line editing |
 
 - Mix them as you like: draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`; or find a line with `peek /text`, then change it with `+.! text`
@@ -113,7 +113,7 @@ Beeline starts with these two parts alone. More can go between them, one setting
 ```
 
 - The line across the window (`set separator true`) sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
-- The info line (`set infoline true`) tells what `@`, `pb` and `&` stand for, and with the keys of Vim (`set editmode vim`) it starts with the mode of the line you type (`INSERT`, `NORMAL`, `VISUAL` or `V-LINE`) (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
+- The info line (`set infoline true`) tells what `@`, `pb` and `&` stand for, and with the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
 - The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines above it stay in place, and the next key you type brings the view back
 - Text in the window is not selected with the mouse: `clip` copies paths, lines, words and whole files to the clipboard, `clip $peek` the lines of the last peek, and `get $out` brings what the last command wrote to the prompt, to copy a part. `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`) pastes
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
@@ -166,7 +166,7 @@ With `set infoline true`, the info line above the prompt tells what `@`, `pb` an
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
 - `set separator true` puts a line across the window above these lines, to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
-- A line wider than the window is cut, so each takes one row. The examples leave the info line out
+- An info line or a path line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
 
@@ -178,7 +178,7 @@ The last list stays until another command replaces it, however long that takes (
 - So does the file or directory a command worked on, as a list of one row (`open 1` shows it again): `open`, `peek`, `words`, `insert`, `input`, `blank`, `change`, `retype`, `get`, `word`, `replace`, `shift`, `trim` and `format` (the file, at the line worked on, when something was changed or put in), `lines` (the other file, at the lines put in), `undo` and `redo` (the files written), `clip words ... cut` (the file), `buffer` with a file or `new` (the buffer), `write` (the file written), `new`, `mkdir`, `copy`, `move` and `rename` (the new place), and `cd` on a file (the file)
 - Other commands leave it as it was: `info` (so `ls`, `info 3`, `info 4` and `open 4` work), `cd` into a directory, `up`, `home`, `data`, `pwd`, `delete`, `clip` (except `clip words ... cut`), `path`, `name`, `diff`, `echo`, `reg`, `set`, `changes`, `help`, `about`, `clear`, `line`, `print`, `convert`, and `file` (it changes only `$file`). The rows are full paths, so `hist`, then `cd` somewhere else, and `open 3` still opens row 3 of the history
 - A row deleted since (`delete 3`) stays in the list, and is reported as missing. After `peek 2` the last list is that file, with one row. To use another row of the list before it, show that list again (`ls`, `recent`)
-- With the line across the window on (`set separator true`), the window tells what the last list is, at the right of the line: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` turns it off
+- With the line across the window on (`set separator true`), the window tells what the last list is, at the right of the line: `list: ls novel (9)` after `ls` (the folder listed, also after `cd` somewhere else, and how many rows), `list: recent (12)` (files and peeks), `list: recent -p (3)`, `list: find (4)`, `list: tag draft (2)`, the name of the file after a command that worked on a file (`list: plot.md`), and `list: none` before there is a list. What you searched for is not shown. `set listline false` leaves the last list off the line
 - `peek saved`, `again`, `changes` and `preset` number the rows too, but the rows are not files, and the last list stays as it was: after `ls` and `again`, `open 1` still opens row 1 of `ls`. Use a row with the command of that list: `peek back 1`, `again 1`, `preset 2`. When the last list has no row of that number, Beeline tells which command takes it
 
 A control character of a file (an escape sequence, a carriage return in the middle of a line) is shown as `?`, so what is shown is always the text. When a command fails unexpectedly, Beeline says so (`The command failed: ...`) and goes on.
@@ -267,11 +267,11 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `+12/text` | Show the words of the line, with the words found in color, as `words +12 /text` |
 | `+.`, `+. text`, `+.! text` ... | The same on the line you are at (`$line`) |
 | `blank [+line] [n]` | Put in blank lines after `$line`, to make room: `blank 3` puts in three, and `blank +12 3` puts them in as line 12 of `$file`. `blank notes.md +12 3` and `blank notes.md bottom` take a file and a place, as `insert` does. See [Text and settings](#text-and-settings) |
-| `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). A list of lines and ranges (`change notes.md 42,50,58 text`, `4-6,9`): each line or range becomes the text, or all of them are deleted, in one step of `undo`. See [Text and settings](#text-and-settings) |
+| `change file\|n +line\|from-to [text]` | Replace a line (`+12`) or lines (`12-15`) of a file with a text, or delete them when no text is given (asks first). A list of lines and ranges (`change notes.md 42,50,58 text`, `4-6,9`): each line or range becomes the text (without a text, all of them are deleted, after the question), in one step of `undo`. See [Text and settings](#text-and-settings) |
 | `retype [file\|n] [+line\|from-to] [text]` | Type new lines in place of lines, up to a line with only `.` (`c` for short). `c` alone takes `$line`, `c +12` and `c 4-6` lines of `$file`, `c notes.md 4-6` lines of a file. With a text after the lines it is `change`. It never deletes lines by itself: `.` at once leaves them as they were. `Shift+Enter` breaks the line you type. See [Typing lines in place of lines](#typing-lines-in-place-of-lines) |
 | `get [file\|n] [+line\|from-to]` (`g`) | Edit lines at the prompt, one by one: each comes with the text, `Enter` writes it and brings the next, and after the last one `get` ends. `get` alone takes `$line`, `get 20-37` lines of `$file`, and `get notes.md 20-37` lines of a file. With the keys of Vim, `k` and `j` go up and down the lines, and `o` and `O` put in a blank line below or above. `Shift+Enter` breaks the line at the cursor. See [Editing lines in place](#editing-lines-in-place) |
 | `get [+line] /text` (`g+12/text`) | Edit one line at the prompt, with the cursor on the text. A line of another file: `get notes.md +12 /text`. `input -e [file] [+line] /text` does the same, and goes on with lines typed after it. See [Editing a part of a long line](#editing-a-part-of-a-long-line) |
-| `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `y` copies a part for `p`, and `Enter` puts the line at the prompt, to change and run. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
+| `get $out [+line\|from-to]` | Bring the lines the last command wrote to the prompt one by one, to take from them: `Enter` puts the line at the prompt, to change and run, and with the keys of Vim `y` copies a part for `p`. Nothing is written. See [Editing lines in place](#editing-lines-in-place) |
 | `repeat text` | Run the last `insert`, `change`, `retype`, `word` or `lines` that ended with a text again, with a new text (`&` for short): `insert $file +25 some text`, then `& some other text` puts it after that line. See [Text and settings](#text-and-settings) |
 | `shift file\|n lines place` | Move lines in a file: under a heading (`shift todo.md 4-6 Done`), at the end of the section under the heading (`Done+`), before a line (`+12`), to the `top` or the `bottom`. See [Moving lines](#moving-lines) |
 | `shift! file\|n lines place` | Move lines as `shift` does, and tick any task boxes (`- [ ]` to `- [x]`), or untick any that are ticked |
@@ -315,7 +315,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `preset back` | Undo the last load of a preset; again: redo it |
 | `reset` | Put all the settings back to the defaults (asks first). The language stays as it is. It takes nothing after it: `set name value` changes one setting |
 | `reload` | Read the settings file and the registers again, after you have edited them in another program (see [Text and settings](#text-and-settings)) |
-| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats and the undo steps, after asking. The registers, the settings, `$file`, `$tag`, the list of `nav` and the files grabbed stay |
+| `forget` | Forget the commands typed (`again`, `Up`), also those kept in `commandhistory.txt`, and what Beeline keeps only while it runs: `$clip`, `$peek`, the recent peeks (kept in `peeks.txt` too), `$out`, `$calc`, the last search, what `&` repeats, the undo steps, and the cursor and the selection, after asking. The registers, the settings, `$file`, `$tag`, the list of `nav` and the files grabbed stay |
 | `reg [name [text\|.\|#n]]` | Keep a text or a path in a register, show one, or list them (see [Registers](#registers)) |
 | `$name[n]`, `$name[n-m]` | Line n of a register, or lines n to m, numbered from 1: `open $hits[3]`, `echo $notes[2-4]`. An index past the end is refused. See [Lines of a register](#lines-of-a-register) |
 | `reg -t text` | Find the registers with a text in the name or in the value (`reg -t storm`, `reg -t chap*`), the names set by Beeline too |
@@ -330,7 +330,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `print file\|n lines` | Show lines of another file, or of a row of the last list: `p notes.md 4-6`. `$file` stays as it was |
 | `print [file] top\|middle\|bottom\|all` | Show as many lines as there is room for in the window, at the top, in the middle or at the bottom of `$file` (or of a file given first), or all lines (`p^`, `p:`, `p_`, `p*`) |
 | `print [file] /text` | Show every line with the text, with the line numbers: `p /storm`, `p notes.md /storm` (`p/storm`) |
-| `print again` (`pp`) | Show the lines of the last print again, as the file is now: the same file and the same line numbers, place or text |
+| `print again` (`pp`) | Show the lines of the last print again, as the file is now: the same file, and the same line numbers, place (`p_`) or search (`p /storm`) |
 | `clip [path\|name] file\|dir\|n\|.` | Copy the full path of a file or directory (`clip 3`: row 3 of the last list; `clip .`: the directory you are in), or the name, to the clipboard (see [Clipboard](#clipboard)) |
 | `clip text file\|n` | Copy the text of a file to the clipboard |
 | `clip lines file\|n lines` | Copy lines of a file to the clipboard, given as for `lines` (`40`, `4-6`, `4,7,9-10`, `+100 30`, a text in the line). See [Line numbers](#line-numbers) |
@@ -1273,6 +1273,7 @@ Here a todo list is made into task items, given a date, changed and tidied again
 - `unstart` and `unend` take the text off the lines that start or end with it, with the blank `start` and `end` put there (in quotes: the text only), so they undo `start` and `end`. The other lines are left as they are
 - `replace old new` replaces the text everywhere in the lines, with the letter case as typed (`draft`, not `Draft`). A text with blanks is written in quotes, and `""` is an empty text: what is replaced is removed
 - `remove text` takes the text out everywhere in the lines, with the letter case as typed. The text is all that follows `remove`, as for `start`; in quotes it is taken as written, blanks too. A `"` is written `""""` in quotes (see [Quotes in a text](#quotes-in-a-text)), or alone: `lines notes.md 1 remove "`
+- A text is found as whole characters: `remove e` leaves the e of é as it is, also when é is written as e and an accent. The same goes for `replace`, `unstart` and `unend`
 - `at 32 text` puts the text in before column 32 of each line: the text then starts at column 32. The columns are counted from 1, and `words` shows the column each word starts at (`#9:32 want`). The text is put in as typed, with no blank added: write it in quotes to keep a blank at the start or the end of the text (`"really "`). A column one past the end of a line puts the text at the end. When a line has no such column (it is shorter), Beeline says which line, and no line is changed. A blank line is left as it is, as `start` and `end` leave it
 - `squeeze` takes out the blank lines that follow another blank line, among the lines given: each run of blank lines becomes one, and the text and a single blank line stay. A line of only blanks counts as blank, and the first blank line of a run is kept as it is. Only lines given next to each other are a run (`4,5`, not `4,6`)
 - `join` puts lines together into one line, as `J` in Vim does: one line given is joined with the line below it, and lines given (`4-7`) are joined into the first line. The blanks at the start of each line joined are taken off, and one blank is put between, but none after a line that is empty or ends in a blank; a blank line adds nothing. The lines must follow each other (`4,7` is refused), and the last line of the file alone has nothing to join. The line joined is shown, and it is `$line`, so `lines @ join` again joins the next line to it too
@@ -1629,7 +1630,7 @@ $file:16> .
 - After `..` the window is the last peek, so `.`, `+`, `Enter` (down) and `Shift+Enter` (up) go on from it, also in a file you had not peeked before. `$line` is the last line typed (after `get`, the first line edited)
 - `..` works in `c`, `get` and `input -e` too. Only typed: in a script for `run`, and in text you paste, `..` is a line of text. To type a line of only `..`, use `insert @ ..`
 - A line with only `.` ends `input` (blanks after it too; a line that starts with a blank, ` .`, is put in), and so does `Ctrl+D` on an empty line. `Ctrl+C` drops the line you are typing, and you go on with the next one. A line of only `.` cannot be put in this way: use `insert` for it
-- `Up` does nothing while you type a line, as the lines are text, not commands. In Normal mode (`Esc`), `k` and `j` go up and down the lines you typed instead: see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)
+- `Up` does nothing while you type a line, as the lines are text, not commands. With the keys of Vim, `k` and `j` in Normal mode (`Esc`) go up and down the lines you typed instead: see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)
 - `Tab` puts in a tab, shown up to the next tab stop, 4 columns apart (the setting `tabspaces`, 1 to 8: `set tabspaces 2`). When you press `Enter`, the tabs you typed or pasted are made blanks up to those tab stops, so the file gets the line as you saw it, with blanks, not tab characters. A line taken back to edit (`input -e`, `.e`) keeps the tabs it had: only the part you changed gets blanks, so a file indented with tabs (a Makefile) keeps them. Lines of a script for `run` are put in as they are, tabs too
 - A tab typed or pasted at the prompt always becomes blanks. To put a tab character in a new line, give the line in a script for `run`
 - A tab that is in a file is shown up to the next tab stop, counted from the start of the line, in `peek` and the other lines shown
@@ -1680,7 +1681,7 @@ Line 20 came as `The ferry was laet` and was fixed before `Enter`; `Enter` on li
 - `undo` takes back the whole `get` in one step
 - At the prompt only: in a script for `run`, `get` is refused. There, use `change notes.md +20 New text`
 - `get` takes only lines that are there. To type new lines after them, give the place: after `get 20-22`, `a +23` goes on below line 22 (`$line` is the first of the lines edited, so `a` alone would go on below that one)
-- `get $out` brings the lines the last command wrote (`$out`) to the prompt the same way, to take from them: a path in a message, a row of a list, a line of `help`. Nothing is written. `k` and `j` go up and down the lines, and `y` copies a part to `$clip` (`yiw`, `y$`), for the key `p` in Normal mode at the prompt afterwards. `Enter` ends it with the line at the prompt, as it is then, to edit and run; `Ctrl+C`, or `Esc` in Normal mode and then `y`, ends it with nothing there. `get $out +30` starts at line 30, and `get $out 3-5` takes lines 3 to 5. At the prompt only: in a script for `run`, use `$out[3]`
+- `get $out` brings the lines the last command wrote (`$out`) to the prompt the same way, to take from them: a path in a message, a row of a list, a line of `help`. Nothing is written. With the keys of Vim, `k` and `j` go up and down the lines, and `y` copies a part to `$clip` (`yiw`, `y$`), for the key `p` in Normal mode at the prompt afterwards. `Enter` ends it with the line at the prompt, as it is then, to edit and run; `Ctrl+C`, or `Esc` in Normal mode and then `y`, ends it with nothing there. `get $out +30` starts at line 30, and `get $out 3-5` takes lines 3 to 5. At the prompt only: in a script for `run`, use `$out[3]`
 
 ### Editing a part of a long line
 A line wider than the window is shown in part, and `input -e` and `get` start at the end. To go right to the words you want to change, give a text after the line:
@@ -1895,7 +1896,7 @@ shift @ up                                   ... and up again
 - `p top`, `p middle` and `p bottom` (`p^`, `p:`, `p_`) show as many lines of `$file` as there is room for in the upper part of the window, below the command, and `p all` (`p*`) shows all the lines (a page at a time, with the setting `paging`). In a script they show as many lines as the setting `peeklines`
 - `p /storm` (`p/storm`) shows every line with _storm_, with the line numbers, and in the window _storm_ in color, as a search with `peek` shows it. The text is found as `peek` finds it: in any letter case, with `*` and `?` as wildcards. It can have blanks (`p /chapter 3`). A word with `/` first is a path when it has another `/` in it (`p /home/anna/notes.md 4-6`) or is a file that is there; else it is the text, also where a folder has the name (`p /tmp` searches _tmp_). To search for a text with `/` in it, put a blank after the first `/` (`p / and/or`). A search with a regular expression is for `peek -x`
 - A file first prints from another file, and `$file` stays as it was: `p notes.md 10-25`, `p notes.md bottom`, `p $draft /storm`. In a short program the file comes after a blank, in quotes when the name has blanks: `p10-25 notes.md`, `p_ "my notes.md"`. A file alone is refused: give the lines or a place after it
-- `pp` (`print again`) shows the lines of the last print again, read from the file as it is now, so you see what you typed or changed since. It is the same file, also after `$file` has become another, and the same line numbers: after `p 12-24`, `pp` shows lines 12 to 24 again, also when lines were put in above them. after `p` alone, `pp` shows that same line number again, and `p /storm` searches again. A file renamed or moved is followed
+- `pp` (`print again`) shows the lines of the last print again, read from the file as it is now, so you see what you typed or changed since. It is the same file, also after `$file` has become another, and the same line numbers: after `p 12-24`, `pp` shows lines 12 to 24 again, also when lines were put in above them. After `p` alone, `pp` shows that line number again, and after `p /storm`, `pp` searches for _storm_ again. `pp` follows a file that is renamed or moved
 
 ```
 ~/novel> p 41-42
@@ -1909,6 +1910,7 @@ shift @ up                                   ... and up again
   42  Nobody waited on the quay. Not even the dog.
 ```
 
+- `line` alone tells the length too: `$line: 2 of 3 (notes.md, empty)`, `$line: 1 of 1 (notes.md, 5 characters, 6 columns)` for a line with an emoji
 - `line` only sets the line, and `lines` changes the text in lines. As the names are a letter apart, `line` given a file or a word of `lines` (`line $file +4 replace old new`) does nothing, and tells you to use `lines`
 - A file you pick before any command has worked on a line in that file (`recent`, then `file 2`; `file plot.md`) has no line until a command works on one, and `@` says so (`peek` it, `line 12`, or give the line: `file plot.md 12`)
 - `%` alone, in the place of a file, is `$file`, as in Vim: `peek %`, `copy % backup`, `lines % 4-6 dup`, `tag add % draft`, `cd %` (the directory of the file). Where a command takes a line too, `@` is still the file and the line together. In a text `%` stays as it is (`insert notes.md bottom 100% done`), and so does `peek notes.md 50%`; a file named `%` is written `./%`
@@ -2000,7 +2002,7 @@ A line that starts with `+` and a number is a command on that line of `$file`. T
 | `+12#` | `words $file +12` | Shows the words of line 12, numbered for `word` |
 | `+12/text` | `words $file +12 /text` | Shows the words of line 12, with the words found in color |
 | `+. text` | `insert $file +12 text` (with `$line` 12) | `+.` is the line you are at (`$line`), with any of the signs: `+.`, `+.! text`, `+.= old new`, `+.> text`, `+.#` ... |
-| `+_ text` | `insert $file bottom text` | Puts the text in after the last line, also in an empty file. `+^ text` puts it in before the first line (`insert $file top text`). `+_` and `+^` take a text after a blank, and no sign; alone they are refused |
+| `+_ text` | `insert $file bottom text` | Puts the text in after the last line, also in an empty file. `+^ text` puts it in before the first line (`insert $file top text`). `+_` and `+^` take only a text after a blank (no `!`, `>` or `=`), and are refused without a text |
 
 After `open chapter-3.md`, the file is `$file`:
 
@@ -2037,8 +2039,8 @@ To mark several lines at once, give a range or a list of lines:
 - With a blank before the sign and one after it, as in `+12 = old new` or `+12 < text`, or before `/` (`+12 /text`), Beeline changes nothing and tells you so: it can be a slip. To put in such a text, use `insert +12 = old new`
 - A sign right after `!` (`+12!!`, `+12!= old new`, `+12!#plan`) is refused too. With a blank, `+12! #plan`, it is text
 - `!`, `=`, `>` and `<` take several lines (`+4-6! text`). A new line, `/` and `#` take one: `+4-6 text` is refused
-- `=`, `>` and `<` also take a list of lines, with ranges in it: `+4,7,9-12> text`. The other signs take one line or a range, and a list with another sign is refused (`+4,7 text`)
-- Past the end of the file, `+12 text` puts the text in after the last line, and `+12` shows the last line. With a sign (`+12!`, `+12=` ...) the command is refused
+- `!`, `=`, `>` and `<` also take a list of lines, with ranges in it: `+4,7,9-12> text`, `+4,7! text`. A new line (`+12 text`), `/` and `#` take one line, and a list with them is refused (`+4,7 text`)
+- Past the end of the file, `+12 text` puts the text in after the last line, and `+12` shows the last line. With a sign (`+12!`, `+12=` ...) the command is refused; `+12>` and `+12<` also tell you to use `+_ text`, which puts in a new line after the last
 - A number alone (`+12 20`) is not put in either, as it can be a slip: after `peek`, `+12 20` is 20 lines from line 12. `insert +12 20` puts it in
 - A Markdown quote or heading is put in as any text: `+12 > A quote` and `+12 # A heading` are new lines. Without the blank, `+12> text` goes at the end of line 12, and `+12# text` is refused
 - `+12> text` and `+12< text` add a blank between the text and the line, as `lines` does. In quotes the text is put as typed: `+12> ", and more"`. `+12> $notes` puts the value of the register at the end of the line (one line); to keep the line in the register, use `lines +12 > $notes`
@@ -2115,7 +2117,7 @@ What to type for each change:
 | Put a line in place of each of lines 4, 7 and 9 | `+4,7,9! text` | `change $file +4,7,9 text` |
 | The same at the line you are at | `+.> text`, `+.! text` ... | the same, with `$line` |
 | Replace a text in all lines | `s old new` | `replace % old new` |
-| Cut lines 4 to 6 (to paste with `clip`) | `x4-6` | `clip lines % 4-6 cut` |
+| Cut lines 4 to 6 (to paste with `clip`) | `x4-6` | `clip lines % 4-6 cut` (the lines go out whole; `select 4-6` then `~x` leaves an empty line) |
 | Type lines in as line 12 and on (the line there goes down) | `a12` | `input +12` |
 
 - A text is put in with a blank between it and the line. In quotes it is put as typed: `+12> ", and more"`
@@ -2124,6 +2126,8 @@ What to type for each change:
 
 ## Cursor and selection
 A cursor and a selection let you work inside lines, the insert and print way (see [Two ways of working](#two-ways-of-working)): put the cursor at a place, select a part of a line or of several lines, and cut, copy, paste or type over it, one command at a time. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
+
+![A word of a line selected with +6:41 and ~+1w, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp](docs/screenshots/shell-select.png)
 
 The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection goes from one place to another: `12:9-20` is columns 9 to 20 of line 12, and `12:9-14:3` goes from column 9 of line 12 to column 3 of line 14. `print` shows them: a line of `^` under each line marks the selection, or the cursor, and in the window the selection is in reverse colors. `peek` shows the selection in reverse colors too.
 
@@ -2157,8 +2161,8 @@ Copied to the clipboard
 |---|---|
 | `cursor 12:9` (`+12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
 | `cursor start`, `cursor end` (`cursor ^`, `cursor $`) | The cursor to the start or the end of the line it is in |
-| `cursor /text` | The cursor to the next place with the text in `$file`, after the cursor (the text as typed, in any letter case; from the top again after the last line) |
-| `cursor +3`, `cursor -2w` | The cursor 3 characters on, or 2 words back: on over the line breaks |
+| `cursor /text` | The cursor to the next place with the text in `$file`, after the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
+| `cursor +3`, `cursor -2w` | Move the cursor 3 characters on, or 2 words back, also past the end of a line into the next |
 | `cursor +1l`, `cursor -2l` | The cursor a line down, or two up, at the same column (at the end of a shorter line) |
 | `cursor += 3`, `cursor -= 2` | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line |
 | `cursor` | Show the line with the cursor |
@@ -2166,30 +2170,31 @@ Copied to the clipboard
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
-| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text as typed: `*` and `?` are not wildcards here) |
+| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
 | `select word` | Select the word the cursor is in |
 | `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of the line, numbered as `words` shows them. `select .` is the line of `$line`, and `select .:9-20` columns of it |
 | `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more |
-| `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection |
+| `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection (`~>+3` is the end, the same as `~+3`) |
 | `select to end`, `select to start` (`~$`, `~^`) | Take the end of the selection to the end of the line, or the start to the start of the line |
-| `select none` | Select nothing |
-| `selection` (`~`) | Show the line with the selection |
+| `selection` (`~`), `select` | Show the lines with the selection |
 | `selection cut`, `selection copy` (`~x`, `~y`) | Cut or copy the selection, to `$clip` and the clipboard |
 | `selection paste` (`~p`) | Put `$clip` in place of the selection, or at the cursor when nothing is selected |
 | `selection put text` (`~! text`) | Put the text in place of the selection, or at the cursor |
 | `selection delete`, `selection upper`, `selection lower`, `selection title` | Take the selection out, or make it UPPERCASE, lowercase or Title Case (the first letter of each word capital, as `lines … title` makes it) |
-| `selection clear` (`~c`) | Select nothing: the text stays as it is, and the cursor at the start of what was selected (`select none` does the same) |
+| `selection clear` (`~c`), `select none` | Select nothing (the two are the same): the text stays as it is, and the cursor at the start of what was selected |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused. A tab counts as one column, as `words` counts it, though the window shows it to the next tab stop
 - `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor: `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
 - After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
-- Growing by words takes the selection to the end of the next word, on into the next lines when the line has no more (at the start: to the start of the word before). Shrinking by words takes off the last word (or the first) and the blanks next to it. By lines, the end goes to the end of a line, and the start to the start of one. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
+- Growing by words takes the end of the selection to the end of the next word, on into the next lines when the line has no more, and the start to the start of the word before. Shrinking by words takes off the last word (or the first) and the blanks next to it. Growing by lines takes the end to the end of the next line, and the start to the start of the line above; shrinking by lines goes the other way. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). `~p` puts `$clip` in at the cursor, and each line break in it breaks the line there, so the last line of `$clip` goes on with the rest of the line. To move whole lines, select them with the line break after them (`select 12-14`, then `~+1`), cut them, and paste at the start of a line
-- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and the commands still work on them there. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. They follow the file when it is renamed or moved, and are let go when it is deleted
-- The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is let go, and Beeline tells you to select again, rather than change the wrong text
+- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and `cursor`, `select` and `selection` still work in the file they were set in. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. The cursor and the selection follow their file when the file is renamed or moved, and are cleared when that file is deleted
+- The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is cleared, and Beeline tells you to select again, rather than change the wrong text
 - `$cursor` is the place of the cursor (`12:9`), `$selection` the place of the selection (`12:9-20`), and `$selected` the text selected: `find -t $selected`, `insert todo.md bottom $selected`
-- `undo` takes back a change made with `selection`, as any other change. `forget` clears the cursor and the selection, and dropping the buffer (`drop`), or making another (`buffer`), lets go of them in the buffer
-- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`. `peek` shows the colors alone: the window of a peek is fitted to the rows there are, and lines of `^` would push lines out of it
+- From the end of a line, `cursor +3` goes over the line break into the next line, while `cursor += 3` stays at the end: use `+n` to move through the text, and `+= n` to stay in the line
+- An example of `~p` with lines copied: with `$clip` "abc def" and "xyz" (`clip lines notes.md 1-2`) and the cursor at 1:4 of "abc def", `~p` makes line 1 "abcabc def", then "xyz def"
+- `undo` takes back a change made with `selection`, as any other change. `forget` clears the cursor and the selection. When the buffer is dropped (`drop`) or another buffer is made (`buffer`), a cursor and a selection in the buffer are cleared
+- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`. `peek` shows the selection in colors only: a peek fills the rows of the window, and lines of `^` would push lines of the file out of the peek
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)
@@ -2656,7 +2661,7 @@ lines plot.md 3-5 > $notes          ">": the register is those lines alone
   `insert log.md bottom $date Finished chapter 3` puts in a line with the date. The date and the time are written the same in every language. These names are not registers: `reg pwd x` and `reg -d date` are refused, and a line for such a name in `registers.txt` stays there, unused, as a line that is not a register. `reg` lists them after the registers, under _Set by Beeline_, with the values they have now (`$nav`, `$grab` and `$split` show the first file and how many there are: `nav` and `grab` list all the files), and `reg pwd` shows one. `$file` used before any command has worked on a file gets the message that there is no file yet, and `$$date` is the text `$date`
 - Where they can be used: every register and name set by Beeline is put in before the command runs, so all commands take them. Only a value of more than one line (`$clip`, `$peek` or `$out` of lines, or a register with lines) is limited: `insert` and `change` put in the lines, `reg` keeps them, `clip` copies them, `run` runs them (not `$out`) and `echo` writes them, and other commands refuse it (nothing is changed):
 
-  | | One line (`$pwd`, `$file`, `$line`, `$date`, `$time`, `$now`, `$calc`, `$prev`, `$tag`, a register, and `$clip`, `$peek` or `$out` of one line) | More lines (`$clip`, `$peek`, `$out`, a register with lines) |
+  | | One line (`$pwd`, `$file`, `$line`, `$cursor`, `$selection`, `$date`, `$time`, `$now`, `$calc`, `$prev`, `$tag`, a register, and `$clip`, `$peek`, `$out` or `$selected` of one line) | More lines (`$clip`, `$peek`, `$out`, `$selected`, a register with lines) |
   |---|---|---|
   | `insert file top\|bottom\|+N $peek` | yes | yes, as lines |
   | `change file 3-5 $peek` | yes | yes: lines 3 to 5 become those lines |
@@ -2747,6 +2752,9 @@ Set by Beeline:
   $prev  /home/anna
   $file  /home/anna/novel/chapter-3.md
   $line  12
+  $cursor --
+  $selection --
+  $selected --
   $tag   draft
   $cmd   --
   $calc  --

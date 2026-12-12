@@ -11746,9 +11746,12 @@ public class ShellTests : IDisposable
         // (+3 goes on over the line break; += stays on the line)
         Assert.Equal("2:1", Cursor("cursor end\ncursor +1"));
         Assert.Equal("1:23", Cursor("cursor end\ncursor += 1"));
-        // A wide character is two columns: a column in the middle of one is the start of it
+        // A wide character is two columns: a column in the middle of one goes past it on, and to the start of it back
         File.WriteAllText(In("work", "w.md"), "a\U0001F600b\n");
-        Assert.Equal("1:2", Run("file w.md\ncursor 1:1\ncursor += 2\necho $cursor\n").Output.Split('\n')[^2]);
+        Assert.Equal("1:4", Run("file w.md\ncursor 1:1\ncursor += 2\necho $cursor\n").Output.Split('\n')[^2]);
+        Assert.Equal("1:2", Run("file w.md\ncursor 1:4\ncursor -= 1\necho $cursor\n").Output.Split('\n')[^2]);
+        // (on, a column in the middle of it goes past it: += 1 from the emoji is the character after it)
+        Assert.Equal("1:4", Run("file w.md\ncursor 1:2\ncursor += 1\necho $cursor\n").Output.Split('\n')[^2]);
     }
 
     [Fact]
