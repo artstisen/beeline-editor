@@ -11612,10 +11612,81 @@ public class ShellTests : IDisposable
         Assert.Equal(2, renamed.Output.Split('\n').Count(line => line.Trim() == "^"));
         Reset();
         Assert.Contains(Lang.T("Nothing selected: select 12:9-20, or select /text"), Run("file t.md\nselect /storm\ndelete t.md\n~\n", yes: true).Errors);
-        // A $clip of several lines is not pasted into a line
+        // A $clip of several lines: its lines become lines of the file
         Reset();
         File.WriteAllText(In("work", "m.md"), "one\ntwo\n");
-        Assert.Contains(Lang.T("$clip has several lines: paste puts in a part of one line"), Run("file t.md\nclip text m.md\nselect /storm\n~p\n").Errors);
+        Run("file t.md\nclip text m.md\nselect /storm\n~p\n");
+        Assert.Equal("The one\ntwo came at night.\n", Text());
+    }
+
+    [Fact]
+    public void Select_OverLines_MarksEachLine_AndCutAndPasteTakeAndPutLines()
+    {
+        File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\nThe storm came at night.\n");
+        string Text() => File.ReadAllText(In("work", "t.md"));
+
+        // From column 5 of line 1 to column 4 of line 2: each line printed with its part marked
+        var (output, errors, _, _) = Run("file t.md\nselect 1:5-2:4\necho $selection\necho [$selected]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("  1  Day one.\n" + new string(' ', 9) + "^^^^\n  2  They left before dawn.\n" + new string(' ', 5) + "^^^^\n", output);
+        Assert.Contains("1:5-2:4\n", output);
+        Assert.Contains("[one.\nThey]\n", output);
+        // Whole lines, and the cut leaves an empty line where they were; paste puts the lines in again
+        Run("file t.md\nselect 2-3\n~x\n~p\n");
+        Assert.Equal("Day one.\nThey left before dawn.\nThe storm came at night.\n", Text());
+        Run("file t.md\nselect 2-3\nselection delete\n");
+        Assert.Equal("Day one.\n\n", Text());
+        // Growing over lines: by words on into the next line, by lines to the end of a line, back by lines
+        File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\nThe storm came at night.\n");
+        string Selected(string script) => Run("file t.md\n" + script + "\necho [$selected]\n").Output.Split('\n')[^2];
+        Assert.Contains("[one.\nThey]\n", Run("file t.md\nselect 1:5-8\n~+w\necho [$selected]\n").Output);
+        Assert.Equal("[They left before dawn.]", Selected("select 2:1-4\n~+l\n~-l"));
+        Assert.Contains("[left before dawn.\nThe storm came at night.]", Run("file t.md\nselect 2:6-9\n~+l\necho [$selected]\n").Output);
+        // The start grown by a line: to the start of the line before
+        Assert.Contains("[Day one.\nThey left]\n", Run("file t.md\nselect 2:1-9\n~<+l\necho [$selected]\n").Output);
+        // A file with CRLF line endings keeps them when lines are pasted in
+        File.WriteAllText(In("work", "c.md"), "one\r\ntwo\r\n");
+        Assert.Contains(Lang.F("{0}: lines {1}-{2} changed", In("work", "c.md"), 2, 3), Run("file c.md\nselect 1-2\n~y\ncursor 2:4\n~p\n").Output);
+        Assert.Equal("one\r\ntwoone\r\ntwo\r\n", File.ReadAllText(In("work", "c.md")));
+        // Characters over the line break: one character
+        Assert.Contains("[.\nT]", Run("file t.md\nselect 1:8-8\n~+2\necho [$selected]\n").Output);
+        // Lines turned round, or past the end: told
+        Assert.Contains(Lang.F("Lines from the first to the last: {0}-{1}", 2, 3), Run("file t.md\nselect 3-2\n").Errors);
+        Assert.Contains(Lang.F("{0} has {1} lines", In("work", "t.md"), 3), Run("file t.md\nselect 1:1-9:1\n").Errors);
+    }
+
+    [Fact]
+    public void SelectToEndAndStart_AndAWordOn_StartAtTheCursor_WhenNothingIsSelected()
+    {
+        File.WriteAllText(In("work", "t.md"), "They left before dawn.\n");
+        string Selected(string script) => Run("file t.md\n" + script + "\necho [$selected]\n").Output.Split('\n')[^2];
+
+        Assert.Equal("[left before dawn.]", Selected("cursor 1:6\n~$"));
+        Assert.Equal("[They ]", Selected("cursor 1:6\n~^"));
+        Assert.Equal("[left]", Selected("cursor 1:6\n~+w"));
+        Assert.Equal("[They left before dawn.]", Selected("select 1:6-9\nselect to start\nselect to end"));
+        // Putting the cursor lets go of the selection, so ~$ starts at the cursor
+        Assert.Equal("[dawn.]", Selected("select 1\ncursor 1:18\n~$"));
+        Assert.Contains("  select to end\n", Run("explain ~$\n").Output);
+        Assert.Contains("  select grow end 1w\n", Run("explain ~+w\n").Output);
+        Assert.Contains("  select shrink start 1l\n", Run("explain ~<-l\n").Output);
+    }
+
+    [Fact]
+    public void Peek_ShowsTheSelection_InTheColorsOfIt_WithoutALineOfCarets()
+    {
+        File.WriteAllText(In("work", "t.md"), "Day one.\nThey left before dawn.\n");
+        List<StyledLine> styled = [];
+        var output = new StringWriter();
+        Shell.Run(new ShellSession(new StringReader("file t.md\nselect 2:6-9\npeek t.md\n"), output, new StringWriter(), In("work"), true)
+        {
+            ShowStyledLine = styled.Add
+        });
+        var peeked = styled.Last(line => line.Text.Contains("They left", StringComparison.Ordinal));
+        var at = peeked.Text.IndexOf("left", StringComparison.Ordinal) - peeked.TextStart;
+        Assert.All(Enumerable.Range(at, 4), i => Assert.Equal(SyntaxStyle.Selected, peeked.Styles![i]));
+        // (the line of ^ is under the line select printed, and not under the peek)
+        Assert.Single(styled, line => line.Text.Trim() == "^^^^");
     }
 
     // ---- 0.5.0: +_ text and +^ text, a line at the bottom or the top of $file

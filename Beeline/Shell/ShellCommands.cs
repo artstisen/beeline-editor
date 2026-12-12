@@ -167,7 +167,9 @@ internal sealed partial class ShellSession
         ("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words)")),
         ("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
         ("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of it (select 12 #3-5)")),
-        ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words; ~+3, ~<-2w)")),
+        ("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
+        ("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
+        ("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
         ("select none", Lang.T("Select nothing")),
         ("selection", Lang.T("Show the line with the selection marked (~)")),
         ("selection cut|copy|paste", Lang.T("Cut or copy the selection to $clip, or put $clip in its place (~x, ~y, ~p)")),
@@ -1371,11 +1373,7 @@ internal sealed partial class ShellSession
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             // (the selection, or the cursor, in reverse colors in the window, and a line of "^" under the line)
             var marked = Marked(path, number, lines[number - 1]);
-            if (marked is { } part && part.Start < lines[number - 1].Length)
-            {
-                var length = part.Length > 0 ? part.Length : TextMetrics.ElementLength(lines[number - 1], part.Start);
-                styles = Painted(lines[number - 1], styles, [(part.Start, part.Start + length)], SyntaxStyle.Selected);
-            }
+            styles = WithSelection(path, number, lines[number - 1], styles);
 
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
             if (marked is { } shown && MarkerLine(lines[number - 1], NumberMargin(width), shown) is { } marker) StyledTextLine(marker);
@@ -2879,7 +2877,8 @@ internal sealed partial class ShellSession
         Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
         Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show the selection, cut it, copy it, or put $clip in its place")),
         Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
-        Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words)")),
+        Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),
+        Verbose("~$, ~^", "select to end|start", Lang.T("The selection to the end or the start of the line")),
         Verbose("^, _", "peek top|bottom", Lang.T("Show the top or end of the file peeked last")),
         Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
             Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)")),

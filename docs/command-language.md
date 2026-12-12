@@ -190,7 +190,8 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
 | `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` |
 | `~`, `~x`, `~y`, `~p`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection put text` |
-| `~+3`, `~-2w`, `~<+1w` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w` |
+| `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (no number: one) |
+| `~$`, `~^` | `select to end`, `select to start` |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

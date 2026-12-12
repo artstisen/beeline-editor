@@ -301,7 +301,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `words [-p] [file\|n] [line] /text` | Show the words of a line with those that have a text in color, and tell the numbers of the words found: `words @ /keep*` (`*` and `?`: the whole word). `/` alone: the text searched for last with `peek`. See [Words in a line](#words-in-a-line) |
 | `word file\|n line n\|n-m action [text]` | Change words of a line by number: `replace`, `before`, `after` and `delete` (`word notes.md 12 9 replace wish`), `upper`, `lower` and `title`, or `move before` and `move after` another word of the line (`word notes.md 12 9 move before 6`). `break` breaks the line in two before the word: `word notes.md 12 9 break`. See [Words in a line](#words-in-a-line) |
 | `cursor line:column` (`+12:9`) | Put the cursor at a place of `$file`: `cursor 12:9`, `cursor end`, `cursor /text`. See [Cursor and selection](#cursor-and-selection) |
-| `select line:column-column` (`+12:9-20`) | Select a part of a line of `$file`: `select 12:9-20`, `select /text`, `select word`, `select 12 #3-5`; `select grow 3` and `select shrink 2w` make it larger or smaller. See [Cursor and selection](#cursor-and-selection) |
+| `select line:column-column` (`+12:9-20`) | Select a part of `$file`: `select 12:9-20`, `select 12:9-14:3` over lines, `select 12-14`, `select /text`, `select word`, `select 12 #3-5`; `select grow 3`, `select shrink 2w` and `select to end` make it larger or smaller. See [Cursor and selection](#cursor-and-selection) |
 | `selection cut\|copy\|paste\|put text` (`~x`, `~y`, `~p`, `~! text`) | Cut or copy the selection, or put `$clip` or a text in place of it (at the cursor when nothing is selected); `selection delete`, `upper` and `lower` too. `~` shows it |
 | `@` | The file and the line the last command worked on, in place of the file and the line: `words notes.md 12`, then `word @ 9 replace wish`. See [Working on one line](#working-on-one-line) |
 | `format [file\|n]` | Format an HTML, CSS or XML file: the indents and where the lines break, after a question that tells how many lines change; `undo` puts it back (see [Formatting HTML, CSS and XML](#formatting-html-css-and-xml)) |
@@ -538,7 +538,8 @@ o3x6-7 runs:
 | `pp` | `print again`: the lines printed last, again | |
 | `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` | |
 | `~`, `~x`, `~y`, `~p`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `put text` | |
-| `~+3`, `~-2w`, `~<+1w` | `select grow 3`, `select shrink 2w`, `select grow start 1w` | |
+| `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow 3`, `select shrink 2w`, `select grow start 1w`, `select grow 1l` | |
+| `~$`, `~^` | `select to end`, `select to start` | |
 | `^`, `_` | `peek top`, `peek bottom` | |
 | `*` | `buffer new`, then `input`: lines typed in a new buffer | (alone, nothing after it) |
 | `/text`, `/`, `?` | `peek / text`, and the next match or the one before (`peek /`, `peek ?`) | (the rest of the line) |
@@ -2121,9 +2122,9 @@ What to type for each change:
 - `explain +12-24> text` shows what runs, without running it. See [Commands that start with a line](#commands-that-start-with-a-line) for all the forms, and [Short programs](#short-programs) for the letters
 
 ## Cursor and selection
-A cursor and a selection let you work inside a line, the insert and print way (see [Two ways of working](#two-ways-of-working)): put the cursor at a place, select a part of the line, and cut, copy, paste or type over it, one command at a time. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
+A cursor and a selection let you work inside lines, the insert and print way (see [Two ways of working](#two-ways-of-working)): put the cursor at a place, select a part of a line or of several lines, and cut, copy, paste or type over it, one command at a time. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
 
-The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection is a part of one line: `12:9-20` is columns 9 to 20. `print` shows them: a line of `^` under the line marks the selection, or the cursor, and in the window the selection is in reverse colors.
+The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection goes from one place to another: `12:9-20` is columns 9 to 20 of line 12, and `12:9-14:3` goes from column 9 of line 12 to column 3 of line 14. `print` shows them: a line of `^` under each line marks the selection, or the cursor, and in the window the selection is in reverse colors. `peek` shows the selection in reverse colors too.
 
 ```
 ~/trip> select 3:5-9
@@ -2156,15 +2157,18 @@ Copied to the clipboard
 | `cursor 12:9` (`+12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
 | `cursor start`, `cursor end` | The cursor to the start or the end of the line it is in |
 | `cursor /text` | The cursor to the next place with the text, after the cursor (letter case alike; from the top again after the last line) |
-| `cursor +3`, `cursor -2w` | The cursor 3 characters on, or 2 words back |
+| `cursor +3`, `cursor -2w`, `cursor +1l` | The cursor 3 characters on, 2 words back, or to the end of the next line |
 | `cursor` | Show the line with the cursor |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
+| `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
+| `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
 | `select /text` | Select the next place with the text, after the selection or from the cursor |
 | `select word` | Select the word the cursor is in |
 | `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of it, numbered as `words` shows them |
-| `select grow 3`, `select shrink 2w` (`~+3`, `~-2w`) | Make the selection larger or smaller at the end: 3 characters, or 2 words |
+| `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more |
 | `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection |
+| `select to end`, `select to start` (`~$`, `~^`) | Take the end of the selection to the end of the line, or the start to the start of the line |
 | `select none` | Select nothing |
 | `selection` (`~`) | Show the line with the selection |
 | `selection cut`, `selection copy` (`~x`, `~y`) | Cut or copy the selection, to `$clip` and the clipboard |
@@ -2173,13 +2177,15 @@ Copied to the clipboard
 | `selection delete`, `selection upper`, `selection lower` | Take the selection out, or make it UPPERCASE or lowercase |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused
-- `select` puts the cursor at the start of the selection. After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper` and `lower` keep the text selected
-- Growing by words takes the selection to the end of the next word (at the start: to the start of the word before). Shrinking by words takes off the last word (or the first) and the blanks next to it. The selection is never empty, and stops at the start and the end of the line
+- `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor: `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
+- After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper` and `lower` keep the text selected
+- Growing by words takes the selection to the end of the next word, on into the next lines when the line has no more (at the start: to the start of the word before). Shrinking by words takes off the last word (or the first) and the blanks next to it. By lines, the end goes to the end of a line, and the start to the start of one. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
+- A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). A `$clip` with several lines puts lines in: `~p` with lines copied adds them as lines of the file
 - The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and the commands still work on them there. They follow the file when it is renamed or moved, and are let go when it is deleted
 - The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is let go, and Beeline tells you to select again, rather than change the wrong text
 - `$cursor` is the place of the cursor (`12:9`), `$selection` the place of the selection (`12:9-20`), and `$selected` the text selected: `find -t $selected`, `insert todo.md bottom $selected`
 - `undo` takes back a change made with `selection`, as any other change
-- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`
+- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`. `peek` shows the colors alone: the window of a peek is fitted to the rows there are, and lines of `^` would push lines out of it
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)

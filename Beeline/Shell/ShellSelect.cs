@@ -4,60 +4,68 @@ using System.Text.RegularExpressions;
 namespace Beeline;
 
 /// <summary>
-/// The cursor and the selection, to work inside a line the insert and print way. "cursor 12:9" puts the cursor at column
-/// 9 of line 12 of $file (columns as words counts them, a wide character two), "select 12:9-20" selects columns 9 to 20,
-/// and "selection cut|copy|paste|put text|delete|upper|lower" works on the selection (paste and put at the cursor when
-/// nothing is selected). "select grow" and "select shrink" make the selection larger or smaller, at the end or the start,
-/// by characters or words. Both belong to the file they were set in, while Beeline runs. The selection keeps the text
+/// The cursor and the selection, to work inside lines the insert and print way. "cursor 12:9" puts the cursor at column 9
+/// of line 12 of $file (columns as words counts them, a wide character two), "select 12:9-20" selects columns 9 to 20,
+/// "select 12:9-14:3" from column 9 of line 12 to column 3 of line 14, and "select 12-14" lines 12 to 14.
+/// "selection cut|copy|paste|put text|delete|upper|lower" works on the selection (paste and put at the cursor when nothing
+/// is selected). "select grow" and "select shrink" make the selection larger or smaller, at the end or the start, by
+/// characters, words or lines, and "select to end|start" takes it to the end or the start of the line (from the cursor
+/// when nothing is selected). Both belong to the file they were set in, while Beeline runs. The selection keeps the text
 /// selected, and is let go when that text has changed. print shows them: in the window the selection in reverse colors,
-/// and a line of "^" under the line ($cursor, $selection, $selected)
+/// and a line of "^" under each line of it; peek shows the colors ($cursor, $selection, $selected)
 /// </summary>
 internal sealed partial class ShellSession
 {
-    // The cursor: the file, the line (from 1), the place in it (the index of a char; the length of the line is the end)
-    // and the column there, as words counts them
-    private (string Path, int Line, int Index, int Column)? _cursor;
+    // A place in a file: a line (from 1) and the index of a char in it (the length of the line: the end of it)
+    private readonly record struct Place(int Line, int Index);
 
-    // The selection: the file, the line, where it starts and how many chars it has, the text selected, and the first and
-    // the last column of it
-    private (string Path, int Line, int Start, int Length, string Text, int From, int To)? _selection;
+    // The cursor: the file, the place, and the column there, as words counts them
+    private (string Path, Place At, int Column)? _cursor;
+
+    // The selection: the file, where it starts and where it ends (the end not in it), the text selected (lines joined
+    // with "\n"), and the first and the last column of it (the last 0: the line break before the end line)
+    private (string Path, Place Start, Place End, string Text, int From, int To)? _selection;
 
     // "12:9", "+12:9", ".:9" (the line of $line): a line and a column
     [GeneratedRegex(@"^\+?(\d{1,9}|\.):(\d{1,9})$")]
     private static partial Regex PlacePattern();
 
-    // "12:9-20": a line, and the first and last column of a part of it
-    [GeneratedRegex(@"^\+?(\d{1,9}|\.):(\d{1,9})-(\d{1,9})$")]
+    // "12:9-20": a line, and the first and last column of a part of it; "12:9-14:3": from a place to a place
+    [GeneratedRegex(@"^\+?(\d{1,9}|\.):(\d{1,9})-(?:(\d{1,9}):)?(\d{1,9})$")]
     private static partial Regex SpanPattern();
 
-    // "+3", "-2w": how many chars, or words, forward or back
-    [GeneratedRegex(@"^([+-])(\d{1,9})(w?)$", RegexOptions.IgnoreCase)]
+    // "12-14": lines
+    [GeneratedRegex(@"^\+?(\d{1,9})-(\d{1,9})$")]
+    private static partial Regex LinesPattern();
+
+    // "+3", "-2w", "+1l": how many chars, words or lines, forward or back
+    [GeneratedRegex(@"^([+-])(\d{1,9})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex StepPattern();
 
-    // "3", "2w": how many chars, or words
-    [GeneratedRegex(@"^(\d{1,9})(w?)$", RegexOptions.IgnoreCase)]
+    // "3", "2w", "1l": how many chars, words or lines
+    [GeneratedRegex(@"^(\d{1,9})([wl]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex CountPattern();
 
-    // $cursor: "12:9"; $selection: "12:9-20"; $selected: the text selected (null: none)
-    private string? CursorValue() => _cursor is { } cursor
-        ? cursor.Line.ToString(CultureInfo.InvariantCulture) + ":" + cursor.Column.ToString(CultureInfo.InvariantCulture)
-        : null;
+    // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines; $selected: the text selected (null: none)
+    private string? CursorValue() => _cursor is { } cursor ? Number(cursor.At.Line) + ":" + Number(cursor.Column) : null;
 
     private string? SelectionValue() => _selection is { } selection
-        ? selection.Line.ToString(CultureInfo.InvariantCulture) + ":" + selection.From.ToString(CultureInfo.InvariantCulture) + "-" +
-          selection.To.ToString(CultureInfo.InvariantCulture)
+        ? Number(selection.Start.Line) + ":" + Number(selection.From) + "-" +
+          (selection.End.Line == selection.Start.Line ? string.Empty : Number(selection.End.Line) + ":") + Number(selection.To)
         : null;
 
     private string? SelectedValue() => _selection?.Text;
 
+    private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
+
     // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor start|end", "cursor /text" (the next
-    // text after the cursor), "cursor +3", "cursor -2w" (characters or words)
+    // text after the cursor), "cursor +3", "cursor -2w", "cursor +1l" (characters, words or lines)
     private void CursorCommand(string argument)
     {
         var words = Words(argument);
         if (words.Count == 0)
         {
-            if (CurrentCursor() is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.Number);
+            if (CurrentCursor() is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.At.Line, shown.At.Line);
             return;
         }
 
@@ -67,14 +75,15 @@ internal sealed partial class ShellSession
         {
             if (TextAfterSlash(argument) is not { } text) return;
             if (FileLines() is not { } file) return;
-            var from = _cursor is { } c && FileOperations.SamePath(c.Path, file.Item.Path) ? (c.Line, c.Index + 1) : (FileLine ?? 1, 0);
+            var from = _cursor is { } c && FileOperations.SamePath(c.Path, file.Item.Path) ? c.At with { Index = c.At.Index + 1 }
+                : new Place(FileLine ?? 1, 0);
             if (FoundAfter(file.Lines, from, text) is not { } found)
             {
                 Error(Lang.F("No line with {0} in {1}", text, file.Item.Path));
                 return;
             }
 
-            SetCursor(file.Item, file.File, file.Lines, found.Line, found.Index);
+            SetCursor(file.Item, file.File, file.Lines, found.Start);
             return;
         }
 
@@ -95,37 +104,37 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            SetCursor(at.Item, at.File, at.Lines, at.Line, index);
+            SetCursor(at.Item, at.File, at.Lines, new Place(at.Line, index));
             return;
         }
 
         if (word.ToLowerInvariant() is "start" or "end" || StepPattern().IsMatch(word))
         {
             if (CurrentCursor() is not { } now) return;
-            var line = now.Lines[now.Number - 1];
-            var index = word.ToLowerInvariant() switch
+            var to = word.ToLowerInvariant() switch
             {
-                "start" => 0,
-                "end" => line.Length,
-                _ => Stepped(line, now.Index, StepPattern().Match(word))
+                "start" => now.At with { Index = 0 },
+                "end" => now.At with { Index = now.Lines[now.At.Line - 1].Length },
+                _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
             };
-            SetCursor(now.Item, now.File, now.Lines, now.Number, index);
+            SetCursor(now.Item, now.File, now.Lines, to);
             return;
         }
 
         Error(usage);
     }
 
-    // "select": the line with the selection marked; "select 12:9-20" (columns 9 to 20 of line 12), "select 12:9 5" (5
-    // characters from column 9), "select /text" (the next text, after the selection or from the cursor), "select word"
-    // (the word at the cursor), "select 12" (line 12), "select 12 #3-5" (words 3 to 5 of it, as words numbers them),
-    // "select grow|shrink [start|end] 3|2w", "select none"
+    // "select": the lines with the selection marked; "select 12:9-20" (columns 9 to 20 of line 12), "select 12:9-14:3"
+    // (from a place to a place), "select 12:9 5" (5 characters from column 9), "select 12-14" (lines), "select /text" (the
+    // next text, after the selection or from the cursor), "select word" (the word at the cursor), "select 12" (a line),
+    // "select 12 #3-5" (words of it, as words numbers them), "select grow|shrink [start|end] 3|2w|1l", "select to
+    // end|start", "select none"
     private void SelectCommand(string argument)
     {
         var words = Words(argument);
         if (words.Count == 0)
         {
-            if (CurrentSelection(false) is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.Number);
+            if (CurrentSelection(false) is { } shown) ShowSelected(shown.Item.Path, shown.File.Text, shown.Lines);
             return;
         }
 
@@ -144,20 +153,32 @@ internal sealed partial class ShellSession
             return;
         }
 
+        if (first == "to")
+        {
+            if (words.Count != 2 || words[1].ToLowerInvariant() is not ("end" or "start"))
+            {
+                Error(Lang.T("Give where to: select to end, select to start (of the line)"));
+                return;
+            }
+
+            ToLineEdge(words[1].Equals("start", StringComparison.OrdinalIgnoreCase));
+            return;
+        }
+
         if (words[0].StartsWith('/'))
         {
             if (TextAfterSlash(argument) is not { } text) return;
             if (FileLines() is not { } file) return;
-            var from = _selection is { } s && FileOperations.SamePath(s.Path, file.Item.Path) ? (s.Line, s.Start + s.Length)
-                : _cursor is { } c && FileOperations.SamePath(c.Path, file.Item.Path) ? (c.Line, c.Index)
-                : (FileLine ?? 1, 0);
+            var from = _selection is { } s && FileOperations.SamePath(s.Path, file.Item.Path) ? s.End
+                : _cursor is { } c && FileOperations.SamePath(c.Path, file.Item.Path) ? c.At
+                : new Place(FileLine ?? 1, 0);
             if (FoundAfter(file.Lines, from, text) is not { } found)
             {
                 Error(Lang.F("No line with {0} in {1}", text, file.Item.Path));
                 return;
             }
 
-            SetSelection(file.Item, file.File, file.Lines, found.Line, found.Index, found.Length);
+            SetSelection(file.Item, file.File, file.Lines, found.Start, found.End);
             return;
         }
 
@@ -170,44 +191,35 @@ internal sealed partial class ShellSession
             }
 
             if (CurrentCursor() is not { } at) return;
-            var line = at.Lines[at.Number - 1];
+            var line = at.Lines[at.At.Line - 1];
             // (the word the cursor is in, or the one it is at the start of)
-            if (LineWords.Find(line).FirstOrDefault(w => at.Index >= w.Start && at.Index < w.Start + w.Length) is not { Length: > 0 } word)
+            if (LineWords.Find(line).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
             {
                 Error(Lang.T("No word at the cursor: cursor 12:9 puts it on one"));
                 return;
             }
 
-            SetSelection(at.Item, at.File, at.Lines, at.Number, word.Start, word.Length);
+            SetSelection(at.Item, at.File, at.Lines, at.At with { Index = word.Start }, at.At with { Index = word.Start + word.Length });
             return;
         }
 
         if (SpanPattern().Match(words[0]) is { Success: true } span && words.Count == 1)
         {
-            if (LineOf(span.Groups[1].Value) is not { } at) return;
-            var line = at.Lines[at.Line - 1];
-            var from = int.Parse(span.Groups[2].Value, CultureInfo.InvariantCulture);
-            var to = int.Parse(span.Groups[3].Value, CultureInfo.InvariantCulture);
-            if (to < from)
+            SelectSpan(span);
+            return;
+        }
+
+        if (LinesPattern().Match(words[0]) is { Success: true } range && words.Count == 1)
+        {
+            if (LineOf(range.Groups[2].Value) is not { } last) return;
+            var from = int.Parse(range.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (from < 1 || from > last.Line)
             {
-                Error(Lang.F("Columns from the first to the last: {0}:{1}-{2}", at.Line, to, from));
+                Error(Lang.F("Lines from the first to the last: {0}-{1}", Math.Min(from, last.Line), Math.Max(from, last.Line)));
                 return;
             }
 
-            // (the last column: the end of the character there, so up to where the column after it starts)
-            if (from > LastColumn(line) || LineWords.IndexOfColumn(line, from) is not { } start)
-            {
-                Error(NoColumn(at.Line, line, from, false));
-                return;
-            }
-
-            if (to > LastColumn(line) || LineWords.IndexOfColumn(line, to + 1) is not { } end)
-            {
-                Error(NoColumn(at.Line, line, to, false));
-                return;
-            }
-
-            SetSelection(at.Item, at.File, at.Lines, at.Line, start, end - start);
+            SetSelection(last.Item, last.File, last.Lines, new Place(from, 0), new Place(last.Line, last.Lines[last.Line - 1].Length));
             return;
         }
 
@@ -223,14 +235,8 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            var end = Stepped(line, start, StepPattern().Match("+" + count.Value));
-            if (end <= start)
-            {
-                Error(usage);
-                return;
-            }
-
-            SetSelection(at.Item, at.File, at.Lines, at.Line, start, end - start);
+            var from = new Place(at.Line, start);
+            SetSelection(at.Item, at.File, at.Lines, from, Stepped(at.Lines, from, StepPattern().Match("+" + count.Value)));
             return;
         }
 
@@ -247,7 +253,7 @@ internal sealed partial class ShellSession
                     return;
                 }
 
-                SetSelection(at.Item, at.File, at.Lines, at.Line, 0, line.Length);
+                SetSelection(at.Item, at.File, at.Lines, new Place(at.Line, 0), new Place(at.Line, line.Length));
                 return;
             }
 
@@ -264,16 +270,64 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            var start = found[firstWord - 1].Start;
-            SetSelection(at.Item, at.File, at.Lines, at.Line, start, found[lastWord - 1].Start + found[lastWord - 1].Length - start);
+            SetSelection(at.Item, at.File, at.Lines, new Place(at.Line, found[firstWord - 1].Start),
+                new Place(at.Line, found[lastWord - 1].Start + found[lastWord - 1].Length));
             return;
         }
 
         Error(usage);
     }
 
-    // "select grow|shrink [start|end] 3|2w": the end (or the start) of the selection moved out or in, by characters or
-    // words; the selection is never empty, and a line ends it
+    // "select 12:9-20" and "select 12:9-14:3": from the first column to the last, which ends where the column after it
+    // starts. A last column of 0 is the line break before that line (as $selection shows a selection that ends there)
+    private void SelectSpan(Match span)
+    {
+        if (LineOf(span.Groups[1].Value) is not { } at) return;
+        var endLine = span.Groups[3].Success ? int.Parse(span.Groups[3].Value, CultureInfo.InvariantCulture) : at.Line;
+        var from = int.Parse(span.Groups[2].Value, CultureInfo.InvariantCulture);
+        var to = int.Parse(span.Groups[4].Value, CultureInfo.InvariantCulture);
+        if (endLine < at.Line || (endLine == at.Line && to < from))
+        {
+            Error(endLine == at.Line ? Lang.F("Columns from the first to the last: {0}:{1}-{2}", at.Line, to, from)
+                : Lang.F("Lines from the first to the last: {0}-{1}", endLine, at.Line));
+            return;
+        }
+
+        if (endLine > at.Lines.Count)
+        {
+            Error(HasLines(at.Item.Path, at.Lines.Count));
+            return;
+        }
+
+        var line = at.Lines[at.Line - 1];
+        if (from > LastColumn(line) + (endLine > at.Line ? 1 : 0) || LineWords.IndexOfColumn(line, from) is not { } start)
+        {
+            Error(NoColumn(at.Line, line, from, endLine > at.Line));
+            return;
+        }
+
+        var last = at.Lines[endLine - 1];
+        int? end = to == 0 && endLine > at.Line ? 0 : to > LastColumn(last) ? null : LineWords.IndexOfColumn(last, to + 1);
+        if (end is null)
+        {
+            Error(NoColumn(endLine, last, to, false));
+            return;
+        }
+
+        var startPlace = new Place(at.Line, start);
+        var endPlace = new Place(endLine, end.Value);
+        if (Compare(endPlace, startPlace) <= 0)
+        {
+            Error(Lang.T("The selection would be empty: shrink it less, or select none"));
+            return;
+        }
+
+        SetSelection(at.Item, at.File, at.Lines, startPlace, endPlace);
+    }
+
+    // "select grow|shrink [start|end] 3|2w|1l": the end (or the start) of the selection moved out or in, by characters,
+    // words or lines; the selection is never empty, and the file ends it. Growing with nothing selected starts at the
+    // cursor
     private void GrowOrShrink(bool grow, List<string> words)
     {
         var atStart = words.Count == 2 && words[0].Equals("start", StringComparison.OrdinalIgnoreCase);
@@ -284,38 +338,67 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (CurrentSelection(false) is not { } now) return;
-        var line = now.Lines[now.Number - 1];
-        var (start, end) = (now.Selection.Start, now.Selection.Start + now.Selection.Length);
+        if (Edges(grow) is not { } now) return;
+        var (start, end) = (now.Start, now.End);
         // (a step out is forward at the end and back at the start; a step in the other way)
         var forward = grow != atStart;
-        var moved = Stepped(line, atStart ? start : end, StepPattern().Match((forward ? "+" : "-") + count.Value), !grow);
+        var moved = Stepped(now.Lines, atStart ? start : end, StepPattern().Match((forward ? "+" : "-") + count.Value), !grow, atStart);
         if (atStart) start = moved;
         else end = moved;
-        if (end <= start)
+        ChangeSelection(now, start, end, atStart);
+    }
+
+    // "select to end", "select to start": the end of the selection to the end of its line, or the start to the start of
+    // the line (from the cursor when nothing is selected)
+    private void ToLineEdge(bool atStart)
+    {
+        if (Edges(true) is not { } now) return;
+        var start = atStart ? now.Start with { Index = 0 } : now.Start;
+        var end = atStart ? now.End : now.End with { Index = now.Lines[now.End.Line - 1].Length };
+        ChangeSelection(now, start, end, atStart);
+    }
+
+    // The selection, or, when nothing is selected and it is to grow, an empty one at the cursor; null (and told): none
+    private (Item Item, TextFile File, List<string> Lines, Place Start, Place End, bool Empty)? Edges(bool grow)
+    {
+        if (_selection is null && grow && _cursor is not null)
+        {
+            if (CurrentCursor() is not { } at) return null;
+            return (at.Item, at.File, at.Lines, at.At, at.At, true);
+        }
+
+        if (CurrentSelection(false) is not { } now) return null;
+        return (now.Item, now.File, now.Lines, now.Selection.Start, now.Selection.End, false);
+    }
+
+    // The selection made the new size, when it is not empty and has changed (told when not)
+    private void ChangeSelection((Item Item, TextFile File, List<string> Lines, Place Start, Place End, bool Empty) now, Place start,
+        Place end, bool atStart)
+    {
+        if (Compare(end, start) <= 0)
         {
             Error(Lang.T("The selection would be empty: shrink it less, or select none"));
             return;
         }
 
-        if (end - start == now.Selection.Length && start == now.Selection.Start)
+        if (!now.Empty && start == now.Start && end == now.End)
         {
             Line(atStart ? Lang.T("Nothing changed: the selection starts at the start of the line")
                 : Lang.T("Nothing changed: the selection ends at the end of the line"));
             return;
         }
 
-        SetSelection(now.Item, now.File, now.Lines, now.Number, start, end - start);
+        SetSelection(now.Item, now.File, now.Lines, start, end);
     }
 
-    // "selection": the line with the selection marked; "selection cut|copy|paste|delete|upper|lower", "selection put text"
+    // "selection": the lines with the selection marked; "selection cut|copy|paste|delete|upper|lower", "selection put text"
     // (paste and put at the cursor when nothing is selected)
     private void SelectionCommand(string argument)
     {
         var words = Words(argument);
         if (words.Count == 0)
         {
-            if (CurrentSelection(false) is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.Number);
+            if (CurrentSelection(false) is { } shown) ShowSelected(shown.Item.Path, shown.File.Text, shown.Lines);
             return;
         }
 
@@ -352,20 +435,15 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            if (clip.Contains('\n'))
-            {
-                Error(Lang.T("$clip has several lines: paste puts in a part of one line"));
-                return;
-            }
-
-            text = clip;
+            // (lines of $clip become lines of the file)
+            text = clip.ReplaceLineEndings("\n");
         }
 
         // (paste and put: in place of the selection, or at the cursor when nothing is selected)
         if (action is "paste" or "put" && _selection is null)
         {
             if (CurrentCursor(true) is not { } at) return;
-            Replaced(at.Item, at.File, at.Lines, at.Number, at.Index, 0, text, action);
+            Replaced(at.Item, at.File, at.Lines, at.At, at.At, text, action);
             return;
         }
 
@@ -392,63 +470,87 @@ internal sealed partial class ShellSession
                 break;
         }
 
-        Replaced(now.Item, now.File, now.Lines, now.Number, now.Selection.Start, now.Selection.Length, text, action);
+        Replaced(now.Item, now.File, now.Lines, now.Selection.Start, now.Selection.End, text, action);
     }
 
-    // A part of a line given another text (none: taken out), written as the commands write (undo takes it back), and the
-    // line shown: the text put in stays selected after upper and lower, and the cursor goes after it after the others
-    private void Replaced(Item item, TextFile file, List<string> lines, int number, int start, int length, string text, string action)
+    // The text from a place to a place given another text (none: taken out; lines in it become lines of the file), written
+    // as the commands write (undo takes it back), and the lines shown: the text put in stays selected after upper and
+    // lower, and the cursor goes after it after the others
+    private void Replaced(Item item, TextFile file, List<string> lines, Place start, Place end, string text, string action)
     {
-        var line = lines[number - 1];
-        var changed = line[..start] + text + line[(start + length)..];
-        lines[number - 1] = changed;
-        // (the path, what was done and the line, never the text)
-        if (!SavedEdit(file, JoinedAs(file, lines), "Edit selection (" + action + ")", item.Path + ":" + number)) return;
+        var joined = lines[start.Line - 1][..start.Index] + text + lines[end.Line - 1][end.Index..];
+        var parts = joined.Split('\n');
+        lines.RemoveRange(start.Line - 1, end.Line - start.Line + 1);
+        lines.InsertRange(start.Line - 1, parts);
+        // (the path, what was done and the lines, never the text)
+        var first = start.Line;
+        var last = start.Line + parts.Length - 1;
+        var where = item.Path + ":" + Number(first) + (last > first ? "-" + Number(last) : string.Empty);
+        if (!SavedEdit(file, JoinedAs(file, lines), "Edit selection (" + action + ")", where)) return;
 
-        LastList = [new(item.Path, false, (number, 1))];
-        if (action is "upper" or "lower")
-        {
-            Selected(item.Path, number, changed, start, text.Length);
-        }
+        LastList = [new(item.Path, false, (first, 1))];
+        var breaks = text.Count(c => c == '\n');
+        var after = new Place(start.Line + breaks, breaks == 0 ? start.Index + text.Length : text.Length - text.LastIndexOf('\n') - 1);
+        if (action is "upper" or "lower") Selected(item.Path, lines, start, after);
         else
         {
             _selection = null;
-            _cursor = (Path.GetFullPath(item.Path), number, start + text.Length, LineWords.ColumnOf(changed, start + text.Length));
+            _cursor = (Path.GetFullPath(item.Path), after, LineWords.ColumnOf(lines[after.Line - 1], after.Index));
         }
 
-        ShowMarked(item.Path, JoinedAs(file, lines), lines, number);
-        Line(Lang.F("{0}: line {1} changed", item.Path, number));
+        ShowMarked(item.Path, JoinedAs(file, lines), lines, first, last);
+        Line(last > first ? Lang.F("{0}: lines {1}-{2} changed", item.Path, first, last) : Lang.F("{0}: line {1} changed", item.Path, first));
     }
 
-    // The cursor put at a place, and the line shown with it
-    private void SetCursor(Item item, TextFile file, List<string> lines, int number, int index)
+    // The cursor put at a place (nothing selected then: a selection starts at the cursor), and the line shown with it
+    private void SetCursor(Item item, TextFile file, List<string> lines, Place at)
     {
-        _cursor = (Path.GetFullPath(item.Path), number, index, LineWords.ColumnOf(lines[number - 1], index));
-        ShowMarked(item.Path, file.Text, lines, number);
+        _selection = null;
+        _cursor = (Path.GetFullPath(item.Path), at, LineWords.ColumnOf(lines[at.Line - 1], at.Index));
+        ShowMarked(item.Path, file.Text, lines, at.Line, at.Line);
     }
 
-    // A part of a line selected (and the cursor at the start of it), and the line shown with it
-    private void SetSelection(Item item, TextFile file, List<string> lines, int number, int start, int length)
+    // The text from a place to a place selected (and the cursor at the start of it), and the lines shown with it
+    private void SetSelection(Item item, TextFile file, List<string> lines, Place start, Place end)
     {
-        Selected(item.Path, number, lines[number - 1], start, length);
-        ShowMarked(item.Path, file.Text, lines, number);
+        Selected(item.Path, lines, start, end);
+        ShowSelected(item.Path, file.Text, lines);
     }
 
-    private void Selected(string path, int number, string line, int start, int length)
+    private void Selected(string path, List<string> lines, Place start, Place end)
     {
         var full = Path.GetFullPath(path);
-        _selection = (full, number, start, length, line.Substring(start, length), LineWords.ColumnOf(line, start),
-            LineWords.ColumnOf(line, start + length) - 1);
-        _cursor = (full, number, start, LineWords.ColumnOf(line, start));
+        _selection = (full, start, end, TextBetween(lines, start, end), LineWords.ColumnOf(lines[start.Line - 1], start.Index),
+            LineWords.ColumnOf(lines[end.Line - 1], end.Index) - 1);
+        _cursor = (full, start, LineWords.ColumnOf(lines[start.Line - 1], start.Index));
     }
 
-    // A line shown as print shows it, with the cursor or the selection marked (see Marked)
-    private void ShowMarked(string path, string text, List<string> lines, int number) => PrintNumbered(path, text, lines, [number]);
+    // The lines of the selection shown, as print shows them
+    private void ShowSelected(string path, string text, List<string> lines)
+    {
+        if (_selection is { } selection) ShowMarked(path, text, lines, selection.Start.Line, selection.End.Line);
+    }
+
+    // Lines shown as print shows them, with the cursor or the selection marked (see Marked)
+    private void ShowMarked(string path, string text, List<string> lines, int first, int last) =>
+        PrintNumbered(path, text, lines, [.. Enumerable.Range(first, last - first + 1)]);
+
+    // The text from a place to a place, the lines joined with "\n"
+    private static string TextBetween(List<string> lines, Place start, Place end) => start.Line == end.Line
+        ? lines[start.Line - 1][start.Index..end.Index]
+        : string.Join("\n", [lines[start.Line - 1][start.Index..], .. lines.GetRange(start.Line, end.Line - start.Line - 1),
+            lines[end.Line - 1][..end.Index]]);
+
+    // A place is before another (less than 0), the same (0), or after it
+    private static int Compare(Place a, Place b) => a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Index.CompareTo(b.Index);
+
+    // A place is in the lines
+    private static bool IsIn(List<string> lines, Place at) => at.Line >= 1 && at.Line <= lines.Count && at.Index <= lines[at.Line - 1].Length;
 
     // The selection, checked against its file: the text selected is still there. Null (and told) when there is none, or
     // it is let go: its file is gone, or the text has changed. "editable": the file is to be changed
-    private (Item Item, TextFile File, List<string> Lines, int Number,
-        (string Path, int Line, int Start, int Length, string Text, int From, int To) Selection)? CurrentSelection(bool editable)
+    private (Item Item, TextFile File, List<string> Lines, (string Path, Place Start, Place End, string Text, int From, int To) Selection)?
+        CurrentSelection(bool editable)
     {
         if (_selection is not { } selection)
         {
@@ -465,19 +567,18 @@ internal sealed partial class ShellSession
 
         if (FileOf(selection.Path, editable) is not { } file) return null;
         var lines = LinesOfText(file.File.Text);
-        if (selection.Line > lines.Count || selection.Start + selection.Length > lines[selection.Line - 1].Length ||
-            lines[selection.Line - 1].Substring(selection.Start, selection.Length) != selection.Text)
+        if (!IsIn(lines, selection.Start) || !IsIn(lines, selection.End) || TextBetween(lines, selection.Start, selection.End) != selection.Text)
         {
             _selection = null;
             Error(Lang.F("The selection in {0} has changed: select it again", selection.Path));
             return null;
         }
 
-        return (file.Item, file.File, lines, selection.Line, selection);
+        return (file.Item, file.File, lines, selection);
     }
 
     // The cursor, checked against its file: the line is there, and long enough. Null (and told) when it is not
-    private (Item Item, TextFile File, List<string> Lines, int Number, int Index)? CurrentCursor(bool editable = false)
+    private (Item Item, TextFile File, List<string> Lines, Place At)? CurrentCursor(bool editable = false)
     {
         if (_cursor is not { } cursor)
         {
@@ -494,17 +595,17 @@ internal sealed partial class ShellSession
 
         if (FileOf(cursor.Path, editable) is not { } file) return null;
         var lines = LinesOfText(file.File.Text);
-        if (cursor.Line > lines.Count || cursor.Index > lines[cursor.Line - 1].Length)
+        if (!IsIn(lines, cursor.At))
         {
             _cursor = null;
             Error(Lang.F("The line of the cursor in {0} has changed: put the cursor again", cursor.Path));
             return null;
         }
 
-        return (file.Item, file.File, lines, cursor.Line, cursor.Index);
+        return (file.Item, file.File, lines, cursor.At);
     }
 
-    // A file of the cursor or the selection, read (or to be changed: editable), with its lines
+    // A file of the cursor or the selection, read (or to be changed: editable)
     private (Item Item, TextFile File)? FileOf(string path, bool editable)
     {
         if (editable) return EditableFile(path);
@@ -540,7 +641,7 @@ internal sealed partial class ShellSession
                 return null;
             }
 
-            lineWord = here.ToString(CultureInfo.InvariantCulture);
+            lineWord = Number(here);
         }
 
         return LineOf(_file, lineWord.TrimStart('+'), Lang.T("Give a line and a column: 12:9"), true);
@@ -556,9 +657,9 @@ internal sealed partial class ShellSession
         return null;
     }
 
-    // The next place a text is in the lines, from a line and an index in it (letter case alike), on to the end, then from
-    // the top; null for none
-    private static (int Line, int Index, int Length)? FoundAfter(List<string> lines, (int Line, int Index) from, string text)
+    // The next place a text is in the lines, from a place (letter case alike), on to the end, then from the top; null for
+    // none
+    private static (Place Start, Place End)? FoundAfter(List<string> lines, Place from, string text)
     {
         if (lines.Count == 0) return null;
         var first = Math.Clamp(from.Line, 1, lines.Count);
@@ -570,48 +671,82 @@ internal sealed partial class ShellSession
             var end = i == lines.Count ? Math.Min(from.Index, line.Length) : line.Length;
             if (end - start < text.Length) continue;
             var index = line.IndexOf(text, start, end - start, StringComparison.OrdinalIgnoreCase);
-            if (index >= 0) return (number, index, text.Length);
+            if (index >= 0) return (new Place(number, index), new Place(number, index + text.Length));
         }
 
         return null;
     }
 
-    // A place in a line moved by a step: "+3", "-3" characters (a character as it is seen: an emoji, a letter with an
-    // accent), "+2w" and "-2w" words: forward to the end of a word, back to the start of one. "inward" (a selection made
-    // smaller): back at the end, a word and the blanks before it; forward at the start, a word and the blanks after it.
-    // The start and the end of the line stop it
-    private static int Stepped(string line, int index, Match step, bool inward = false)
+    // A place moved by a step: "+3", "-3" characters (a character as it is seen: an emoji, a letter with an accent; the
+    // line break between two lines is one), "+2w" and "-2w" words (forward to the end of a word, back to the start of one,
+    // on over the lines), "+1l" and "-1l" lines (forward to the end of a line, back to the start of one; "atStart": the
+    // start of a selection, which moves to the start of a line both ways, as the end moves to the end). "inward" (a
+    // selection made smaller): with a word, the blanks next to it too. The start and the end of the file stop it
+    private static Place Stepped(List<string> lines, Place at, Match step, bool inward = false, bool atStart = false)
     {
         var forward = step.Groups[1].Value == "+";
         var count = int.Parse(step.Groups[2].Value, CultureInfo.InvariantCulture);
-        if (step.Groups[3].Length == 0)
+        var unit = step.Groups[3].Value.ToLowerInvariant();
+        if (unit == "l")
         {
-            List<int> edges = [.. StringInfo.ParseCombiningCharacters(line), line.Length];
-            var at = edges.FindIndex(edge => edge >= index);
-            if (at < 0) at = edges.Count - 1;
-            return edges[Math.Clamp(forward ? at + count : at - count, 0, edges.Count - 1)];
+            var line = Math.Clamp(forward ? at.Line + count : at.Line - count, 1, lines.Count);
+            return new Place(line, atStart ? 0 : lines[line - 1].Length);
         }
 
-        var words = LineWords.Find(line);
         for (var i = 0; i < count; i++)
         {
-            if (forward)
-            {
-                // (to the end of the next word, or of the word the place is in; inward: past it and the blanks after it)
-                if (words.FirstOrDefault(word => word.Start + word.Length > index) is not { Length: > 0 } next) break;
-                index = next.Start + next.Length;
-                if (inward) while (index < line.Length && char.IsWhiteSpace(line[index])) index++;
-            }
-            else
-            {
-                // (to the start of the word before, or of the word the place is in; inward: and the blanks before it)
-                if (words.LastOrDefault(word => word.Start < index) is not { Length: > 0 } before) break;
-                index = before.Start;
-                if (inward) while (index > 0 && char.IsWhiteSpace(line[index - 1])) index--;
-            }
+            var next = unit == "w" ? WordStep(lines, at, forward, inward) : CharStep(lines, at, forward);
+            if (next == at) break;
+            at = next;
         }
 
-        return index;
+        return at;
+    }
+
+    // A place one character on or back: the line break between two lines is one character
+    private static Place CharStep(List<string> lines, Place at, bool forward)
+    {
+        var line = lines[at.Line - 1];
+        if (forward)
+        {
+            if (at.Index < line.Length) return at with { Index = at.Index + TextMetrics.ElementLength(line, at.Index) };
+            return at.Line < lines.Count ? new Place(at.Line + 1, 0) : at;
+        }
+
+        if (at.Index > 0) return at with { Index = at.Index - TextMetrics.PreviousElementLength(line, at.Index) };
+        return at.Line > 1 ? new Place(at.Line - 1, lines[at.Line - 2].Length) : at;
+    }
+
+    // A place a word on (to the end of the next word, or of the word the place is in) or back (to the start of the word
+    // before, or of the word the place is in), over the lines; "inward": and the blanks after it (on) or before it (back)
+    private static Place WordStep(List<string> lines, Place at, bool forward, bool inward)
+    {
+        if (forward)
+        {
+            for (var number = at.Line; number <= lines.Count; number++)
+            {
+                var line = lines[number - 1];
+                var from = number == at.Line ? at.Index : -1;
+                if (LineWords.Find(line).FirstOrDefault(word => word.Start + word.Length > from) is not { Length: > 0 } next) continue;
+                var index = next.Start + next.Length;
+                if (inward) while (index < line.Length && char.IsWhiteSpace(line[index])) index++;
+                return new Place(number, index);
+            }
+
+            return at;
+        }
+
+        for (var number = at.Line; number >= 1; number--)
+        {
+            var line = lines[number - 1];
+            var before = number == at.Line ? at.Index : line.Length + 1;
+            if (LineWords.Find(line).LastOrDefault(word => word.Start < before) is not { Length: > 0 } word) continue;
+            var index = word.Start;
+            if (inward) while (index > 0 && char.IsWhiteSpace(line[index - 1])) index--;
+            return new Place(number, index);
+        }
+
+        return at;
     }
 
     // The last column of a line, where its last character starts (0: an empty line)
@@ -626,19 +761,24 @@ internal sealed partial class ShellSession
             : Lang.F("No column {0} in line {1}: it has columns 1 to {2}", column, number, last);
     }
 
-    // The part of a line print marks: the selection, or else the cursor (a length of 0); null for none in the line. Only
-    // as it is: a selection whose text has changed is not marked
+    // The part of a line print and peek mark: the part of the selection in it, or else the cursor (a length of 0); null
+    // for none in the line, and for a line of the selection with nothing of it (an empty line among the lines). Only as it
+    // is: a line whose part of the selection has changed is not marked
     private (int Start, int Length)? Marked(string path, int number, string line)
     {
-        if (_selection is { } selection && selection.Line == number && FileOperations.SamePath(selection.Path, path) &&
-            selection.Start + selection.Length <= line.Length && line.Substring(selection.Start, selection.Length) == selection.Text)
+        if (_selection is { } selection && number >= selection.Start.Line && number <= selection.End.Line &&
+            FileOperations.SamePath(selection.Path, path))
         {
-            return (selection.Start, selection.Length);
+            var start = number == selection.Start.Line ? selection.Start.Index : 0;
+            var end = number == selection.End.Line ? selection.End.Index : line.Length;
+            if (end > line.Length || start > end) return null;
+            var expected = selection.Text.Split('\n')[number - selection.Start.Line];
+            return end > start && line[start..end] == expected ? (start, end - start) : null;
         }
 
-        if (_cursor is { } cursor && cursor.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.Index <= line.Length)
+        if (_cursor is { } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.At.Index <= line.Length)
         {
-            return (cursor.Index, 0);
+            return (cursor.At.Index, 0);
         }
 
         return null;
@@ -659,6 +799,15 @@ internal sealed partial class ShellSession
         var carets = new string('^', width);
         return StyledLine.Of(new string(' ', margin + before), carets, carets, [.. Enumerable.Repeat(SyntaxStyle.Match, carets.Length)],
             Shell.TabSpaces);
+    }
+
+    // The styles of a line with the selection, or the character at the cursor, in the style of the selection (reverse
+    // colors in the window); the styles as they are for a line without them
+    private SyntaxStyle[]? WithSelection(string path, int number, string line, SyntaxStyle[]? styles)
+    {
+        if (Marked(path, number, line) is not { } part || part.Start >= line.Length) return styles;
+        var length = part.Length > 0 ? part.Length : TextMetrics.ElementLength(line, part.Start);
+        return Painted(line, styles, [(part.Start, part.Start + length)], SyntaxStyle.Selected);
     }
 
     // The margin print puts before a line, as PeekLine makes it: the numbers as wide as the widest, or two blanks in a window

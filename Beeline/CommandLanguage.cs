@@ -38,9 +38,9 @@ namespace Beeline;
 /// </summary>
 internal static partial class CommandLanguage
 {
-    // "~+3", "~-3", "~>+2w", "~<-1": the selection grown (+) or shrunk (-) at the end (> or nothing) or the start (<), by
-    // characters or words (w)
-    [System.Text.RegularExpressions.GeneratedRegex(@"^~([<>]?)([+-])(\d{1,9})(w?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    // "~+3", "~-3", "~>+2w", "~<-1", "~+l": the selection grown (+) or shrunk (-) at the end (> or nothing) or the start
+    // (<), by characters, words (w) or lines (l); no number is one
+    [System.Text.RegularExpressions.GeneratedRegex(@"^~([<>]?)([+-])(\d{0,9})([wl]?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex SelectStep();
 
     // "+12:9", "+.:9" (a place), "+12:9-20" (a part of a line)
@@ -160,8 +160,11 @@ internal static partial class CommandLanguage
             case var step when SelectStep().Match(step) is { Success: true } grown:
                 return argument.Length == 0
                     ? ("select " + (grown.Groups[2].Value == "+" ? "grow " : "shrink ") + (grown.Groups[1].Value == "<" ? "start " : "end ") +
-                       grown.Groups[3].Value + grown.Groups[4].Value.ToLowerInvariant(), null)
+                       (grown.Groups[3].Length > 0 ? grown.Groups[3].Value : "1") + grown.Groups[4].Value.ToLowerInvariant(), null)
                     : (null, Lang.F("{0} takes nothing after it", name));
+            // ("~$", "~^": the selection to the end or the start of the line, from the cursor when nothing is selected)
+            case "~$" or "~^":
+                return argument.Length == 0 ? ("select to " + (name == "~$" ? "end" : "start"), null) : (null, Lang.F("{0} takes nothing after it", name));
             // ("+12:9": the cursor at column 9 of line 12; "+12:9-20": columns 9 to 20 selected; ".:9" on $line)
             case ['+', ..] when PlaceForm().IsMatch(name):
                 return argument.Length == 0
