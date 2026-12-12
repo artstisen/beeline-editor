@@ -2,6 +2,8 @@
 
 ## v0.5.1 (not released)
 
+- **`help` lists the keys of the line and the window**: completion, the commands typed before, moving and deleting on the line, `Ctrl+C`, `Ctrl+D`, pasting, the pages of a long list, scrolling back and full screen, under a heading of their own before the keys of Vim. `help keys` shows them with the keys of Vim, `help vim` the keys of Vim alone, and `help ctrl+d` the row of a key
+
 - **Commands at a glance**: a guide with all the commands and short forms as `help` lists them, in tables, in the same order and groups, with the keys of Vim and the names set by Beeline. It is made from the help of Beeline, so the two are the same. It is also in the user manual. In `help`, `find`, `recent` and `hist` tell that `>>` adds the paths to a register, and `lines ... > file place` that the place is the top, the bottom, a line or a heading
 
 - **`help` lists the short forms in groups by what they do**, each with a heading: Places, Lines of $file, Input, Peek, Print, Cursor and selection, Files, Replace and undo, and Running commands, so `p`, `p*`, `p/text` and `pp` are together, and `help p` shows all of them. Rows missing from `help` are there: `+_ text`, `insert @ text` and `+.:9`, and `input before` shows where it puts the lines. The rows of `spell`, `undo`, `forget` and the commands typed before are with the commands they go with, and `macro filter` is completed with `Tab`

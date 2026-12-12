@@ -1,5 +1,5 @@
 # Commands at a glance
-The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys that edit the line you type, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
 
 ## Short forms
 The short way to type a command, and the verbose command it runs. A line typed with a short form runs as that command.
@@ -281,7 +281,6 @@ The short way to type a command, and the verbose command it runs. A line typed w
 | `set colorscheme nord` | Colors of the window: classic, dracula, tokyonight, nord, monokai, ayu |
 | `set monochrome green` | Window in one color tone: off, blue, green, orange, purple |
 | `set editmode vim` | The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ... |
-| `Esc` | Empty the line; with set editmode vim: go to Normal mode |
 | ` command` | A blank in front: the command is not kept |
 | `clip [path\|name] file\|dir\|n\|.` | Copy a path, or a name, to the clipboard |
 | `clip text [file\|n]` | Copy the text of a file to the clipboard |
@@ -348,6 +347,25 @@ The short way to type a command, and the verbose command it runs. A line typed w
 | `help -t text` | The rows of help with a text in them (help -t start) |
 | `explain program` | Show the commands a short program runs, without running them (exp o10p1l20) |
 | `exit` | Leave Beeline (also quit, q) |
+
+## Keys of the line and the window
+Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows them).
+
+| Keys | What they do |
+|---|---|
+| `Tab, Shift+Tab` | Complete the word typed: again the next match, Shift+Tab the one before |
+| `Up, Down` | Bring back the commands typed before that start with what is typed |
+| `Left, Right, Home, End` | Move on the line (Ctrl+A, Ctrl+E: the start, the end) |
+| `Ctrl+Left, Ctrl+Right` | A word to the left or right (Alt+B, Alt+F; Option on macOS) |
+| `Backspace, Delete` | Delete the char before the cursor, or at it |
+| `Ctrl+U, Ctrl+W` | Delete the line before the cursor, or the word before it |
+| `Esc` | Empty the line; with set editmode vim: go to Normal mode |
+| `Ctrl+C` | Drop the line typed |
+| `Ctrl+D` | On an empty line: leave Beeline, as exit |
+| `Ctrl+V, Shift+Insert` | Paste (Cmd+V on macOS) |
+| `Space, q` | In a long list: the next page (Enter too), or stop (Esc, Ctrl+C too) |
+| `Shift+PageUp, Shift+PageDown` | Scroll back to what was shown before (the mouse wheel too) |
+| `Alt+Enter, F11` | Full screen and back (Ctrl+Cmd+F on macOS) |
 
 ## Editing the line with the keys of Vim
 With `set editmode vim`, these keys edit the line you type, as in Vim (`help keys` shows them).

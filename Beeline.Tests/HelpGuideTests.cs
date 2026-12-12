@@ -82,7 +82,7 @@ public sealed class HelpGuideTests : IDisposable
         var guide = new StringBuilder();
         guide.Append("""
             # Commands at a glance
-            The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys that edit the line you type, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+            The commands of Beeline as `help` lists them, in the same order: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help peek` shows the rows of one command, `help p` the rows of a short form and the command it runs, and `help -t text` the rows with a text in them. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
 
             ## Short forms
             The short way to type a command, and the verbose command it runs. A line typed with a short form runs as that command.
@@ -104,6 +104,16 @@ public sealed class HelpGuideTests : IDisposable
         guide.Append("\n## Commands\n").Append(Text(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)")))
             .Append(".\n\n| Command | What it does |\n|---|---|\n");
         Table(guide, ShellSession.VerboseRows(rows));
+        guide.Append("""
+
+            ## Keys of the line and the window
+            Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows them).
+
+            | Keys | What they do |
+            |---|---|
+
+            """);
+        Table(guide, ShellSession.LineKeyRows());
         guide.Append("""
 
             ## Editing the line with the keys of Vim

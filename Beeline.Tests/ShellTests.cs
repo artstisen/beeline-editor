@@ -19535,6 +19535,22 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void HelpOfAKeyOfTheWindow_FindsItsRow_AndHelpKeysShowsThemBeforeTheKeysOfVim()
+    {
+        var (output, errors, _, _) = Run("help ctrl+d\nhelp tab\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("Ctrl+D  " + Lang.T("On an empty line: leave Beeline, as exit"), output);
+        Assert.Contains("Tab, Shift+Tab  ", output);
+        var keys = Run("help keys\n").Output;
+        var window = keys.IndexOf(Lang.T("Keys of the line and the window (help keys):"), StringComparison.Ordinal);
+        var vim = keys.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
+        Assert.True(window >= 0 && vim > window, keys);
+        // ("help vim": the keys of Vim alone)
+        Assert.DoesNotContain("Ctrl+D", Run("help vim\n").Output);
+    }
+
+    [Fact]
     public void InputO_PutsInABlankLineAbove_TheLineTyped_ToTypeIn()
     {
         // (the keys of Vim: the setting editmode is plain unless set)

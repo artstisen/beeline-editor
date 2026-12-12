@@ -208,7 +208,6 @@ internal sealed partial class ShellSession
         ("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
         // (the keys of Vim on the line typed, setting editmode)
         ("set editmode vim", Lang.T("The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ...")),
-        ("Esc", Lang.T("Empty the line; with set editmode vim: go to Normal mode")),
         (" command", Lang.T("A blank in front: the command is not kept")),
         ("clip [path|name] file|dir|n|.", Lang.T("Copy a path, or a name, to the clipboard")),
         ("clip text [file|n]", Lang.T("Copy the text of a file to the clipboard")),
@@ -2805,14 +2804,20 @@ internal sealed partial class ShellSession
         if (TextOption(argument) is { Text: { } search } option)
         {
             HelpSearch([.. ShortFormRows(rows), .. Plain(VerboseRows(rows)), .. Plain(NameRows()),
-                .. Plain(KeyRows())], option.Before, search);
+                .. Plain(LineKeyRows()), .. Plain(KeyRows())], option.Before, search);
             return;
         }
 
         var name = argument.Trim().ToLowerInvariant();
-        // "help keys" (or "help vim"): the keys that edit the line typed
+        // "help keys": the keys of the line typed and of the window, and the keys of Vim ("help vim": those alone)
         if (name is "keys" or "vim")
         {
+            if (name == "keys")
+            {
+                KeysOfTheWindow();
+                Line();
+            }
+
             KeysOfTheLine();
             return;
         }
@@ -2860,10 +2865,11 @@ internal sealed partial class ShellSession
             // (the steps "+ n" ... with peek)
             // ("peek, .": the command before a comma)
             // ("get: Esc, o, O", "input: Esc, k, j": the keys of Vim with the command, before a colon)
-            // ("help esc", "help enter": the rows of keys are written Esc and Enter)
+            // ("help esc", "help enter", "help ctrl+d": the rows of keys are written Esc, Enter and Ctrl+D, also among the
+            // keys of the line and the window)
             // (the commands on a line of $file, "+12 text", with each other: help +12)
             var found = full == PlusHelp ? rows.Where(r => PlusCommand.Is(r.Command)).ToList()
-                : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
+                : [.. rows.Concat(LineKeyRows()).Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
                                         (full == "enter" && r.Command == "Shift+Enter") ||
                                         (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
                                         (full == "peek" && !PlusCommand.Is(r.Command) && r.Command[0] is '+' or '/'))];
@@ -2892,6 +2898,8 @@ internal sealed partial class ShellSession
         // (how the rows are written: n is no short form, but a row of a list in the place of a file)
         WrappedLine(Lang.T("[...] can be left out, a|b is a or b, and n is a row of the last list (open 3, cd 2)"));
         CommandRows(VerboseRows(rows), "  ");
+        Line();
+        KeysOfTheWindow();
         Line();
         KeysOfTheLine();
         Line();
@@ -3078,6 +3086,35 @@ internal sealed partial class ShellSession
         CommandLanguage.LetterCommand(letter)!.Replace(" %", string.Empty, StringComparison.Ordinal) is var command && command == "clip lines"
             ? "clip lines ... cut"
             : command;
+
+    // The keys of the line typed and of the window, with their heading (help, and "help keys")
+    private void KeysOfTheWindow()
+    {
+        HeadingLine(Lang.T("Keys of the line and the window (help keys):"));
+        CommandRows(LineKeyRows(), "  ");
+    }
+
+    /// <summary>
+    /// The keys of the line typed (also with setting "editmode" plain) and of the window: completion, the commands
+    /// typed before, moving and deleting on the line, the pages of a long list, scrolling back and full screen. The keys
+    /// are the same in all languages
+    /// </summary>
+    internal static List<(string Command, string Text)> LineKeyRows() =>
+    [
+        ("Tab, Shift+Tab", Lang.T("Complete the word typed: again the next match, Shift+Tab the one before")),
+        ("Up, Down", Lang.T("Bring back the commands typed before that start with what is typed")),
+        ("Left, Right, Home, End", Lang.T("Move on the line (Ctrl+A, Ctrl+E: the start, the end)")),
+        ("Ctrl+Left, Ctrl+Right", Lang.T("A word to the left or right (Alt+B, Alt+F; Option on macOS)")),
+        ("Backspace, Delete", Lang.T("Delete the char before the cursor, or at it")),
+        ("Ctrl+U, Ctrl+W", Lang.T("Delete the line before the cursor, or the word before it")),
+        ("Esc", Lang.T("Empty the line; with set editmode vim: go to Normal mode")),
+        ("Ctrl+C", Lang.T("Drop the line typed")),
+        ("Ctrl+D", Lang.T("On an empty line: leave Beeline, as exit")),
+        ("Ctrl+V, Shift+Insert", Lang.T("Paste (Cmd+V on macOS)")),
+        ("Space, q", Lang.T("In a long list: the next page (Enter too), or stop (Esc, Ctrl+C too)")),
+        ("Shift+PageUp, Shift+PageDown", Lang.T("Scroll back to what was shown before (the mouse wheel too)")),
+        ("Alt+Enter, F11", Lang.T("Full screen and back (Ctrl+Cmd+F on macOS)"))
+    ];
 
     // The keys that edit the line typed, with their heading (help, and "help keys")
     private void KeysOfTheLine()
