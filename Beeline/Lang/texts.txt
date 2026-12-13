@@ -457,7 +457,7 @@ en: "Show the values kept: where you are, registers, tags, saved peeks, macros, 
 en: "Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks)"
 en: "Show the version of Beeline"
 en: "Show the version and where to read more, or the license"
-en: "Show the parts of help, and the groups of short forms and commands"
+en: "Find commands, search help text, and list groups"
 en: "Show the short forms or the commands, or one group by number (help commands 2)"
 en: "Show the keys (vim: the keys of Vim alone), the names set by Beeline, or all of help"
 en: "Tell what a command or a short form does: help peek, help p"
