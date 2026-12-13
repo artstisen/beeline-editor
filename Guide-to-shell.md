@@ -553,7 +553,8 @@ o3x6-7 runs:
 - A number ends at the next letter, and is what the letter takes: in `o10p1l20` the 10 is a row, the 1 a line and the 20 how many lines
 - A text after the first blank goes with the last letter: `a12 The ferry was late.` After `p` it is a file: `p10-25 notes.md`. With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
-- A command comes first: `cd`, `ls`, `hist` and the other commands are never read as letters
+- A command comes first: `cd`, `ls`, `hist` and the other commands, typed alone or with a blank after the name, are never read as letters
+- **A short program can clash with a command typed without the blank.** The name of a command and the number after it need a blank between them (`grab 1`, `cd 2`): written together, the word is no command, so Beeline reads the word as a short program, letter by letter. `grab1` typed for `grab 1` runs `get`, `recent`, `input` and `peek back 1` (the letters `g`, `r`, `a` and `b1`), and `get` brings line 1 of `$file` to the prompt to edit. `cd2` runs `retype`, then `cd 2`. Type the verbose command with the blank, and when a command does something you did not expect, `explain grab1` shows what the word runs, without running it
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
 - A sign right after `p` goes with `print`: `p^` prints the top of `$file`, and `p/storm` the lines with _storm_. After lines it is a separate step: `p4^` prints line 4, then shows the top of the file peeked last
 - `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused. `p4++` prints line 4, then moves the window
