@@ -7,14 +7,7 @@ public class CommandTests
 {
     private static string Source(string file)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(directory.FullName, "Beeline", file)).Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine(TestPaths.Source, file)).Replace("\r\n", "\n");
     }
 
     // The text from a line of code to the first line after it that ends another

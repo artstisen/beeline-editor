@@ -10,22 +10,10 @@ namespace Beeline.Tests;
 /// </summary>
 public class StyleTests
 {
-    private static string Root()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory.FullName;
-    }
-
     // The source files of a project, without what the build makes
     private static IEnumerable<string> SourceFiles(string project)
     {
-        var root = Path.Combine(Root(), project);
+        var root = Path.Combine(TestPaths.Root, project);
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Where(path =>
         {
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');

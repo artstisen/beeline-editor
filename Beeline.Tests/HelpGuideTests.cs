@@ -21,10 +21,7 @@ public sealed class HelpGuideTests : IDisposable
     [Fact]
     public void TheGuideToTheCommands_IsTheHelpOfBeeline()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln"))) directory = directory.Parent;
-        Assert.NotNull(directory);
-        var path = Path.Combine(directory.FullName, "Guide-to-commands.md");
+        var path = Path.Combine(TestPaths.Root, "Guide-to-commands.md");
         var guide = Guide();
         var found = File.Exists(path) ? File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal) : string.Empty;
         if (found == guide) return;

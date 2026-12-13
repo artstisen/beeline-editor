@@ -53,10 +53,7 @@ public class PlatformTests
     [Fact]
     public void StaticInitializers_DoNotCallAMethodOfTheirOwnClass()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln"))) directory = directory.Parent;
-        Assert.NotNull(directory);
-        var root = Path.Combine(directory.FullName, "Beeline");
+        var root = TestPaths.Source;
         var found = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {

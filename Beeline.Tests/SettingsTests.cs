@@ -389,10 +389,7 @@ backup=
     [Fact]
     public void TheGuideToTheSettingsFile_HasARowForEverySetting()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln"))) directory = directory.Parent;
-        Assert.NotNull(directory);
-        var guide = File.ReadAllText(Path.Combine(directory.FullName, "Guide-to-settings-file.md"));
+        var guide = File.ReadAllText(Path.Combine(TestPaths.Root, "Guide-to-settings-file.md"));
         var documented = System.Text.RegularExpressions.Regex.Matches(guide, @"^\| `([a-z0-9]+)` \|",
             System.Text.RegularExpressions.RegexOptions.Multiline).Select(match => match.Groups[1].Value).ToList();
         var written = FileIo.ParseSettings(FileIo.SettingsText()).Keys.ToList();

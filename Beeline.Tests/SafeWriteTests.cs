@@ -10,18 +10,6 @@ namespace Beeline.Tests;
 [Collection("Static state")]
 public class SafeWriteTests
 {
-    private static string SourceDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return Path.Combine(directory.FullName, "Beeline");
-    }
-
     // The ways of writing that empty a file before the new content is in it (also the Async ones, and those of
     // FileInfo: info.CreateText(), info.OpenWrite())
     private static readonly Regex Unsafe = new(
@@ -40,7 +28,7 @@ public class SafeWriteTests
     [Fact]
     public void FilesAreNotEmptiedBeforeTheyAreWritten()
     {
-        var root = SourceDirectory();
+        var root = TestPaths.Source;
         var found = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
@@ -125,7 +113,7 @@ public class SafeWriteTests
     [Fact]
     public void FileOperations_GoThroughFileIo_SoTheyAreLogged()
     {
-        var root = SourceDirectory();
+        var root = TestPaths.Source;
         var found = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {

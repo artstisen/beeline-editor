@@ -13,21 +13,9 @@ public class LangTests : IDisposable
         Lang.Set(Lang.English);
     }
 
-    private static string SourceDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return Path.Combine(directory.FullName, "Beeline");
-    }
-
     private static IEnumerable<string> SourceFiles()
     {
-        var root = SourceDirectory();
+        var root = TestPaths.Source;
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) &&
                            !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar));
@@ -101,7 +89,7 @@ public class LangTests : IDisposable
     }
 
     // The folder of the language files in the source (published as the folder lang next to the program)
-    private static string LanguageFolder() => Path.Combine(SourceDirectory(), "Lang", "External");
+    private static string LanguageFolder() => Path.Combine(TestPaths.Source, "Lang", "External");
 
     // A language file as it is in the source
     private static string? SourceFile(string code)

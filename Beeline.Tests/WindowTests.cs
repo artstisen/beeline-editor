@@ -9,18 +9,6 @@ namespace Beeline.Tests;
 /// </summary>
 public class WindowTests
 {
-    private static string SourceDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return Path.Combine(directory.FullName, "Beeline");
-    }
-
     // Console.Out, Console.ReadKey ... (TerminalConsole, the console of the window, and the types ConsoleKeyInfo,
     // ConsoleKey and ConsoleModifiers are not the console of the system)
     private static readonly Regex SystemConsole = new(@"(?<![\w.])(System\.)?Console\s*\.");
@@ -29,7 +17,7 @@ public class WindowTests
     public void TheProgram_NeverUsesTheConsoleOfTheSystem()
     {
         var found = new List<string>();
-        foreach (var file in Directory.GetFiles(SourceDirectory(), "*.cs", SearchOption.AllDirectories))
+        foreach (var file in Directory.GetFiles(TestPaths.Source, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) ||
                 file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
@@ -53,7 +41,7 @@ public class WindowTests
     public void Main_TakesFilesFromTheCommandLine_AndNothingElse()
     {
         // (the words go to StartFiles alone: no options)
-        var program = File.ReadAllText(Path.Combine(SourceDirectory(), "Program.cs"));
+        var program = File.ReadAllText(Path.Combine(TestPaths.Source, "Program.cs"));
         Assert.Matches(@"static int Main\(string\[\] args\)", program);
         Assert.Single(Regex.Matches(program, @"\bargs\b").Skip(1));
         Assert.Contains("StartFiles.Parse(args, ", program);
