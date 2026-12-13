@@ -204,7 +204,7 @@ public class ShellTests : IDisposable
         var (index, errors, _, _) = Run("help\n");
         Assert.Equal(string.Empty, errors);
         // (what help alone does under the heading, and not as a row: help is how the overview was reached)
-        Assert.Contains(Lang.T("Help overview:") + "\n" + Lang.T("Find commands, search help text, and list groups") + "\n  help command ", index);
+        Assert.Contains(Lang.T("Help overview:") + "\n" + Lang.T("How to find commands, search help text, and list groups") + "\n  help command ", index);
         Assert.DoesNotContain("\n  help  ", index);
         // (the overview ends as about does: where to read more)
         // (broken between words at the width of the window: 79 columns in a script)

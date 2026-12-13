@@ -308,7 +308,7 @@ internal sealed partial class ShellSession
             new("version", Lang.T("Show the version of Beeline")),
             new("about [license]", Lang.T("Show the version and where to read more, or the license")),
             // (the forms used most first: help alone, a command, and a search)
-            new("help", Lang.T("Find commands, search help text, and list groups")),
+            new("help", Lang.T("How to find commands, search help text, and list groups")),
             new("help command", Lang.T("Tell what a command or a short form does: help peek, help p")),
             new("help -t text", Lang.T("Search help text (help -t start)")),
             new("help short|commands [n]", Lang.T("Show the short forms or the commands, or one group by number (help commands 2)")),

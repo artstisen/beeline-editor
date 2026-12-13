@@ -388,7 +388,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `forget` | Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks) |
 | `version` | Show the version of Beeline |
 | `about [license]` | Show the version and where to read more, or the license |
-| `help` | Find commands, search help text, and list groups |
+| `help` | How to find commands, search help text, and list groups |
 | `help command` | Tell what a command or a short form does: help peek, help p |
 | `help -t text` | Search help text (help -t start) |
 | `help short\|commands [n]` | Show the short forms or the commands, or one group by number (help commands 2) |
