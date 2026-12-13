@@ -307,11 +307,12 @@ internal sealed partial class ShellSession
             ("forget", Lang.T("Forget commands typed, recent peeks, $clip, $peek, last search, undo ... (asks)")),
             ("version", Lang.T("Show the version of Beeline")),
             ("about [license]", Lang.T("Show the version and where to read more, or the license")),
+            // (the forms used most first: help alone, a command, and a search)
             ("help", Lang.T("Find commands, search help text, and list groups")),
+            ("help command", Lang.T("Tell what a command or a short form does: help peek, help p")),
+            ("help -t text", Lang.T("Search help text (help -t start)")),
             ("help short|commands [n]", Lang.T("Show the short forms or the commands, or one group by number (help commands 2)")),
             ("help keys|vim|names|all", Lang.T("Show the keys (vim: the keys of Vim alone), the names set by Beeline, or all of help")),
-            ("help command", Lang.T("Tell what a command or a short form does: help peek, help p")),
-            ("help -t text", Lang.T("The rows of help that contain a text (help -t start)")),
             ("explain program", Lang.T("Show the commands a short program runs, without running the commands (exp o10p1l20)")),
             ("o10p1l20", Lang.T("A short program: letters typed together, here open 10 and print 1-20")),
             ("exit", Lang.T("Leave Beeline (also quit, q)"))
