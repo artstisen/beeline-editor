@@ -2777,7 +2777,7 @@ internal sealed partial class ShellSession
         // (the commands in a column, in the color of the commands, as help shows them)
         CommandRows(
         [
-            ("help", Lang.T("List commands")),
+            ("help", Lang.T("Help overview")),
             ("help -t text", Lang.T("Search help text")),
             ("about license", Lang.T("Show license")),
             ("exit", Lang.T("Leave Beeline"))
@@ -2937,9 +2937,11 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // "help" alone: the parts of help (the rows of help of help itself), and the groups of short forms and commands
-        HeadingLine(Lang.T("Parts of help:"));
-        CommandRows([.. rows.Where(row => row.Command.StartsWith("help", StringComparison.Ordinal))], "  ");
+        // "help" alone: the help overview, with what help alone does (the row of help) under the heading, then the other
+        // rows of help of help itself, and the groups of short forms and commands
+        HeadingLine(Lang.T("Help overview:"));
+        WrappedLine(rows.First(row => row.Command == "help").Text);
+        CommandRows([.. rows.Where(row => row.Command.StartsWith("help ", StringComparison.Ordinal))], "  ");
         Line();
         HeadingLine(Lang.T("Groups of short forms (help short 5):"));
         NumberedLine(ShortFormGroups(rows).Select(group => group.Heading));

@@ -203,7 +203,9 @@ public class ShellTests : IDisposable
     {
         var (index, errors, _, _) = Run("help\n");
         Assert.Equal(string.Empty, errors);
-        Assert.Contains(Lang.T("Parts of help:"), index);
+        // (what help alone does under the heading, and not as a row: help is how the overview was reached)
+        Assert.Contains(Lang.T("Help overview:") + "\n" + Lang.T("Find commands, search help text, and list groups") + "\n  help command ", index);
+        Assert.DoesNotContain("\n  help  ", index);
         Assert.Contains("  help short|commands [n]  ", index);
         Assert.Contains("5 " + Lang.T("Print") + ",", index);
         Assert.Contains("2 " + Lang.T("Looking into files"), index);
@@ -3472,7 +3474,7 @@ public class ShellTests : IDisposable
         Assert.StartsWith(@" ._\ /_.   ___ ___ ___ _    ___ _  _ ___" + "\n", output);
         // (the commands in a column, as help shows them)
         Assert.Contains("|___/___|___|____|___|_|\\_|___|\n" + version + "\n" +
-                        "help           " + Lang.T("List commands") + "\n" +
+                        "help           " + Lang.T("Help overview") + "\n" +
                         "help -t text   " + Lang.T("Search help text") + "\n" +
                         "about license  " + Lang.T("Show license") + "\n" +
                         "exit           " + Lang.T("Leave Beeline") +
@@ -8136,7 +8138,7 @@ public class ShellTests : IDisposable
         Assert.StartsWith(" ._\\ /_.   ___ ___ ___ _    ___ _  _ ___\n \\_|\"|_/  | _ ) __| __| |  |_ _| \\| | __|\n" +
                           " /_|=|_\\  | _ \\ _|| _|| |__ | || .` | _|\n   \\_/    |___/___|___|____|___|_|\\_|___|\n" +
                           Lang.F("Line Editor {0}", DialogText.ApplicationVersion) + "\n" +
-                          "help             " + Lang.T("List commands") + "\n" +
+                          "help             " + Lang.T("Help overview") + "\n" +
                           "set              " + Lang.T("List settings") + "\n" +
                           "set prompt mode  " + Lang.T("Change a setting") + "\n" +
                           "exit             " + Lang.T("Leave Beeline") + "\n", output);
@@ -18251,7 +18253,7 @@ public class ShellTests : IDisposable
         try
         {
             var output = Run("exit\n", terminal: true).Output;
-            Assert.Contains("help             " + Lang.T("List commands") + "\nset              " + Lang.T("List settings") + "\n", output);
+            Assert.Contains("help             " + Lang.T("Help overview") + "\nset              " + Lang.T("List settings") + "\n", output);
             // In the window: the command in the style of the commands, what it does without one (as in help), and the
             // same in about
             foreach (var script in new[] { "exit\n", "about\nexit\n" })
