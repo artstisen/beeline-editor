@@ -2783,8 +2783,13 @@ internal sealed partial class ShellSession
             ("exit", Lang.T("Leave Beeline"))
         ], string.Empty);
         // (broken between words as wide as the line of the version, or the window when it is narrower)
-        var room = Math.Min(TextMetrics.WidthOf(version), WindowColumns(DefaultColumns));
-        foreach (var part in Tools.Wrap(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), room))
+        GuidesLine(Math.Min(TextMetrics.WidthOf(version), WindowColumns(DefaultColumns)));
+    }
+
+    // Where to read more: the guides, as about and the help overview end, broken between words at the width given
+    private void GuidesLine(int width)
+    {
+        foreach (var part in Tools.Wrap(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), width))
         {
             Line(part);
         }
@@ -2948,6 +2953,9 @@ internal sealed partial class ShellSession
         Line();
         HeadingLine(Lang.T("Groups of commands (help commands 2):"));
         NumberedLine(CommandGroups().Select(group => group.Heading));
+        // (and where to read more, as about ends)
+        Line();
+        GuidesLine(WindowColumns(DefaultColumns));
     }
 
     /// <summary>
