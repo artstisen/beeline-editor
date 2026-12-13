@@ -191,7 +191,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 |---|---|
 | `[file\|n]` | Left out: $file (a line alone with +: lines +12 upper) |
 | `insert [file\|n] top\|bottom\|+line [text]` | Put a line of text in a file |
-| `insert @ text` | Put a line of text after the line you are at |
+| `insert @ [text]` | Put a line of text after the line you are at |
 | `blank [+line] [n]` | Put in blank lines after $line, to make room (n: that many) |
 | `blank [file\|n] top\|bottom\|+line [n]` | Put in blank lines at a place in a file |
 | `input [+line\|top\|bottom [text]]` | Type lines into a file after $line; a line with . ends |

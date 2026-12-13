@@ -193,7 +193,7 @@ The numbers are the key to Beeline. A number given to a command means that row o
 
 - `cd 1` goes into row 1, `cd chapters` does the same by name, and `cd ../other` or `cd ~/letters` take a path
 - `up` goes to the directory above, `home` (or `cd` alone) to your home directory, and `pwd` shows where you are
-- `cd -` goes back to the directory you were in before, as in bash, and `cd -` again takes you back: handy after `cd 3` on a file. Beeline keeps that directory as `$prev`, a register (see [Registers](#registers))
+- `cd -` goes back to the directory you were in before, as in bash, and `cd -` again takes you back: handy after `cd 3` on a file. Beeline keeps that directory as `$prev`, a name Beeline sets (see [Registers](#registers))
 - `ls -a` also lists hidden files, which `ls` leaves out: names starting with `.` (such as `.gitignore`), and files marked hidden
 - `ls -d` shows when each file was last changed, and `ls -s` how large it is: `ls -d -s` shows both. `ls -` and `Tab` offers the options
 - `Tab` completes what you type: `cd ch` and `Tab` gives `cd chapters/`, and `Tab` again continues inside that directory. A hidden name is offered once you type the start (`.g` and `Tab` gives `.gitignore`). `Up` and `Down` bring back the commands you typed before
@@ -229,7 +229,7 @@ A list longer than the window comes in pages: `Enter` or `Space` gives the next 
 - `+ 20` moves the window 20 steps (20 lines, unless the setting `peekstep` is changed), and `peek bottom`, `peek top`, `peek middle` or `peek 75%` move the window to that place in the file peeked last
 - `peek all` shows the whole file peeked last, in pages, and leaves the window where it was: `.` and `+` go on from there
 - `.` (or `peek` alone) shows the last peek again, as the file is now: a window into the lines you are changing. With the setting `autopeek` on (`set autopeek true`), it is shown again by itself after each change to that file
-- Beeline keeps what `peek` showed last as `$peek`, a register: [Registers](#registers) shows how to put the lines in another file
+- Beeline keeps what `peek` showed last as `$peek`, a name Beeline sets: [Registers](#registers) shows how to put the lines in another file
 - `peek save` keeps the window you are at, and `peek back` brings you back to it after you have moved around the file (`peek save storm` keeps one under a name, and `peek saved` lists them). `ps` and `pb` are short for them: `ps storm`, then `pb storm`. When you start Beeline again, `.` shows the last peek again
 - `Enter` on an empty line right after a peek moves the window 2 lines further down, so you can read on in the file, and `Shift+Enter` moves it up (`set enterstep 10` takes bigger steps)
 - The bar at the left of a peek tells where in the file you are: the thick part is the lines shown. After a search (`peek plot.md /storm`) the line found has a `>` in a bright color, the other lines with the text a gray one, and the text found is in color in each line
@@ -286,7 +286,7 @@ After working on other things, `find` alone shows the last search again, from wh
 
 `+3` shows the file from line 3, and makes line 3 the line you are at (`@`). In a file with fewer lines, it is the last line. Without a line, `open` shows the file you work on from the line you are at, and another file from the top. If the file does not exist, Beeline says so: `new` makes it.
 
-`open` alone shows the file you work on, from the line you are at. Here `insert` puts a line in the file (see [Adding and changing lines](#adding-and-changing-lines)), and that line becomes the line you are at:
+`open` alone shows the file you work on, from the line you are at. Here `insert` puts a line in the file (see [Adding and changing lines](#adding-and-changing-lines)), and `open` then shows the file at that line:
 
 ```
 ~/novel> insert chapters/02-storm.md bottom She opened the letter.
@@ -443,7 +443,7 @@ To change one word, without typing the line again, see the words of the line num
 - `word @ 1-2 upper` makes words 1 and 2 UPPERCASE (`lower`, `title` too)
 - `word @ 4 break` breaks the line in two before word 4: _from her aunt._ starts a new line, with the words numbered (after a break, `@` is the new line: `words plot.md 4` goes back to line 4), so `word @ 3 break` breaks that one again
 - `word @ 6 move before 2` moves word 6 before word 2, with the numbers `words` showed, and `clip words @ 2-3` copies words 2 and 3 to the clipboard and `$clip` (see [Clipboard](#clipboard)), to put in elsewhere (`word @ 6 after $clip`). `clip words @ 2-3 cut` also takes them out of the line, to move them to another line or file
-- `shift` moves lines (more in [Todo list](#todo-list)): `shift @ up` moves the line one line up, and `@` goes with the line: `shift @ up` again moves the line further. `shift -s plot.md Ideas down` moves a whole section, with the heading
+- `shift` moves lines (more in [Todo list](#todo-list)): `shift @ up` moves the line up one, and `@` follows, so `shift @ up` again moves the line further. `shift -s plot.md Ideas down` moves a whole section, with the heading
 - The full stop after `mother` stays where it is: punctuation is not part of a word. With `-p` a word is all between blanks, so `word -p @ 6 replace aunt!` takes the full stop too, and the line ends with `her aunt!`. Use `-p` on both or on neither: `words -p` can number the words differently (a `-` alone is a word with `-p` only), and Beeline refuses `word` without `-p` after `words -p` of the same line when the numbers differ
 
 `undo` takes back the last change of the text in a file (`insert`, `input`, `get`, `change`, `c`, `lines`, `word`, `replace` ...) while Beeline is running. `redo` makes the change again, and `changes` lists the changes. `peek` first to be sure of the line numbers. The line endings and any byte order mark of a file stay as they were, and these commands never change Beeline's own files (the settings, the lists, the registers).
@@ -893,7 +893,7 @@ insert done.md bottom - [x] Tidied on $date
 - `run weekly.txt` runs the commands of a file in the same way: one per line, and a line starting with `#` is a comment
 - `!!` after `run $tidy` runs the whole script again, and `run -r 3 $tidy` runs it three times in a row
 - Commands you have just typed become a script with `again`: `again` lists the commands, the newest first, and `again 2-3 > $tidy` keeps numbers 2 and 3 in `$tidy`, the oldest first, as they were typed
-- A long command with a slip in it is easier to fix in a file: `again edit` puts the last command in a file, `$cmd`, `replace $cmd old new` changes the command, and `run $cmd` shows the command and asks before running it (run, edit or cancel; `run -y $cmd` runs the command at once). `$file` stays the file you work on
+- A long command with a slip in it is easier to fix in a file: `again edit` puts the last command in a file, `$cmd`, `replace $cmd old new` fixes the slip, and `run $cmd` shows what will run and asks first (run, edit or cancel; `run -y $cmd` runs at once). `$file` stays the file you work on
 
 ## Make your own script
 A script is a register with one command on each line. `run` runs the lines one after another, and each command is done before the next one starts, so a command can work on what the one before it showed. Here the script lists the latest files with sizes, and then shows the details of the first file:

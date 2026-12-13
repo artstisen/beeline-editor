@@ -105,7 +105,7 @@ internal sealed partial class ShellSession
         [
             new("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
             new("insert [file|n] top|bottom|+line [text]", Lang.T("Put a line of text in a file")),
-            new("insert @ text", Lang.T("Put a line of text after the line you are at")),
+            new("insert @ [text]", Lang.T("Put a line of text after the line you are at")),
             new("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
             new("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
             new("+_ text", Lang.T("Put the text in $file after the last line (+^ text: before the first)")),
@@ -3219,7 +3219,9 @@ internal sealed partial class ShellSession
         if (naming.Count > 0) return naming;
         // (a word of choices: the whole word, "+|++|-|--", or when no row has it, any of the choices, "top|bottom")
         var rest = words.Skip(1).Where(word => word != "...").ToList();
-        bool Has(string text, string word) =>
+        // (a word in brackets, "[cut|copy|paste]", as the word in it)
+        bool Has(string text, string word) => Holds(text, word.Trim('[', ']'));
+        bool Holds(string text, string word) =>
             command.Any(row => row.Command.Contains(word, StringComparison.Ordinal))
                 ? text.Contains(word, StringComparison.Ordinal)
                 : word.Split('|').Any(choice => text.Contains(choice, StringComparison.Ordinal));

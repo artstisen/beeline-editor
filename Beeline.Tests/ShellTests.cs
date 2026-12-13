@@ -288,6 +288,8 @@ public class ShellTests : IDisposable
         Assert.Contains("exit: Leave Beeline\n", shortForms);
         Assert.DoesNotContain("(ps)", shortForms);
         Assert.DoesNotContain("(hist, h)", shortForms);
+        // (the forms and a word, as "also": all the brackets left out)
+        Assert.Contains("clear: " + "Clear the screen and the rows to scroll back to\n", shortForms);
         // (pb; ...): the part after the short form stays
         Assert.Contains("peek back: Show a window kept again (peek saved lists the windows kept)\n", shortForms);
         Assert.Contains("(exp o10p1l20)", shortForms);
@@ -4017,6 +4019,14 @@ public class ShellTests : IDisposable
         // (a register has no place: copy or cut right after it, also after >>)
         Assert.Equal("lines plot.md 1 > $notes cut", Tab(Completion(), "lines plot.md 1 > $notes cu"));
         Assert.Equal("lines plot.md 1 >> $notes copy", Tab(Completion(), "lines plot.md 1 >> $notes co"));
+        // ($file is a file, with places after it; after copy, and after >> without a register, nothing; a ">" in a text
+        // is no arrow; the file left out, and a line and a count, as lines takes them)
+        Assert.Equal("lines plot.md 1 > $file top", Tab(Completion(), "lines plot.md 1 > $file to"));
+        Assert.Equal("lines plot.md 1 > $notes copy ", Tab(Completion(), "lines plot.md 1 > $notes copy "));
+        Assert.Equal("lines plot.md 1 >> pl", Tab(Completion(), "lines plot.md 1 >> pl"));
+        Assert.Equal("lines plot.md 1 replace a >> $x c", Tab(Completion(), "lines plot.md 1 replace a >> $x c"));
+        Assert.Equal("lines 4-6 > $notes cut", Tab(Completion(), "lines 4-6 > $notes cu"));
+        Assert.Equal("lines +10 5 > $notes cut", Tab(Completion(), "lines +10 5 > $notes cu"));
     }
 
     [Theory]

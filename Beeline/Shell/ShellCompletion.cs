@@ -405,8 +405,9 @@ internal sealed class ShellCompletion
             case "lines":
                 {
                     // The file, the lines (typed), ">" (typed), the other file, the place in it, and copy or cut; or ">" or
-                    // ">>" and a register, and copy or cut (no place: a register has none)
-                    var arrow = after.ToList().FindIndex(word => word is ">" or ">>");
+                    // ">>" and a register, and copy or cut (no place: a register has none). The arrow is where lines takes
+                    // it, after the lines (LinesForm), not a ">" in a text
+                    var arrow = ShellSession.LinesForm(after).Arrow;
                     if (position == 0) return (Kind.Path, none);
                     // After the lines (or "+10 5"): ">" for a copy, or what is done to the text in them
                     if (arrow < 0)
@@ -423,11 +424,14 @@ internal sealed class ShellCompletion
                             [">", .. ShellSession.LineEdits]);
                     }
 
-                    if (position == arrow + 1) return (Kind.Path, none);
+                    // (">>" adds to a register alone: no file offered; a register is typed with $, offered as names are)
+                    var adds = after[arrow] == ">>";
+                    if (position == arrow + 1) return (adds ? Kind.None : Kind.Path, none);
                     // (a register as lines takes it: a name of your own; a name set by Beeline, $file, is a file)
                     if (after.Count > arrow + 1 && after[arrow + 1] is ['$', .. var register] && ShellRegisters.IsName(register) &&
                         !ShellRegisters.IsReserved(register))
                         return (position == arrow + 2 ? Kind.Words : Kind.None, ["copy", "cut"]);
+                    if (adds) return (Kind.None, none);
                     if (position == arrow + 2)
                         return (Kind.Names, new[] { "top", "bottom" }.Concat(HeadingsOf(_words[arrow + 1])));
                     return (position == arrow + 3 ? Kind.Words : Kind.None, ["copy", "cut"]);
