@@ -21,7 +21,7 @@ internal sealed partial class ShellSession
             new("pwd", Lang.T("Show the directory you are in")),
             new("ls [-a] [-l] [-d] [-s] [dir|n]", Lang.T("List a directory (-a: hidden ones too, -l: full paths)")),
             new("ls -d, ls -s", Lang.T("Show when each file was last changed, and the size")),
-            new("cd [dir|file|n]", Lang.T("Go to a directory, or that of a file (alone: home)")),
+            new("cd [dir|file|n]", Lang.T("Go to a directory, or the directory of a file (alone: home)")),
             new("cd -", Lang.T("Go back to the directory before this one ($prev)")),
             new("up", Lang.T("Go to the directory above")),
             new("home", Lang.T("Go to your home directory")),
@@ -51,7 +51,7 @@ internal sealed partial class ShellSession
             new("Enter", Lang.T("After a peek: move the window on, enterstep lines (set peekenter false: off)")),
             new("Shift+Enter", Lang.T("After a peek: move the window up, enterstep lines")),
             new("peek = n, peek =", Lang.T("Make the peek n lines high, or as peeklines; peek save keeps the window")),
-            new("peek [f] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
+            new("peek [file|n] top|middle|bottom|n%", Lang.T("Show the top, middle, end, or from n% down")),
             new("peek [file|n] all", Lang.T("Show the whole file; the window stays the same")),
             new("peek save [name]", Lang.T("Keep the window of the last peek, to come back to (ps)")),
             new("peek save -d [name]", Lang.T("Delete a window kept")),
@@ -104,7 +104,7 @@ internal sealed partial class ShellSession
         new(Lang.T("Changing lines"),
         [
             new("[file|n]", Lang.T("Left out: $file (a line alone with +: lines +12 upper)")),
-            new("insert [file|n] top|bottom|+line text", Lang.T("Put a line of text in a file")),
+            new("insert [file|n] top|bottom|+line [text]", Lang.T("Put a line of text in a file")),
             new("insert @ text", Lang.T("Put a line of text after the line you are at")),
             new("+12", Lang.T("Show $file from line 12 (+4-6: those lines)")),
             new("+12 text", Lang.T("Put the text in $file as line 12 (as insert)")),
@@ -119,12 +119,12 @@ internal sealed partial class ShellSession
             new("blank [file|n] top|bottom|+line [n]", Lang.T("Put in blank lines at a place in a file")),
             new("input [+line|top|bottom [text]]", Lang.T("Type lines into a file after $line; a line with . ends")),
             new("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
-            new("input before [file|n] [top|bottom|+line]", Lang.T("Type lines into a file before $line; a line with . ends")),
+            new("input before [file|n] [top|bottom|+line [text]]", Lang.T("Type lines into a file before $line; a line with . ends")),
             new("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after the line (a -e too)")),
             new("input -e [file|n] [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
             new("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
             new("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show the lines typed")),
-            new("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
+            new("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, take the last word off line n, edit line above, go up, down")),
             // (the keys of Vim, setting editmode: k and j in Normal mode, as .k and .j)
             new("input: Esc, k, j", Lang.T("While typing lines: go up and down the lines typed; changes are kept")),
             new("input: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
@@ -152,7 +152,7 @@ internal sealed partial class ShellSession
             new("lines [file] lines unstart|unend text", Lang.T("Take a text off the start or the end of lines")),
             new("lines [file|n] lines replace old new", Lang.T("Replace a text in lines, the rest kept")),
             new("lines [file|n] lines remove text", Lang.T("Remove a text from lines, wherever the text is")),
-            new("lines ... replace|remove -x", Lang.T("The text a regular expression; \\1 in the new text a group")),
+            new("lines ... replace|remove -x", Lang.T("The text is a regular expression, and \\1 in the new text is a group")),
             new("lines [file|n] lines remove \"\"\"\"", Lang.T("In quotes, \"\" is a quote: this removes every \"")),
             new("lines [file|n] lines at column text", Lang.T("Put a text in lines at a column (words shows the columns)")),
             new("lines [file|n] lines sort [-a|-d]", Lang.T("Sort lines: -a A to Z, capitals first (default), -d Z to A")),
@@ -165,7 +165,7 @@ internal sealed partial class ShellSession
             new("replace [-n] [-i] [-x] [file|n] old new", Lang.T("Replace a text everywhere in a file (undo takes the change back)")),
             new("replace -n", Lang.T("Show what would change, and ask")),
             new("replace -i", Lang.T("Replace in any letter case")),
-            new("replace -x", Lang.T("The old text a regular expression; \\1 in the new text a group")),
+            new("replace -x", Lang.T("The old text is a regular expression, and \\1 in the new text is a group")),
             new("trim [file|n]", Lang.T("Remove blank space at line ends (not Markdown line breaks)")),
             new("trim! [file|n]", Lang.T("Remove blank space at line ends, Markdown line breaks too")),
             new("format [file|n]", Lang.T("Format an HTML, CSS or XML file: the indents and line breaks, after a question")),
@@ -225,7 +225,7 @@ internal sealed partial class ShellSession
             new("set separator true", Lang.T("A line across the window, with the name of the last list")),
             new("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
             new("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
-            new("set frame canvas", Lang.T("A frame drawn in the window (system: that of the system)")),
+            new("set frame canvas", Lang.T("A frame drawn in the window (system: the frame of the system)")),
             new("set colorscheme nord", Lang.F("Colors of the window: {0}", string.Join(", ", ColorSchemes.All.Select(scheme => scheme.Name)))),
             new("set monochrome green", Lang.F("Window in one color tone: {0}", string.Join(", ", Monochrome.Values))),
             // (the keys of Vim on the line typed, setting editmode)
@@ -3140,7 +3140,7 @@ internal sealed partial class ShellSession
             new(Lang.T("Cursor and selection"),
             [
                 Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
-                Verbose("~, ~x, ~y, ~p", "selection, cut, copy, paste", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
+                Verbose("~, ~x, ~y, ~p", "selection [cut|copy|paste]", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
                 Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
                 Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),
                 Verbose("~$, ~^", "select to end|start", Lang.T("The selection to the end or the start of the line")),
@@ -3207,7 +3207,7 @@ internal sealed partial class ShellSession
                     : form[sign.Length] == ' ' || char.IsLetter(form[sign.Length]))));
 
     // The rows of help of the verbose command a short form runs ("retype" for c): those that name the short form
-    // ("peek, ." for .), or else those with the rest of the command in them ("peek [f] top|middle|bottom|n%" for ^,
+    // ("peek, ." for .), or else those with the rest of the command in them ("peek [file|n] top|middle|bottom|n%" for ^,
     // "clip lines ... cut" for x), or else all the rows of the command. None for a short form that runs no command of
     // its own (@, a%+6)
     private static List<HelpRow> VerboseRowsOf(List<HelpRow> rows, HelpRow form)

@@ -3558,12 +3558,12 @@ public class ShellTests : IDisposable
         Assert.Equal(["U", "redo [n]"], HelpCommands("U"));
         // Only the rows of what it runs: x is clip lines ... cut, ^ peek top, . the row that names it
         Assert.Equal(["x", "clip lines ... cut"], HelpCommands("x"));
-        Assert.Equal(["^, _", "peek [f] top|middle|bottom|n%"], HelpCommands("^"));
+        Assert.Equal(["^, _", "peek [file|n] top|middle|bottom|n%"], HelpCommands("^"));
         Assert.Equal(["+, ++, -, --", "+ n, - n, ++ n, -- n", "peek [file|n] +|++|-|--"], HelpCommands("++"));
         // (and the other short forms that start with the sign: /text for /)
         Assert.Equal(["/, ?", "/text"], HelpCommands("/"));
         Assert.Equal([".", "peek, ."], HelpCommands("."));
-        Assert.Equal(["i", "input before [file|n] [top|bottom|+line]"], HelpCommands("i"));
+        Assert.Equal(["i", "input before [file|n] [top|bottom|+line [text]]"], HelpCommands("i"));
         // One that runs no command of its own: its row alone
         Assert.Equal(["@"], HelpCommands("@"));
         Assert.Equal(["a%+6"], HelpCommands("a%+6"));
@@ -8740,7 +8740,7 @@ public class ShellTests : IDisposable
         // Letter case alike, and * as in the other searches; the short forms too
         (output, _, _, _) = Run("help -t START\nhelp -t peek*top\nhelp -t hist\n");
         Assert.Contains("lines [file|n] lines start|end text", output);
-        Assert.Contains("peek [f] top|middle|bottom|n%", output);
+        Assert.Contains("peek [file|n] top|middle|bottom|n%", output);
         Assert.Matches(@"  h, hist +history: ", output);
         (output, errors, _, _) = Run("help -t xyzzy\nhelp -t\n");
         Assert.Contains(Lang.F("Nothing in help has {0}", "xyzzy"), output);

@@ -56,7 +56,7 @@ internal static class Commands
         new("drop", [], Asks: true),
 
         // Changing lines
-        new("insert", ["[<file>|<row>] top|bottom|<line> <text>", "@ <text>"], ChangesFiles: true),
+        new("insert", ["[<file>|<row>] top|bottom|<line> [<text>]", "@ [<text>]"], ChangesFiles: true),
         new("input", ["[<line>|top|bottom [<text>]]", "<file>|<row> [top|bottom|<line> [<text>]]", "before [<line>|top|bottom [<text>]]",
             "before <file>|<row> [top|bottom|<line> [<text>]]",
             "-e [<line>|<file>|<row> [top|bottom|<line>]]", "-e [<file>|<row>] [<line>] /<text>"], ChangesFiles: true),

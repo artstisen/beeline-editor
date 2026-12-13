@@ -58,7 +58,7 @@ Some short forms are typed alone and are not steps of a program: `*`, `.!`, `pp`
 
 - **A number ends at the next letter**: in `o10p1l20` the 10 belongs to `o`, the 1 to `p` and the 20 to `l`.
 - **A number is what the verb takes**: after `o` a row of the last list, after `p` a line of `$file`, after `u` how many steps. The interpreter has a table of the letters, with what each takes, and tests check that every letter becomes a verbose command of the table of commands (`Commands.cs`), with a signature.
-- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. A letter that is not a short form (`o`, `v`, `d`, `x`, `u`, `U`, `b`) takes the number after a blank too: `u 2` is `u2`.
+- **Text comes last**, after one blank, and belongs to the last step: `a12 The ferry was late.` and `s teh the`. So a program stays one word, and a text can have any char in it. The letters `o`, `v`, `d`, `x`, `u`, `U` and `b` also take the number after a blank: `u 2` is `u2`. A letter that is also the short form of a command keeps the blank (`a 6` is `input 6`, the file in row 6).
 
 ## Verb table
 | Letter | Verbose command | A number is | Example | Runs |

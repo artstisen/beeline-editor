@@ -62,7 +62,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | Short form | Runs | What it does |
 |---|---|---|
 | `+12:9, +12:9-20` | `cursor 12:9, select 12:9-20` | Put the cursor at column 9 of line 12, or select columns 9 to 20 |
-| `~, ~x, ~y, ~p` | `selection, cut, copy, paste` | Show, cut or copy the selection, or put $clip in place of the selection |
+| `~, ~x, ~y, ~p` | `selection [cut\|copy\|paste]` | Show, cut or copy the selection, or put $clip in place of the selection |
 | `~! text` | `selection put` | Put a text in place of the selection, or at the cursor |
 | `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word) |
 | `~$, ~^` | `select to end\|start` | The selection to the end or the start of the line |
@@ -110,7 +110,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `pwd` | Show the directory you are in |
 | `ls [-a] [-l] [-d] [-s] [dir\|n]` | List a directory (-a: hidden ones too, -l: full paths) |
 | `ls -d, ls -s` | Show when each file was last changed, and the size |
-| `cd [dir\|file\|n]` | Go to a directory, or that of a file (alone: home) |
+| `cd [dir\|file\|n]` | Go to a directory, or the directory of a file (alone: home) |
 | `cd -` | Go back to the directory before this one ($prev) |
 | `up` | Go to the directory above |
 | `home` | Go to your home directory |
@@ -137,7 +137,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `Enter` | After a peek: move the window on, enterstep lines (set peekenter false: off) |
 | `Shift+Enter` | After a peek: move the window up, enterstep lines |
 | `peek = n, peek =` | Make the peek n lines high, or as peeklines; peek save keeps the window |
-| `peek [f] top\|middle\|bottom\|n%` | Show the top, middle, end, or from n% down |
+| `peek [file\|n] top\|middle\|bottom\|n%` | Show the top, middle, end, or from n% down |
 | `peek [file\|n] all` | Show the whole file; the window stays the same |
 | `peek save [name]` | Keep the window of the last peek, to come back to (ps) |
 | `peek save -d [name]` | Delete a window kept |
@@ -190,18 +190,18 @@ The short way to type a command, and the verbose command that runs. A line typed
 | Command | What it does |
 |---|---|
 | `[file\|n]` | Left out: $file (a line alone with +: lines +12 upper) |
-| `insert [file\|n] top\|bottom\|+line text` | Put a line of text in a file |
+| `insert [file\|n] top\|bottom\|+line [text]` | Put a line of text in a file |
 | `insert @ text` | Put a line of text after the line you are at |
 | `blank [+line] [n]` | Put in blank lines after $line, to make room (n: that many) |
 | `blank [file\|n] top\|bottom\|+line [n]` | Put in blank lines at a place in a file |
 | `input [+line\|top\|bottom [text]]` | Type lines into a file after $line; a line with . ends |
 | `input file\|n [top\|bottom\|+line [text]]` | Type lines into a file: at the bottom (i: top), or as line +line |
-| `input before [file\|n] [top\|bottom\|+line]` | Type lines into a file before $line; a line with . ends |
+| `input before [file\|n] [top\|bottom\|+line [text]]` | Type lines into a file before $line; a line with . ends |
 | `input -e [+line\|file\|n [top\|bottom\|+line]]` | Edit a line at the prompt, then type lines after the line (a -e too) |
 | `input -e [file\|n] [+line] /text` | The same, with the cursor on the text in the line |
 | `input ..` | While typing lines: end as . does, and peek the lines typed |
 | `input .u\|.e\|.d\|.p\|.?` | While typing lines: last word off, edit or delete last line, show the lines typed |
-| `input .e n\|.d n\|.u n\|.k\|.j` | While typing lines: edit or delete line n, edit line above, go up, down |
+| `input .e n\|.d n\|.u n\|.k\|.j` | While typing lines: edit or delete line n, take the last word off line n, edit line above, go up, down |
 | `input: Esc, k, j` | While typing lines: go up and down the lines typed; changes are kept |
 | `input: Shift+Enter` | While typing or editing lines: break the line at the cursor |
 | `change [file\|n] +line\|from-to [text]` | Replace lines of a file with text, or delete the lines |
@@ -227,7 +227,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `lines [file] lines unstart\|unend text` | Take a text off the start or the end of lines |
 | `lines [file\|n] lines replace old new` | Replace a text in lines, the rest kept |
 | `lines [file\|n] lines remove text` | Remove a text from lines, wherever the text is |
-| `lines ... replace\|remove -x` | The text a regular expression; \\1 in the new text a group |
+| `lines ... replace\|remove -x` | The text is a regular expression, and \\1 in the new text is a group |
 | `lines [file\|n] lines remove """"` | In quotes, "" is a quote: this removes every " |
 | `lines [file\|n] lines at column text` | Put a text in lines at a column (words shows the columns) |
 | `lines [file\|n] lines sort [-a\|-d]` | Sort lines: -a A to Z, capitals first (default), -d Z to A |
@@ -240,7 +240,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `replace [-n] [-i] [-x] [file\|n] old new` | Replace a text everywhere in a file (undo takes the change back) |
 | `replace -n` | Show what would change, and ask |
 | `replace -i` | Replace in any letter case |
-| `replace -x` | The old text a regular expression; \\1 in the new text a group |
+| `replace -x` | The old text is a regular expression, and \\1 in the new text is a group |
 | `trim [file\|n]` | Remove blank space at line ends (not Markdown line breaks) |
 | `trim! [file\|n]` | Remove blank space at line ends, Markdown line breaks too |
 | `format [file\|n]` | Format an HTML, CSS or XML file: the indents and line breaks, after a question |
@@ -303,7 +303,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `set separator true` | A line across the window, with the name of the last list |
 | `set texture true` | A texture behind the text (texturecolor, texturestrength ...) |
 | `set font 2, set fontsize 22` | Font (1 or 2), and size of the text (8 to 40) |
-| `set frame canvas` | A frame drawn in the window (system: that of the system) |
+| `set frame canvas` | A frame drawn in the window (system: the frame of the system) |
 | `set colorscheme nord` | Colors of the window: classic, dracula, tokyonight, nord, monokai, ayu |
 | `set monochrome green` | Window in one color tone: off, blue, green, orange, purple |
 | `set editmode vim` | The keys of Vim on the line: Normal mode with w, b, ciw, dd, v, u ... |

@@ -38,7 +38,7 @@ The info line goes above the prompt, and tells what `@`, `pb` and `&` stand for:
 ```
 
 - A part without a value shows `--`: `@ --` before there is a file, and `pb --` and `& --` the same way
-- `set infoline @ tag &` shows the parts you give, in that order: `@`, `&`, `pb` and `tag` (`$tag`, the tag you work with). `set infoline false` leaves the line out
+- `set infoline @ tag &` shows the parts you give, in the order you give them. The parts are `@`, `&`, `pb` and `tag` (`$tag`, the tag you work with). `set infoline false` leaves the line out
 - `set infolineinvert true` turns the info line into a bar from edge to edge
 - `set pathline true` adds a line below the info line with the whole path of the directory you are in, and `set pathlineinvert true` makes it a bar too
 - `set prompt mode` shows a shorter prompt (`>`, or the mode of the line with the Vim keys), when the path line or the frame tells where you are. `set prompt short` is the prompt Beeline starts with (`~/../novel>`)
@@ -67,7 +67,7 @@ While you type lines into a file (`input`, `a`, `get`), `k` and `j` in Normal mo
 A texture goes behind the text: shades that grow stronger toward the right edge of the window. It does not change the text, only the background.
 
 - `set texturecolor teal` gives the shades another color: `gray`, `green`, `amber`, `blue`, `darkblue`, `purple`, `magenta`, `pink`, `red`, `teal` or `cyan`, or a mix of two (`aurora`, `ocean`, `sunset`, `ember`, `frost`)
-- `set texturestrength 4` makes it fainter (1 to 8), and `set texturefade 100` lets it reach the left edge (10 to 100 percent of the width)
+- `set texturestrength 4` makes the texture fainter (1 to 8), and `set texturefade 100` lets the texture reach the left edge (10 to 100 percent of the width)
 - `set texturedither false` gives the shades in bands instead of a fine grain
 - `set texturerows upper` keeps it behind what the commands show only, not behind the lines at the bottom
 

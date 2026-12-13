@@ -114,7 +114,7 @@ Beeline a.md b.md c.md      open a.md: the three are the last list, so "open 2" 
 - The file manager offers it for text and Markdown files: right-click a file, then _Open With_. There you can also make Beeline the program for such files, so a double-click opens them in Beeline
 - `beeline notes.md` works in a terminal: the script makes a link in `~/.local/bin` (most systems have it on the `PATH`; the script tells when yours does not)
 
-It writes `~/.local/share/applications/beeline.desktop` with the path of the folder of Beeline. After moving the folder, run it again there. `./install-desktop.sh --remove` takes Beeline out of the menu, "Open With" and `~/.local/bin` again, and leaves the folder of Beeline as it is.
+The script writes `~/.local/share/applications/beeline.desktop` with the path of the folder of Beeline. After moving the folder, run the script again there. `./install-desktop.sh --remove` takes Beeline out of the menu, "Open With" and `~/.local/bin` again, and leaves the folder of Beeline as it is.
 
 **macOS.** Start Beeline with a file in a terminal, in the folder of Beeline: `./Beeline notes.md`. A file opened from the Finder does not reach Beeline: open it at the prompt.
 
@@ -152,7 +152,7 @@ The numbers and limits of Beeline 0.5.1, in one place. A value that a setting ch
 ### Undo
 | | |
 |---|---|
-| Steps | 50 commands back (setting `undosteps`, **50**, 10 to 200). One command is one step, also a short program of several commands each one |
+| Steps | 50 commands back (setting `undosteps`, **50**, 10 to 200). One command is one step; in a short program, each command is a step |
 | Largest file | 2 MB: a command that changes a larger file cannot be undone, and Beeline says so |
 | All steps together | At most 32 MB of text; past that, the oldest steps go |
 | What is undone | The text of files: the commands that put in, change, move and take out lines and words, `format`, `trim`, `spell`, `convert`, and `write` over a file. Not `new`, `copy`, `rename`, `move` and `delete` (`delete` moves to the trash, so a file can be taken back from there) |
@@ -193,7 +193,7 @@ The numbers and limits of Beeline 0.5.1, in one place. A value that a setting ch
 ## Language files
 English is built into Beeline. The other languages are text files in a folder named `lang` next to the Beeline program: `de.txt` (German), `da.txt` (Danish), `nb.txt` (Norwegian), `sv.txt` (Swedish), `es.txt` (Spanish), `fr.txt` (French), `it.txt` (Italian), `pl.txt` (Polish), `nl.txt` (Dutch) and `fi.txt` (Finnish). `set language de` uses one, and `set language en` goes back to English. `status` lists the languages, how much of each is translated, and where each file is.
 
-They come with Beeline; keep the folder next to the program when you copy or move the program. If the folder is missing, those languages cannot be used (and if one of them was chosen, Beeline starts in English and keeps the choice for when the file is back).
+The language files come with Beeline; keep the folder next to the program when you copy or move the program. If the folder is missing, those languages cannot be used (and if one of them was chosen, Beeline starts in English and keeps the choice for when the file is back).
 
 The language files can also be downloaded separately, as the **language file pack** on the [releases page](https://github.com/artstisen/beeline-editor/releases) (`Beeline-languages-0.5.1.zip`): the folder `lang` with the language files, a read-me and the license. Unzip it next to the Beeline program to put the folder `lang` in place. In the source, the files are in `Beeline/Lang/External`, and `./publish.ps1 languages` makes the pack in _publish/languages_.
 

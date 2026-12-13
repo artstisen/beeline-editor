@@ -46,7 +46,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
-- With the keys of Vim, `Esc` in Normal mode asks before it gives up the line you are typing, and `..` ends the typing and shows the lines typed
+- `..` ends the typing and shows the lines typed, and with the keys of Vim, `Esc` in Normal mode asks before dropping the line you are typing
 - The info line above the prompt (`set infoline true`) tells the mode of the line typed and what `@`, `pb` and `&` stand for, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
 
 **For writing and code**
@@ -61,7 +61,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - Every list is numbered: `open 3`, `peek 3` and `cd 2` take a row of the last list shown, and `move 1-5 drafts` moves rows 1 to 5 (after asking)
 - The files made or changed last and the places you were reading (`recent`), all files changed (`history`), a directory hotlist (`hotlist`) and tags on files (`tag`)
 - Back and forward between the files you work on, at the line you were at (`<` and `>`), and a list of those files (`nav`, `$nav`)
-- A quick list of files while Beeline runs (`grab 1,3` from a list, then `grab` to list them and `open 2`), next to tags for the lists you keep
+- A quick list of files while Beeline runs (`grab 1,3` from a list, then `grab` to list the files and `open 2`), and tags for the lists you keep from one start to the next
 - Two files at once, one above the other (`split`): the file you are at and the one before it, or any two files at the lines you give (`split notes.md 4-40 plan.md +12`)
 
 **Scripts, macros and registers**
