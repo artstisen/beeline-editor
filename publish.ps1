@@ -21,7 +21,8 @@
 # The archives of a version that is published again are replaced, also those of an earlier version of Beeline
 # Usage:  ./publish.ps1                     (all versions)
 #         ./publish.ps1 win-x64,languages   (one or more versions)
-#         ./publish.ps1 -SkipTests          (without running the tests first)
+#         ./publish.ps1 -SkipTests          (without running the tests first, but for the test of the guide to
+#                                            the commands, which is made from help)
 param(
     [string[]]$Platforms = @("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64", "languages"),
     [switch]$SkipTests
@@ -64,6 +65,14 @@ if (-not $SkipTests) {
     Write-Host "Running the tests..."
     dotnet test (Join-Path $PSScriptRoot "Beeline.sln") --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "The tests failed: nothing was published" }
+}
+else {
+    # The guide to the commands (Guide-to-commands.md) is made from help, and goes in the manual: its test is run also
+    # when the other tests are left out, so a release never has a guide that differs from help. The test writes the
+    # guide again when it differs, and fails
+    Write-Host "Checking the guide to the commands..."
+    dotnet test (Join-Path $PSScriptRoot "Beeline.sln") --nologo -v quiet --filter "FullyQualifiedName~Beeline.Tests.HelpGuideTests"
+    if ($LASTEXITCODE -ne 0) { throw "Guide-to-commands.md differed from help, or the test of it failed: it is written again from help; look at it, and publish again (nothing was published)" }
 }
 
 # Each folder is emptied first, so files left from earlier versions are not released. A data folder (made when a

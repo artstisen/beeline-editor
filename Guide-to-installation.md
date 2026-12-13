@@ -225,6 +225,6 @@ To build programs that include the .NET runtime (so nothing has to be installed 
 
 It also packs each build for a release in _publish/release_: a zip for Windows, and a tar.gz for Linux and macOS (where the program is marked as executable), each with a folder _Beeline_. The installers for Windows, the user manual as a PDF, the language file pack (`Beeline-languages-0.5.1.zip`) and the checksums go there too. `./publish.ps1 win-x64,languages` builds only the ones named.
 
-`publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
+`publish.ps1` needs PowerShell 7.3 or later, Python and Typst (for the user manual), and Inno Setup 6 on Windows (for the installers). It runs the tests first, and publishes nothing if one fails (`-SkipTests` leaves them out, but for the test that checks the guide to the commands against `help`); the version must be the same in `Beeline.csproj` (`Version`, `AssemblyVersion`, `FileVersion`) and in `DialogText.ApplicationVersion`.
 
 When a build is published again, the archives in _publish/release_ are replaced, so only the new ones are there.
