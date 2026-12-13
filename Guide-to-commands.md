@@ -31,7 +31,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `a` | `input` | Type lines into a file after $line; a line with . ends |
 | `i` | `input before` | Type lines into a file before $line; a line with . ends |
 | `c` | `retype` | Type lines in place of the lines (alone: $line) |
-| `g` | `get` | Edit the lines at the prompt, one by one (g; alone: $line) |
+| `g` | `get` | Edit the lines at the prompt, one by one (alone: $line) |
 | `&` | `repeat` | The last insert, change, retype, word or lines again, with a new text |
 | `*` | `buffer new, input` | Type lines in a new buffer (asks first when the buffer has changes not written) |
 
@@ -46,9 +46,9 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `^, _` | `peek top\|bottom` | Show the top or end of the file peeked last |
 | `/, ?` |  | Next match (/), or the one before (?) |
 | `/text` |  | Search the file peeked last (peek / text) |
-| `ps` | `peek save` | Keep the window of the last peek, to come back to (ps) |
-| `b, pb` | `peek back` | Show a window kept again (pb; peek saved lists the windows kept) |
-| `pr` | `peek recall` | Back to the window the file was opened with (pr; again: back) |
+| `ps` | `peek save` | Keep the window of the last peek, to come back to |
+| `b, pb` | `peek back` | Show a window kept again (peek saved lists the windows kept) |
+| `pr` | `peek recall` | Back to the window the file was opened with (again: back) |
 
 ### Print
 | Short form | Runs | What it does |
@@ -72,14 +72,14 @@ The short way to type a command, and the verbose command that runs. A line typed
 | Short form | Runs | What it does |
 |---|---|---|
 | `o` | `open` | Make a file $file and show the lines (from +line) |
-| `e` | `buffer` | Work on a copy of a file, or a new text (e): $buffer |
-| `w` | `write` | Write the buffer to the file the buffer came from, or to another (w) |
+| `e` | `buffer` | Work on a copy of a file, or a new text: $buffer |
+| `w` | `write` | Write the buffer to the file the buffer came from, or to another |
 | `d` | `ls` | List the directory (d -a: hidden ones too); d2, d notes and d - are cd 2, cd notes and cd - |
 | `f` | `find` | Find files here and below, by name (\*.md) and by text |
 | `r, rec` | `recent` | List the latest files (-s sizes, -f folder/name, -n by name) |
-| `h, hist` | `history` | List the files changed (hist, h), options as for recent |
-| `hot` | `hotlist` | List the directory hotlist (hot) |
-| `del` | `delete` | Delete a file or directory, to the trash (del) |
+| `h, hist` | `history` | List the files changed, options as for recent |
+| `hot` | `hotlist` | List the directory hotlist |
+| `del` | `delete` | Delete a file or directory, to the trash |
 | `<, >` | `nav back\|forward` | Go to the file worked on before, or after (<3: three back) |
 
 ### Replace and undo
@@ -98,8 +98,8 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `o10p1l20` |  | A short program: letters typed together, here open 10 and print 1-20 |
 | `l` |  | In a short program, after p: the number of lines (p1l20) |
 | `exp` | `explain` | Show the commands a short program runs, without running the commands (exp o10p1l20) |
-| `cls` | `clear` | Clear the screen and the rows to scroll back to (also cls) |
-| `q, quit` | `exit` | Leave Beeline (also quit, q) |
+| `cls` | `clear` | Clear the screen and the rows to scroll back to |
+| `q, quit` | `exit` | Leave Beeline |
 
 ## Commands
 [...] can be left out, a\|b is a or b, and n is a row of the last list (open 3, cd 2).

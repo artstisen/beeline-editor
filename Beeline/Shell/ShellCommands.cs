@@ -3239,8 +3239,28 @@ internal sealed partial class ShellSession
             .Select(group => (Forms: group.Select(form => form.Short).Distinct().OrderBy(form => form.Length).ThenBy(form => form, StringComparer.Ordinal).ToList(),
                 Command: group.Key))
             .OrderBy(group => group.Forms[0].ToLowerInvariant(), StringComparer.Ordinal).ThenBy(group => group.Forms[0], StringComparer.Ordinal)
-            .Select(group => Verbose(string.Join(", ", group.Forms), group.Command,
-                rows.First(row => row.Command == group.Command || row.Command.StartsWith(group.Command + " ", StringComparison.Ordinal)).Does));
+            .Select(group => Verbose(string.Join(", ", group.Forms), group.Command, WithoutForms(
+                rows.First(row => row.Command == group.Command || row.Command.StartsWith(group.Command + " ", StringComparison.Ordinal)).Does,
+                group.Forms)));
+
+    // The text of a row of a command without the short forms it names, as the row of the short forms shows them before
+    // it: "Keep the window ... (ps)" for ps, "Leave Beeline (also quit, q)" for q, quit, "Show a window kept again (pb;
+    // peek saved ...)" for b, pb. A part in brackets (or a part of it before a ";") is left out when it has only the
+    // forms, and at most one word of letters (also, auch, aussi: the texts are translated); any other part stays,
+    // "(exp o10p1l20)" too
+    private static string WithoutForms(string text, IReadOnlyCollection<string> forms) =>
+        Regex.Replace(text, @" ?\(([^()]*)\)", found =>
+        {
+            var kept = found.Groups[1].Value.Split(';').Select(part => part.Trim()).Where(part =>
+            {
+                var words = part.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+                var others = words.Where(word => !forms.Contains(word)).ToList();
+                return !(words.Length > others.Count && (others.Count == 0 || (others.Count == 1 && others[0].All(char.IsLetter))));
+            }).ToList();
+            return kept.Count == 0 ? string.Empty
+                : kept.Count == found.Groups[1].Value.Split(';').Length ? found.Value
+                : (found.Value.StartsWith(' ') ? " (" : "(") + string.Join("; ", kept) + ")";
+        });
 
     // The verbose command a letter of a short program runs, as help names it: without the % of $file ("replace" for s),
     // and x as the command that cuts lines

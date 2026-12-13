@@ -278,6 +278,24 @@ public class ShellTests : IDisposable
         Assert.Equal("help vim", Tab(Completion(), "help vi"));
     }
 
+    // A row of the short forms does not name the short forms again: the text of the row of the command, without the
+    // part in brackets that only names them; the row of the command keeps it, and any other part stays
+    [Fact]
+    public void ShortFormRows_LeaveOutTheShortFormsInBrackets_TheRowsOfTheCommandsKeepThem()
+    {
+        var shortForms = Run("help short\n").Output;
+        Assert.Contains("  q, quit  ", shortForms);
+        Assert.Contains("exit: Leave Beeline\n", shortForms);
+        Assert.DoesNotContain("(ps)", shortForms);
+        Assert.DoesNotContain("(hist, h)", shortForms);
+        // (pb; ...): the part after the short form stays
+        Assert.Contains("peek back: Show a window kept again (peek saved lists the windows kept)\n", shortForms);
+        Assert.Contains("(exp o10p1l20)", shortForms);
+        // (the rows of the commands as they are)
+        Assert.Contains("(ps)", Run("help peek\n").Output);
+        Assert.Contains("(also quit, q)", Run("help exit\n").Output);
+    }
+
     [Fact]
     public void Help_ListsEveryCommandOfTheTable()
     {
