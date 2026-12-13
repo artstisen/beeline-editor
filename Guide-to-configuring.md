@@ -20,7 +20,7 @@ A line across the window separates what the commands show from the line you type
 ~/novel>
 ```
 
-- `set separatorinvert true` turns the line into a bar, with the last list on it in the color of the background
+- `set separatorinvert true` turns the line into a bar, with the name of the last list in the color of the background
 - `set listline false` leaves the last list off the line
 - Without the line, `status` and `recent` tell the last list too (`list` in `status`, and `list:` under `recent`)
 

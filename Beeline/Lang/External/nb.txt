@@ -409,7 +409,7 @@ nb: "Skriv ut linjen du er på, eller linjer i $file (p 4-6): enkel utskrift, ik
 en: "Print lines of another file: $file stays the same (p notes.md 4-6)"
 nb: "Skriv ut linjer fra en annen fil: $file forblir som før (p notes.md 4-6)"
 en: "Print the lines that fit in the window at the top, middle or bottom"
-nb: "Skriv linjene det er plass til i vinduet øverst, i midten eller nederst"
+nb: "Skriv ut linjene det er plass til i vinduet øverst, i midten eller nederst"
 en: "Print all lines of a file"
 nb: "Skriv ut alle linjer i en fil"
 en: "Print every line with the text, with the numbers (print / a/b: a text with /)"

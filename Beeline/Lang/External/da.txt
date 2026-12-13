@@ -629,7 +629,7 @@ da: "Gør linjer til en Markdown-liste: - item, 1. item, - [ ] item (numbers 5 t
 en: "Take the list markers and any task boxes off lines"
 da: "Fjern listemærker og opgavebokse fra linjer"
 en: "Make each run of blank lines one blank line"
-da: "Gør hver række af tomme linjer til én tom linje"
+da: "Gør flere tomme linjer i træk til én tom linje"
 en: "Join lines into one, a blank between (one line: with the next)"
 da: "Sæt linjer sammen til én, mellemrum imellem (én linje: med den næste)"
 en: "Break lines in two: the text starts the new line"

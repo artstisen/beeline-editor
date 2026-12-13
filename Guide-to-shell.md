@@ -233,7 +233,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `find\|recent\|hist ... > $name` | Show the list, and keep the full paths of the rows shown (of `recent` those of the files) in a register, one per line (`find -t TODO > $open`); `>> $name` adds them. See [Results in a register](#results-in-a-register) |
 | `new name` | Make a new, empty file here (`new ideas` makes `ideas.md`: without an extension, the kind of new files is used). It is added to the latest files at once: `recent` lists it, and `Tab` with nothing typed offers it first |
 | `buffer [file\|n\|new]` | Read a file into the buffer, to change it there and write it when you are done, or make an empty one (`e` for short). It is then `$file`. See [Buffer](#buffer) |
-| `write [file]` | Write the buffer to the file it came from, or to another (`w`). See [Buffer](#buffer) |
+| `write [file]` | Write the buffer to the file the buffer came from, or to another (`w`). See [Buffer](#buffer) |
 | `drop` | Throw the buffer away (asks first when it has changes not written). See [Buffer](#buffer) |
 | `*` | Make a new, empty buffer and type lines into it (`buffer new`, then `input`); asks first when the buffer has changes not written. See [Buffer](#buffer) |
 | `mkdir name` | Make a new directory here |
@@ -360,7 +360,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `tags filter\|-t text`, `tag [name] filter\|-t text` | Search the files with any tag, or with a tag: a text in the path (`filter`) or in a line (`-t`) |
 | `hotlist` (`hot`) | List the directory hotlist |
 | `hotlist filter text` | Show the directories of the hotlist with a text in the name or the path (`hot filter novel`), or that match a pattern, numbered as in the whole hotlist |
-| `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take it off |
+| `hot add\|remove [dir\|n]` | Add a directory to the hotlist (`hot add` alone: the one you are in), or take a directory off the hotlist |
 | `log [n]` | Show the last lines of the log (20, or as many as you give): what Beeline did with files, and the commands by name, never the text of a file. It is also `log.txt` in the data directory |
 | `clear` (`cls`) | Clear the upper part of the window and the rows to scroll back to (the setting `scrollback` sets how many are kept); the prompt stays at the bottom |
 | `status` | Show the values Beeline keeps, at a glance: where you are (the directory, `@`, the last list, `&`, `pb` and the buffer), your registers, the values set by Beeline, the tags and the files that have them, the saved peeks, the macros, the hotlist, the languages and the spell files. See [Values at a glance](#values-at-a-glance) |
@@ -374,7 +374,7 @@ Some commands have a short form, which does the same: `hist` (`history`), `rec` 
 | `again edit [n\|n-m]` | Put the command typed last, or those with the numbers, in a file, `$cmd`, to change with the commands of Beeline, and run it with `run $cmd`; `$file` stays the file you work on. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `again n\|n-m > $name` | Keep commands you typed in a register, as typed and the oldest first, for `run` (`again 3-5 > $tidy`); `>> $name` adds them. See [Running commands](#running-commands) |
 | `run $name\|file` | Run the commands of a register or of a file, one per line, each written out first; it stops at the first that fails. See [Running commands](#running-commands) |
-| `run -r n $name\|file` | Run it n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
+| `run -r n $name\|file` | Run the commands n times in a row (1 to 1000): `run -r 3 $tidy`. A command that fails, or a question answered no, stops the rounds. See [Running commands](#running-commands) |
 | `run [-y] $cmd` | Show the commands of `again edit` and ask first: run them, edit them more, or cancel (`$cmd` is deleted). `run -y $cmd` runs them at once. See [Fix a command and run it](#fix-a-command-and-run-it) |
 | `run $name\|file words` | Run it with the words put in where the commands have `$1`, `$2` ... (`$*`: all the words): `run $check $file 12`. A script of one command without `$1` gets the words added at the end. See [Script with words](#script-with-words) |
 | `macro` | List the macros: the command kept for each of the keys 1 to 64, in pages. See [Macros](#macros) |
@@ -438,7 +438,7 @@ With `set editmode vim`, the line you type has the modes of Vim (Beeline starts 
 |---|---|
 | `h`, `l`, `0`, `^`, `$` | Left, right, the start, the first char that is not a blank, the end |
 | `w`, `b`, `e` (`W`, `B`, `E`) | The next word, the word before, the end of the word (`W` ...: words parted by blanks only) |
-| `f`, `F`, `t`, `T` and a char; `;`, `,` | To the char, to the right or the left (`t`, `T`: next to it); `;` again, `,` the other way |
+| `f`, `F`, `t`, `T` and a char; `;`, `,` | To the char, to the right or the left (`t`, `T`: next to the char); `;` again, `,` the other way |
 | `i`, `a`, `I`, `A` | Insert mode: before the cursor, after it, at the start, at the end |
 | `x`, `X`, `r`, `~` | Delete the char (`X`: the one before), replace it with the char typed next, switch the letter case |
 | `d`, `c`, `y` and a motion | Delete, change (delete and Insert mode) or yank (copy): `dw`, `c$`, `yb`, `dt,`, `cw` (to the end of the word) |
@@ -2185,7 +2185,7 @@ Copied to the clipboard
 | `selection cut`, `selection copy` (`~x`, `~y`) | Cut or copy the selection, to `$clip` and the clipboard |
 | `selection paste` (`~p`) | Put `$clip` in place of the selection, or at the cursor when nothing is selected |
 | `selection put text` (`~! text`) | Put the text in place of the selection, or at the cursor |
-| `selection delete`, `selection upper`, `selection lower`, `selection title` | Take the selection out, or make it UPPERCASE, lowercase or Title Case (the first letter of each word capital, as `lines … title` makes it) |
+| `selection delete`, `selection upper`, `selection lower`, `selection title` | Take the selection out, or make the selection UPPERCASE, lowercase or Title Case (the first letter of each word capital, as `lines … title` makes it) |
 | `selection clear` (`~c`), `select none` | Select nothing (the two are the same): the text stays as it is, and the cursor at the start of what was selected |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused. A tab counts as one column, as `words` counts it, though the window shows it to the next tab stop

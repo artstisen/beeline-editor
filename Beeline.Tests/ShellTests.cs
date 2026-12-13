@@ -3996,6 +3996,9 @@ public class ShellTests : IDisposable
         Assert.Equal("lines plot.md 1 > plan.md bottom", Tab(Completion(), "lines plot.md 1 > plan.md bo"));
         Assert.Equal("lines plot.md 1 > plan.md \"Done later\"", Tab(Completion(), "lines plot.md 1 > plan.md Do"));
         Assert.Equal("lines plot.md 1 > plan.md top cut", Tab(Completion(), "lines plot.md 1 > plan.md top cu"));
+        // (a register has no place: copy or cut right after it, also after >>)
+        Assert.Equal("lines plot.md 1 > $notes cut", Tab(Completion(), "lines plot.md 1 > $notes cu"));
+        Assert.Equal("lines plot.md 1 >> $notes copy", Tab(Completion(), "lines plot.md 1 >> $notes co"));
     }
 
     [Theory]
