@@ -3552,7 +3552,7 @@ public class ShellTests : IDisposable
     {
         // A short form alone, and in a row of several ("h, hist", "^, _", "!!, !n" for !3)
         Assert.Equal(["c", "retype [file|n] [+line|from-to]", "retype ... text", "retype: Shift+Enter"], HelpCommands("c"));
-        Assert.Equal(["h, hist", "history [-l] [-s] [-f] [-n]", "history filter text"], HelpCommands("hist"));
+        Assert.Equal(["h, hist", "history [-l] [-s] [-f] [-n]", "history [-l|-s|-f|-n] filter text [-t text]"], HelpCommands("hist"));
         Assert.Equal(HelpCommands("hist"), HelpCommands("h"));
         Assert.Equal("!!, !n", HelpCommands("!3")[0]);
         Assert.Equal(["U", "redo [n]"], HelpCommands("U"));
@@ -19634,6 +19634,11 @@ public class ShellTests : IDisposable
         // (a key of Vim by any key of the row: y of "d, c, y + motion"; a capital as typed, so A is not taken for a)
         Assert.Contains("d, c, y + motion  ", Run("help y\n").Output);
         Assert.Contains("i, a, I, A  ", Run("help A\n").Output);
+        // (a key in brackets, a key with a bracket, and the signs after a semicolon)
+        Assert.Contains("w, b, e (W, B, E)  ", Run("help W\n").Output);
+        Assert.Contains("iw, aw, i\", a\", i(, a(  ", Run("help i(\n").Output);
+        Assert.Contains("f, F, t, T + char; ;, ,  ", Run("help ;\n").Output);
+        Assert.Contains("f, F, t, T + char; ;, ,  ", Run("help ,\n").Output);
         // ("help vim": the keys of Vim alone)
         Assert.DoesNotContain("Ctrl+D", Run("help vim\n").Output);
     }

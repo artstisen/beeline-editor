@@ -72,7 +72,14 @@ else {
     # guide again when it differs, and fails
     Write-Host "Checking the guide to the commands..."
     dotnet test (Join-Path $PSScriptRoot "Beeline.sln") --nologo -v quiet --filter "FullyQualifiedName~Beeline.Tests.HelpGuideTests"
-    if ($LASTEXITCODE -ne 0) { throw "Guide-to-commands.md differed from help, or the test of it failed: it is written again from help; look at it, and publish again (nothing was published)" }
+    if ($LASTEXITCODE -ne 0) { throw "The test of the guide to the commands failed: when Guide-to-commands.md differed from help, it is written again from help; look at it, commit it and publish again (nothing was published)" }
+}
+
+# The guide to the commands goes in the manual as it is in the commit: a guide written again by the test, or changed by
+# hand, is committed first
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $guide = git -C $PSScriptRoot status --porcelain -- Guide-to-commands.md
+    if ($guide) { throw "Guide-to-commands.md has changes not committed: look at them, commit them and publish again (nothing was published)" }
 }
 
 # Each folder is emptied first, so files left from earlier versions are not released. A data folder (made when a

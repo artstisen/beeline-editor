@@ -121,7 +121,7 @@ internal sealed partial class ShellSession
             new("input file|n [top|bottom|+line [text]]", Lang.T("Type lines into a file: at the bottom (i: top), or as line +line")),
             new("input before [file|n] [top|bottom|+line]", Lang.T("Type lines into a file before $line; a line with . ends")),
             new("input -e [+line|file|n [top|bottom|+line]]", Lang.T("Edit a line at the prompt, then type lines after the line (a -e too)")),
-            new("input -e [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
+            new("input -e [file|n] [+line] /text", Lang.T("The same, with the cursor on the text in the line")),
             new("input ..", Lang.T("While typing lines: end as . does, and peek the lines typed")),
             new("input .u|.e|.d|.p|.?", Lang.T("While typing lines: last word off, edit or delete last line, show the lines typed")),
             new("input .e n|.d n|.u n|.k|.j", Lang.T("While typing lines: edit or delete line n, edit line above, go up, down")),
@@ -134,7 +134,7 @@ internal sealed partial class ShellSession
             new("retype ... text", Lang.T("With a text after the lines: as change")),
             new("retype: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
             new("get [file|n] [+line|from-to]", Lang.T("Edit the lines at the prompt, one by one (g; alone: $line)")),
-            new("get [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
+            new("get [file|n] [+line] /text", Lang.T("Edit the line at the prompt, with the cursor on the text")),
             // (the keys of Vim, setting editmode: o and O in Normal mode, while editing lines with get or input)
             new("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
             new("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
@@ -142,11 +142,11 @@ internal sealed partial class ShellSession
             new("repeat text", Lang.T("The last insert, change, retype, word or lines again, with a new text")),
             new("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
             new("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
-            new("shift [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
+            new("shift [-s] [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
             new("shift -s file|n heading place", Lang.T("Move a section: a heading and the lines under the heading")),
-            new("lines [file|n] lines > file|n place", Lang.T("Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move)")),
+            new("lines [file|n] lines > file|n place [copy|cut]", Lang.T("Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move)")),
             new("lines [file|n] lines dup [n]", Lang.T("Copy lines, and put the copy right below (n: that many copies)")),
-            new("lines [file|n] lines >|>> $name", Lang.T("Keep lines in a register (>>: add to the register)")),
+            new("lines [file|n] lines >|>> $name [copy|cut]", Lang.T("Keep lines in a register (>>: add to the register)")),
             new("lines [file|n] lines start|end text", Lang.T("Put a text at the start or end of lines, with a blank")),
             new("lines [file|n] lines end \", text\"", Lang.T("In quotes: the text as typed, no blank added")),
             new("lines [file] lines unstart|unend text", Lang.T("Take a text off the start or the end of lines")),
@@ -260,7 +260,7 @@ internal sealed partial class ShellSession
         new(Lang.T("Lists"),
         [
             new("history [-l] [-s] [-f] [-n]", Lang.T("List the files changed (hist, h), options as for recent")),
-            new("history filter text", Lang.T("Show the files changed with a text in the path (or *.md)")),
+            new("history [-l|-s|-f|-n] filter text [-t text]", Lang.T("Show the files changed with a text in the path (or *.md)")),
             new("recent [-l] [-s] [-f] [-n]", Lang.T("List the latest files (-s sizes, -f folder/name, -n by name)")),
             new("recent -p [-l] [-f] [-n]", Lang.T("List the latest peeks alone (in recent: after the files)")),
             new("recent|hist ... -t text", Lang.T("Only the files with a text in a line, and the line (-t *: line 1)")),
@@ -271,7 +271,7 @@ internal sealed partial class ShellSession
             new("tag [name] filter|-t text", Lang.T("Files of a tag with a text in the path, or in a line")),
             new("tag add file|n|2,4|2-5 name", Lang.T("Give files a tag (@: the file worked on)")),
             new("tag remove file|n [name]", Lang.T("Take a tag off files (no name: all tags)")),
-            new("tag rename|clear name", Lang.T("Rename a tag, or take the tag off all files")),
+            new("tag rename name new, tag clear name", Lang.T("Rename a tag, or take the tag off all files")),
             new("tags [-f]", Lang.T("List the tags, or the files with tags (-f)")),
             new("tags clear", Lang.T("Take all tags off all files")),
             new("tags filter|-t text", Lang.T("Files with any tag: a text in the path, or in a line")),
@@ -3038,9 +3038,14 @@ internal sealed partial class ShellSession
                 one.Equals(key, key.Length == 1 ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)));
 
     // The keys of a row of keys: "Tab, Shift+Tab" is Tab and Shift+Tab, "d, c, y + motion" is d, c and y, "w, b, e (W, B,
-    // E)" is w, b, e, B and E
+    // E)" is w, b, e, W, B and E, "f, F, t, T + char; ;, ," has ; and , too, and "i(, a(" are keys with a bracket. Each
+    // part between ", " or "; " gives its first word, and any word in brackets after it
     private static IEnumerable<string> KeysOf(string keys) =>
-        keys.Split(", ").Select(part => part.Split(' ')[0].Trim('(', ')')).Where(key => key.Length > 0);
+        keys.Split([", ", "; "], StringSplitOptions.None)
+            .SelectMany(part => part.Split(' ') is var words ? words.Take(1).Concat(words.Skip(1).Where(word => word.StartsWith('('))) : [])
+            .Select(key => key.StartsWith('(') ? key[1..] : key)
+            .Select(key => key.EndsWith(')') && !key.Contains('(') ? key[..^1] : key)
+            .Where(key => key.Length > 0);
 
     // The names set by Beeline, with their heading
     private void NamesPart()
@@ -3099,7 +3104,7 @@ internal sealed partial class ShellSession
             new(Lang.T("Places"),
             [
                 new("@", Lang.T("File and line you are at: $file at $line (word @ 3 delete)")),
-                new("%", NameRows().First(row => row.Command == "%").Text),
+                new("%", NameRows().First(row => row.Command == "%").Does),
                 new("+12, 16-24", Lang.T("Line 12, or lines 16 to 24, in any command: open notes.md +12")),
                 new("a%+6", Lang.T("Line commands also work without blanks: a%+6 is input % +6"))
             ]),
@@ -3232,7 +3237,7 @@ internal sealed partial class ShellSession
                 Command: group.Key))
             .OrderBy(group => group.Forms[0].ToLowerInvariant(), StringComparer.Ordinal).ThenBy(group => group.Forms[0], StringComparer.Ordinal)
             .Select(group => Verbose(string.Join(", ", group.Forms), group.Command,
-                rows.First(row => row.Command == group.Command || row.Command.StartsWith(group.Command + " ", StringComparison.Ordinal)).Text));
+                rows.First(row => row.Command == group.Command || row.Command.StartsWith(group.Command + " ", StringComparison.Ordinal)).Does));
 
     // The verbose command a letter of a short program runs, as help names it: without the % of $file ("replace" for s),
     // and x as the command that cuts lines

@@ -198,7 +198,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `input file\|n [top\|bottom\|+line [text]]` | Type lines into a file: at the bottom (i: top), or as line +line |
 | `input before [file\|n] [top\|bottom\|+line]` | Type lines into a file before $line; a line with . ends |
 | `input -e [+line\|file\|n [top\|bottom\|+line]]` | Edit a line at the prompt, then type lines after the line (a -e too) |
-| `input -e [+line] /text` | The same, with the cursor on the text in the line |
+| `input -e [file\|n] [+line] /text` | The same, with the cursor on the text in the line |
 | `input ..` | While typing lines: end as . does, and peek the lines typed |
 | `input .u\|.e\|.d\|.p\|.?` | While typing lines: last word off, edit or delete last line, show the lines typed |
 | `input .e n\|.d n\|.u n\|.k\|.j` | While typing lines: edit or delete line n, edit line above, go up, down |
@@ -210,18 +210,18 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `retype ... text` | With a text after the lines: as change |
 | `retype: Shift+Enter` | While typing or editing lines: break the line at the cursor |
 | `get [file\|n] [+line\|from-to]` | Edit the lines at the prompt, one by one (g; alone: $line) |
-| `get [+line] /text` | Edit the line at the prompt, with the cursor on the text |
+| `get [file\|n] [+line] /text` | Edit the line at the prompt, with the cursor on the text |
 | `get: Esc, o, O` | While editing lines: o, O put in a blank line below or above |
 | `get: Shift+Enter` | While typing or editing lines: break the line at the cursor |
 | `get $out [+line\|from-to]` | The lines the last command wrote: y copies, Enter to the prompt |
 | `repeat text` | The last insert, change, retype, word or lines again, with a new text |
 | `shift [file\|n] lines place` | Move lines in a file: under a heading, +line, top or bottom |
 | `shift! [file\|n] lines place` | Move lines, and tick or untick any task boxes |
-| `shift [file\|n] lines up\|down [n]` | Move lines up or down: by a line, or by n lines |
+| `shift [-s] [file\|n] lines up\|down [n]` | Move lines up or down: by a line, or by n lines |
 | `shift -s file\|n heading place` | Move a section: a heading and the lines under the heading |
-| `lines [file\|n] lines > file\|n place` | Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move) |
+| `lines [file\|n] lines > file\|n place [copy\|cut]` | Copy lines to top, bottom, +line or under a heading, also in the same file (cut: move) |
 | `lines [file\|n] lines dup [n]` | Copy lines, and put the copy right below (n: that many copies) |
-| `lines [file\|n] lines >\|>> $name` | Keep lines in a register (>>: add to the register) |
+| `lines [file\|n] lines >\|>> $name [copy\|cut]` | Keep lines in a register (>>: add to the register) |
 | `lines [file\|n] lines start\|end text` | Put a text at the start or end of lines, with a blank |
 | `lines [file\|n] lines end ", text"` | In quotes: the text as typed, no blank added |
 | `lines [file] lines unstart\|unend text` | Take a text off the start or the end of lines |
@@ -339,7 +339,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | Command | What it does |
 |---|---|
 | `history [-l] [-s] [-f] [-n]` | List the files changed (hist, h), options as for recent |
-| `history filter text` | Show the files changed with a text in the path (or \*.md) |
+| `history [-l\|-s\|-f\|-n] filter text [-t text]` | Show the files changed with a text in the path (or \*.md) |
 | `recent [-l] [-s] [-f] [-n]` | List the latest files (-s sizes, -f folder/name, -n by name) |
 | `recent -p [-l] [-f] [-n]` | List the latest peeks alone (in recent: after the files) |
 | `recent\|hist ... -t text` | Only the files with a text in a line, and the line (-t \*: line 1) |
@@ -350,7 +350,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `tag [name] filter\|-t text` | Files of a tag with a text in the path, or in a line |
 | `tag add file\|n\|2,4\|2-5 name` | Give files a tag (@: the file worked on) |
 | `tag remove file\|n [name]` | Take a tag off files (no name: all tags) |
-| `tag rename\|clear name` | Rename a tag, or take the tag off all files |
+| `tag rename name new, tag clear name` | Rename a tag, or take the tag off all files |
 | `tags [-f]` | List the tags, or the files with tags (-f) |
 | `tags clear` | Take all tags off all files |
 | `tags filter\|-t text` | Files with any tag: a text in the path, or in a line |
