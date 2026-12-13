@@ -74,7 +74,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `o` | `open` | Make a file $file and show the lines (from +line) |
 | `e` | `buffer` | Work on a copy of a file, or a new text (e): $buffer |
 | `w` | `write` | Write the buffer to the file the buffer came from, or to another (w) |
-| `d` | `ls` | List a directory (-a: hidden ones too, -l: full paths) |
+| `d` | `ls` | List the directory (d -a: hidden ones too); d2, d notes and d - are cd 2, cd notes and cd - |
 | `f` | `find` | Find files here and below, by name (\*.md) and by text |
 | `r, rec` | `recent` | List the latest files (-s sizes, -f folder/name, -n by name) |
 | `h, hist` | `history` | List the files changed (hist, h), options as for recent |

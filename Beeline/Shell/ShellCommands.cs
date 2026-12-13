@@ -3090,7 +3090,7 @@ internal sealed partial class ShellSession
     internal static List<HelpGroup> ShortFormGroups(List<HelpRow> rows)
     {
         var named = ShortNameRows(rows).ToList();
-        var taken = new HashSet<string>(StringComparer.Ordinal) { "print" };
+        var taken = new HashSet<string>(StringComparer.Ordinal) { "print", "ls" };
 
         // (the rows of the short names that run these commands, in this order)
         IEnumerable<HelpRow> Named(params string[] commands)
@@ -3148,7 +3148,10 @@ internal sealed partial class ShellSession
             ]),
             new(Lang.T("Files"),
             [
-                .. Named("open", "buffer", "write", "ls", "find", "recent", "history", "hotlist", "delete"),
+                .. Named("open", "buffer", "write"),
+                // (d is ls, and cd with a row, a directory or -: a row of its own tells both)
+                Verbose("d", "ls", Lang.T("List the directory (d -a: hidden ones too); d2, d notes and d - are cd 2, cd notes and cd -")),
+                .. Named("find", "recent", "history", "hotlist", "delete"),
                 Verbose("<, >", "nav back|forward", Lang.T("Go to the file worked on before, or after (<3: three back)"))
             ]),
             new(Lang.T("Replace and undo"), [.. Named("replace", "clip lines ... cut", "undo", "redo")]),

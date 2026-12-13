@@ -19634,6 +19634,8 @@ public class ShellTests : IDisposable
         // (a key of Vim by any key of the row: y of "d, c, y + motion"; a capital as typed, so A is not taken for a)
         Assert.Contains("d, c, y + motion  ", Run("help y\n").Output);
         Assert.Contains("i, a, I, A  ", Run("help A\n").Output);
+        // (d tells that it is cd too, with a row, a directory or -)
+        Assert.Contains("d2, d notes and d - are cd 2, cd notes and cd -", Run("help d\n").Output);
         // (a key in brackets, a key with a bracket, and the signs after a semicolon)
         Assert.Contains("w, b, e (W, B, E)  ", Run("help W\n").Output);
         Assert.Contains("iw, aw, i\", a\", i(, a(  ", Run("help i(\n").Output);
