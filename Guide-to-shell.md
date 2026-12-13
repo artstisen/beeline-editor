@@ -38,7 +38,7 @@ exit             Leave Beeline
 ```
 
 - The commands are in a column, in the color `help` gives commands, and what they do is beside them
-- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.1: help lists the commands, exit leaves`
+- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.1: help shows the help overview, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
 ## Two ways of working
@@ -196,7 +196,7 @@ To get all output at once, turn the pages off: `set paging false`, or `paging=fa
 ## Commands
 [Commands at a glance](Guide-to-commands.md) lists all the commands and short forms on one page, as `help all` shows the rows. In the table, `[...]` can be left out, `|` is "or", and `n` is the number of a row in the last list. Commands that work on lines also work without a file: the file is then `$file`, the one you are working on (see [Leaving out the file](#leaving-out-the-file)). The shortest way to change a line is to start with the line: `+12 text` (see [Commands that start with a line](#commands-that-start-with-a-line)).
 
-Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `<` and `>` (`nav back` and `nav forward`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `64` (`macro 1` to `macro 64`, see [Macros](#macros)). `help short` lists the short forms, each with the verbose command that runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
+Some commands have a short form, which does the same: `hist` (`history`), `rec` (`recent`), `hot` (`hotlist`), `del` (`delete`), `cls` (`clear`), `h` (`history`), `r` (`recent`), `exp` (`explain`), `q` and `quit` (`exit`), `a` (`input`), `i` (`input before`), `c` (`retype`, see [Typing lines in place of lines](#typing-lines-in-place-of-lines)), `g` (`get`, see [Editing lines in place](#editing-lines-in-place)), `p` (`print`), `&` (`repeat`), `<` and `>` (`nav back` and `nav forward`), `pb` (`peek back`), `ps` (`peek save`), `pr` (`peek recall`), `e` (`buffer`), `w` (`write`), and `1` to `64` (`macro 1` to `macro 64`, see [Macros](#macros)). `help short` lists the short forms, each with the verbose command the short form runs, and `help rec` shows the row of `rec` with the rows of `recent` below it. `Tab` offers the full names only, and after a short form or a letter of a short program it completes as for the command it runs: `h -` as `history -`, `o plo` as `open plot.md`. After `input`, it offers `before` too.
 
 | Command | What it does |
 |---|---|
@@ -432,7 +432,7 @@ The line you type is read key by key:
 `set completion false` (or `completion=false` in the settings file) reads the line whole after `Enter`, with the plain keys to edit it (`Left`, `Right`, `Home`, `End`, `Backspace`, `Up` and `Down` for the lines typed before). `Tab` and the keys of Vim then do nothing, the info line does not show the mode, and `Shift+Enter` is the same as `Enter`.
 
 ### Editing the line with Vim keys
-With `set editmode vim`, the line you type has the modes of Vim (Beeline starts with `plain`, the editing keys alone). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor fills the cell in Insert mode and in Normal mode (setting `cursorbar` gives Insert mode a `thin` or `thick` bar, or an `underline`, a line under the character, and `cursorblink false` keeps it from blinking), from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help keys` (or `help vim`) lists the keys in short, and `help` shows them after all the commands.
+With `set editmode vim`, the line you type has the modes of Vim (Beeline starts with `plain`, the editing keys alone). It starts in Insert mode, where you type as usual, and `Esc` goes to Normal mode, where the keys of Vim move on the line and change it. `Enter` runs the line in any mode. In the window the cursor fills the cell in Insert mode and in Normal mode (setting `cursorbar` gives Insert mode a `thin` or `thick` bar, or an `underline`, a line under the character, and `cursorblink false` keeps it from blinking), from the start green and blue (settings `cursorinsert` and `cursornormal`; a preset can change the colors), the part selected in Visual mode is shown in reverse, and the mode is shown at the start of the info line, in colors: `INSERT` and `NORMAL` in the colors of the cursor, `VISUAL` and `V-LINE` yellow (with the info line on, see [Prompt and lists](#prompt-and-lists)). `help vim` lists the keys of Vim in short, `help keys` lists the keys of the line and the window first, and `help all` lists all the keys after the commands.
 
 | Keys | What they do |
 |---|---|
@@ -554,7 +554,7 @@ o3x6-7 runs:
 - A text after the first blank goes with the last letter: `a12 The ferry was late.` After `p` it is a file: `p10-25 notes.md`. With `a`, `i` and `c` without a line, also after another letter (`o3c New text`), the text goes at the line you are at (`@`)
 - A capital is another letter: `u` is `undo`, and `U` is `redo`. A command is typed in any letter case (`HELP`), but a letter alone as it is: `A2` is not the program `a2`
 - A command comes first: `cd`, `ls`, `hist` and the other commands, typed alone or with a blank after the name, are never read as letters
-- **A short program can clash with a command typed without the blank.** The name of a command and the number after it need a blank between them (`grab 1`, `cd 2`): written together, the word is no command, so Beeline reads the word as a short program, letter by letter. `grab1` typed for `grab 1` runs `get`, `recent`, `input` and `peek back 1` (the letters `g`, `r`, `a` and `b1`), and `get` brings line 1 of `$file` to the prompt to edit. `cd2` runs `retype`, then `cd 2`. Type the verbose command with the blank, and when a command does something you did not expect, `explain grab1` shows what the word runs, without running it
+- **A short program can clash with a command typed without the blank.** The name of a command and the number after it need a blank between them (`grab 1`, `cd 2`): written together, the word is no command, so Beeline reads the word as a short program, letter by letter. `grab1` typed for `grab 1` runs `get`, `recent`, `input` and `peek back 1` (the letters `g`, `r`, `a` and `b1`), and `get` brings `$line` to the prompt to edit. `cd2` runs `retype`, then `cd 2`. Type the verbose command with the blank, and when a command does something you did not expect, `explain grab1` shows what the word runs, without running it
 - `/` takes the rest of the line as the text to find, so it comes last: `v3/storm` peeks row 3 at the first line with _storm_
 - A sign right after `p` goes with `print`: `p^` prints the top of `$file`, and `p/storm` the lines with _storm_. After lines it is a separate step: `p4^` prints line 4, then shows the top of the file peeked last
 - `+12` in a program is a line, not a step of the window: only `o` and `v` take it (`o3+12`), and `p1+` is refused. `p4++` prints line 4, then moves the window
@@ -2929,7 +2929,7 @@ A long command with a mistake at the start is easier to fix as a line in a file 
 
 ```
 ~/novel> insrt notes.md bottom The ferry came late, as it alwyas did in Octobr
-Unknown command: insrt (help lists the commands)
+Unknown command: insrt (help commands lists the commands)
 ~/novel> again edit
 -> beeline-commands-4711.txt
   1  insrt notes.md bottom The ferry came late, as it alwyas did in Octobr

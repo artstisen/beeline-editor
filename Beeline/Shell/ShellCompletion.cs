@@ -583,7 +583,7 @@ internal sealed class ShellCompletion
                 return (position == 0 ? Kind.Words : Kind.None, ["license"]);
             case "help":
                 // ("help -" and Tab: -t, to search the rows of help; "help sh": short, a part of help)
-                return (position == 0 ? Kind.Words : Kind.None, [.. ShellSession.Parts, "keys", "vim", .. Commands.Names().Prepend("-t")]);
+                return (position == 0 ? Kind.Words : Kind.None, ["-t", .. ShellSession.HelpParts, .. Commands.Names()]);
             default:
                 return (Kind.None, none);
         }

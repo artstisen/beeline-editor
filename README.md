@@ -112,7 +112,7 @@ The cursor put in line 6 with `+6:41`, the selection grown a word at a time with
 ## Getting started
 1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.5.1-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there. Started with a file (`Beeline notes.md`, or "Open with"), Beeline opens it.
-3. Type `help` to list the commands, `help peek` to see what one does, and `exit` to leave.
+3. Type `help` for the help overview, `help commands` to list the commands, `help peek` to see what one does, and `exit` to leave.
 4. Create a file, write in it, and change it:
 
 ```
@@ -149,7 +149,7 @@ The short forms change lines of the file you work on with a few keys: a `+`, the
 - [Download and installation](Guide-to-installation.md)
 - [Configuring Beeline](Guide-to-configuring.md): the window and the line you type, set up one part at a time
 - [Line editor](Guide-to-shell.md), and a [tutorial](Guide-to-shell-tutorial.md)
-- [Commands at a glance](Guide-to-commands.md): all the commands and short forms, as `help` lists them
+- [Commands at a glance](Guide-to-commands.md): all the commands and short forms, as `help all` lists them
 - [Settings file](Guide-to-settings-file.md): every setting, with the values and the default
 - [Changes](CHANGELOG.md)
 

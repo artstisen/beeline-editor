@@ -158,7 +158,7 @@ internal sealed class ShellLineReader
             // Ctrl alone (Ctrl+Alt is AltGr, which types characters as $ @ { [ \ on many keyboards: they are typed)
             var control = (key.Modifiers & ConsoleModifiers.Control) != 0 && (key.Modifiers & ConsoleModifiers.Alt) == 0;
             // Alt alone (Option on macOS, where Option+Left and Option+Right move a word, as Ctrl+Left and Ctrl+Right do
-            // elsewhere; Alt+B and Alt+F as in bash)
+            // elsewhere; Alt+B and Alt+F as in bash, but not on macOS, where Option with a letter types a character)
             var alt = (key.Modifiers & ConsoleModifiers.Alt) != 0 && (key.Modifiers & ConsoleModifiers.Control) == 0;
             // (a terminal can give Enter, Tab and Backspace as their characters only)
             if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')

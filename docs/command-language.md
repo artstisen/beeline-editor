@@ -22,7 +22,7 @@ The short language is designed for Beeline, and takes no syntax from another edi
 2. Anything else goes to the interpreter: a short name (`hist`, `pb`), a letter or a sign (`a`, `&`, `+`), a line command (`+12 text`), a command typed again (`!3`), a command typed without blanks (`a%+6`), or a short program (`o10p1l20`). The interpreter turns it into verbose command lines, which run as in 1.
 3. When the interpreter cannot read it from start to end, Beeline says where reading stopped, and runs nothing: `o10y3` is told as `y is not a command letter (at 4)`.
 
-Verbose names come first, so `cd`, `ls` or `help` are never read as letters. Only the name alone counts: written together with a number, a command name is no command, and the word is read as a program. `grab1`, typed for `grab 1`, is the program `g`, `r`, `a`, `b1` (`get`, `recent`, `input`, `peek back 1`), and `cd2` is `c`, `d2` (`retype`, `cd 2`). The verbose notation, the name and a blank before the arguments, never clashes with a program. There is no separate input mode: a short program is typed at the same prompt as any command.
+Verbose names come first, so `cd`, `ls` or `help` are never read as letters. A command name counts only when the name stands alone or has a blank after it: written together with a number, a command name is no command, and the word is read as a program. `grab1`, typed for `grab 1`, is the program `g`, `r`, `a`, `b1` (`get`, `recent`, `input`, `peek back 1`), and `cd2` is `c`, `d2` (`retype`, `cd 2`). The verbose notation, the name and a blank before the arguments, never clashes with a program. There is no separate input mode: a short program is typed at the same prompt as any command.
 
 ## Grammar
 ```

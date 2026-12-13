@@ -342,7 +342,7 @@ internal sealed partial class ShellSession
             else
             {
                 // (broken between words in a narrow window)
-                WrappedLine(Lang.F("{0} {1}: help lists the commands, exit leaves", DialogText.ApplicationName,
+                WrappedLine(Lang.F("{0} {1}: help shows the help overview, exit leaves", DialogText.ApplicationName,
                     DialogText.ApplicationVersion));
             }
         }

@@ -397,14 +397,14 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `exit` | Leave Beeline (also quit, q) |
 
 ## Keys of the line and the window
-Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows the same rows).
+Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows these rows and the keys of Vim).
 
 | Keys | What they do |
 |---|---|
 | `Tab, Shift+Tab` | Complete the word typed: again the next match, Shift+Tab the one before |
 | `Up, Down` | Bring back the commands typed before that start with what is typed |
 | `Left, Right, Home, End` | Move on the line (Ctrl+A, Ctrl+E: the start, the end) |
-| `Ctrl+Left, Ctrl+Right` | A word to the left or right (Alt+B, Alt+F; Option on macOS) |
+| `Ctrl+Left, Ctrl+Right` | A word to the left or right (also Alt+B, Alt+F; on macOS Option+Left, Option+Right) |
 | `Backspace, Delete` | Delete the char before the cursor, or at the cursor |
 | `Ctrl+U, Ctrl+W` | Delete the line before the cursor, or the word before the cursor |
 | `Esc` | Empty the line; with set editmode vim: go to Normal mode |

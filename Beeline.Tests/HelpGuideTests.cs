@@ -67,11 +67,23 @@ public sealed class HelpGuideTests : IDisposable
         var rows = ShellSession.HelpRows().ToList();
         HashSet<string> forms =
         [
-            .. ShellSession.ShortFormGroups(rows).SelectMany(group => group.Rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]),
+            .. ShellSession.ShortFormRows(rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]),
             .. ShellSession.VerboseRows(rows).SelectMany(row => row.Command.Split(", ")).SelectMany(part => part.Split(' ')[0].TrimEnd(':').Split('|'))
         ];
         var missing = Commands.All().Concat(CommandLanguage.LetterNames.Select(letter => letter.ToString()))
             .Where(name => !forms.Contains(name) && !name.All(char.IsAsciiDigit)).ToList();
+        Assert.True(missing.Count == 0, string.Join(", ", missing));
+    }
+
+    // Every row of help is shown: a row that starts with a line or a sign of peek ("+12 text", "/text") is taken out
+    // of the groups of the commands, and must be in a group of the short forms, so a row added to the groups is never
+    // left out of help, help all and this guide
+    [Fact]
+    public void Help_ShowsEveryRowOfTheGroups_AmongTheShortFormsOrTheCommands()
+    {
+        var rows = ShellSession.HelpRows().ToList();
+        HashSet<string> shown = [.. ShellSession.ShortFormRows(rows).Select(row => row.Command), .. ShellSession.VerboseRows(rows).Select(row => row.Command)];
+        var missing = rows.Where(row => !shown.Contains(row.Command)).Select(row => row.Command).ToList();
         Assert.True(missing.Count == 0, string.Join(", ", missing));
     }
 
@@ -82,9 +94,9 @@ public sealed class HelpGuideTests : IDisposable
     {
         var rows = ShellSession.HelpRows().ToList();
         var known = Commands.All().Concat(CommandLanguage.LetterNames.Select(letter => letter.ToString()))
-            .Concat(ShellSession.ShortFormGroups(rows).SelectMany(group => group.Rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]))
+            .Concat(ShellSession.ShortFormRows(rows).SelectMany(row => row.Command.Split(", ")).Select(form => form.Split(' ')[0]))
             .Concat(ShellRegisters.Reserved).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain(ShellSession.Parts, known.Contains);
+        Assert.DoesNotContain(ShellSession.HelpParts, known.Contains);
     }
 
     // The guide, made from the rows of help
@@ -123,7 +135,7 @@ public sealed class HelpGuideTests : IDisposable
         guide.Append("""
 
             ## Keys of the line and the window
-            Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows the same rows).
+            Keys for the line you type, also with the keys of Vim on, and for the window (`help keys` shows these rows and the keys of Vim).
 
             | Keys | What they do |
             |---|---|
@@ -139,7 +151,7 @@ public sealed class HelpGuideTests : IDisposable
             |---|---|
 
             """);
-        Table(guide, ShellSession.KeyRows());
+        Table(guide, ShellSession.VimKeyRows());
         guide.Append("""
 
             ## Names set by Beeline
@@ -149,7 +161,7 @@ public sealed class HelpGuideTests : IDisposable
             |---|---|
 
             """);
-        Table(guide, [.. ShellSession.NameRows().Where(row => row.Command != "%")]);
+        Table(guide, ShellSession.ListedNameRows());
         return guide.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 

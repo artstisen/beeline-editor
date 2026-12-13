@@ -37,7 +37,7 @@ exit             Leave Beeline
 
 `set splash false` leaves the splash screen out.
 
-The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back to the prompt Beeline starts with. Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out. `help` lists the commands, starting with the short forms, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
+The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`). `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back to the prompt Beeline starts with. Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells what `@` (the file and the line you are at), `pb` (the window of `peek` saved or brought back last) and `&` (the command `&` repeats) stand for. They come later in this tutorial, and the examples here leave that line out. `help` shows the help overview, `help commands` lists the commands, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline. `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same.
 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
@@ -492,7 +492,7 @@ o4x2-3 runs:
 
 - Each command of a program is a step of `undo`, and the first that fails, or that you answer no, stops the program
 - A program has a number or a sign in it: a word of letters alone (`dir`) is no program, so a command of another program typed by habit runs nothing
-- `help short` lists the letters, each with the verbose command that runs (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
+- `help short` lists the letters, each with the verbose command the letter runs (see [Short programs](Guide-to-shell.md#short-programs), and [Grammar of short programs](Guide-to-shell.md#grammar-of-short-programs) for what each part of a program is)
 
 ## Working in a buffer
 To change a file and write it only when you are done, read it into the buffer. The changes go to the buffer, and `write` writes the file once:

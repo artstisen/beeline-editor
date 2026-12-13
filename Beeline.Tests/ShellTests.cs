@@ -238,6 +238,12 @@ public class ShellTests : IDisposable
             Run("help commands 99\n").Errors);
         Assert.Contains(Lang.F("Type help {0} alone", "names"), Run("help names x\n").Errors);
         Assert.Contains("macro 1 ... 64", Run("help 1\n").Output);
+        // (keys and vim are parts as the others: words after them are told the same way)
+        Assert.Contains(Lang.F("Type help {0} alone", "keys"), Run("help keys 2\n").Errors);
+        Assert.Contains(Lang.F("Type help {0} alone", "vim"), Run("help vim x\n").Errors);
+        // (help -t shows the row of % once: with the short forms, and not again with the names)
+        var search = Run("help -t place of a file\n").Output;
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(search, @"(?m)^  %  "));
     }
 
     [Fact]
@@ -256,7 +262,7 @@ public class ShellTests : IDisposable
     public void AnUnknownCommand_IsTold_AndTheShellGoesOn_UntilExit()
     {
         var (output, errors, code, _) = Run("frobnicate\nversion\nexit\nversion\n");
-        Assert.Equal(Lang.F("Unknown command: {0} (help lists the commands)", "frobnicate") + "\n", errors);
+        Assert.Equal(Lang.F("Unknown command: {0} (help commands lists the commands)", "frobnicate") + "\n", errors);
         // After exit nothing more is run
         Assert.Equal(DialogText.ApplicationName + " " + DialogText.ApplicationVersion + "\n", output);
         Assert.Equal(1, code);
@@ -2048,7 +2054,7 @@ public class ShellTests : IDisposable
         Assert.Equal(In("work"), stayed.Directory);
         // (a word that starts with * is no program: told as an unknown command alone)
         var (_, unknown, _, _) = Run("*.md\n");
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "*.md"), unknown);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*.md"), unknown);
         Assert.DoesNotContain("Read as a short program", unknown);
     }
 
@@ -3532,7 +3538,7 @@ public class ShellTests : IDisposable
         Assert.Equal(["l"], HelpCommands("l"));
         // (the commands that start with a line together, as before; a capital that is no letter, unknown)
         Assert.Contains("+12 text", HelpCommands("+12"));
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("help G\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "G"), Run("help G\n").Errors);
     }
 
     [Theory]
@@ -6853,8 +6859,8 @@ public class ShellTests : IDisposable
         Assert.Equal("# Notes\nTHE letter.\n", File.ReadAllText(In("work", "n.md")));
         var (_, wrong, _, _) = Run("reg two = pwd\nreg two += pwd\n$two\n$nothere x\n$file x\n");
         Assert.Contains(Lang.F("${0} has more than one line: run ${0} runs it", "two"), wrong);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "$nothere"), wrong);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "$file"), wrong);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "$nothere"), wrong);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "$file"), wrong);
     }
 
     // ---- reg -t
@@ -8162,7 +8168,7 @@ public class ShellTests : IDisposable
         Assert.Contains("|___/___|", StartedAt((42, 24)));
         // Turned off: the first line alone
         Shell.Logo = false;
-        Assert.StartsWith(Lang.F("{0} {1}: help lists the commands, exit leaves", DialogText.ApplicationName,
+        Assert.StartsWith(Lang.F("{0} {1}: help shows the help overview, exit leaves", DialogText.ApplicationName,
             DialogText.ApplicationVersion), StartedAt((80, 24)));
     }
 
@@ -8524,7 +8530,7 @@ public class ShellTests : IDisposable
         // The keys of Vim are no commands (a word of letters alone is no short program either)
         foreach (var key in new[] { "j", "jj", "k", "kk", "G", "gg" })
         {
-            Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", key), Run("peek long.md\n" + key + "\n").Errors);
+            Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", key), Run("peek long.md\n" + key + "\n").Errors);
         }
     }
 
@@ -8773,7 +8779,7 @@ public class ShellTests : IDisposable
         Assert.Contains(Path.Combine(temp, "beeline-commands-" + Environment.ProcessId + ".txt"), output);
         Assert.Empty(Directory.GetFiles(temp));
         // (the command typed wrong was told, and kept for again)
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "insrt"), errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "insrt"), errors);
     }
 
     [Fact]
@@ -9963,7 +9969,7 @@ public class ShellTests : IDisposable
         Assert.Equal("one\nTwo\n  Three\n", Text("in.md"));
         Assert.Contains("\ndone\n", output);
         // (the lines of the text are not run as commands)
-        Assert.DoesNotContain(Lang.F("Unknown command: {0} (help lists the commands)", "two"), output);
+        Assert.DoesNotContain(Lang.F("Unknown command: {0} (help commands lists the commands)", "two"), output);
     }
 
     [Fact]
@@ -10635,7 +10641,7 @@ public class ShellTests : IDisposable
         var shown = output.ToString().Replace("\r\n", "\n");
         Assert.Contains("  help command\n    Tell what a command or a\n    short form does: help\n    peek, help p\n", shown);
         // (every line of the greeting and of help: the prompts are the line editor, which scrolls the line sideways)
-        Assert.Contains(DialogText.ApplicationName + " " + DialogText.ApplicationVersion + ": help lists\nthe commands, exit leaves\n", shown);
+        Assert.Contains(DialogText.ApplicationName + " " + DialogText.ApplicationVersion + ": help shows\nthe help overview, exit\nleaves\n", shown);
         // (a command wider than the window broken too)
         Assert.Contains("  input -e [+line|file|n\n    [top|bottom|+line]]\n", shown);
         var help = shown[shown.IndexOf(Lang.T("Short forms:"), StringComparison.Ordinal)..shown.LastIndexOf('\n')];
@@ -15851,9 +15857,9 @@ public class ShellTests : IDisposable
     public void RefusedCommands_AreToldAsTheyAre()
     {
         File.WriteAllText(In("work", "n.md"), "one\n");
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G+1"), AtPrompt("open n.md\nG+1\n", string.Empty).Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "xyzzy"), Run("XYZZY\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "grep"), Run("GREP\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "G+1"), AtPrompt("open n.md\nG+1\n", string.Empty).Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "xyzzy"), Run("XYZZY\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "grep"), Run("GREP\n").Errors);
         Run("reg notes = echo a\nreg notes += echo b\n");
         Assert.Contains("$notes has", Run("cd $NOTES\n").Errors);
         Assert.Contains("$notes[1-2]", Run("cd $NOTES[1-2]\n").Errors);
@@ -18973,13 +18979,13 @@ public class ShellTests : IDisposable
         Assert.DoesNotContain("   1  one", output);
         // A typo of a command is told as before; a word with more than letters also as a program
         (_, errors, _, _) = Run("pek p.md\n");
-        Assert.Equal(Lang.F("Unknown command: {0} (help lists the commands)", "pek") + "\n", errors);
+        Assert.Equal(Lang.F("Unknown command: {0} (help commands lists the commands)", "pek") + "\n", errors);
         (_, errors, _, _) = Run("o10y3\n");
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "o10y3"), errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "o10y3"), errors);
         Assert.Contains(Lang.F("Read as a short program: {0}", Lang.F("{0} is not a command letter (at {1})", 'y', 4)), errors);
         // A capital alone is another letter: G is no command, and H is not h
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("G\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "H"), Run("H\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "G"), Run("G\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "H"), Run("H\n").Errors);
         // (a command in any letter case is still that command)
         Assert.Equal(string.Empty, Run("PWD\n").Errors);
     }
@@ -19043,8 +19049,8 @@ public class ShellTests : IDisposable
     [Fact]
     public void ACapital_IsToldAsTyped_InHelpAndAsACommand()
     {
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "G"), Run("help G\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "A2"), Run("A2\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "G"), Run("help G\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "A2"), Run("A2\n").Errors);
         // (a capital that is a letter, and a command in any letter case, as before)
         Assert.Equal(string.Empty, Run("help U\nhelp HIST\n").Errors);
     }
@@ -19131,9 +19137,9 @@ public class ShellTests : IDisposable
 
         // A macro in a macro is refused, so none runs itself; 0, 65 and 07 are no macros
         Assert.Contains(Lang.T("A macro cannot run a macro: it could run itself"), Run("macro 5 = 5\n5\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "0"), Run("0\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "65"), Run("65\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "07"), Run("07\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "0"), Run("0\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "65"), Run("65\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "07"), Run("07\n").Errors);
         // No macros: told
         Run("macro -d 1\nmacro -d 5\n");
         Assert.Contains(Lang.T("No macros yet: macro 1 = pb intro keeps a command for the key 1"), Run("macro\n").Output);
@@ -19212,7 +19218,7 @@ public class ShellTests : IDisposable
         // A command on a line refused as typed: told by explain as by running it
         Assert.Contains(Lang.F("Not lines: {0} (as +12 or +4-6)", "+0"), Run("explain +0\n").Errors);
         // A capital is another letter, also with a line after it
-        Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", "A+6"), Run("A+6\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "A+6"), Run("A+6\n").Errors);
         Assert.Equal("A+6", JoinedCommand.Spaced("A+6"));
         // A text right after g is the text to look for, as get /storm
         Assert.Equal("g /storm", JoinedCommand.Spaced("g/storm"));
@@ -19283,7 +19289,7 @@ public class ShellTests : IDisposable
             Assert.Equal(Lang.F("{0} is not run as a program: a program has a number or a sign in it (o10p1l20, v3_)", word),
                 CommandLanguage.ReadProgram(word).Problem);
             var (_, errors, _, _) = Run("file n.md 1\n" + word + "\nnew evil.md\n.\n");
-            Assert.Contains(Lang.F("Unknown command: {0} (help lists the commands)", word), errors);
+            Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", word), errors);
             Assert.Equal("one\ntwo\n", Text("n.md"));
         }
 
@@ -19588,6 +19594,10 @@ public class ShellTests : IDisposable
         var window = keys.IndexOf(Lang.T("Keys of the line and the window (help keys):"), StringComparison.Ordinal);
         var vim = keys.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
         Assert.True(window >= 0 && vim > window, keys);
+        // (any key of a row: the second of the line keys, and a key of Vim; a command stays a command)
+        Assert.Contains("Tab, Shift+Tab  ", Run("help shift+tab\n").Output);
+        Assert.Contains("u, Ctrl+R  ", Run("help ctrl+r\n").Output);
+        Assert.DoesNotContain("Esc", Run("help set\n").Output.Split('\n')[0]);
         // ("help vim": the keys of Vim alone)
         Assert.DoesNotContain("Ctrl+D", Run("help vim\n").Output);
     }

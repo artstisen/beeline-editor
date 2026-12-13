@@ -661,7 +661,7 @@ internal sealed partial class ShellSession
             return [];
         }
 
-        Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+        Error(Lang.F("Unknown command: {0} (help commands lists the commands)", name));
         if (!name.All(char.IsLetter)) Error(Lang.F("Read as a short program: {0}", problem));
         return [];
     }
@@ -2233,7 +2233,7 @@ internal sealed partial class ShellSession
                 Explain(argument);
                 break;
             default:
-                Error(Lang.F("Unknown command: {0} (help lists the commands)", name));
+                Error(Lang.F("Unknown command: {0} (help commands lists the commands)", name));
                 break;
         }
 
@@ -2787,29 +2787,31 @@ internal sealed partial class ShellSession
     }
 
     // Where to read more: the guides, as about and the help overview end, broken between words at the width given
-    private void GuidesLine(int width)
-    {
-        foreach (var part in Tools.Wrap(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), width))
-        {
-            Line(part);
-        }
-    }
+    private void GuidesLine(int width) =>
+        WrappedLines(Lang.T("See all features, tutorials, and specifications in the accompanying Markdown and PDF guides."), width: width);
 
     // A line of help as wide as the window at most, broken between words (in a narrow window the terminal would break
     // it in the middle of a word)
-    private void WrappedLine(string text)
-    {
-        foreach (var part in Tools.Wrap(text, WindowColumns(DefaultColumns))) Line(part);
-    }
+    private void WrappedLine(string text) => WrappedLines(text);
 
     // A heading of help, as WrappedLine: in the window, in the color of a heading
-    private void HeadingLine(string text)
+    private void HeadingLine(string text) => WrappedLines(text, style: SyntaxStyle.Heading4);
+
+    // A text as lines no wider than the window (or the width given), broken between words, each after the indent, in
+    // a style (None: plain). A no-break space holds words together while the text is broken, and is a blank after
+    private void WrappedLines(string text, string indent = "", SyntaxStyle style = SyntaxStyle.None, int width = 0)
     {
-        foreach (var part in Tools.Wrap(text, WindowColumns(DefaultColumns)))
+        width = width > 0 ? width : WindowColumns(DefaultColumns);
+        foreach (var part in Tools.Wrap(text, Math.Max(1, width - indent.Length)))
         {
-            StyledTextLine(new StyledLine(part, 0, Styled(part.Length, part.Length, SyntaxStyle.Heading4)));
+            var line = indent + part.Replace(NoBreak, ' ');
+            if (style == SyntaxStyle.None) Line(line);
+            else StyledTextLine(new StyledLine(line, indent.Length, Styled(part.Length, part.Length, style)));
         }
     }
+
+    // The no-break space that holds a name together while a line of help is broken ("3 Input")
+    private const char NoBreak = '\u00A0';
 
     // The styles of a row of "length" chars: the first "count" in a style, the rest none
     private static SyntaxStyle[] Styled(int length, int count, SyntaxStyle style)
@@ -2853,29 +2855,16 @@ internal sealed partial class ShellSession
         // "help -t start": the rows with the text in the command or in what it does (the names set by Beeline too)
         if (TextOption(argument) is { Text: { } search } option)
         {
-            HelpSearch([.. ShortFormRows(rows), .. Plain(VerboseRows(rows)), .. Plain(NameRows()),
-                .. Plain(LineKeyRows()), .. Plain(KeyRows())], option.Before, search);
+            HelpSearch([.. ShortFormRows(rows), .. Plain(VerboseRows(rows)), .. Plain(ListedNameRows()),
+                .. Plain(LineKeyRows()), .. Plain(VimKeyRows())], option.Before, search);
             return;
         }
 
         var name = argument.Trim().ToLowerInvariant();
-        // "help keys": the keys of the line typed and of the window, and the keys of Vim ("help vim": those alone)
-        if (name is "keys" or "vim")
-        {
-            if (name == "keys")
-            {
-                KeysOfTheWindow();
-                Line();
-            }
-
-            KeysOfTheLine();
-            return;
-        }
-
-        // "help short", "help commands 3", "help names", "help all": a part of help, or a group of a part. The words are
-        // no command, short form or name, so a command is never taken for them (HelpGuideTests)
+        // "help short", "help commands 3", "help keys", "help vim", "help names", "help all": a part of help, or a group
+        // of a part. The words are no command, short form or name, so a command is never taken for them (HelpGuideTests)
         var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length > 0 && Parts.Contains(words[0]))
+        if (words.Length > 0 && HelpParts.Contains(words[0]))
         {
             HelpPart(rows, words);
             return;
@@ -2924,17 +2913,20 @@ internal sealed partial class ShellSession
             // (the steps "+ n" ... with peek)
             // ("peek, .": the command before a comma)
             // ("get: Esc, o, O", "input: Esc, k, j": the keys of Vim with the command, before a colon)
-            // ("help esc", "help enter", "help ctrl+d": the rows of keys are written Esc, Enter and Ctrl+D, also among the
-            // keys of the line and the window)
+            // ("help esc", "help enter": the rows of keys are written Esc and Enter)
             // (the commands on a line of $file, "+12 text", with each other: help +12)
             var found = full == PlusHelp ? rows.Where(r => PlusCommand.Is(r.Command)).ToList()
-                : [.. rows.Concat(LineKeyRows()).Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
-                                        (full == "enter" && r.Command == "Shift+Enter") ||
-                                        (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
-                                        (full == "peek" && !PlusCommand.Is(r.Command) && r.Command[0] is '+' or '/'))];
+                : [.. rows.Where(r => r.Command.Split(' ')[0].TrimEnd('!', ',', ':').Equals(full.TrimEnd('!'), StringComparison.OrdinalIgnoreCase) ||
+                                      (full == "enter" && r.Command == "Shift+Enter") ||
+                                      (full == "shift+enter" && r.Command.EndsWith(": Shift+Enter", StringComparison.Ordinal)) ||
+                                      (full == "peek" && !PlusCommand.Is(r.Command) && r.Command[0] is '+' or '/')),
+                    // ("help ctrl+d", "help shift+tab", "help ctrl+r": any key of a row of the keys of the line and the
+                    // window, or of Vim; not for a command, so "help set" stays the rows of set)
+                    .. Commands.IsKnown(full) ? [] : LineKeyRows().Concat(VimKeyRows()).Where(r =>
+                        r.Command.Split(", ").Any(key => key.Equals(full, StringComparison.OrdinalIgnoreCase)))];
             if (found.Count == 0)
             {
-                Error(Lang.F("Unknown command: {0} (help lists the commands)", letter.Length == 1 ? letter : name));
+                Error(Lang.F("Unknown command: {0} (help commands lists the commands)", letter.Length == 1 ? letter : name));
                 return;
             }
 
@@ -2959,13 +2951,13 @@ internal sealed partial class ShellSession
     }
 
     /// <summary>
-    /// The words of the parts of help: "help short", "help commands", "help names", "help all" (and "help keys" and
-    /// "help vim", told before them). The same in all languages, as the commands
+    /// The words of the parts of help: "help short", "help commands", "help keys", "help vim", "help names" and
+    /// "help all". The same in all languages, as the commands
     /// </summary>
-    internal static readonly string[] Parts = ["short", "commands", "names", "all"];
+    internal static readonly string[] HelpParts = ["short", "commands", "keys", "vim", "names", "all"];
 
-    // A part of help: the short forms, the commands, the names or all of help, or a group of the short forms or the
-    // commands by number ("help commands 2")
+    // A part of help: the short forms, the commands, the keys (of the line and the window, and of Vim), the keys of Vim
+    // alone, the names or all of help, or a group of the short forms or the commands by number ("help commands 2")
     private void HelpPart(List<(string Command, string Text)> rows, string[] words)
     {
         var part = words[0];
@@ -3000,6 +2992,14 @@ internal sealed partial class ShellSession
             case "commands":
                 CommandsPart(group);
                 return;
+            case "keys":
+                LineAndWindowKeysPart();
+                Line();
+                VimKeysPart();
+                return;
+            case "vim":
+                VimKeysPart();
+                return;
             case "names":
                 NamesPart();
                 return;
@@ -3011,9 +3011,9 @@ internal sealed partial class ShellSession
         Line();
         CommandsPart(null);
         Line();
-        KeysOfTheWindow();
+        LineAndWindowKeysPart();
         Line();
-        KeysOfTheLine();
+        VimKeysPart();
         Line();
         NamesPart();
     }
@@ -3034,11 +3034,14 @@ internal sealed partial class ShellSession
         GroupRows([.. CommandGroups().Select(found => (found.Heading, Plain(VerboseRows(found.Rows)).ToList()))], group);
     }
 
-    // The names set by Beeline, with their heading (% is with the short forms)
+    // The names set by Beeline, as help lists them: without %, which is with the short forms (Places)
+    internal static List<(string Command, string Text)> ListedNameRows() => [.. NameRows().Where(row => row.Command != "%")];
+
+    // The names set by Beeline, with their heading
     private void NamesPart()
     {
         HeadingLine(Lang.T("Names set by Beeline, put in any command (reg lists the names with the values):"));
-        CommandRows([.. NameRows().Where(row => row.Command != "%")], "  ");
+        CommandRows(ListedNameRows(), "  ");
     }
 
     // Groups of rows, each under its number and heading in the color of the headings, and the rows of all groups in the
@@ -3050,23 +3053,16 @@ internal sealed partial class ShellSession
         {
             if (only is { } number && number != i + 1) continue;
             // (the heading broken between words in a narrow window, as the other lines of help)
-            var heading = (i + 1).ToString(CultureInfo.InvariantCulture) + " " + groups[i].Heading;
-            foreach (var part in Tools.Wrap(heading, Math.Max(1, WindowColumns(DefaultColumns) - 2)))
-            {
-                StyledTextLine(new StyledLine("  " + part, 2, Styled(part.Length, part.Length, SyntaxStyle.Heading4)));
-            }
+            WrappedLines((i + 1).ToString(CultureInfo.InvariantCulture) + " " + groups[i].Heading, "  ", SyntaxStyle.Heading4);
 
             CommandRows(groups[i].Rows, "  ", widest);
         }
     }
 
     // Names with their numbers, as lines under a heading: "  1 Places, 2 Lines of $file, ...", broken between the names,
-    // never inside one (a no-break space holds a name together while it is broken, and is a blank again after)
-    private void NumberedLine(IEnumerable<string> names)
-    {
-        var text = string.Join(", ", names.Select((name, i) => ((i + 1).ToString(CultureInfo.InvariantCulture) + " " + name).Replace(' ', '\u00A0')));
-        foreach (var part in Tools.Wrap(text, Math.Max(1, WindowColumns(DefaultColumns) - 2))) Line("  " + part.Replace('\u00A0', ' '));
-    }
+    // never inside one
+    private void NumberedLine(IEnumerable<string> names) =>
+        WrappedLines(string.Join(", ", names.Select((name, i) => ((i + 1).ToString(CultureInfo.InvariantCulture) + " " + name).Replace(' ', NoBreak))), "  ");
 
     // A row of help that is a short form, shown with the short forms: a command that starts with a line or a sign of
     // peek ("+12 text", "+ n", "/text"), and the short program
@@ -3164,7 +3160,7 @@ internal sealed partial class ShellSession
     }
 
     // The short forms, one row after another, without the headings (help -t, help with a short form)
-    private static List<(string Command, string Text, int Code)> ShortFormRows(List<(string Command, string Text)> rows) =>
+    internal static List<(string Command, string Text, int Code)> ShortFormRows(List<(string Command, string Text)> rows) =>
         [.. ShortFormGroups(rows).SelectMany(group => group.Rows)];
 
     // The keys of the macros, as help lists them: "1 ... 64"
@@ -3247,8 +3243,8 @@ internal sealed partial class ShellSession
             ? "clip lines ... cut"
             : command;
 
-    // The keys of the line typed and of the window, with their heading (help, and "help keys")
-    private void KeysOfTheWindow()
+    // The keys of the line typed and of the window, with their heading (help all, and help keys)
+    private void LineAndWindowKeysPart()
     {
         HeadingLine(Lang.T("Keys of the line and the window (help keys):"));
         CommandRows(LineKeyRows(), "  ");
@@ -3264,7 +3260,7 @@ internal sealed partial class ShellSession
         ("Tab, Shift+Tab", Lang.T("Complete the word typed: again the next match, Shift+Tab the one before")),
         ("Up, Down", Lang.T("Bring back the commands typed before that start with what is typed")),
         ("Left, Right, Home, End", Lang.T("Move on the line (Ctrl+A, Ctrl+E: the start, the end)")),
-        ("Ctrl+Left, Ctrl+Right", Lang.T("A word to the left or right (Alt+B, Alt+F; Option on macOS)")),
+        ("Ctrl+Left, Ctrl+Right", Lang.T("A word to the left or right (also Alt+B, Alt+F; on macOS Option+Left, Option+Right)")),
         ("Backspace, Delete", Lang.T("Delete the char before the cursor, or at the cursor")),
         ("Ctrl+U, Ctrl+W", Lang.T("Delete the line before the cursor, or the word before the cursor")),
         ("Esc", Lang.T("Empty the line; with set editmode vim: go to Normal mode")),
@@ -3276,18 +3272,18 @@ internal sealed partial class ShellSession
         ("Alt+Enter, F11", Lang.T("Full screen and back (Ctrl+Cmd+F on macOS)"))
     ];
 
-    // The keys that edit the line typed, with their heading (help, and "help keys")
-    private void KeysOfTheLine()
+    // The keys of Vim that edit the line typed, with their heading (help all, help keys and help vim)
+    private void VimKeysPart()
     {
         HeadingLine(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"));
-        CommandRows(KeyRows(), "  ");
+        CommandRows(VimKeyRows(), "  ");
     }
 
     /// <summary>
     /// The keys of Vim that edit the line typed (setting "editmode" vim): Normal, Insert and Visual mode, the motions,
     /// the changes, and the keys that move between the lines of input and get. The keys are the same in all languages
     /// </summary>
-    internal static List<(string Command, string Text)> KeyRows() =>
+    internal static List<(string Command, string Text)> VimKeyRows() =>
     [
         ("Esc", Lang.T("Normal mode (again: empties the line; in input, get: asks to leave)")),
         ("i, a, I, A", Lang.T("Insert mode: before or after the cursor, at the start, at the end")),
