@@ -114,11 +114,11 @@ public sealed class HelpGuideTests : IDisposable
             // (the column of the command a short form runs, in a group where one runs a command)
             var runs = groupRows.Any(row => row.Code > 0);
             guide.Append("\n### ").Append(heading).Append(runs ? "\n| Short form | Runs | What it does |\n|---|---|---|\n" : "\n| Short form | What it does |\n|---|---|\n");
-            foreach (var (command, text, code) in groupRows)
+            foreach (var row in groupRows)
             {
-                guide.Append("| ").Append(Code(command)).Append(" | ");
-                if (runs) guide.Append(code > 0 ? Code(text[..code]) : string.Empty).Append(" | ");
-                guide.Append(Text(code > 0 ? text[(code + 2)..] : text)).Append(" |\n");
+                guide.Append("| ").Append(Code(row.Command)).Append(" | ");
+                if (runs) guide.Append(row.Code > 0 ? Code(row.Runs) : string.Empty).Append(" | ");
+                guide.Append(Text(row.Does)).Append(" |\n");
             }
         }
 
@@ -162,11 +162,11 @@ public sealed class HelpGuideTests : IDisposable
         return guide.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
-    private static void Table(StringBuilder guide, List<(string Command, string Text)> rows)
+    private static void Table(StringBuilder guide, List<HelpRow> rows)
     {
-        foreach (var (command, text) in rows)
+        foreach (var row in rows)
         {
-            guide.Append("| ").Append(Code(command)).Append(" | ").Append(Text(text)).Append(" |\n");
+            guide.Append("| ").Append(Code(row.Command)).Append(" | ").Append(Text(row.Text)).Append(" |\n");
         }
     }
 

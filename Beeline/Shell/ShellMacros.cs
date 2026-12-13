@@ -159,11 +159,11 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            CommandRows([.. found.Select(macro => (macro.Key.ToString(CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))], "  ");
+            CommandRows([.. found.Select(macro => new HelpRow(macro.Key.ToString(CultureInfo.InvariantCulture), ControlsAsMarks(macro.Command)))], "  ");
             return;
         }
 
-        CommandRows([.. Enumerable.Range(1, Macros.Count).Select(key => (key.ToString(CultureInfo.InvariantCulture),
+        CommandRows([.. Enumerable.Range(1, Macros.Count).Select(key => new HelpRow(key.ToString(CultureInfo.InvariantCulture),
             Macros.Get(key) is { } command ? ControlsAsMarks(command) : "-"))], "  ");
     }
 

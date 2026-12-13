@@ -332,10 +332,10 @@ internal sealed partial class ShellSession
                 // (the commands in a column, in the color of the commands, as help shows them)
                 CommandRows(
                 [
-                    ("help", Lang.T("Help overview")),
-                    ("set", Lang.T("List settings")),
-                    ("set prompt mode", Lang.T("Change a setting")),
-                    ("exit", Lang.T("Leave Beeline"))
+                    new("help", Lang.T("Help overview")),
+                    new("set", Lang.T("List settings")),
+                    new("set prompt mode", Lang.T("Change a setting")),
+                    new("exit", Lang.T("Leave Beeline"))
                 ], string.Empty);
                 _splash = false;
             }
