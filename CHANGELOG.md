@@ -1,6 +1,6 @@
 # Changes
 
-## v0.5.1 (not released)
+## v0.5.1 (2026-12-13)
 
 - **Short programs and commands typed without the blank**: the guide to the line editor and the command language tell how a command glued to a number is read as a short program: `grab1`, typed for `grab 1`, runs `get`, `recent`, `input` and `peek back 1`. `explain` shows what a word runs
 
