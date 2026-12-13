@@ -5,10 +5,7 @@ namespace Beeline.Tests;
 [Collection("Static state")]
 public class CommandTests
 {
-    private static string Source(string file)
-    {
-        return File.ReadAllText(Path.Combine(TestPaths.Source, file)).Replace("\r\n", "\n");
-    }
+    private static string Source(string file) => File.ReadAllText(Path.Combine(TestPaths.Source, file)).Replace("\r\n", "\n");
 
     // The text from a line of code to the first line after it that ends another
     private static string Part(string file, string from, string to)

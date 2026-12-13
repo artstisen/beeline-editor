@@ -328,7 +328,7 @@ internal sealed partial class ShellSession
                 _splash = true;
                 ShowLogo();
                 // (broken between words in a narrow window)
-                WrappedLine(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
+                WrappedLines(Lang.F("Line Editor {0}", DialogText.ApplicationVersion));
                 // (the commands in a column, in the color of the commands, as help shows them)
                 CommandRows(
                 [
@@ -342,7 +342,7 @@ internal sealed partial class ShellSession
             else
             {
                 // (broken between words in a narrow window)
-                WrappedLine(Lang.F("{0} {1}: help shows the help overview, exit leaves", DialogText.ApplicationName,
+                WrappedLines(Lang.F("{0} {1}: help shows the help overview, exit leaves", DialogText.ApplicationName,
                     DialogText.ApplicationVersion));
             }
         }

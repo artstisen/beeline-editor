@@ -10,13 +10,20 @@ namespace Beeline.Tests;
 [Collection("Static state")]
 public sealed class HelpGuideTests : IDisposable
 {
+    // (the language before the test, set again after it)
+    private readonly string _language = Lang.Current;
+
     public HelpGuideTests()
     {
         FileIo.ApplyDefaultSettings();
         Lang.Set(Lang.English);
     }
 
-    public void Dispose() => FileIo.ApplyDefaultSettings();
+    public void Dispose()
+    {
+        FileIo.ApplyDefaultSettings();
+        Lang.Set(_language);
+    }
 
     [Fact]
     public void TheGuideToTheCommands_IsTheHelpOfBeeline()
@@ -50,10 +57,19 @@ public sealed class HelpGuideTests : IDisposable
                 .Select(word => System.Text.RegularExpressions.Regex.Replace(word, "<[^>]*>", string.Empty))
                 // (@ is a place in any command, told by a row of its own)
                 .Where(word => word.Length > 0 && word is not ("..." or "@")).Distinct();
-            missing.AddRange(words.Where(word => !told.Contains(word, StringComparison.Ordinal)).Select(word => signature.Name + " " + word));
+            missing.AddRange(words.Where(word => !Told(told, word)).Select(word => signature.Name + " " + word));
         }
 
         Assert.True(missing.Count == 0, string.Join(", ", missing));
+    }
+
+    // A word of a form in the rows of help, as a whole word: "all" is not told by "install", nor "top" by "stop" (a
+    // sign, "/" or "+=", is found as it is)
+    private static bool Told(string told, string word)
+    {
+        var start = char.IsLetterOrDigit(word[0]) ? @"(?<![\w-])" : string.Empty;
+        var end = char.IsLetterOrDigit(word[^1]) ? @"(?![\w-])" : string.Empty;
+        return System.Text.RegularExpressions.Regex.IsMatch(told, start + System.Text.RegularExpressions.Regex.Escape(word) + end);
     }
 
     // Every command and short name Beeline knows has a row in help: the commands, the short names ("hist", "pb"), the
@@ -79,8 +95,9 @@ public sealed class HelpGuideTests : IDisposable
     public void Help_ShowsEveryRowOfTheGroups_AmongTheShortFormsOrTheCommands()
     {
         var rows = ShellSession.HelpRows().ToList();
-        HashSet<string> shown = [.. ShellSession.ShortFormRows(rows).Select(row => row.Command), .. ShellSession.VerboseRows(rows).Select(row => row.Command)];
-        var missing = rows.Where(row => !shown.Contains(row.Command)).Select(row => row.Command).ToList();
+        // (by the command and the text: two rows of the same command are two rows)
+        HashSet<HelpRow> shown = [.. ShellSession.ShortFormRows(rows), .. ShellSession.VerboseRows(rows)];
+        var missing = rows.Where(row => !shown.Contains(row)).Select(row => row.Command).ToList();
         Assert.True(missing.Count == 0, string.Join(", ", missing));
     }
 
@@ -103,7 +120,7 @@ public sealed class HelpGuideTests : IDisposable
         var guide = new StringBuilder();
         guide.Append("""
             # Commands at a glance
-            All of help in Beeline (`help all`) as tables, in the same order and groups: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help` shows the parts of help and the groups of short forms and commands, `help commands 2` one group, `help peek` the rows of one command, `help p` the rows of a short form and of the verbose command, and `help -t text` the rows that contain a text. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+            All of help in Beeline (`help all`) as tables, in the same order and groups: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help` shows how to find commands, search help text and list groups, `help commands 2` one group, `help peek` the rows of one command, `help p` the rows of a short form and of the verbose command, and `help -t text` the rows that contain a text. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
 
             ## Short forms
             The short way to type a command, and the verbose command that runs. A line typed with a short form runs as the verbose command.
@@ -112,12 +129,12 @@ public sealed class HelpGuideTests : IDisposable
         foreach (var (heading, groupRows) in ShellSession.ShortFormGroups(rows))
         {
             // (the column of the command a short form runs, in a group where one runs a command)
-            var runs = groupRows.Any(row => row.Code > 0);
+            var runs = groupRows.Any(row => row.Runs.Length > 0);
             guide.Append("\n### ").Append(heading).Append(runs ? "\n| Short form | Runs | What it does |\n|---|---|---|\n" : "\n| Short form | What it does |\n|---|---|\n");
             foreach (var row in groupRows)
             {
                 guide.Append("| ").Append(Code(row.Command)).Append(" | ");
-                if (runs) guide.Append(row.Code > 0 ? Code(row.Runs) : string.Empty).Append(" | ");
+                if (runs) guide.Append(row.Runs.Length > 0 ? Code(row.Runs) : string.Empty).Append(" | ");
                 guide.Append(Text(row.Does)).Append(" |\n");
             }
         }

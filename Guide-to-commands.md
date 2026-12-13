@@ -1,5 +1,5 @@
 # Commands at a glance
-All of help in Beeline (`help all`) as tables, in the same order and groups: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help` shows the parts of help and the groups of short forms and commands, `help commands 2` one group, `help peek` the rows of one command, `help p` the rows of a short form and of the verbose command, and `help -t text` the rows that contain a text. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
+All of help in Beeline (`help all`) as tables, in the same order and groups: the short forms first, then all the commands, the keys of the line you type and of the window, the keys of Vim, and the names set by Beeline. In Beeline, `help` shows how to find commands, search help text and list groups, `help commands 2` one group, `help peek` the rows of one command, `help p` the rows of a short form and of the verbose command, and `help -t text` the rows that contain a text. The [guide to the line editor](Guide-to-shell.md) tells more about each command.
 
 ## Short forms
 The short way to type a command, and the verbose command that runs. A line typed with a short form runs as the verbose command.

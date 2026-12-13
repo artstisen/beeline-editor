@@ -246,6 +246,38 @@ public class ShellTests : IDisposable
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(search, @"(?m)^  %  "));
     }
 
+    // help short n and help commands n show group n alone, under the heading with the number (a heading: a number, a
+    // blank and a word; the macro row "1 ... 64" is none); a number out of range, or more words, are told
+    [Theory]
+    [InlineData("short")]
+    [InlineData("commands")]
+    public void HelpOfAGroup_ShowsThatGroupAlone(string part)
+    {
+        var groups = part == "short" ? ShellSession.ShortFormGroups([.. ShellSession.HelpRows()]) : ShellSession.CommandGroups();
+        for (var number = 1; number <= groups.Count; number++)
+        {
+            var (output, errors, _, _) = Run("help " + part + " " + number + "\n");
+            Assert.Equal(string.Empty, errors);
+            var headings = System.Text.RegularExpressions.Regex.Matches(output, @"(?m)^  \d+ \p{L}[^\r\n]*$").Select(found => found.Value).ToList();
+            Assert.Equal(["  " + number + " " + groups[number - 1].Heading], headings);
+        }
+
+        var told = Lang.F("Give the number of a group, 1 to {0}: help {1} 2", groups.Count, part);
+        Assert.Contains(told, Run("help " + part + " 0\n").Errors);
+        Assert.Contains(told, Run("help " + part + " " + (groups.Count + 1) + "\n").Errors);
+        Assert.Contains(told, Run("help " + part + " 2 3\n").Errors);
+        Assert.Contains(Lang.F("Type help {0} alone", "all"), Run("help all 2\n").Errors);
+    }
+
+    [Fact]
+    public void HelpSearch_FindsTheKeysOfTheLineAndTheWindow_AndTabCompletesThePartsOfHelp()
+    {
+        Assert.Contains("Shift+PageUp, Shift+PageDown  ", Run("help -t scroll\n").Output);
+        Assert.Equal("help names", Tab(Completion(), "help na"));
+        Assert.Equal("help all", Tab(Completion(), "help al"));
+        Assert.Equal("help vim", Tab(Completion(), "help vi"));
+    }
+
     [Fact]
     public void Help_ListsEveryCommandOfTheTable()
     {
@@ -2399,7 +2431,7 @@ public class ShellTests : IDisposable
     public void Help_TellsTheVimKeys()
     {
         var help = Run("help all\n").Output;
-        Assert.Contains(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), help);
+        Assert.Contains(Lang.T("Editing the line with the keys of Vim (help vim; set editmode vim: on):"), help);
         Assert.Contains("set editmode vim", Run("help set\n").Output);
         Assert.Contains(Lang.T("While editing lines: o, O put in a blank line below or above"), help);
         Assert.Contains("get: Esc, o, O", Run("help get\n").Output);
@@ -8596,7 +8628,7 @@ public class ShellTests : IDisposable
         // Then the commands, the keys of the line and the names: a short form is not among the commands again, and % is
         // with the short forms
         var commands = output.IndexOf("\n" + Lang.T("Commands:") + "\n", StringComparison.Ordinal);
-        var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
+        var keys = output.IndexOf(Lang.T("Editing the line with the keys of Vim (help vim; set editmode vim: on):"), StringComparison.Ordinal);
         var names = output.IndexOf(Lang.T("Names set by Beeline, put in any command (reg lists the names with the values):"), StringComparison.Ordinal);
         Assert.True(commands > 0 && keys > commands && names > keys, output);
         Assert.Contains("\n  pwd ", output[commands..keys]);
@@ -19592,12 +19624,16 @@ public class ShellTests : IDisposable
         Assert.Contains("Tab, Shift+Tab  ", output);
         var keys = Run("help keys\n").Output;
         var window = keys.IndexOf(Lang.T("Keys of the line and the window (help keys):"), StringComparison.Ordinal);
-        var vim = keys.IndexOf(Lang.T("Editing the line with the keys of Vim (help keys; set editmode vim: on):"), StringComparison.Ordinal);
+        var vim = keys.IndexOf(Lang.T("Editing the line with the keys of Vim (help vim; set editmode vim: on):"), StringComparison.Ordinal);
         Assert.True(window >= 0 && vim > window, keys);
         // (any key of a row: the second of the line keys, and a key of Vim; a command stays a command)
         Assert.Contains("Tab, Shift+Tab  ", Run("help shift+tab\n").Output);
         Assert.Contains("u, Ctrl+R  ", Run("help ctrl+r\n").Output);
-        Assert.DoesNotContain("Esc", Run("help set\n").Output.Split('\n')[0]);
+        Assert.DoesNotContain(Run("help set\n").Output.Split('\n'), line => ShellSession.LineKeyRows().Concat(ShellSession.VimKeyRows())
+            .Any(key => line.StartsWith(key.Command + "  ", StringComparison.Ordinal)));
+        // (a key of Vim by any key of the row: y of "d, c, y + motion"; a capital as typed, so A is not taken for a)
+        Assert.Contains("d, c, y + motion  ", Run("help y\n").Output);
+        Assert.Contains("i, a, I, A  ", Run("help A\n").Output);
         // ("help vim": the keys of Vim alone)
         Assert.DoesNotContain("Ctrl+D", Run("help vim\n").Output);
     }

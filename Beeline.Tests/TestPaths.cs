@@ -9,7 +9,7 @@ internal static class TestPaths
     /// <summary>
     /// The folder of the repository, where Beeline.sln is
     /// </summary>
-    internal static string Root { get; } = FindRoot();
+    internal static string Root => field ??= FindRoot();
 
     /// <summary>
     /// The source of Beeline: the folder Beeline in the repository
@@ -20,6 +20,6 @@ internal static class TestPaths
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Beeline.sln"))) directory = directory.Parent;
-        return directory?.FullName ?? throw new InvalidOperationException("Beeline.sln was not found above " + AppContext.BaseDirectory);
+        return directory?.FullName ?? throw new InvalidOperationException($"Beeline.sln was not found above {AppContext.BaseDirectory}");
     }
 }
