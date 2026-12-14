@@ -102,9 +102,9 @@ internal sealed partial class ShellSession
     }
 
     // The rows each line of a peek takes in the window, and the line of "^" under a line with the cursor or the selection
-    // ("cut": the rows of the last, when it is cut, which has no line of "^"; "path": the file, for the line of "^")
+    // ("cut": the rows of the last, when it is cut, which has no line of "^"; "carets": where the lines of "^" go, null: none)
     private int[] RowsShown(IReadOnlyList<string> lines, string text, int first, int last, int width, bool numbered, int? cut,
-        string? path = null)
+        CaretRows? carets)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return [];
         var rows = new int[last - first + 1];
@@ -113,8 +113,7 @@ internal sealed partial class ShellSession
             var line = PeekLine(lines, text, i, width, numbered, false, null);
             line = line with { Text = ControlsAsMarks(line.Text) };
             if (i == last && cut is { } most) line = line.CutTo(most, size.Width, WrapsAtBlanks);
-            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks) +
-                              (i == last && cut is not null || PeekCaret(path, lines, i, width, numbered) is null ? 0 : 1);
+            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks) + CaretRowsOf(carets, lines, i, width, numbered, i == last && cut is not null);
         }
 
         return rows;
@@ -129,13 +128,13 @@ internal sealed partial class ShellSession
     // rows of the last when it is cut, whether there is more of the file below, the last line seen to its end, and how wide
     // the numbers are: the rows are counted with numbers as wide as they are shown (as a wider margin can take more rows,
     // and in a narrow window fewer). Null: no line there
-    // ("path": the file, when a line of "^" under the cursor or the selection takes a row)
+    // ("carets": where a line of "^" under the cursor or the selection takes a row; null: none)
     private (int First, int Last, int? Cut, bool Below, int? Seen, int Width)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, PeekStart start, bool numbered, string? path = null)
+        int rows, int asked, PeekStart start, bool numbered, CaretRows? carets)
     {
         for (var width = DigitsOf(Math.Min(start.First, lines.Count)); ; width++)
         {
-            var fit = FitPeek(lines, text, rows, asked, start, numbered, width, path);
+            var fit = FitPeek(lines, text, rows, asked, start, numbered, width, carets);
             if (fit is not { } fitted) return null;
             if (DigitsOf(fitted.Last) <= width) return (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen, width);
         }
@@ -145,7 +144,7 @@ internal sealed partial class ShellSession
 
     // (with numbers of a width)
     private (int First, int Last, int? Cut, bool Below, int? Seen)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, PeekStart start, bool numbered, int width, string? path)
+        int rows, int asked, PeekStart start, bool numbered, int width, CaretRows? carets)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return null;
         Dictionary<int, int> counted = [];
@@ -175,8 +174,11 @@ internal sealed partial class ShellSession
         most = (int)Math.Min(Math.Min((long)first + asked - 1, lines.Count), most);
         while (last < most && used < rows) used += RowsTaken(++last);
         int? cut = used > rows ? rows - (used - RowsTaken(last)) : null;
-        var below = last < lines.Count || (cut is not null && first < end);
-        return (first, last, cut, below, below && cut is not null ? last - 1 : last);
+        // (a last line with room for the text but not the line of "^" under it is shown whole, without the "^": not cut, so
+        // nothing more is told at the end of the file)
+        var whole = cut is { } left && left >= RowsTaken(last) - CaretRowsOf(carets, lines, last, width, numbered);
+        var below = last < lines.Count || (cut is not null && !whole && first < end);
+        return (first, last, cut, below, below && cut is not null && !whole ? last - 1 : last);
 
         int RowsTaken(int number)
         {
@@ -184,7 +186,7 @@ internal sealed partial class ShellSession
             {
                 var line = PeekLine(lines, text, number, width, numbered, false, null);
                 count = (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks) +
-                        (PeekCaret(path, lines, number, width, numbered) is null ? 0 : 1);
+                        CaretRowsOf(carets, lines, number, width, numbered);
                 counted[number] = count;
             }
 

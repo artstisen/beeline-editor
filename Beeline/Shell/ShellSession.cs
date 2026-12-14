@@ -884,11 +884,12 @@ internal sealed partial class ShellSession
     // shows these lines itself (ShowStyledLine), where a long line is wrapped at a blank and so may take more rows than
     // written as a line
     // "rows": at most that many rows of it shown, the last of them cut with "…" (a line of a peek; $out has it whole)
-    private void StyledTextLine(StyledLine line, int? rows = null)
+    // ("kept": false for what the window alone shows, which is not in $out)
+    private void StyledTextLine(StyledLine line, int? rows = null, bool kept = true)
     {
         // (a control character shown as "?", as TextLine does: one char for one, so the styles stay in place)
         line = line with { Text = ControlsAsMarks(line.Text) };
-        KeepWritten(line.Text);
+        if (kept) KeepWritten(line.Text);
         if (rows is { } most && WindowSize?.Invoke() is { Width: > 0 } window) line = line.CutTo(most, window.Width, WrapsAtBlanks);
         if (ShowStyledLine is null)
         {

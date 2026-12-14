@@ -109,7 +109,6 @@ internal static partial class CommandLanguage
     // The signs right after p: the place of the file print shows ("p^"), or the lines with a text ("p/storm")
     private static readonly (char Sign, string Place)[] PrintPlaces = [('*', "all"), ('^', "top"), (':', "middle"), ('_', "bottom"), ('/', "/")];
 
-
     // The signs that move the window of peek: a step of their own, which takes nothing (the longest first)
     private static readonly (string Sign, string Command)[] Signs =
     [
@@ -321,8 +320,7 @@ internal static partial class CommandLanguage
         Letters.ContainsKey(first) || Signs.Any(sign => sign.Sign[0] == first);
 
     /// <summary>
-    /// True when a word can be a program: it starts with a letter of the language or a sign that moves the window, or it
-    /// is "*" alone (not "*.md", which is told as an unknown command)
+    /// True when a word can be a program: it starts with a letter of the language or a sign that moves the window
     /// </summary>
     internal static bool StartsProgram(string word) => word.Length > 0 && StartsProgram(word[0]);
 

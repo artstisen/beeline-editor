@@ -594,6 +594,14 @@ public class ShellTests : IDisposable
         Assert.Contains("  cursor ?\n", Run("explain *?\n").Output);
         // With no cursor yet, the moves start at what the last search of peek found in the file
         Assert.Equal("2:10", Found("peek s.md /storm\n/\n*e"));
+        // (only while $line is the line found: after line 3, at the start of line 3)
+        Assert.Equal("3:1", Found("peek s.md /two\nline 3\n*"));
+        // A search of peek is the text searched for last: */ goes on with it
+        Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
+        // select word starts a cursor too, and an empty file has no line for one
+        Assert.Equal("[two]", Run("file s.md\nline 2\nselect word\necho [$selected]\n").Output.Split('\n')[^2]);
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+        Assert.Contains(Lang.F("{0} is empty: there is no line for the cursor yet", "e.md"), Run("file e.md\n*w\n").Errors);
         // Top, middle and bottom of the file: the start of the line (*1, *:, *_)
         Assert.Equal("1:1", Found("*3$\ncursor top"));
         Assert.Equal("2:1", Found("*:"));
@@ -11575,6 +11583,23 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void PeekCarets_AreNotIn_Out_AndPrintCountsTheRowsOfItsCarets()
+    {
+        FourStorms();
+
+        // $out has the lines of the peek as text, without the line of "^" the window draws
+        var (_, _, output) = InWindow("file s.md\nselect 5:8-12\npeek s.md +3\necho <$out>\n", (40, 12));
+        var kept = output[output.LastIndexOf('<')..];
+        Assert.Contains("Line 5 storm", kept);
+        Assert.DoesNotContain("^^^^^", kept);
+        // print top fits the window with the rows of its "^" counted: never more rows than there are
+        var shown = InWindow("file s.md\nselect 2:1-4\ncursor 2:1\nselect 2:1-4\np top\n", (40, 8)).Shown;
+        var printed = shown[(shown.FindLastIndex(line => line.Text.Contains("  1  Line 1", StringComparison.Ordinal)))..];
+        Assert.Contains(printed, line => line.Text.TrimStart().StartsWith('^'));
+        Assert.True(printed.Count <= 7, string.Join("|", printed.Select(line => line.Text)));
+    }
+
+    [Fact]
     public void PeekBar_IsNotShown_ForTheWholeFile_PeekAll_OrTurnedOff()
     {
         LongFile();
@@ -11969,6 +11994,9 @@ public class ShellTests : IDisposable
         Assert.Equal("[dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("select 1:18-21\nselect to /ferry"));
         Assert.Equal("[The ferry]", Selected("cursor 2:1\n~/ferry"));
         Assert.Contains(Lang.F("No {0} after the selection in {1}", "They", In("work", "t.md")), Run("file t.md\nselect 2:5-9\n~/They\n").Errors);
+        Assert.Contains(Lang.F("No {0} after the cursor in {1}", "They", In("work", "t.md")), Run("file t.md\ncursor 2:5\n~/They\n").Errors);
+        // (a place with the text that starts in the selection and ends after it)
+        Assert.Equal("[dawn]", Selected("select 1:18-19\n~/dawn"));
         // With no cursor yet, growing starts at $line
         Assert.Equal("[The]", Selected("line 2\n~e"));
     }

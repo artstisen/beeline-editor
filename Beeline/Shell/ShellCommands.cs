@@ -1418,7 +1418,7 @@ internal sealed partial class ShellSession
         }
         else if (PrintPlace(word.ToLowerInvariant()) is { } place)
         {
-            numbers = PrintedAt(lines, text, place);
+            numbers = PrintedAt(path, lines, text, place);
         }
         else if (!LineSet(word.TrimStart('+'), lines.Count, out numbers) || numbers.Count == 0)
         {
@@ -1489,13 +1489,15 @@ internal sealed partial class ShellSession
     // The lines print shows at a place of a file: all of them, or as many as the window has room for at the top, in the
     // middle or at the bottom, below the command (a long line takes several rows, and the last line is never cut). Not in
     // a window, or in a script: as many as the setting peeklines
-    private List<int> PrintedAt(IReadOnlyList<string> lines, string text, PeekPlace place)
+    private List<int> PrintedAt(string path, IReadOnlyList<string> lines, string text, PeekPlace place)
     {
         // (an empty file: no line, as told after)
         if (place == PeekPlace.All || lines.Count == 0) return [.. Enumerable.Range(1, lines.Count)];
         int first, last;
         if (Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 2 } size &&
-            FitPeek(lines, text, Math.Max(1, size.Height - 1 - Math.Max(1, _rows)), lines.Count, new PeekStart(1, false, place, null, 0), true) is
+            // (print writes a line of "^" under the cursor and the selection, which takes a row too)
+            FitPeek(lines, text, Math.Max(1, size.Height - 1 - Math.Max(1, _rows)), lines.Count, new PeekStart(1, false, place, null, 0), true,
+                new CaretRows(path, true)) is
             { } fit)
         {
             first = fit.First;
@@ -3160,7 +3162,7 @@ internal sealed partial class ShellSession
                 Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
                 Verbose("~c", "selection clear", Lang.T("Select nothing")),
                 Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines)")),
-                Verbose("~w, ~b, ~e", "select to word|back|wordend", Lang.T("The selection to the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p)")),
+                Verbose("~w, ~b, ~e", "select to word|back|wordend", Lang.T("The selection to the start of the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p)")),
                 Verbose("~$, ~^, ~_, ~^^", "select to end|start|bottom|top", Lang.T("The selection to the end or the start of the line, or of the file")),
                 Verbose("~/text, ~/", "select to /text", Lang.T("The selection to the end of the next text, the text included (~/: the text searched for last)"))
             ]),

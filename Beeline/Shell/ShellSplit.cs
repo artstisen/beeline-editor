@@ -193,7 +193,7 @@ internal sealed partial class ShellSession
             var start = part.From is null && at is { } line
                 ? new PeekStart(line, false, null, (line, line), line)
                 : new PeekStart(from, part.To is null, null, null, 0);
-            if (FitPeek(lines, file.Text, Math.Max(1, room), part.To is null ? lines.Count : to - from + 1, start, true) is not { } fit)
+            if (FitPeek(lines, file.Text, Math.Max(1, room), part.To is null ? lines.Count : to - from + 1, start, true, null) is not { } fit)
             {
                 Error(HasLines(name, lines.Count));
                 return false;

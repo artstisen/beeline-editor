@@ -74,7 +74,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `~! text` | `selection put` | Put a text in place of the selection, or at the cursor |
 | `~c` | `selection clear` | Select nothing |
 | `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines) |
-| `~w, ~b, ~e` | `select to word\|back\|wordend` | The selection to the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p) |
+| `~w, ~b, ~e` | `select to word\|back\|wordend` | The selection to the start of the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p) |
 | `~$, ~^, ~_, ~^^` | `select to end\|start\|bottom\|top` | The selection to the end or the start of the line, or of the file |
 | `~/text, ~/` | `select to /text` | The selection to the end of the next text, the text included (~/: the text searched for last) |
 

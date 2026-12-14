@@ -834,7 +834,7 @@ internal sealed partial class ShellSession
             // (past the end is told by the rows: a window of few lines that wrap is not at the end yet)
             if (moved) first = firstAsked;
             var start = new PeekStart(first, place is not null || again || fill, place?.Place, around, Math.Max(mark, into));
-            if (FitPeek(lines, text, rows, asked, start, numbered, item.Path) is { } fitted)
+            if (FitPeek(lines, text, rows, asked, start, numbered, new CaretRows(item.Path, false)) is { } fitted)
             {
                 // (a window shorter than asked for, by the rows: kept so by peek save)
                 var whole = (int)Math.Min((long)fitted.First + asked - 1, lines.Count);
@@ -955,10 +955,11 @@ internal sealed partial class ShellSession
 
         // The bar of the window: the rows of each line, and the part of the bar beside them
         // (with peekwrap off a line goes on at the left edge of the window, where there is no bar: a part for each line)
+        var carets = new CaretRows(path, false);
         var rowsOf = ShowStyledLine is null || !Shell.PeekBarShown || all ? []
             : !WrapsAtBlanks ? [.. Enumerable.Range(shown.First, shown.Last - shown.First + 1)
-                .Select(i => i == shown.Last && cut is not null || PeekCaret(path, lines, i, width, numbered) is null ? 1 : 2)]
-            : RowsShown(lines, text, shown.First, shown.Last, width, numbered, cut, path);
+                .Select(i => 1 + CaretRowsOf(carets, lines, i, width, numbered, i == shown.Last && cut is not null))]
+            : RowsShown(lines, text, shown.First, shown.Last, width, numbered, cut, carets);
         var bar = PeekBar.Of(rowsOf.Sum(), shown.First, shown.Last, lines.Count, shown.Last < lines.Count || below);
         var barAt = 0;
         var matches = ShowStyledLine is not null && _marked is { } search && FileOperations.SamePath(search.Path, path)
@@ -975,7 +976,7 @@ internal sealed partial class ShellSession
             // (the selection, or the cursor, in reverse colors, and a line of "^" under it: the rows the window was fitted to
             // count it, but not under the last line when it is cut)
             if (ShowStyledLine is not null && !_blanksShown) styles = WithSelection(lines[i - 1], styles, Marked(path, i, lines[i - 1]));
-            var caret = i == shown.Last && cut is not null ? null : PeekCaret(path, lines, i, width, numbered);
+            var caret = CaretUnder(carets, lines, i, width, numbered, i == shown.Last && cut is not null);
             var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)
             if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))
@@ -993,7 +994,8 @@ internal sealed partial class ShellSession
             }
 
             StyledTextLine(line, i == shown.Last ? cut : null);
-            if (caret is not null) StyledTextLine(caret);
+            // (the line of "^" is drawn by the window alone: not in $out, as a script has none)
+            if (caret is not null) StyledTextLine(caret, kept: false);
         }
     }
 
@@ -1228,6 +1230,8 @@ internal sealed partial class ShellSession
         }
 
         _lastSearch = (path, text, target, expression);
+        // (a search of peek is the text cursor / and select / go on with; a regular expression is not a text)
+        if (!expression) _textSearched = text;
         _marked = (path, pattern);
         PeekAtLine(path, target, true, (found.IndexOf(target) + 1, found.Count), file.Text);
     }

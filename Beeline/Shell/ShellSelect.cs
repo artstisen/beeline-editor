@@ -177,9 +177,15 @@ internal sealed partial class ShellSession
         }
 
         // (a step as typed: +2W, words between blanks, is not +2w)
-        if (words.Count == 1 && (word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom" || StepPattern().IsMatch(words[0])))
+        if (words.Count == 1 && word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom")
         {
-            MoveCursor(word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom" ? word : words[0]);
+            MoveCursor(word);
+            return;
+        }
+
+        if (words.Count == 1 && StepPattern().IsMatch(words[0]))
+        {
+            MoveCursor(words[0]);
             return;
         }
 
@@ -239,8 +245,7 @@ internal sealed partial class ShellSession
         {
             "up" or "down" => LinesOn(now.Lines, now.At, where == "down", count),
             "left" or "right" => ColumnsOn(line, now.At, where == "right", count),
-            "word" => Repeated(now.At, count, at => WordStart(now.Lines, at, blanks)),
-            _ => Repeated(now.At, count, at => WordStep(now.Lines, at, where == "wordend", false, blanks))
+            _ => WordMoved(now.Lines, now.At, where, count, blanks)
         };
         SetCursor(now.Item, now.File, now.Lines, to);
     }
@@ -265,6 +270,15 @@ internal sealed partial class ShellSession
 
         return (count, blanks);
     }
+
+    // A place moved by words: "word" to the start of the next word, "wordend" to the end of the word, "back" to the start
+    // of the word (or of the word before), so many times ("blanks": all between blanks is a word)
+    private static Place WordMoved(List<string> lines, Place at, string where, int count, bool blanks) => where switch
+    {
+        "word" => Repeated(at, count, place => WordStart(lines, place, blanks)),
+        "wordend" => Repeated(at, count, place => WordStep(lines, place, true, false, blanks)),
+        _ => Repeated(at, count, place => WordStep(lines, place, false, false, blanks))
+    };
 
     // A step taken so many times, or until it moves no more (the start or the end of the file)
     private static Place Repeated(Place at, int count, Func<Place, Place> step)
@@ -370,7 +384,7 @@ internal sealed partial class ShellSession
             case "to":
                 SelectTo([.. words.Skip(1)], argument.Trim()[2..].Trim());
                 return;
-            case "word" when words.Count == 1 || (words.Count == 2 && words[1] is "-p" or "-P"):
+            case "word" when words is [_] or [_, "-p" or "-P"]:
                 SelectWord(words.Count == 2);
                 return;
         }
@@ -401,7 +415,7 @@ internal sealed partial class ShellSession
     // "select word": the word the cursor is in, or the one it is at the start of ("select word -p": all between blanks)
     private void SelectWord(bool blanks)
     {
-        if (CurrentCursor() is not { } at) return;
+        if (CurrentCursor(orStart: true) is not { } at) return;
         var line = at.Lines[at.At.Line - 1];
         if (LineWords.Find(line, blanks).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
         {
@@ -621,13 +635,8 @@ internal sealed partial class ShellSession
         if (CountOf("select to " + where, where, words) is not { } step) return;
         var (count, blanks) = step;
         if (EdgesNow(true) is not { } now) return;
-        var start = where == "back" ? Repeated(now.Start, count, at => WordStep(now.Lines, at, false, false, blanks)) : now.Start;
-        var end = where switch
-        {
-            "word" => Repeated(now.End, count, at => WordStart(now.Lines, at, blanks)),
-            "wordend" => Repeated(now.End, count, at => WordStep(now.Lines, at, true, false, blanks)),
-            _ => now.End
-        };
+        var start = where == "back" ? WordMoved(now.Lines, now.Start, where, count, blanks) : now.Start;
+        var end = where == "back" ? now.End : WordMoved(now.Lines, now.End, where, count, blanks);
         ChangeSelection(now, start, end,
             where == "back" ? Lang.T("Nothing changed: nothing more before the selection") : Lang.T("Nothing changed: nothing more after the selection"),
             where == "back" ? Lang.T("Nothing to select: nothing more before the cursor") : Lang.T("Nothing to select: nothing more after the cursor"));
@@ -637,25 +646,40 @@ internal sealed partial class ShellSession
     // ("/" alone: the text searched for last)
     private void GrowToText(string after)
     {
-        var typed = after.Trim()[1..].Trim();
+        if (SearchedText(after, Lang.T("Give a text: select to /storm makes the selection larger up to the next storm")) is not { } text) return;
+        if (EdgesNow(true) is not { } now) return;
+        // (the first place with the text that ends after the selection, also one that starts in it; FoundAfter goes on from
+        // the top again, and a place found there is before the start and ends the search)
+        var from = now.Start;
+        while (FoundAfter(now.Lines, from, text) is { } found && found.Start.CompareTo(from) >= 0)
+        {
+            if (found.End.CompareTo(now.End) > 0)
+            {
+                ChangeSelection(now, now.Start, found.End, Lang.T("Nothing changed: nothing more after the selection"), Lang.T("Nothing to select: nothing more after the cursor"));
+                return;
+            }
+
+            from = found.Start with { Index = found.Start.Index + 1 };
+        }
+
+        Error(now.Empty ? Lang.F("No {0} after the cursor in {1}", text, now.Item.Path) : Lang.F("No {0} after the selection in {1}", text, now.Item.Path));
+    }
+
+    // The text to search for after "/" or "?" (quoted or not), or, with none, the text searched for last; kept as the
+    // text searched for last. Null (and told with "give"): no text
+    private string? SearchedText(string argument, string give)
+    {
+        var typed = argument.Trim()[1..].Trim();
         var text = Unquoted(typed) ?? typed;
         if (text.Length == 0 && _textSearched is { } last) text = last;
         if (text.Length == 0)
         {
-            Error(Lang.T("Give a text: select to /storm makes the selection larger up to the next storm"));
-            return;
+            Error(give);
+            return null;
         }
 
         _textSearched = text;
-        if (EdgesNow(true) is not { } now) return;
-        // (from the end of the selection, a place found further on; one found from the top again is before it)
-        if (FoundAfter(now.Lines, now.End, text) is not { } found || found.End.CompareTo(now.End) <= 0 || found.Start.CompareTo(now.Start) < 0)
-        {
-            Error(Lang.F("No {0} after the selection in {1}", text, now.Item.Path));
-            return;
-        }
-
-        ChangeSelection(now, now.Start, found.End, Lang.T("Nothing changed: nothing more after the selection"), Lang.T("Nothing to select: nothing more after the cursor"));
+        return text;
     }
 
     // "select to end", "select to start": the end of the selection to the end of its line, or the start to the start of
@@ -911,8 +935,14 @@ internal sealed partial class ShellSession
     // $line of $file, or of the first line when $file has no line yet
     private (Item Item, TextFile File, List<string> Lines, Place At)? CurrentCursor(bool editable = false, bool orStart = false)
     {
-        if (_cursor is null && orStart && _file is not null && PlacedFile(_file, false) is { Lines.Count: > 0 } start)
+        if (_cursor is null && orStart && _file is not null && PlacedFile(_file, false) is { } start)
         {
+            if (start.Lines.Count == 0)
+            {
+                Error(Lang.F("{0} is empty: there is no line for the cursor yet", Buffers.Shown(Path.GetFileName(start.Item.Path))));
+                return null;
+            }
+
             _cursor = new Cursor(Path.GetFullPath(start.Item.Path), StartOfCursor(start.Item.Path, start.Lines));
         }
 
@@ -944,23 +974,23 @@ internal sealed partial class ShellSession
     // /storm), else at the start of $line, or of the first line when the file has no line yet
     private Place StartOfCursor(string path, List<string> lines)
     {
-        if (_lastSearch is { } search && FileOperations.SamePath(search.Path, path) && search.Line >= 1 && search.Line <= lines.Count &&
+        var here = Math.Clamp(FileLine ?? 1, 1, lines.Count);
+        // (only while $line is the line found: after line 40, the cursor starts at line 40)
+        if (_lastSearch is { } search && FileOperations.SamePath(search.Path, path) && search.Line == here &&
             FileSearch.SearchPattern(search.Text, search.Expression, out _) is { } pattern)
         {
-            var line = lines[search.Line - 1];
+            var line = lines[here - 1];
             try
             {
-                if (pattern.Match(line) is { Success: true } found && IsBoundary(line, found.Index)) return new Place(search.Line, found.Index);
+                if (pattern.Match(line) is { Success: true } found && IsBoundary(line, found.Index)) return new Place(here, found.Index);
             }
             catch (RegexMatchTimeoutException)
             {
                 // (a search that takes too long: the start of the line found)
             }
-
-            return new Place(search.Line, 0);
         }
 
-        return new Place(Math.Clamp(FileLine ?? 1, 1, lines.Count), 0);
+        return new Place(here, 0);
     }
 
     // $file (null, and told: no file yet)
@@ -996,34 +1026,18 @@ internal sealed partial class ShellSession
     private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null,
         bool back = false)
     {
-        var typed = argument.Trim()[1..].Trim();
-        var text = Unquoted(typed) ?? typed;
-        if (text.Length == 0 && _textSearched is { } last) text = last;
-        if (text.Length == 0)
-        {
-            Error(Lang.T("Give a text: select /storm selects the next storm, cursor / the next place of the text searched for last"));
-            return null;
-        }
-
-        _textSearched = text;
-
+        if (SearchedText(argument, Lang.T("Give a text: select /storm selects the next storm, cursor / the next place of the text searched for last")) is not { } text) return null;
         if (CurrentFile() is not { } path || PlacedFile(path, false) is not { } file) return null;
         bool Here(string other) => FileOperations.SamePath(other, file.Item.Path);
-        var from = fromLine is { } line ? line
-            : forCursor
-            ? _cursor is { } c && Here(c.Path) ? c.At with { Index = c.At.Index + 1 } : new Place(FileLine ?? 1, 0)
-            : _selection is { } s && Here(s.Path) ? s.End
-            : _cursor is { } at && Here(at.Path) ? at.At
-            : new Place(FileLine ?? 1, 0);
-        if (back)
-        {
-            var before = _cursor is { } here && Here(here.Path) ? here.At : new Place(FileLine ?? 1, 0);
-            if (FoundBefore(file.Lines, before, text) is { } earlier) return (file.Item, file.File, file.Lines, earlier.Start, earlier.End);
-        }
-        else if (FoundAfter(file.Lines, from, text) is { } found)
-        {
-            return (file.Item, file.File, file.Lines, found.Start, found.End);
-        }
+        var start = new Place(FileLine ?? 1, 0);
+        var found = back
+            ? FoundBefore(file.Lines, _cursor is { } here && Here(here.Path) ? here.At : start, text)
+            : FoundAfter(file.Lines, fromLine ?? (forCursor
+                ? _cursor is { } c && Here(c.Path) ? c.At with { Index = c.At.Index + 1 } : start
+                : _selection is { } s && Here(s.Path) ? s.End
+                : _cursor is { } at && Here(at.Path) ? at.At
+                : start), text);
+        if (found is { } place) return (file.Item, file.File, file.Lines, place.Start, place.End);
 
         Error(Lang.F("No line with {0} in {1}", text, file.Item.Path));
         return null;
@@ -1193,14 +1207,22 @@ internal sealed partial class ShellSession
         return null;
     }
 
-    // The line of "^" under a line of a peek with the cursor or the selection, in the window (setting "peekcarets"): not
-    // with the blank space shown, and not under a line wider than the window (CaretLine). Null: none
-    private StyledLine? PeekCaret(string? path, IReadOnlyList<string> lines, int number, int width, bool numbered)
+    // Where a line of "^" goes under the cursor or the selection in a file: in a peek, in the window only (setting
+    // "peekcarets"), or in print, always ("Print")
+    private readonly record struct CaretRows(string Path, bool Print);
+
+    // The line of "^" under a line with the cursor or the selection: in a peek not with the blank space shown, and never
+    // under a line wider than the window (CaretLine); "cutLast": the last line of a window, cut, which has none. Null: none
+    private StyledLine? CaretUnder(CaretRows? carets, IReadOnlyList<string> lines, int number, int width, bool numbered, bool cutLast = false)
     {
-        if (path is null || !Shell.PeekCarets || ShowStyledLine is null || _blanksShown) return null;
+        if (cutLast || carets is not { } of || (!of.Print && (!Shell.PeekCarets || ShowStyledLine is null || _blanksShown))) return null;
         var line = lines[number - 1];
-        return Marked(path, number, line) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
+        return Marked(of.Path, number, line) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
     }
+
+    // The rows of the line of "^" under a line: one or none
+    private int CaretRowsOf(CaretRows? carets, IReadOnlyList<string> lines, int number, int width, bool numbered, bool cutLast = false) =>
+        CaretUnder(carets, lines, number, width, numbered, cutLast) is null ? 0 : 1;
 
     // The line of "^" print writes under a line with the selection (under each character of it) or the cursor (under the
     // character there, a tab as wide as it is shown; one past the end of the line), after the margin of the numbers. Null
