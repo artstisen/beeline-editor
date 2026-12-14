@@ -556,7 +556,9 @@ o3x6-7 runs:
 | `+12:9`, `+12:9-20`, `+12:9-14:3` | `cursor 12:9`, `select 12:9-20`, `select 12:9-14:3` (`+.:9` on `$line`) | |
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `clear`, `put text` | |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (`~>+3` is the same as `~+3`) | |
-| `~$`, `~^` | `select to end`, `select to start` | |
+| `~$`, `~^`, `~_`, `~^^` | `select to end`, `select to start`, `select to bottom`, `select to top` | |
+| `~w`, `~b`, `~e`, `~2e` | `select to word 1`, `select to back 1`, `select to wordend 1`, `select to wordend 2` (`~W`, `~B`, `~E`: with `-p`) | |
+| `~/text`, `~/` | `select to /text`, `select to /` | |
 | `*`, `*/text`, `*/`, `*?` | `cursor`, `cursor /text`, `cursor /`, `cursor ?` | |
 | `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` | |
 | `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` | |
@@ -2225,6 +2227,9 @@ Copied to the clipboard
 | `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more, and `~+W` all up to the next blank |
 | `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection (`~>+3` is the end, the same as `~+3`) |
 | `select to end`, `select to start` (`~$`, `~^`) | Take the end of the selection to the end of the line, or the start to the start of the line |
+| `select to bottom`, `select to top` (`~_`, `~^^`) | Take the end of the selection to the end of the file, or the start to the top of the file |
+| `select to wordend`, `select to word`, `select to back` (`~e`, `~w`, `~b`) | Take the end of the selection to the end of the word it ends in (or of the next word, when it ends at the end of one), the end to the start of the next word (the blank after the word with it), or the start back to the start of the word it starts in. A number goes so many words (`select to wordend 2`, `~2e`), and `-p` (`~E`, `~W`, `~B`) takes all between blanks as a word: a link or a piece of code |
+| `select to /text` (`~/text`) | Take the end of the selection to the end of the next place with the text, the text included, also over lines: `cursor 4:1`, then `~/dawn` selects from there up to and with _dawn_. `~/` alone uses the text searched for last |
 | `selection` (`~`), `select` | Show the lines with the selection |
 | `selection cut`, `selection copy` (`~x`, `~y`) | Cut or copy the selection, to `$clip` and the clipboard |
 | `selection paste` (`~p`) | Put `$clip` in place of the selection, or at the cursor when nothing is selected |
@@ -2233,7 +2238,7 @@ Copied to the clipboard
 | `selection clear` (`~c`), `select none` | Select nothing (the two are the same): the text stays as it is, and the cursor at the start of what was selected |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused. A tab counts as one column, as `words` counts it, though the window shows it to the next tab stop
-- `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor: `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
+- `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor, and with no cursor yet where `cursor` would put it (at what a search of `peek` found, else at the start of `$line`): `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
 - After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
 - Growing by words takes the end of the selection to the end of the next word, on into the next lines when the line has no more, and the start to the start of the word before. Shrinking by words takes off the last word (or the first) and the blanks next to it. Growing by lines takes the end to the end of the next line, and the start to the start of the line above; shrinking by lines goes the other way. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). `~p` puts `$clip` in at the cursor, and each line break in it breaks the line there, so the last line of `$clip` goes on with the rest of the line. To move whole lines, select them with the line break after them (`select 12-14`, then `~+1`), cut them, and paste at the start of a line

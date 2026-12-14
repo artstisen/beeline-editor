@@ -8,6 +8,7 @@
 - **Searching from a line**: `cursor 12/text` (`*12/text`) puts the cursor at the next place with the text from line 12, `cursor /` (`*/`) at the next place of the text searched for last, by `cursor` or `select`, and `cursor ?` (`*?`) at the place before.
 - **Top, middle and bottom**: `cursor top`, `cursor middle` and `cursor bottom` (`*^^`, `*:`, `*_`) put the cursor at the start of the first, the middle or the last line.
 - **`*` is the cursor**: `*` shows the line with the cursor, and `*+3`, `*d`, `*3u`, `*w`, `*b`, `*e`, `*W`, `*^`, `*$` and `*/text` move it, as the forms of `~` change the selection. `*` no longer makes a new buffer to type in: `e new` makes one, and `a` types into it.
+- **Growing a selection**: `select to wordend`, `select to word` and `select to back` (`~e`, `~w`, `~b`, with `-p` `~E`, `~W`, `~B`) take the selection to the end of the word, to the start of the next word, or back to the start of the word; `select to top` and `select to bottom` (`~^^`, `~_`) to the top or the end of the file; and `select to /text` (`~/text`) up to and with the next place of a text. Growing with no cursor yet starts where `cursor` would put it.
 - **Carets in a peek**: a peek shows a line of `^` under the cursor and the selection in the window, as `print` does, and counts the row when it fits the peek to the window. The setting `peekcarets` turns it off.
 
 ## v0.5.1 (2026-12-13)

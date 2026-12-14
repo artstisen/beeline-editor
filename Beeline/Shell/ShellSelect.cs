@@ -231,20 +231,8 @@ internal sealed partial class ShellSession
     // [n]" (to the start of the next word, the start of the word before, the end of the word; -p: words between blanks)
     private void MoveCursorTo(string where, List<string> words)
     {
-        var blanks = words.Remove("-p") | words.Remove("-P");
-        var count = 1;
-        if (words.Count > 1 || (words is [var number] && (!number.All(char.IsAsciiDigit) || !int.TryParse(number, CultureInfo.InvariantCulture, out count) || count < 1)))
-        {
-            Error(Lang.F("Give how many, or nothing for one: cursor {0} 3", where));
-            return;
-        }
-
-        if (blanks && where is not ("word" or "back" or "wordend"))
-        {
-            Error(Lang.T("-p (words between blanks) goes with cursor word, back and wordend"));
-            return;
-        }
-
+        if (CountOf("cursor " + where, where, words) is not { } step) return;
+        var (count, blanks) = step;
         if (CurrentCursor(orStart: true) is not { } now) return;
         var line = now.Lines[now.At.Line - 1];
         var to = where switch
@@ -255,6 +243,27 @@ internal sealed partial class ShellSession
             _ => Repeated(now.At, count, at => WordStep(now.Lines, at, where == "wordend", false, blanks))
         };
         SetCursor(now.Item, now.File, now.Lines, to);
+    }
+
+    // How many words, lines or columns a command goes ("cursor down 3", "select to word 2 -p": one without a number), and
+    // whether a word is all between blanks (-p, with word, back and wordend alone). Null (and told) when it cannot be read
+    private (int Count, bool Blanks)? CountOf(string command, string where, List<string> words)
+    {
+        var blanks = words.Remove("-p") | words.Remove("-P");
+        var count = 1;
+        if (words.Count > 1 || (words is [var number] && (!number.All(char.IsAsciiDigit) || !int.TryParse(number, CultureInfo.InvariantCulture, out count) || count < 1)))
+        {
+            Error(Lang.F("Give how many, or nothing for one: {0} 3", command));
+            return null;
+        }
+
+        if (blanks && where is not ("word" or "back" or "wordend"))
+        {
+            Error(Lang.T("-p (words between blanks) goes with word, back and wordend"));
+            return null;
+        }
+
+        return (count, blanks);
     }
 
     // A step taken so many times, or until it moves no more (the start or the end of the file)
@@ -359,8 +368,7 @@ internal sealed partial class ShellSession
                 GrowOrShrink(first == "grow", [.. words.Skip(1)]);
                 return;
             case "to":
-                if (words is [_, var edge] && edge.ToLowerInvariant() is "end" or "start") ToLineEdge(edge.Equals("start", StringComparison.OrdinalIgnoreCase));
-                else Error(Lang.T("Give where to: select to end, select to start (of the line)"));
+                SelectTo([.. words.Skip(1)], argument.Trim()[2..].Trim());
                 return;
             case "word" when words.Count == 1 || (words.Count == 2 && words[1] is "-p" or "-P"):
                 SelectWord(words.Count == 2);
@@ -567,6 +575,89 @@ internal sealed partial class ShellSession
         ChangeSelection(now, start, end, unchanged, empty);
     }
 
+    // "select to end|start|top|bottom", "select to word|back|wordend [-p] [n]", "select to /text": the selection made larger
+    // to a place ("after": what follows "to", for the text)
+    private void SelectTo(List<string> words, string after)
+    {
+        var where = words.Count > 0 ? words[0].ToLowerInvariant() : string.Empty;
+        if (where.StartsWith('/'))
+        {
+            GrowToText(after);
+            return;
+        }
+
+        switch (where)
+        {
+            case "end" or "start" when words.Count == 1:
+                ToLineEdge(where == "start");
+                return;
+            case "top" or "bottom" when words.Count == 1:
+                ToFileEdge(where == "top");
+                return;
+            case "word" or "back" or "wordend":
+                ToWord(where, [.. words.Skip(1)]);
+                return;
+        }
+
+        Error(Lang.T("Give where to: select to end|start (of the line), top|bottom (of the file), word|back|wordend, /text"));
+    }
+
+    // "select to top", "select to bottom": the start of the selection to the start of the file, or the end to the end of it
+    private void ToFileEdge(bool atTop)
+    {
+        if (EdgesNow(true) is not { } now) return;
+        var start = atTop ? new Place(1, 0) : now.Start;
+        var end = atTop ? now.End : new Place(now.Lines.Count, now.Lines[^1].Length);
+        ChangeSelection(now, start, end,
+            atTop ? Lang.T("Nothing changed: the selection starts at the top of the file") : Lang.T("Nothing changed: the selection ends at the end of the file"),
+            atTop ? Lang.T("Nothing to select: the cursor is at the top of the file") : Lang.T("Nothing to select: the cursor is at the end of the file"));
+    }
+
+    // "select to wordend" (~e): the end of the selection to the end of the word; "select to word" (~w): to the start of
+    // the next word, with the blanks after the word; "select to back" (~b): the start to the start of the word. -p: all
+    // between blanks is a word; a number: so many words
+    private void ToWord(string where, List<string> words)
+    {
+        if (CountOf("select to " + where, where, words) is not { } step) return;
+        var (count, blanks) = step;
+        if (EdgesNow(true) is not { } now) return;
+        var start = where == "back" ? Repeated(now.Start, count, at => WordStep(now.Lines, at, false, false, blanks)) : now.Start;
+        var end = where switch
+        {
+            "word" => Repeated(now.End, count, at => WordStart(now.Lines, at, blanks)),
+            "wordend" => Repeated(now.End, count, at => WordStep(now.Lines, at, true, false, blanks)),
+            _ => now.End
+        };
+        ChangeSelection(now, start, end,
+            where == "back" ? Lang.T("Nothing changed: nothing more before the selection") : Lang.T("Nothing changed: nothing more after the selection"),
+            where == "back" ? Lang.T("Nothing to select: nothing more before the cursor") : Lang.T("Nothing to select: nothing more after the cursor"));
+    }
+
+    // "select to /text" (~/text): the end of the selection to the end of the next place with the text, the text included
+    // ("/" alone: the text searched for last)
+    private void GrowToText(string after)
+    {
+        var typed = after.Trim()[1..].Trim();
+        var text = Unquoted(typed) ?? typed;
+        if (text.Length == 0 && _textSearched is { } last) text = last;
+        if (text.Length == 0)
+        {
+            Error(Lang.T("Give a text: select to /storm makes the selection larger up to the next storm"));
+            return;
+        }
+
+        _textSearched = text;
+        if (EdgesNow(true) is not { } now) return;
+        // (from the end of the selection, a place found further on; one found from the top again is before it)
+        if (FoundAfter(now.Lines, now.End, text) is not { } found || found.End.CompareTo(now.End) <= 0 || found.Start.CompareTo(now.Start) < 0)
+        {
+            Error(Lang.F("No {0} after the selection in {1}", text, now.Item.Path));
+            return;
+        }
+
+        ChangeSelection(now, now.Start, found.End, Lang.T("Nothing changed: nothing more after the selection"), Lang.T("Nothing to select: nothing more after the cursor"));
+    }
+
     // "select to end", "select to start": the end of the selection to the end of its line, or the start to the start of
     // the line (from the cursor when nothing is selected)
     private void ToLineEdge(bool atStart)
@@ -582,9 +673,10 @@ internal sealed partial class ShellSession
     // The selection, or, when nothing is selected and it is to grow, an empty one at the cursor; null (and told): none
     private Edges? EdgesNow(bool grow)
     {
-        if (_selection is null && grow && _cursor is not null)
+        // (with no cursor yet, one is put where cursor puts it: at what a search of peek found, or at $line)
+        if (_selection is null && grow)
         {
-            return CurrentCursor() is { } at ? new Edges(at.Item, at.File, at.Lines, at.At, at.At, true) : null;
+            return CurrentCursor(orStart: true) is { } at ? new Edges(at.Item, at.File, at.Lines, at.At, at.At, true) : null;
         }
 
         return CurrentSelection(false) is { } now ? new Edges(now.Item, now.File, now.Lines, now.Selection.Start, now.Selection.End, false) : null;

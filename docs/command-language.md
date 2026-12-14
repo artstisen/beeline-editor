@@ -190,7 +190,9 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` |
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection clear`, `selection put text` |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (no number: one) |
-| `~$`, `~^` | `select to end`, `select to start` |
+| `~$`, `~^`, `~_`, `~^^` | `select to end`, `select to start`, `select to bottom`, `select to top` |
+| `~w`, `~b`, `~e`, `~2e`, `~W`, `~B`, `~E` | `select to word 1`, `select to back 1`, `select to wordend 1`, `select to wordend 2`, and the same with `-p` |
+| `~/text`, `~/` | `select to /text` (the text included), `select to /` (the text searched for last) |
 | `*`, `*/text`, `*/`, `*?` | `cursor`, `cursor /text`, `cursor /` (the next place of the text searched for last), `cursor ?` (the place before) |
 | `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` (`*^` is the start of the line) |
 | `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |

@@ -632,8 +632,8 @@ public class ShellTests : IDisposable
         Assert.Equal("2:1", Cursor("*3W"));
         Assert.Equal("1:5", Cursor("cursor 1:31\n*B"));
         Assert.Equal("1:30", Cursor("*w\ncursor +1W"));
-        Assert.Contains(Lang.T("-p (words between blanks) goes with cursor word, back and wordend"), Run("file t.md\ncursor up -p\n").Errors);
-        Assert.Contains(Lang.F("Give how many, or nothing for one: cursor {0} 3", "down"), Run("file t.md\ncursor down two\n").Errors);
+        Assert.Contains(Lang.T("-p (words between blanks) goes with word, back and wordend"), Run("file t.md\ncursor up -p\n").Errors);
+        Assert.Contains(Lang.F("Give how many, or nothing for one: {0} 3", "cursor down"), Run("file t.md\ncursor down two\n").Errors);
         // A selection: a word between blanks, and grown by one
         string Selected(string script) => Run("file t.md\ncursor 1:5\n" + script + "\necho [$selected]\n").Output.Split('\n')[^2];
         Assert.Equal("[https://example.com/a?b=c]", Selected("select word -p"));
@@ -11933,6 +11933,44 @@ public class ShellTests : IDisposable
         Assert.Contains("  select to end\n", Run("explain ~$\n").Output);
         Assert.Contains("  select grow end 1w\n", Run("explain ~+w\n").Output);
         Assert.Contains("  select shrink start 1l\n", Run("explain ~<-l\n").Output);
+    }
+
+    [Fact]
+    public void SelectTo_AWordEnd_TheNextWord_TheTopOrBottom_OrAText()
+    {
+        File.WriteAllText(In("work", "t.md"), "They left before dawn, see https://ex.com/a?b now.\nThe ferry was late.\nend\n");
+        // (the text selected, also over lines: between the last [ and ])
+        string Selected(string script)
+        {
+            var output = Run("file t.md\n" + script + "\necho [$selected]\n").Output.ReplaceLineEndings("\n");
+            var open = output.LastIndexOf('[');
+            return output[open..(output.LastIndexOf(']') + 1)];
+        }
+
+        // To the end of the word the selection ends in, or the start of the next word (the blank with it)
+        Assert.Equal("[left]", Selected("select 1:6-7\n~e"));
+        Assert.Equal("[left before]", Selected("select 1:6-7\n~2e"));
+        Assert.Equal("[left ]", Selected("select 1:6-7\n~w"));
+        Assert.Equal("[left ]", Selected("select 1:6-7\nselect to word"));
+        // Back to the start of the word the selection starts in
+        Assert.Equal("[left]", Selected("select 1:8-9\n~b"));
+        Assert.Equal("[They left]", Selected("select 1:8-9\nselect to back 2"));
+        // W, B, E (-p): all between blanks
+        Assert.Equal("[https://ex.com/a?b]", Selected("select 1:28-32\n~E"));
+        Assert.Equal("[https://ex.com/a?b]", Selected("select 1:34-38\nselect to back -p\nselect to wordend -p"));
+        Assert.Contains("  select to word 1 -p\n", Run("explain ~W\n").Output);
+        Assert.Contains("  select to wordend 3\n", Run("explain ~3e\n").Output);
+        // To the top or the end of the file
+        Assert.Equal("[They left before dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("select 2:5-9\n~^^"));
+        Assert.StartsWith("[late.\nend", Selected("select 2:15-19\n~_"));
+        Assert.Contains("  select to top\n", Run("explain ~^^\n").Output);
+        // To a text, the text included, also over lines; / alone: the text searched for last
+        Assert.Equal("[ferry was late]", Selected("select 2:5-9\n~/late"));
+        Assert.Equal("[dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("select 1:18-21\nselect to /ferry"));
+        Assert.Equal("[The ferry]", Selected("cursor 2:1\n~/ferry"));
+        Assert.Contains(Lang.F("No {0} after the selection in {1}", "They", In("work", "t.md")), Run("file t.md\nselect 2:5-9\n~/They\n").Errors);
+        // With no cursor yet, growing starts at $line
+        Assert.Equal("[The]", Selected("line 2\n~e"));
     }
 
     [Fact]

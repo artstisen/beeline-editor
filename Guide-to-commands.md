@@ -72,7 +72,9 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `~, ~x, ~y, ~p` | `selection [cut\|copy\|paste]` | Show, cut or copy the selection, or put $clip in place of the selection |
 | `~! text` | `selection put` | Put a text in place of the selection, or at the cursor |
 | `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines) |
-| `~$, ~^` | `select to end\|start` | The selection to the end or the start of the line |
+| `~$, ~^, ~_, ~^^` | `select to end\|start\|bottom\|top` | The selection to the end or the start of the line, or of the file |
+| `~w, ~b, ~e` | `select to word\|back\|wordend` | The selection to the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p) |
+| `~/text, ~/` | `select to /text` | The selection to the end of the next text, the text included (~/: the text searched for last) |
 | `~c` | `selection clear` | Select nothing |
 
 ### Files
@@ -288,7 +290,9 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `select word -p` | Select all between blanks at the cursor: a link or a piece of code as one word |
 | `select line:col-line:col, lines` | Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines |
 | `select grow\|shrink [start\|end] n` | Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w) |
-| `select to end\|start` | The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^) |
+| `select to end\|start\|top\|bottom` | The selection to the end or the start of the line, or of the file, from the cursor when nothing is selected (~$, ~^, ~\_, ~^^) |
+| `select to word\|back\|wordend [-p] [n]` | The selection to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
+| `select to /text` | The selection to the end of the next place with the text, the text included (/ alone: the text searched for last) |
 | `select none` | Select nothing (the same as selection clear, ~c) |
 | `selection` | Show the line with the selection marked (~) |
 | `selection cut\|copy\|paste` | Cut or copy the selection to $clip, or put $clip in place of the selection (~x, ~y, ~p) |

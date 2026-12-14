@@ -51,6 +51,11 @@ internal static partial class CommandLanguage
     [GeneratedRegex(@"^\*(?:([+-])([1-9][0-9]{0,8})?([wWlL]?)|([1-9][0-9]{0,8})?([udlrwbeWBE])|([\^$:_]))$")]
     private static partial Regex CursorForm();
 
+    // "~w", "~b", "~e", "~2W": the selection to the start of the next word, back to the start of the word, to the end of the
+    // word (W, B, E: words between blanks)
+    [GeneratedRegex(@"^~([1-9][0-9]{0,8})?([wbeWBE])$")]
+    private static partial Regex SelectWordForm();
+
     // "*12/text", "*./text": the cursor to a text searched for from a line
     [GeneratedRegex(@"^\*([0-9]{1,9}|\.)/")]
     private static partial Regex CursorSearchForm();
@@ -193,9 +198,22 @@ internal static partial class CommandLanguage
                     : (null, Lang.F("{0} takes nothing after it", typed));
             case var _ when CursorForm().Match(typed) is { Success: true } cursor:
                 return argument.Length == 0 ? (CursorCommandOf(cursor), null) : (null, Lang.F("{0} takes nothing after it", typed));
-            // ("~$", "~^": the selection to the end or the start of the line, from the cursor when nothing is selected)
-            case "~$" or "~^":
-                return argument.Length == 0 ? ("select to " + (name == "~$" ? "end" : "start"), null) : (null, Lang.F("{0} takes nothing after it", name));
+            // ("~$", "~^": the selection to the end or the start of the line, from the cursor when nothing is selected; "~^^",
+            // "~_": to the top or the end of the file)
+            case "~$" or "~^" or "~^^" or "~_":
+                return argument.Length == 0
+                    ? ("select to " + name switch { "~$" => "end", "~^" => "start", "~^^" => "top", _ => "bottom" }, null)
+                    : (null, Lang.F("{0} takes nothing after it", name));
+            // ("~/text": the selection to the end of the next text; "~/" the text searched for last)
+            case ['~', '/', ..]:
+                return ("select to " + line[1..], null);
+            // ("~w", "~e", "~b", "~2w": the selection to the start of the next word, the end of the word, back to the start of
+            // the word; as typed, so W, B and E are words between blanks)
+            case var _ when SelectWordForm().Match(typed) is { Success: true } toWord:
+                return argument.Length == 0
+                    ? ("select to " + (char.ToLowerInvariant(toWord.Groups[2].Value[0]) switch { 'w' => "word", 'b' => "back", _ => "wordend" }) + " " +
+                       (toWord.Groups[1].Length > 0 ? toWord.Groups[1].Value : "1") + (char.IsUpper(toWord.Groups[2].Value[0]) ? " -p" : string.Empty), null)
+                    : (null, Lang.F("{0} takes nothing after it", typed));
             // ("+12:9": the cursor at column 9 of line 12; "+12:9-20": columns 9 to 20 selected; ".:9" on $line)
             case ['+', ..] when PlaceForm().IsMatch(name):
                 return argument.Length == 0
