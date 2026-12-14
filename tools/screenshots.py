@@ -614,6 +614,13 @@ def look(scheme, frame, color, font=1, strength=8, fade=80, dither=False, textur
             'monochrome': monochrome}
 
 
+# The look Beeline starts with (the built-in preset classic): the colors of classic, black, the frame of the system, no
+# texture, and the font at the size it starts with
+DEFAULT_LOOK = {'font': '1', 'fontsize': '18', 'frame': 'system', 'framestyle': 'box', 'frametitle': 'true',
+                'colorscheme': 'classic', 'cursornormal': 'blue', 'cursorinsert': 'green', 'cursorbar': 'full',
+                'texture': 'false', 'monochrome': 'off'}
+
+
 # In the order the pictures have in the tutorial and the guide
 LOOK_OF = {
     'shell-todo': look('ayu', 'box', 'ocean', fade=100),
@@ -644,7 +651,8 @@ LOOK_OF = {
     # (the colors of code: C# without a texture, the window plain)
     'shell-csharp': look('tokyonight', 'box', 'blue', texture=False),
     'shell-html': look('ayu', 'line', 'sunset'),
-    'shell-select': look('nord', 'bar', 'frost', font=2),
+    # (the cursor and the selection in the look Beeline starts with)
+    'shell-select': DEFAULT_LOOK,
 }
 
 

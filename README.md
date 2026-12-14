@@ -25,8 +25,8 @@ Beeline has two ways of working with a file, and they mix freely. Many commands 
 | | Input and peek | Insert and print |
 |---|---|---|
 | Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
-| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats; `+12:9-20` selects a part of a line, and `~! text` types over it |
-| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`) | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again |
+| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats; `*` moves the cursor in a line, `+12:9-20` or `~e` selects a part of it, and `~! text` types over it |
+| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`), with the cursor and the selection marked | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again |
 
 Input and peek is close to writing on a page, with a view that follows you. Insert and print changes the file one line at a time: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`. See [Two ways of working](Guide-to-shell.md#two-ways-of-working) in the guide.
 
