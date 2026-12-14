@@ -471,6 +471,25 @@ internal sealed partial class ShellSession
         }
     }
 
+    // A command of a script for run: the lines it writes are $out after it, as for a command typed, so the next command
+    // of the script takes them ($out[3]); they are also kept for the run as a whole, which is $out after the run
+    private bool KeepingOutOfScript(Func<bool> run)
+    {
+        var (outer, keepOuter) = (_outNow, _keepOut);
+        (_outNow, _keepOut) = ([], false);
+        try
+        {
+            return run();
+        }
+        finally
+        {
+            var written = _outNow;
+            if (written.Count > 0 && !_keepOut) ShellRegisters.Out = string.Join("\n", written);
+            (_outNow, _keepOut) = (outer, keepOuter);
+            if (written.Count > 0) KeepWritten(string.Join("\n", written));
+        }
+    }
+
     // A line written, kept for $out (a text of several lines as its lines)
     private void KeepWritten(string text)
     {

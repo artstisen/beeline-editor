@@ -165,7 +165,7 @@ internal sealed partial class ShellSession
                     Line(ControlsAsMarks(command));
                     var failed = Failures;
                     // ("exit" in a run ends the run, not Beeline; "screen" is refused in a run)
-                    if (!RunLine(command)) return;
+                    if (!KeepingOutOfScript(() => RunLine(command))) return;
                     if (Failures > failed)
                     {
                         Error(times > 1

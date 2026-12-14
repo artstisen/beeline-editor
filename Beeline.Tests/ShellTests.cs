@@ -835,6 +835,16 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Out_InAScriptForRun_IsWhatTheCommandBeforeWrote()
+    {
+        File.WriteAllText(In("work", "s1.txt"), "echo hello\necho OUT=<$out>\necho two\necho LAST=<$out[1]>\n");
+
+        var output = Run("run s1.txt\n").Output;
+        Assert.Contains("OUT=<hello>", output);
+        Assert.Contains("LAST=<two>", output);
+    }
+
+    [Fact]
     public void Register_HoldsAFormOfTheCursorOrTheSelection_AndRunsIt()
     {
         File.WriteAllText(In("work", "t.md"), "They left before dawn.\n");
