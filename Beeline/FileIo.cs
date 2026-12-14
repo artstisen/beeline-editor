@@ -520,6 +520,8 @@ internal static class FileIo
         settings += "peekwrap=" + (Shell.PeekWrap ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A bar beside a peek that tells where in the file it is
         settings += "peekbar=" + (Shell.PeekBarShown ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // A line of "^" under the cursor or the selection in a peek
+        settings += "peekcarets=" + (Shell.PeekCarets ? DialogText.BTrue : DialogText.BFalse) + '\n';
         settings += '\n';
         settings += "; WINDOW" + '\n';
         // The font: 1 JetBrains Mono, 2 Cascadia Mono (the two built in)
@@ -618,6 +620,7 @@ internal static class FileIo
         Shell.SyntaxColors = Shell.DefaultSyntaxColors;
         Shell.PeekWrap = Shell.DefaultPeekWrap;
         Shell.PeekBarShown = Shell.DefaultPeekBarShown;
+        Shell.PeekCarets = Shell.DefaultPeekCarets;
         Shell.EditMode = Shell.DefaultEditMode;
         Shell.Frame = Shell.DefaultFrame;
         Shell.FrameStyle = Shell.DefaultFrameStyle;
@@ -847,6 +850,7 @@ internal static class FileIo
         Shell.SyntaxColors = OnUnlessOff("syntaxcolors");
         Shell.PeekWrap = OnUnlessOff("peekwrap");
         Shell.PeekBarShown = OnUnlessOff("peekbar");
+        Shell.PeekCarets = OnUnlessOff("peekcarets");
         Shell.EditMode = Shell.ParseEditMode(Get("editmode"));
         Shell.Frame = Shell.ParseFrame(Get("frame"));
         Shell.FrameStyle = Shell.ParseFrameStyle(Get("framestyle"));

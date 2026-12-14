@@ -30,7 +30,7 @@ When Beeline starts, it shows the splash screen, a bee seen from above (as on th
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.5.1
+Line Editor v0.5.2
 help             Help overview
 set              List settings
 set prompt mode  Change a setting
@@ -38,7 +38,7 @@ exit             Leave Beeline
 ```
 
 - The commands are in a column, in the color `help` gives commands, and what they do is beside them
-- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.1: help shows the help overview, exit leaves`
+- `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.2: help shows the help overview, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
 ## Two ways of working
@@ -242,7 +242,6 @@ Some commands have a short form, which does the same:
 | `buffer [file\|n\|new]` | Read a file into the buffer, to change the text there and write the file when you are done, or make an empty buffer (`e` for short). The buffer is then `$file`. See [Buffer](#buffer) |
 | `write [file]` | Write the buffer to the file the buffer came from, or to another (`w`). See [Buffer](#buffer) |
 | `drop` | Throw the buffer away (asks first when it has changes not written). See [Buffer](#buffer) |
-| `*` | Make a new, empty buffer and type lines into it (`buffer new`, then `input`); asks first when the buffer has changes not written. See [Buffer](#buffer) |
 | `mkdir name` | Make a new directory here |
 | `rename file\|n name` | Give a file or directory a new name. A renamed file is added to the latest files, as with `new`. `Tab` after the file gives the name it has now, to change: `rename chapter-1.md ` and `Tab` gives `rename chapter-1.md chapter-1.md` |
 | `copy file\|n dir\|n` | Copy a file or directory into a directory (`copy notes.md .`: a copy here, `notes-copy.md`). A copied file is added to the latest files, as with `new` |
@@ -558,8 +557,14 @@ o3x6-7 runs:
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `clear`, `put text` | |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (`~>+3` is the same as `~+3`) | |
 | `~$`, `~^` | `select to end`, `select to start` | |
+| `*`, `*/text`, `*/` | `cursor`, `cursor /text`, `cursor /` | |
+| `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` | |
+| `*12`, `*12:9`, `*12^`, `*12$`, `*.` | `cursor 12`, `cursor 12:9`, `cursor 12 start`, `cursor 12 end`, `cursor .` | |
+| `*+3`, `*-2w`, `*+1W`, `*+l` | `cursor +3`, `cursor -2w`, `cursor +1W`, `cursor +1l` (no number: one) | |
+| `*u`, `*d`, `*l`, `*r`, `*3d` | `cursor up 1`, `cursor down 1`, `cursor left 1`, `cursor right 1`, `cursor down 3` | |
+| `*w`, `*b`, `*e`, `*W`, `*B`, `*E` | `cursor word 1`, `cursor back 1`, `cursor wordend 1`, and the same with `-p` | |
+| `*^`, `*$` | `cursor start`, `cursor end` | |
 | `^`, `_` | `peek top`, `peek bottom` | |
-| `*` | `buffer new`, then `input`: lines typed in a new buffer | (alone, nothing after it) |
 | `/text`, `/`, `?` | `peek / text`, and the next match or the one before (`peek /`, `peek ?`) | (the rest of the line) |
 | `&` | `repeat` | (the text after a blank) |
 
@@ -2194,21 +2199,27 @@ Copied to the clipboard
 
 | Command | What it does |
 |---|---|
-| `cursor 12:9` (`+12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
+| `cursor 12:9` (`+12:9`, `*12:9`) | Put the cursor at column 9 of line 12 of `$file`. `cursor .:9` is column 9 of `$line` |
+| `cursor 12`, `cursor 12 end` (`*12`, `*12$`) | Put the cursor at the start or the end of line 12 of `$file` (`*12^` is the start too). `cursor .` and `*.` are the start of `$line` |
 | `cursor start`, `cursor end` (`cursor ^`, `cursor $`) | The cursor to the start or the end of the line it is in |
+| `cursor 12/text` (`*12/text`) | The cursor to the next place with the text in `$file`, from the start of line 12. `cursor ./text` searches from the start of `$line` |
+| `cursor /` (`*/`) | The cursor to the next place of the text searched for last, by `cursor` or `select`: type it again for the match after that |
 | `cursor /text` | The cursor to the next place with the text in `$file`, after the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
-| `cursor +3`, `cursor -2w` | Move the cursor 3 characters on, or 2 words back, also past the end of a line into the next |
-| `cursor +1l`, `cursor -2l` | The cursor a line down, or two up, at the same column (at the end of a shorter line) |
-| `cursor += 3`, `cursor -= 2` | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line |
-| `cursor` | Show the line with the cursor |
+| `cursor +3`, `cursor -2w`, `cursor +1W` (`*+3`, `*-2w`, `*+W`) | Move the cursor 3 characters on, or 2 words back, also past the end of a line into the next. `W` counts all between blanks as a word: a link or a piece of code is one |
+| `cursor down`, `cursor up 2` (`*d`, `*2u`) | The cursor a line down, or two up, at the same column (at the end of a shorter line). `cursor +1l` and `cursor -2l` do the same |
+| `cursor right 3`, `cursor left 2` (`*3r`, `*2l`) | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line. `cursor += 3` and `cursor -= 2` do the same |
+| `cursor word`, `cursor back`, `cursor wordend` (`*w`, `*b`, `*e`) | The cursor to the start of the next word, to the start of the word before (or of the word it is in), or to the end of the word, on over the lines. A number moves so many words: `cursor word 3` (`*3w`) |
+| `cursor word -p`, `cursor back -p`, `cursor wordend -p` (`*W`, `*B`, `*E`) | The same, with all between blanks as a word: `https://example.com/a?b=c` and `list.Add(x);` are one word each |
+| `cursor` (`*`) | Show the line with the cursor. With no cursor yet, the cursor is put at the start of `$line` (the first line when `$file` has no line yet), and so are the moves: `*w` in a file just opened goes to the first word after the start of `$line` |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
-| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
+| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line). `select /` alone selects the next place of the text searched for last |
 | `select word` | Select the word the cursor is in |
+| `select word -p` | Select all between blanks where the cursor is: a link, a path or a piece of code as one word |
 | `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of the line, numbered as `words` shows them. `select .` is the line of `$line`, and `select .:9-20` columns of it |
-| `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more |
+| `select grow 3`, `select shrink 2w`, `select grow 1l` (`~+3`, `~-2w`, `~+1l`) | Make the selection larger or smaller at the end: 3 characters, 2 words, or a line. Without a number it is one: `~+w` is a word more, and `~+W` all up to the next blank |
 | `select grow start 1w`, `select shrink start 2` (`~<+1w`, `~<-2`) | The same at the start of the selection (`~>+3` is the end, the same as `~+3`) |
 | `select to end`, `select to start` (`~$`, `~^`) | Take the end of the selection to the end of the line, or the start to the start of the line |
 | `selection` (`~`), `select` | Show the lines with the selection |
@@ -2229,7 +2240,9 @@ Copied to the clipboard
 - From the end of a line, `cursor +3` goes over the line break into the next line, while `cursor += 3` stays at the end: use `+n` to move through the text, and `+= n` to stay in the line
 - An example of `~p` with lines copied: with `$clip` "abc def" and "xyz" (`clip lines notes.md 1-2`) and the cursor at 1:4 of "abc def", `~p` makes line 1 "abcabc def", then "xyz def"
 - `undo` takes back a change made with `selection`, as any other change. `forget` clears the cursor and the selection. When the buffer is dropped (`drop`) or another buffer is made (`buffer`), a cursor and a selection in the buffer are cleared
-- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`. `peek` shows the selection in colors only: a peek fills the rows of the window, and lines of `^` would push lines of the file out of the peek
+- `cursor word` goes to where the next word starts, and `cursor wordend` to just after the word ends, so `~! text` there adds to the end of the word. `cursor +1w` also goes to the end of a word, and `cursor back` is `cursor -1w`
+- A peek marks the cursor and the selection in reverse colors, and in the window a line of `^` under them, as `print` writes it. The line of `^` takes a row, so the peek shows one line of the file fewer. `set peekcarets false` leaves the line of `^` out, and the colors alone show the cursor and the selection. The line of `^` is drawn by the window only: `$peek` and scripts get the lines of the file without it
+- A line wider than the window is broken by the window, and then shows the selection in colors only, without the line of `^`, in a peek and in `print`
 
 ## Buffer
 ![The outline read into the buffer, line 6 typed again with c, the prompt marked [$buffer*], the buffer peeked, and written once with write](docs/screenshots/shell-buffer.png)
@@ -2252,18 +2265,18 @@ a                                 $buffer:1> The first line
 write chapter-4                   written to a new file, chapter-4.md
 ```
 
-`*` alone does both at once: it makes a new, empty buffer and starts `input` in it, so you can type a note right away and write it to a file when you know where it belongs:
+`e new` is short for `buffer new`, and `a` then types lines into the empty buffer, so you can type a note right away and write it to a file when you know where it belongs:
 
 ```
-~/novel> *
+~/novel> e new
 $buffer: an empty buffer, with no file yet (write notes.md gives it one)
+~/novel [$buffer]> a
 $buffer:1> Ask Anna about the ferry times
 $buffer:2> .
 ~/novel [$buffer*]> write notes/ferry
 ```
 
-- `*` is a short program of `buffer new` and `input` (`explain *` shows them). When the buffer has changes not written, Beeline asks first: write them to the file of the buffer, throw them away, or cancel. A buffer without a file has no file to write to: cancel, write it with `write notes.md`, and type `*` again. After cancel nothing is typed, and the buffer is as it was
-- In a script for `run`, `*` is refused while the buffer has changes not written, as `buffer new` is, and the run stops there: none of the lines of text after it runs as a command
+- When the buffer has changes not written, `buffer new` asks first: write them to the file of the buffer, throw them away, or cancel. A buffer without a file has no file to write to: cancel, and write it with `write notes.md`. In a script for `run`, `buffer new` is refused while the buffer has changes not written
 - `buffer notes.md` (`e notes.md` for short) reads a file into the buffer, and `buffer new` makes an empty one. The buffer is then `$file`, at the last line, so `%`, `@`, `a`, `i`, `c`, `&` and `$line` work on it. `$buffer` names it in the place of a file (`peek $buffer`, `lines notes.md 2-4 > $buffer bottom`), and `file $buffer` makes it `$file` again after you worked on another file
 - The line commands work on the buffer as on a file: `peek`, `open`, `insert`, `input`, `c`, `get`, `blank`, `change`, `shift`, `lines`, `words`, `word`, `replace`, `trim`, `clip`, `run`, `&`, and `undo` and `redo`. The messages name it `$buffer`, and the prompt of `input` is `$buffer:14> `. The lines of a file, registers, `$clip` and `$peek` are shown as they are
 - `$buffer[3]` is line 3 of the buffer, and `$buffer[2-4]` lines 2 to 4, as for a register (see [Lines of a register](#lines-of-a-register))

@@ -26,7 +26,7 @@ Start Beeline (`Beeline.exe` on Windows, `./Beeline` on Linux and macOS): the wi
  \_|"|_/  | _ ) __| __| |  |_ _| \| | __|
  /_|=|_\  | _ \ _|| _|| |__ | || .` | _|
    \_/    |___/___|___|____|___|_|\_|___|
-Line Editor v0.5.1
+Line Editor v0.5.2
 help             Help overview
 set              List settings
 set prompt mode  Change a setting
@@ -520,7 +520,7 @@ $buffer written to /home/anna/novel/plot.md (7 lines)
 - The prompt shows `[$buffer*]` while the buffer has changes not written, and `exit` asks before leaving (the close button of the window does not ask). Nothing is lost: the buffer is kept for the next start
 - `undo` after `write` takes back the typing in the buffer first, and then the write: the file is as it was
 - `diff` alone shows what `write` would change in the file, as `git diff` does, before you write it, and `diff plot.md old/plot.md` shows the lines that differ between two files
-- `drop` throws the buffer and the changes away. `buffer new` starts an empty buffer, and `write chapter-2.md` gives it a file. `*` alone starts an empty buffer and types lines into it at once
+- `drop` throws the buffer and the changes away. `buffer new` (`e new`) starts an empty buffer, and `write chapter-2.md` gives it a file
 - When Beeline starts and there is no buffer, it makes an empty one, as a scratchpad for a quick note. The buffer is `$file` at the start: `a` types lines into it, and `write notes.md` writes them to a file
 - `e` and `w` are short for `buffer` and `write`
 

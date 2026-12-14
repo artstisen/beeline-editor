@@ -33,7 +33,6 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `c` | `retype` | Type lines in place of the lines (alone: $line) |
 | `g` | `get` | Edit the lines at the prompt, one by one (alone: $line) |
 | `&` | `repeat` | The last insert, change, retype, word or lines again, with a new text |
-| `*` | `buffer new, input` | Type lines in a new buffer (asks first when the buffer has changes not written) |
 
 ### Peek
 | Short form | Runs | What it does |
@@ -62,9 +61,16 @@ The short way to type a command, and the verbose command that runs. A line typed
 | Short form | Runs | What it does |
 |---|---|---|
 | `+12:9, +12:9-20` | `cursor 12:9, select 12:9-20` | Put the cursor at column 9 of line 12, or select columns 9 to 20 |
+| `*, */text` | `cursor [/text]` | Show the line with the cursor, or put the cursor at the next text (\*/: the next again) |
+| `*12/text` | `cursor line/text` | The cursor to the text, searched for from the start of line 12 |
+| `*12, *12:9, *12^, *12$` | `cursor line[:column] [start\|end]` | Put the cursor at the start of line 12, at column 9, or at the start or the end of the line (\*.: $line) |
+| `*+3, *-2w, *+1W, *+l` | `cursor +n\|-n` | The cursor n characters on or back (w: words, W: words between blanks, l: lines) |
+| `*u, *d, *l, *r` | `cursor up\|down\|left\|right` | The cursor a line up or down, or a column left or right (\*3d: three lines) |
+| `*w, *b, *e` | `cursor word\|back\|wordend` | The cursor to the start of the next word, the word before, or the end of the word (\*W, \*B, \*E: -p) |
+| `*^, *$` | `cursor start\|end` | The cursor to the start or the end of the line |
 | `~, ~x, ~y, ~p` | `selection [cut\|copy\|paste]` | Show, cut or copy the selection, or put $clip in place of the selection |
 | `~! text` | `selection put` | Put a text in place of the selection, or at the cursor |
-| `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word) |
+| `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines) |
 | `~$, ~^` | `select to end\|start` | The selection to the end or the start of the line |
 | `~c` | `selection clear` | Select nothing |
 
@@ -270,9 +276,14 @@ The short way to type a command, and the verbose command that runs. A line typed
 |---|---|
 | `cursor [line:column]` | Show the cursor, or put the cursor at a place of $file: cursor 12:9 (+12:9) |
 | `cursor start\|end\|/text\|+n\|-n` | The cursor to the start or end of the line, the next text, or n characters on (+2w: words, +1l: lines) |
+| `cursor line/text, cursor /` | The cursor to the text, searched for from a line (cursor 12/storm), or to the next place of the text searched for last |
+| `cursor line [start\|end]` | Put the cursor at the start or the end of a line of $file: cursor 12, cursor 12 end (\*12, \*12$) |
+| `cursor up\|down\|left\|right [n]` | The cursor n lines up or down, at the same column, or n columns left or right in the line |
+| `cursor word\|back\|wordend [-p] [n]` | The cursor to the start of the next word, the word before, or the end of the word (-p: words between blanks) |
 | `cursor += n, -= n, ^, $` | The cursor n columns on or back in the line, or to the start or the end of the line |
 | `select line:col-col` | Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5 |
 | `select /text\|word\|line [#n-m]` | Select the next text, the word at the cursor, a line, or words of a line (select 12 #3-5) |
+| `select word -p` | Select all between blanks at the cursor: a link or a piece of code as one word |
 | `select line:col-line:col, lines` | Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines |
 | `select grow\|shrink [start\|end] n` | Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w) |
 | `select to end\|start` | The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^) |

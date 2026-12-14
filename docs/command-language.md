@@ -42,7 +42,7 @@ text      = everything after the first blank: the text of the last step (after p
 
 `=` means "is made of", `|` means "or", a part in `[ ]` can be left out, a part in `{ }` can come any number of times, and what is in quotes is typed as written. `"+" number` is a line in the file of the row, and comes only after `o` and `v` (`o10+5` opens row 10 at line 5).
 
-Some short forms are typed alone and are not steps of a program: `*`, `.!`, `pp`, `~` and the forms that start with `~`, `+12:9`, `<` and `>`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
+Some short forms are typed alone and are not steps of a program: `*` and the forms that start with `*`, `.!`, `pp`, `~` and the forms that start with `~`, `+12:9`, `<` and `>`, the macro keys `1` ... `64`, `!!` and `!3`, and the line commands (`+12 text`). See [Short forms](#short-forms).
 
 | Part | What it is | Example |
 |---|---|---|
@@ -179,7 +179,6 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `pp` | `print again` (the lines printed last, again; alone) |
 | `<`, `>`, `<3` | `nav back`, `nav forward`, `nav back 3` (alone) |
 | `/text`, `/`, `?` | `peek / text`, `peek /`, `peek ?` |
-| `*` | `buffer new`, then `input` (alone) |
 | `+12`, `+4-6` | `open $file +12`, `peek $file 4-6` |
 | `+12 text` | `insert $file +12 text` |
 | `+12! text` | `change $file +12 text` (a list too: `+4,7! text`) |
@@ -192,6 +191,13 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection clear`, `selection put text` |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (no number: one) |
 | `~$`, `~^` | `select to end`, `select to start` |
+| `*`, `*/text`, `*/` | `cursor`, `cursor /text`, `cursor /` (the next place of the text searched for last) |
+| `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |
+| `*12`, `*12:9`, `*12^`, `*12$`, `*.` | `cursor 12`, `cursor 12:9`, `cursor 12 start`, `cursor 12 end`, `cursor .` (`.`: `$line`) |
+| `*+3`, `*-2w`, `*+1W`, `*+l` | `cursor +3`, `cursor -2w`, `cursor +1W`, `cursor +1l` (no number: one) |
+| `*u`, `*d`, `*l`, `*r`, `*3d` | `cursor up 1`, `cursor down 1`, `cursor left 1`, `cursor right 1`, `cursor down 3` |
+| `*w`, `*b`, `*e`, `*W`, `*B`, `*E` | `cursor word 1`, `cursor back 1`, `cursor wordend 1`, and the same with `-p` (`W`: all between blanks is a word) |
+| `*^`, `*$` | `cursor start`, `cursor end` |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

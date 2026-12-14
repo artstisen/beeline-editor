@@ -101,8 +101,10 @@ internal sealed partial class ShellSession
         return painted;
     }
 
-    // The rows each line of a peek takes in the window ("cut": the rows of the last, when it is cut)
-    private int[] RowsShown(IReadOnlyList<string> lines, string text, int first, int last, int width, bool numbered, int? cut)
+    // The rows each line of a peek takes in the window, and the line of "^" under a line with the cursor or the selection
+    // ("cut": the rows of the last, when it is cut, which has no line of "^"; "path": the file, for the line of "^")
+    private int[] RowsShown(IReadOnlyList<string> lines, string text, int first, int last, int width, bool numbered, int? cut,
+        string? path = null)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return [];
         var rows = new int[last - first + 1];
@@ -111,7 +113,8 @@ internal sealed partial class ShellSession
             var line = PeekLine(lines, text, i, width, numbered, false, null);
             line = line with { Text = ControlsAsMarks(line.Text) };
             if (i == last && cut is { } most) line = line.CutTo(most, size.Width, WrapsAtBlanks);
-            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks);
+            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks) +
+                              (i == last && cut is not null || PeekCaret(path, lines, i, width, numbered) is null ? 0 : 1);
         }
 
         return rows;
@@ -126,12 +129,13 @@ internal sealed partial class ShellSession
     // rows of the last when it is cut, whether there is more of the file below, the last line seen to its end, and how wide
     // the numbers are: the rows are counted with numbers as wide as they are shown (as a wider margin can take more rows,
     // and in a narrow window fewer). Null: no line there
+    // ("path": the file, when a line of "^" under the cursor or the selection takes a row)
     private (int First, int Last, int? Cut, bool Below, int? Seen, int Width)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, PeekStart start, bool numbered)
+        int rows, int asked, PeekStart start, bool numbered, string? path = null)
     {
         for (var width = DigitsOf(Math.Min(start.First, lines.Count)); ; width++)
         {
-            var fit = FitPeek(lines, text, rows, asked, start, numbered, width);
+            var fit = FitPeek(lines, text, rows, asked, start, numbered, width, path);
             if (fit is not { } fitted) return null;
             if (DigitsOf(fitted.Last) <= width) return (fitted.First, fitted.Last, fitted.Cut, fitted.Below, fitted.Seen, width);
         }
@@ -141,7 +145,7 @@ internal sealed partial class ShellSession
 
     // (with numbers of a width)
     private (int First, int Last, int? Cut, bool Below, int? Seen)? FitPeek(IReadOnlyList<string> lines, string text,
-        int rows, int asked, PeekStart start, bool numbered, int width)
+        int rows, int asked, PeekStart start, bool numbered, int width, string? path)
     {
         if (WindowSize?.Invoke() is not { Width: > 0 } size) return null;
         Dictionary<int, int> counted = [];
@@ -179,7 +183,8 @@ internal sealed partial class ShellSession
             if (!counted.TryGetValue(number, out var count))
             {
                 var line = PeekLine(lines, text, number, width, numbered, false, null);
-                count = (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks);
+                count = (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks) +
+                        (PeekCaret(path, lines, number, width, numbered) is null ? 0 : 1);
                 counted[number] = count;
             }
 

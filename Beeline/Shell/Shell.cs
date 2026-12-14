@@ -340,6 +340,14 @@ internal static class Shell
     internal const bool DefaultPeekBarShown = true;
 
     /// <summary>
+    /// A line of "^" under the cursor or the selection in a peek, as print writes it (setting "peekcarets", on unless
+    /// turned off). Only the window draws it, under a line that fits on one row
+    /// </summary>
+    internal static bool PeekCarets { get; set; } = DefaultPeekCarets;
+
+    internal const bool DefaultPeekCarets = true;
+
+    /// <summary>
     /// The frame of the window (setting "frame"): "system" (the default), the title bar and border of the operating
     /// system; or "canvas", a frame drawn in the cells of the window, in the style of "framestyle", with the title and
     /// the buttons to minimize, maximize and close. Only in the settings file, or with "set"; shown at once

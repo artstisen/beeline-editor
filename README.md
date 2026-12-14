@@ -39,9 +39,9 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `^`, `_` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked, with the text found in color. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at
 - `print` shows lines of a file without moving the peek: `print top`, `print bottom`, `print all`, `print /storm` (every line with _storm_), and `print notes.md 10-25` from another file (`p^`, `p_`, `p*`, `p/storm`)
 - `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim, put in the folder `spell` of the data directory), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
-- A cursor and a selection: `select 12:9-20` (`+12:9-20`), `select 12:9-14:3` over lines, or `select /storm`; `~+w` grows it by a word and `~$` to the end of the line, then `~x` cuts it, `~y` copies it, `~p` pastes over it and `~! text` types over it. `print` marks the selection with a line of `^` under each line, and `peek` shows it in colors
+- A cursor and a selection: `select 12:9-20` (`+12:9-20`), `select 12:9-14:3` over lines, or `select /storm`; `~+w` grows it by a word and `~$` to the end of the line, then `~x` cuts it, `~y` copies it, `~p` pastes over it and `~! text` types over it. `*` moves the cursor: `*d` a line down, `*w` to the next word, `*W` to the next word between blanks (a link or code as one). `print` and `peek` mark the selection with a line of `^` under each line
 - `+12 text` puts in a line as line 12 (`+_ text` after the last line), `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
-- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done. `*` starts a new buffer and types lines into it, for a quick note, and when Beeline starts, the buffer is the file you work on, so `a` alone types into it
+- The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done. `e new` starts a new buffer for a quick note, and when Beeline starts, the buffer is the file you work on, so `a` alone types into it
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
 - Short programs: the commands used the most have a letter, and letters typed together run one after another: `o10p1l20` opens row 10 of the last list and prints lines 1 to 20, `x4-6` cuts lines 4 to 6, `u` undoes. `explain` shows what a program runs, and a word of letters alone (`dir`) is no program, so nothing runs by mistake. See [Short programs](Guide-to-shell.md#short-programs)
 - `undo` and `redo` for every change, and `changes` lists them
@@ -110,7 +110,7 @@ The cursor put in line 6 with `+6:41`, the selection grown a word at a time with
 | The info line: what `@`, `pb` and `&` stand for, above each prompt | `.k` while typing: back up to a line, fix it, and type on |
 
 ## Getting started
-1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.5.1-win-x64-setup.exe`.
+1. Download the build for your platform from the [releases page](https://github.com/artstisen/beeline-editor/releases), and unpack it into a directory of your choice. On Windows you can also run the installer, `Beeline-0.5.2-win-x64-setup.exe`.
 2. Start `Beeline` (`Beeline.exe` on Windows). The window of Beeline opens, and everything is typed at the prompt there. Started with a file (`Beeline notes.md`, or "Open with"), Beeline opens it.
 3. Type `help` for the help overview, `help commands` to list the commands, `help peek` to see what one does, and `exit` to leave.
 4. Create a file, write in it, and change it:
@@ -155,7 +155,7 @@ The short forms change lines of the file you work on with a few keys: a `+`, the
 
 The guides are also put together as a **user manual**, in two forms:
 - **Markdown** (`Beeline-User-Manual.md`), in every release archive next to the program
-- **PDF** (`Beeline-User-Manual-0.5.1.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
+- **PDF** (`Beeline-User-Manual-0.5.2.pdf`), made with [Typst](https://typst.app), with a contents page and page numbers: a separate download on the [releases page](https://github.com/artstisen/beeline-editor/releases), to read or print
 
 ## Specifications
 | | |
@@ -166,7 +166,7 @@ The guides are also put together as a **user manual**, in two forms:
 | Core code base | Agnostic: no OS-specific logic, .NET handles the differences between the platforms |
 | Text encoding | UTF-8 |
 | Syntax highlighting | Markdown, Typst, HTML, CSS, JavaScript, C#, C/C++, Rust, PHP, Python, PowerShell, shell scripts, batch files, JSON, XML, INI and diffs |
-| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.5.1.zip`) |
+| Languages | English built in; German, Danish, Norwegian (bokmål), Swedish, Spanish, French, Italian, Polish, Dutch and Finnish as language files that can be changed, and more can be added (the commands are the same in all languages). The language files are also a separate download on the releases page (`Beeline-languages-0.5.2.zip`) |
 | Date/time format | ISO 8601 |
 | Limits | Files up to 10 MB, 50 steps of `undo` (up to 200), 64 macros, a log of at most about 2 MB, and every file written safely: all the numbers are in [Specifications](Guide-to-installation.md#specifications) |
 | Software license | [MIT](LICENSE). The licenses of the software that comes with Beeline are in `THIRD-PARTY-NOTICES.txt`, next to the program |

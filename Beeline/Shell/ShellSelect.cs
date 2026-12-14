@@ -37,6 +37,9 @@ internal sealed partial class ShellSession
 
     private Cursor? _cursor;
 
+    // The text cursor /text or select /text searched for last, for cursor / and select / alone
+    private string? _textSearched;
+
     private Selection? _selection;
 
     // "12:9", "+12:9", ".:9" (the line of $line): a line and a column
@@ -52,15 +55,23 @@ internal sealed partial class ShellSession
     private static partial Regex LinesPattern();
 
     // "+3", "-2w", "+1l": how many chars, words or lines (at least one), forward or back
-    [GeneratedRegex(@"^([+-])([1-9][0-9]{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^([+-])([1-9][0-9]{0,8})([wWlL]?)$")]
     private static partial Regex StepPattern();
 
     // "+= 3", "-=2": how many columns on, or back, on the line
+    // "12/text", "./text": a text searched for from a line (cursor 12/text)
+    [GeneratedRegex(@"^([0-9]{1,9}|\.)(/.*)$")]
+    private static partial Regex LineSearch();
+
+    // "12", ".": a line alone (cursor 12; "cursor +1" is a step)
+    [GeneratedRegex(@"^([0-9]{1,9}|\.)$")]
+    private static partial Regex LineAlone();
+
     [GeneratedRegex(@"^([+-])=\s*([0-9]{1,9})$")]
     private static partial Regex ColumnStepPattern();
 
     // "3", "2w", "1l": how many chars, words or lines (at least one)
-    [GeneratedRegex(@"^([1-9][0-9]{0,8})([wl]?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^([1-9][0-9]{0,8})([wWlL]?)$")]
     private static partial Regex CountPattern();
 
     // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines (the last column the last one the selection
@@ -103,15 +114,16 @@ internal sealed partial class ShellSession
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor start|end" (or ^ and $), "cursor /text"
-    // (the next text after the cursor), "cursor +3", "cursor -2w" (characters or words, on over the lines), "cursor +1l"
-    // (lines, at the same column), "cursor += 3", "cursor -= 2" (columns, on the line the cursor is in)
+    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor 12 [start|end]", "cursor start|end" (or ^ and $), "cursor /text"
+    // (the next text after the cursor), "cursor +3", "cursor -2w", "cursor +1W" (characters, words or words between
+    // blanks, on over the lines), "cursor +1l" (lines, at the same column), "cursor += 3", "cursor -= 2" (columns, on the
+    // line the cursor is in), "cursor up|down|left|right [n]", "cursor word|back|wordend [-p] [n]"
     private void CursorCommand(string argument)
     {
         var words = Words(argument);
         if (words.Count == 0)
         {
-            if (CurrentCursor() is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.At.Line, shown.At.Line);
+            if (CurrentCursor(orStart: true) is { } shown) ShowMarked(shown.Item.Path, shown.File.Text, shown.Lines, shown.At.Line, shown.At.Line);
             return;
         }
 
@@ -127,6 +139,17 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // ("cursor 12/text": the next place with the text from the start of line 12)
+        if (LineSearch().Match(argument.Trim()) is { Success: true } lineSearch)
+        {
+            if (FileLineOf(lineSearch.Groups[1].Value) is { } at && NextText(lineSearch.Groups[2].Value, true, new Place(at.Line, 0)) is { } found)
+            {
+                SetCursor(found.Item, found.File, found.Lines, found.Start);
+            }
+
+            return;
+        }
+
         var word = words[0].ToLowerInvariant();
         if (words.Count == 1 && PlacePattern().Match(word) is { Success: true } place)
         {
@@ -134,13 +157,32 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (words.Count == 1 && (word is "start" or "end" or "^" or "$" || StepPattern().IsMatch(word)))
+        // ("cursor 12", "cursor 12 end", "cursor . start": at the start or the end of a line)
+        if (words.Count <= 2 && LineAlone().IsMatch(word) && (words.Count == 1 || words[1].ToLowerInvariant() is "start" or "end" or "^" or "$"))
         {
-            MoveCursor(word);
+            if (FileLineOf(word) is { } at)
+            {
+                var end = words.Count == 2 && words[1].ToLowerInvariant() is "end" or "$";
+                SetCursor(at.Item, at.File, at.Lines, new Place(at.Line, end ? at.Lines[at.Line - 1].Length : 0));
+            }
+
             return;
         }
 
-        Error(Lang.T("Give a place: cursor 12:9 (line 12, column 9), cursor end, cursor /text, cursor +3"));
+        // (a step as typed: +2W, words between blanks, is not +2w)
+        if (words.Count == 1 && (word is "start" or "end" or "^" or "$" || StepPattern().IsMatch(words[0])))
+        {
+            MoveCursor(word is "start" or "end" or "^" or "$" ? word : words[0]);
+            return;
+        }
+
+        if (word is "up" or "down" or "left" or "right" or "word" or "back" or "wordend")
+        {
+            MoveCursorTo(word, [.. words.Skip(1)]);
+            return;
+        }
+
+        Error(Lang.T("Give a place: cursor 12:9 (line 12, column 9), cursor end, cursor /text, cursor +3, cursor down"));
     }
 
     // "cursor 12:9": the cursor at a place, also after the last character of the line
@@ -158,27 +200,83 @@ internal sealed partial class ShellSession
         SetCursor(at.Item, at.File, at.Lines, new Place(at.Line, index));
     }
 
-    // "cursor start|end|^|$", "cursor +3", "cursor -2w", "cursor +1l": the cursor moved from where it is
+    // "cursor start|end|^|$", "cursor +3", "cursor -2w", "cursor +1W", "cursor +1l": the cursor moved from where it is
     private void MoveCursor(string word)
     {
-        if (CurrentCursor() is not { } now) return;
+        if (CurrentCursor(orStart: true) is not { } now) return;
         var line = now.Lines[now.At.Line - 1];
         var to = word switch
         {
             "start" or "^" => now.At with { Index = 0 },
             "end" or "$" => now.At with { Index = line.Length },
-            _ when StepPattern().Match(word) is { Groups: [_, _, _, { Value: "l" }] } step => LinesOn(now.Lines, now.At, step),
+            _ when StepPattern().Match(word) is { Groups: [_, var sign, var count, { Value: "l" or "L" }] } =>
+                LinesOn(now.Lines, now.At, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture)),
             _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
         };
         SetCursor(now.Item, now.File, now.Lines, to);
     }
 
+    // "cursor up|down|left|right [n]" (lines, at the same column, or columns on the line), "cursor word|back|wordend [-p]
+    // [n]" (to the start of the next word, the start of the word before, the end of the word; -p: words between blanks)
+    private void MoveCursorTo(string where, List<string> words)
+    {
+        var blanks = words.Remove("-p") | words.Remove("-P");
+        var count = 1;
+        if (words.Count > 1 || (words is [var number] && (!number.All(char.IsAsciiDigit) || !int.TryParse(number, CultureInfo.InvariantCulture, out count) || count < 1)))
+        {
+            Error(Lang.F("Give how many, or nothing for one: cursor {0} 3", where));
+            return;
+        }
+
+        if (blanks && where is not ("word" or "back" or "wordend"))
+        {
+            Error(Lang.T("-p (words between blanks) goes with cursor word, back and wordend"));
+            return;
+        }
+
+        if (CurrentCursor(orStart: true) is not { } now) return;
+        var line = now.Lines[now.At.Line - 1];
+        var to = where switch
+        {
+            "up" or "down" => LinesOn(now.Lines, now.At, where == "down", count),
+            "left" or "right" => ColumnsOn(line, now.At, where == "right", count),
+            "word" => Repeated(now.At, count, at => WordStart(now.Lines, at, blanks)),
+            _ => Repeated(now.At, count, at => WordStep(now.Lines, at, where == "wordend", false, blanks))
+        };
+        SetCursor(now.Item, now.File, now.Lines, to);
+    }
+
+    // A step taken so many times, or until it moves no more (the start or the end of the file)
+    private static Place Repeated(Place at, int count, Func<Place, Place> step)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var next = step(at);
+            if (next == at) break;
+            at = next;
+        }
+
+        return at;
+    }
+
+    // The start of the next word after a place, over the lines ("blanks": all between blanks is a word); the place itself
+    // when no word comes after it
+    private static Place WordStart(List<string> lines, Place at, bool blanks)
+    {
+        for (var number = at.Line; number <= lines.Count; number++)
+        {
+            var after = number == at.Line ? at.Index : -1;
+            if (LineWords.Find(lines[number - 1], blanks).FirstOrDefault(word => word.Start > after) is { Length: > 0 } next) return new Place(number, next.Start);
+        }
+
+        return at;
+    }
+
     // The cursor moved by lines: to the same column of the line, or the end of a shorter one (the start of a wide
     // character it would fall in the middle of)
-    private static Place LinesOn(List<string> lines, Place at, Match step)
+    private static Place LinesOn(List<string> lines, Place at, bool forward, int count)
     {
-        var count = int.Parse(step.Groups[2].Value, CultureInfo.InvariantCulture);
-        var number = Math.Clamp(step.Groups[1].Value == "+" ? at.Line + count : at.Line - count, 1, lines.Count);
+        var number = Math.Clamp(forward ? at.Line + count : at.Line - count, 1, lines.Count);
         var column = LineWords.ColumnOf(lines[at.Line - 1], at.Index);
         return new Place(number, IndexAtColumn(lines[number - 1], column));
     }
@@ -186,12 +284,16 @@ internal sealed partial class ShellSession
     // "cursor += 3", "cursor -= 2": the cursor moved by columns, on the line it is in, and stopped at its start and end
     private void MoveCursorByColumns(Match step)
     {
-        if (CurrentCursor() is not { } now) return;
-        var line = now.Lines[now.At.Line - 1];
+        if (CurrentCursor(orStart: true) is not { } now) return;
         var columns = int.Parse(step.Groups[2].Value, CultureInfo.InvariantCulture);
-        var forward = step.Groups[1].Value == "+";
-        var column = LineWords.ColumnOf(line, now.At.Index) + (forward ? columns : -columns);
-        SetCursor(now.Item, now.File, now.Lines, now.At with { Index = IndexAtColumn(line, column, forward) });
+        SetCursor(now.Item, now.File, now.Lines, ColumnsOn(now.Lines[now.At.Line - 1], now.At, step.Groups[1].Value == "+", columns));
+    }
+
+    // A place moved by columns on the line, stopped at the start and the end of the line
+    private static Place ColumnsOn(string line, Place at, bool forward, int columns)
+    {
+        var column = LineWords.ColumnOf(line, at.Index) + (forward ? columns : -columns);
+        return at with { Index = IndexAtColumn(line, column, forward) };
     }
 
     // The place of a column in a line: the end for a column past it, the start for one before it, and for a column in the
@@ -249,8 +351,8 @@ internal sealed partial class ShellSession
                 if (words is [_, var edge] && edge.ToLowerInvariant() is "end" or "start") ToLineEdge(edge.Equals("start", StringComparison.OrdinalIgnoreCase));
                 else Error(Lang.T("Give where to: select to end, select to start (of the line)"));
                 return;
-            case "word" when words.Count == 1:
-                SelectWord();
+            case "word" when words.Count == 1 || (words.Count == 2 && words[1] is "-p" or "-P"):
+                SelectWord(words.Count == 2);
                 return;
         }
 
@@ -277,12 +379,12 @@ internal sealed partial class ShellSession
         Line(Lang.T("Nothing selected"));
     }
 
-    // "select word": the word the cursor is in, or the one it is at the start of
-    private void SelectWord()
+    // "select word": the word the cursor is in, or the one it is at the start of ("select word -p": all between blanks)
+    private void SelectWord(bool blanks)
     {
         if (CurrentCursor() is not { } at) return;
         var line = at.Lines[at.At.Line - 1];
-        if (LineWords.Find(line).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
+        if (LineWords.Find(line, blanks).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
         {
             Error(Lang.T("No word at the cursor: cursor 12:9 puts it on one"));
             return;
@@ -702,12 +804,18 @@ internal sealed partial class ShellSession
     }
 
     // The cursor, checked against its file: the line is there, long enough, and the cursor at the start of a character.
-    // Null (and told) when it is not
-    private (Item Item, TextFile File, List<string> Lines, Place At)? CurrentCursor(bool editable = false)
+    // Null (and told) when it is not. "orStart" (cursor alone, and moved): with no cursor yet, one is put at the start of
+    // $line of $file, or of the first line when $file has no line yet
+    private (Item Item, TextFile File, List<string> Lines, Place At)? CurrentCursor(bool editable = false, bool orStart = false)
     {
+        if (_cursor is null && orStart && _file is not null && PlacedFile(_file, false) is { Lines.Count: > 0 } start)
+        {
+            _cursor = new Cursor(Path.GetFullPath(start.Item.Path), new Place(Math.Clamp(FileLine ?? 1, 1, start.Lines.Count), 0));
+        }
+
         if (_cursor is not { } cursor)
         {
-            Error(Lang.T("No cursor yet: cursor 12:9 puts it at column 9 of line 12 of $file"));
+            Error(Lang.T("No cursor yet: cursor 12 (*12) puts it at the start of line 12 of $file, cursor 12:9 (*12:9) at column 9"));
             return null;
         }
 
@@ -757,19 +865,24 @@ internal sealed partial class ShellSession
     // "cursor /text", "select /text": the next place a text is in $file (as typed, letter case alike, from the top again
     // after the last line), from the cursor ("forCursor": after the character it is at) or after the selection, or from
     // $line; null (and told) for none
-    private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor)
+    // "/" alone: the text searched for last ("fromLine": from the start of a line, cursor 12/text)
+    private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null)
     {
         var typed = argument.Trim()[1..].Trim();
         var text = Unquoted(typed) ?? typed;
+        if (text.Length == 0 && _textSearched is { } last) text = last;
         if (text.Length == 0)
         {
-            Error(Lang.T("Give a text: select /storm selects the next storm"));
+            Error(Lang.T("Give a text: select /storm selects the next storm, cursor / the next place of the text searched for last"));
             return null;
         }
 
+        _textSearched = text;
+
         if (CurrentFile() is not { } path || PlacedFile(path, false) is not { } file) return null;
         bool Here(string other) => FileOperations.SamePath(other, file.Item.Path);
-        var from = forCursor
+        var from = fromLine is { } line ? line
+            : forCursor
             ? _cursor is { } c && Here(c.Path) ? c.At with { Index = c.At.Index + 1 } : new Place(FileLine ?? 1, 0)
             : _selection is { } s && Here(s.Path) ? s.End
             : _cursor is { } at && Here(at.Path) ? at.At
@@ -806,15 +919,15 @@ internal sealed partial class ShellSession
 
     // A place moved by a step: "+3", "-3" characters (a character as it is seen: an emoji, a letter with an accent; the
     // line break between two lines is one), "+2w" and "-2w" words (forward to the end of a word, back to the start of one,
-    // on over the lines), "+1l" and "-1l" lines (the end of a selection to the end of a line, its start to the start of
+    // on over the lines; "+2W": all between blanks is a word), "+1l" and "-1l" lines (the end of a selection to the end of a line, its start to the start of
     // one: "atStart"). "inward" (a selection made smaller): with a word, the blanks next to it too. The start and the end of
     // the file stop it
     private static Place Stepped(List<string> lines, Place at, Match step, bool inward = false, bool atStart = false)
     {
         var forward = step.Groups[1].Value == "+";
         var count = int.Parse(step.Groups[2].Value, CultureInfo.InvariantCulture);
-        var unit = step.Groups[3].Value.ToLowerInvariant();
-        if (unit == "l")
+        var unit = step.Groups[3].Value;
+        if (unit is "l" or "L")
         {
             // (an end at the start of a line, after the line break, counts from the line before it)
             var from = !atStart && at.Index == 0 && at.Line > 1 ? at.Line - 1 : at.Line;
@@ -825,14 +938,7 @@ internal sealed partial class ShellSession
             return new Place(line, atStart ? 0 : lines[line - 1].Length);
         }
 
-        for (var i = 0; i < count; i++)
-        {
-            var next = unit == "w" ? WordStep(lines, at, forward, inward) : CharStep(lines, at, forward);
-            if (next == at) break;
-            at = next;
-        }
-
-        return at;
+        return Repeated(at, count, place => unit.Length > 0 ? WordStep(lines, place, forward, inward, unit == "W") : CharStep(lines, place, forward));
     }
 
     // A place one character on or back: the line break between two lines is one character
@@ -850,8 +956,9 @@ internal sealed partial class ShellSession
     }
 
     // A place a word on (to the end of the next word, or of the word the place is in) or back (to the start of the word
-    // before, or of the word the place is in), over the lines; "inward": and the blanks after it (on) or before it (back)
-    private static Place WordStep(List<string> lines, Place at, bool forward, bool inward)
+    // before, or of the word the place is in), over the lines; "inward": and the blanks after it (on) or before it (back);
+    // "blanks": all between blanks is a word
+    private static Place WordStep(List<string> lines, Place at, bool forward, bool inward, bool blanks = false)
     {
         if (forward)
         {
@@ -859,7 +966,7 @@ internal sealed partial class ShellSession
             {
                 var line = lines[number - 1];
                 var from = number == at.Line ? at.Index : -1;
-                if (LineWords.Find(line).FirstOrDefault(word => word.Start + word.Length > from) is not { Length: > 0 } next) continue;
+                if (LineWords.Find(line, blanks).FirstOrDefault(word => word.Start + word.Length > from) is not { Length: > 0 } next) continue;
                 var index = next.Start + next.Length;
                 if (inward) while (index < line.Length && char.IsWhiteSpace(line[index])) index++;
                 return new Place(number, index);
@@ -872,7 +979,7 @@ internal sealed partial class ShellSession
         {
             var line = lines[number - 1];
             var before = number == at.Line ? at.Index : line.Length + 1;
-            if (LineWords.Find(line).LastOrDefault(word => word.Start < before) is not { Length: > 0 } previous) continue;
+            if (LineWords.Find(line, blanks).LastOrDefault(word => word.Start < before) is not { Length: > 0 } previous) continue;
             var index = previous.Start;
             if (inward) while (index > 0 && char.IsWhiteSpace(line[index - 1])) index--;
             return new Place(number, index);
@@ -917,12 +1024,21 @@ internal sealed partial class ShellSession
         return null;
     }
 
+    // The line of "^" under a line of a peek with the cursor or the selection, in the window (setting "peekcarets"): not
+    // with the blank space shown, and not under a line wider than the window (CaretLine). Null: none
+    private StyledLine? PeekCaret(string? path, IReadOnlyList<string> lines, int number, int width, bool numbered)
+    {
+        if (path is null || !Shell.PeekCarets || ShowStyledLine is null || _blanksShown) return null;
+        var line = lines[number - 1];
+        return Marked(path, number, line) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
+    }
+
     // The line of "^" print writes under a line with the selection (under each character of it) or the cursor (under the
     // character there, a tab as wide as it is shown; one past the end of the line), after the margin of the numbers. Null
     // when the line, or the carets, are wider than the window, which breaks them: the colors alone show them there
-    private StyledLine? CaretLine(string line, int number, int width, (int Start, int Length) marked)
+    private StyledLine? CaretLine(string line, int number, int width, (int Start, int Length) marked, bool numbered = true)
     {
-        var margin = NumberMargin(number, width, true).Length;
+        var margin = NumberMargin(number, width, numbered).Length;
         var end = marked.Length > 0 ? marked.Start + marked.Length
             : marked.Start < line.Length ? marked.Start + TextMetrics.ElementLength(line, marked.Start)
             : marked.Start;

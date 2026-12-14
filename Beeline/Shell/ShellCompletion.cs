@@ -363,11 +363,13 @@ internal sealed class ShellCompletion
             // ("select grow end 3", "selection cut", "cursor end")
             case "select":
                 return position == 0 ? (Kind.Words, ["grow", "shrink", "to", "word", "none"])
-                    : position == 1 && after[0].ToLowerInvariant() is "grow" or "shrink" or "to" ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
+                    : position == 1 && after[0].ToLowerInvariant() is "grow" or "shrink" or "to" ? (Kind.Words, ["start", "end"])
+                    : position == 1 && after[0].ToLowerInvariant() == "word" ? (Kind.Words, ["-p"]) : (Kind.None, none);
             case "selection":
                 return position == 0 ? (Kind.Words, ["cut", "copy", "paste", "put", "delete", "upper", "lower", "title", "clear"]) : (Kind.None, none);
             case "cursor":
-                return position == 0 ? (Kind.Words, ["start", "end"]) : (Kind.None, none);
+                return position == 0 ? (Kind.Words, ["start", "end", "up", "down", "left", "right", "word", "back", "wordend"])
+                    : position == 1 && after[0].ToLowerInvariant() is "word" or "back" or "wordend" ? (Kind.Words, ["-p"]) : (Kind.None, none);
             case "grab":
                 return position == 0 ? (Kind.PathThenWords, ["remove", "clear"]) : (Kind.Path, none);
             // (a file, lines, the other file and lines: the files completed)

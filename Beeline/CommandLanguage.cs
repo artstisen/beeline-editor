@@ -39,10 +39,24 @@ namespace Beeline;
 /// </summary>
 internal static partial class CommandLanguage
 {
-    // "~+3", "~-3", "~>+2w", "~<-1", "~+l": the selection grown (+) or shrunk (-) at the end (> or nothing) or the start
-    // (<), by characters, words (w) or lines (l); no number is one
-    [GeneratedRegex(@"^~([<>]?)([+-])([1-9][0-9]{0,8})?([wl]?)$", RegexOptions.IgnoreCase)]
+    // "~+3", "~-3", "~>+2w", "~<-1", "~+l", "~+W": the selection grown (+) or shrunk (-) at the end (> or nothing) or the
+    // start (<), by characters, words (w), words between blanks (W, a link or code as one) or lines (l); no number is one
+    [GeneratedRegex(@"^~([<>]?)([+-])([1-9][0-9]{0,8})?([wWlL]?)$")]
     private static partial Regex SelectStep();
+
+    // The forms of the cursor: "*+3", "*-2w", "*+1W", "*+l" (moved by characters, words, words between blanks or lines);
+    // "*2u", "*d", "*3l", "*r" (up, down, left, right); "*w", "*b", "*e" (the start of the next word, the start of the
+    // word before, the end of the word; "*W", "*B", "*E" between blanks); "*^", "*$" (the start and the end of the line)
+    [GeneratedRegex(@"^\*(?:([+-])([1-9][0-9]{0,8})?([wWlL]?)|([1-9][0-9]{0,8})?([udlrwbeWBE])|([\^$]))$")]
+    private static partial Regex CursorForm();
+
+    // "*12/text", "*./text": the cursor to a text searched for from a line
+    [GeneratedRegex(@"^\*([0-9]{1,9}|\.)/")]
+    private static partial Regex CursorSearchForm();
+
+    // The cursor put at a line: "*12" (the start of it), "*12:9" (column 9), "*12^", "*12$" (the start, the end); "." is $line
+    [GeneratedRegex(@"^\*([0-9]{1,9}|\.)(?::([0-9]{1,9})|([\^$]))?$")]
+    private static partial Regex CursorPlaceForm();
 
     // "+12:9", "+.:9" (a place), "+12:9-20" (a part of a line), "+12:9-14:3" (over lines)
     [GeneratedRegex(@"^\+([0-9]{1,9}|\.):[0-9]{1,9}(-([0-9]{1,9}:)?[0-9]{1,9})?$")]
@@ -89,10 +103,6 @@ internal static partial class CommandLanguage
     // The signs right after p: the place of the file print shows ("p^"), or the lines with a text ("p/storm")
     private static readonly (char Sign, string Place)[] PrintPlaces = [('*', "all"), ('^', "top"), (':', "middle"), ('_', "bottom"), ('/', "/")];
 
-    /// <summary>
-    /// The sign alone that starts a new buffer and types lines into it ("*": buffer new, then input)
-    /// </summary>
-    internal const string NewBufferSign = "*";
 
     // The signs that move the window of peek: a step of their own, which takes nothing (the longest first)
     private static readonly (string Sign, string Command)[] Signs =
@@ -157,12 +167,27 @@ internal static partial class CommandLanguage
                     : (null, Lang.F("{0} takes nothing after it", name));
             case "~!":
                 return argument.Length > 0 ? ("selection put " + argument, null) : (null, Lang.T("~! takes the text: ~! new text"));
-            // ("~+3", "~-3", "~>+2w", "~<-1": the selection grown or shrunk at the end, or at the start)
-            case var step when SelectStep().Match(step) is { Success: true } grown:
+            // ("~+3", "~-3", "~>+2w", "~<-1": the selection grown or shrunk at the end, or at the start; as typed, so W, words
+            // between blanks, is not w)
+            case var _ when SelectStep().Match(typed) is { Success: true } grown:
                 return argument.Length == 0
                     ? ("select " + (grown.Groups[2].Value == "+" ? "grow " : "shrink ") + (grown.Groups[1].Value == "<" ? "start " : "end ") +
-                       (grown.Groups[3].Length > 0 ? grown.Groups[3].Value : "1") + grown.Groups[4].Value.ToLowerInvariant(), null)
+                       (grown.Groups[3].Length > 0 ? grown.Groups[3].Value : "1") + StepUnit(grown.Groups[4].Value), null)
                     : (null, Lang.F("{0} takes nothing after it", name));
+            // ("*": the cursor; "*+3", "*2u", "*w", "*^" ...: moved; as typed, so W, B and E are not w, b and e)
+            case "*":
+                return argument.Length == 0 ? ("cursor", null) : (null, Lang.T("* takes nothing after it: */text puts the cursor at the next text"));
+            // ("*/text", "*12/text", "*./text": the cursor to the next place with the text, from a line; "*/" the next)
+            case ['*', '/', ..]:
+            case var _ when CursorSearchForm().IsMatch(typed):
+                return ("cursor " + line[1..], null);
+            case var _ when CursorPlaceForm().Match(typed) is { Success: true } place:
+                return argument.Length == 0
+                    ? ("cursor " + place.Groups[1].Value + (place.Groups[2].Success ? ":" + place.Groups[2].Value
+                        : place.Groups[3].Success ? (place.Groups[3].Value == "^" ? " start" : " end") : string.Empty), null)
+                    : (null, Lang.F("{0} takes nothing after it", typed));
+            case var _ when CursorForm().Match(typed) is { Success: true } cursor:
+                return argument.Length == 0 ? (CursorCommandOf(cursor), null) : (null, Lang.F("{0} takes nothing after it", typed));
             // ("~$", "~^": the selection to the end or the start of the line, from the cursor when nothing is selected)
             case "~$" or "~^":
                 return argument.Length == 0 ? ("select to " + (name == "~$" ? "end" : "start"), null) : (null, Lang.F("{0} takes nothing after it", name));
@@ -198,6 +223,29 @@ internal static partial class CommandLanguage
         }
 
         return ShortForms.FirstOrDefault(form => form.Short == name) is { Command: { } verbose } ? (With(verbose), null) : null;
+    }
+
+    // The unit of a step as the commands take it: W (words between blanks) as typed, w and l in small letters
+    private static string StepUnit(string unit) => unit == "W" ? unit : unit.ToLowerInvariant();
+
+    // The cursor command of a form of *: "*+2w" is cursor +2w, "*2u" cursor up 2, "*W" cursor word 1 -p, "*^" cursor start
+    private static string CursorCommandOf(Match form)
+    {
+        if (form.Groups[1].Success) return "cursor " + form.Groups[1].Value + (form.Groups[2].Length > 0 ? form.Groups[2].Value : "1") + StepUnit(form.Groups[3].Value);
+        if (form.Groups[6].Success) return form.Groups[6].Value == "^" ? "cursor start" : "cursor end";
+        var count = form.Groups[4].Length > 0 ? form.Groups[4].Value : "1";
+        var letter = form.Groups[5].Value;
+        var where = char.ToLowerInvariant(letter[0]) switch
+        {
+            'u' => "up",
+            'd' => "down",
+            'l' => "left",
+            'r' => "right",
+            'w' => "word",
+            'b' => "back",
+            _ => "wordend"
+        };
+        return "cursor " + where + " " + count + (char.IsUpper(letter[0]) ? " -p" : string.Empty);
     }
 
     /// <summary>
@@ -243,7 +291,7 @@ internal static partial class CommandLanguage
     /// True when a word can be a program: it starts with a letter of the language or a sign that moves the window, or it
     /// is "*" alone (not "*.md", which is told as an unknown command)
     /// </summary>
-    internal static bool StartsProgram(string word) => word == NewBufferSign || (word.Length > 0 && StartsProgram(word[0]));
+    internal static bool StartsProgram(string word) => word.Length > 0 && StartsProgram(word[0]);
 
     /// <summary>
     /// The verbose command a letter of the language runs, by its name alone ("clip" for x, "ls" for d), or null for a
@@ -285,17 +333,6 @@ internal static partial class CommandLanguage
         var program = blank < 0 ? line : line[..blank];
         var text = blank < 0 ? string.Empty : line[(blank + 1)..].Trim();
         if (program.Length == 0) return new Reading([], Lang.T("Give a program: o10p1l20 opens row 10 and prints lines 1 to 20"), false);
-        // ("*": a fresh buffer, and lines typed into it. buffer new asks first when the buffer has changes not written,
-        // and the program stops when the question is cancelled, so nothing is typed into the old buffer)
-        if (program.StartsWith(NewBufferSign, StringComparison.Ordinal))
-        {
-            // ("*p", "**": * takes nothing, also not another step)
-            if (program != NewBufferSign) return new Reading([], Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", NewBufferSign), false);
-            return text.Length == 0
-                ? new Reading(["buffer new", "input"], null, false)
-                : new Reading([], Lang.F("{0} takes nothing after it: {0} alone starts a new buffer to type in", NewBufferSign), false);
-        }
-
         // ("u 2", "x 3-4": a letter with the number after a blank is the letter with the number, as "u2" and "x3-4")
         // (only a number of the kind the letter takes: "d 2024-05" is a folder, cd 2024-05)
         if (program.Length == 1 && Letters.TryGetValue(program[0], out var alone) && text.Length > 0 && char.IsAsciiDigit(text[0]) &&

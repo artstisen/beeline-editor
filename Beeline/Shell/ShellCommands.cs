@@ -193,9 +193,14 @@ internal sealed partial class ShellSession
         [
             new("cursor [line:column]", Lang.T("Show the cursor, or put the cursor at a place of $file: cursor 12:9 (+12:9)")),
             new("cursor start|end|/text|+n|-n", Lang.T("The cursor to the start or end of the line, the next text, or n characters on (+2w: words, +1l: lines)")),
+            new("cursor line/text, cursor /", Lang.T("The cursor to the text, searched for from a line (cursor 12/storm), or to the next place of the text searched for last")),
+            new("cursor line [start|end]", Lang.T("Put the cursor at the start or the end of a line of $file: cursor 12, cursor 12 end (*12, *12$)")),
+            new("cursor up|down|left|right [n]", Lang.T("The cursor n lines up or down, at the same column, or n columns left or right in the line")),
+            new("cursor word|back|wordend [-p] [n]", Lang.T("The cursor to the start of the next word, the word before, or the end of the word (-p: words between blanks)")),
             new("cursor += n, -= n, ^, $", Lang.T("The cursor n columns on or back in the line, or to the start or the end of the line")),
             new("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
             new("select /text|word|line [#n-m]", Lang.T("Select the next text, the word at the cursor, a line, or words of a line (select 12 #3-5)")),
+            new("select word -p", Lang.T("Select all between blanks at the cursor: a link or a piece of code as one word")),
             new("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
             new("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
             new("select to end|start", Lang.T("The selection to the end or the start of the line, from the cursor when nothing is selected (~$, ~^)")),
@@ -617,9 +622,7 @@ internal sealed partial class ShellSession
         // (a program, or a command typed without blanks, "p2", "o3p1l20", "a%+6": with more than letters in its first word, so
         // a note of words, "do it", is never run; "+1 a note" is told above)
         // (a letter alone as typed: "P 4" is no command)
-        // ("*": a new buffer to type in, a short program of its own)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
-            value.Trim() == CommandLanguage.NewBufferSign ||
             // (a letter of the short language alone, "u", "s" with "$r teh the" typed: never a letter with words, which can be
             // a note, "x 2", "u turn")
             (value.Trim().Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null &&
@@ -686,7 +689,7 @@ internal sealed partial class ShellSession
                     if (Failures > failures) Error(stopped);
                     else Line(stopped);
                     // (from a file of commands or a pipe, the lines of text of each command that reads them and did not,
-                    // "*" or "o9a1a2", are skipped, so none of them runs as a command: the command that stopped, when it
+                    // "o9a1a2", are skipped, so none of them runs as a command: the command that stopped, when it
                     // was refused before its lines, and each one not run)
                     var blocks = (_inputExpected ? 1 : 0) +
                                  commands.Skip(i + 1).Count(command => ReadsLines(CommandLine.Name(command), CommandLine.Argument(command)));
@@ -3115,9 +3118,7 @@ internal sealed partial class ShellSession
             ]),
             new(Lang.T("Input"),
             [
-                .. Named("input", "input before", "retype", "get", "repeat"),
-                Verbose(CommandLanguage.NewBufferSign, "buffer new, input",
-                    Lang.T("Type lines in a new buffer (asks first when the buffer has changes not written)"))
+                .. Named("input", "input before", "retype", "get", "repeat")
             ]),
             new(Lang.T("Peek"),
             [
@@ -3140,9 +3141,16 @@ internal sealed partial class ShellSession
             new(Lang.T("Cursor and selection"),
             [
                 Verbose("+12:9, +12:9-20", "cursor 12:9, select 12:9-20", Lang.T("Put the cursor at column 9 of line 12, or select columns 9 to 20")),
+                Verbose("*, */text", "cursor [/text]", Lang.T("Show the line with the cursor, or put the cursor at the next text (*/: the next again)")),
+                Verbose("*12/text", "cursor line/text", Lang.T("The cursor to the text, searched for from the start of line 12")),
+                Verbose("*12, *12:9, *12^, *12$", "cursor line[:column] [start|end]", Lang.T("Put the cursor at the start of line 12, at column 9, or at the start or the end of the line (*.: $line)")),
+                Verbose("*+3, *-2w, *+1W, *+l", "cursor +n|-n", Lang.T("The cursor n characters on or back (w: words, W: words between blanks, l: lines)")),
+                Verbose("*u, *d, *l, *r", "cursor up|down|left|right", Lang.T("The cursor a line up or down, or a column left or right (*3d: three lines)")),
+                Verbose("*w, *b, *e", "cursor word|back|wordend", Lang.T("The cursor to the start of the next word, the word before, or the end of the word (*W, *B, *E: -p)")),
+                Verbose("*^, *$", "cursor start|end", Lang.T("The cursor to the start or the end of the line")),
                 Verbose("~, ~x, ~y, ~p", "selection [cut|copy|paste]", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
                 Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
-                Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, l: lines; ~+w: one word)")),
+                Verbose("~+3, ~-3, ~<+2w", "select grow|shrink", Lang.T("Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines)")),
                 Verbose("~$, ~^", "select to end|start", Lang.T("The selection to the end or the start of the line")),
                 Verbose("~c", "selection clear", Lang.T("Select nothing"))
             ]),
