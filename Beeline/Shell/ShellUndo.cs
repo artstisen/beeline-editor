@@ -486,6 +486,8 @@ internal sealed partial class ShellSession
         }
 
         LetGo();
+        // (the cursor and the selection as they are before the step, to keep after it when only their own lines changed)
+        var placesBefore = PlacesBefore();
         var from = redo ? _redo : _undo;
         if (from.Count == 0)
         {
@@ -557,8 +559,9 @@ internal sealed partial class ShellSession
         void Finish(List<Item> files)
         {
             if (files.Count > 0) LastList = [.. files.DistinctBy(item => item.Path)];
-            // (the cursor in a file undone or redone stays where it was, with the line as it is now)
-            foreach (var item in files) CursorKeptBy(item.Path);
+            // (the cursor and the selection in a file undone or redone stay where they were, with the text as it is now,
+            // when the lines above them are as they were)
+            if (files.Count > 0) KeepPlaces(placesBefore);
             if (done is null) (_file, _line) = here;
             // (no $file before the command: the line it left is no line of the file as it is now)
             else if ((redo ? done.Now : done.Was) is { File: { } file } place)

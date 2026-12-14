@@ -961,25 +961,51 @@ internal sealed partial class ShellSession
         return (file.Item, file.File, file.Lines, cursor.At);
     }
 
-    // A file undone or redone: the cursor put in it stays at its place, with the line as it is now. undo is a step back of
-    // your own (the line of a cut, as it was before the cut), so it does not let the cursor go as a change by another
-    // command does; a place no longer in the lines is let go at the next use, as told then. The cursor of a selection
-    // goes with the selection
-    private void CursorKeptBy(string path)
+    // The cursor and the selection before undo or redo, with whether each is valid, and the lines of their files then
+    private readonly record struct Places(Cursor? Cursor, bool CursorValid, List<string>? CursorLines, Selection? Selection, List<string>? SelectionLines);
+
+    private Places PlacesBefore()
     {
-        if (_cursor is { Line: not null } cursor && FileOperations.SamePath(cursor.Path, path) && LinesNow(path) is { } lines && IsIn(lines, cursor.At))
+        var cursorLines = _cursor is { } cursor ? LinesNow(cursor.Path) : null;
+        var selectionLines = _selection is { } selection ? LinesNow(selection.Path) : null;
+        return new Places(_cursor, _cursor is { } at && cursorLines is not null && IsAt(cursorLines, at), cursorLines, _selection,
+            _selection is { } held && selectionLines is not null && Holds(held, selectionLines) ? selectionLines : null);
+    }
+
+    // After undo or redo: a cursor that was valid before stays at its place, with the line as it is now, and a selection
+    // that held stays selected, with the text as it is now, when the lines above them are as they were (an undo of
+    // your own cut, put or upper puts the line back as it was). Lines put in or taken out above them, or a cursor
+    // that was let go already: as any other change, let go and told at the next use
+    private void KeepPlaces(Places before)
+    {
+        if (before is { Cursor: { Line: not null } cursor, CursorValid: true, CursorLines: { } was } && _cursor == cursor &&
+            LinesNow(cursor.Path) is { } now && IsIn(now, cursor.At) && SameAbove(was, now, cursor.At.Line))
         {
-            _cursor = CursorAt(path, lines, cursor.At);
+            _cursor = CursorAt(cursor.Path, now, cursor.At);
+        }
+
+        if (before is { Selection: { } selection, SelectionLines: { } held } && _selection == selection &&
+            LinesNow(selection.Path) is { } lines && IsIn(lines, selection.Start) && IsIn(lines, selection.End) &&
+            SameAbove(held, lines, selection.Start.Line))
+        {
+            _selection = new Selection(selection.Path, selection.Start, selection.End, TextBetween(lines, selection.Start, selection.End));
         }
     }
+
+    // The lines above a line are the same in both
+    private static bool SameAbove(List<string> before, List<string> after, int line) =>
+        line - 1 <= before.Count && line - 1 <= after.Count && before.Take(line - 1).SequenceEqual(after.Take(line - 1));
 
     // A search of peek in the file of the cursor: the cursor to what it found, the place just looked at (as a cursor
     // started there would be), so the next *e or select word works on it. Not while something is selected: a search
     // only looks, and does not let a selection go
     private void CursorToSearch(string path)
     {
-        // (a selection that holds: kept as it is; one that has changed is let go by the next command, as told then)
+        // (a selection that holds: kept as it is)
         if (SelectionNow() is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
+        // (a selection that has changed: let go, as the cursor of it moves on; an undo can then not bring it back apart from
+        // its cursor)
+        _selection = null;
         _cursor = CursorAt(path, lines, StartOfCursor(path, lines));
     }
 

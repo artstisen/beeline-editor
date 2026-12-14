@@ -750,6 +750,18 @@ public class ShellTests : IDisposable
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\nselect word\n~x\nundo\n*w"));
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\n~! X \nundo\n*w"));
+        // (but not when undo puts lines in or takes lines out above it, or the cursor was let go already: told then)
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Contains(changed, Run("file t.md\ninsert $file +1 NEW\ncursor 2:7\nundo\n*w\n").Errors);
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\nfour\nfive\n");
+        Assert.Contains(changed, Run("file t.md\ncursor 2:7\ninsert $file +1 NEW\nchange $file +5 K\nundo\n*w\n").Errors);
+        // A selection made upper and undone stays selected, with the text as it is again
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Equal("[delta]", SelectedAfter("t.md", "cursor 2:1\nselect word\nselection upper\nundo"));
+        // A search of peek past a selection that has changed lets it go: undo does not bring it back apart from the cursor
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nrain\n");
+        var afterUndo = Run("file t.md\nselect 2:1-5\n+2! dusk epsilon\npeek t.md /rain\nundo\necho [$selection]\n").Output;
+        Assert.DoesNotContain("[2:1-5]", afterUndo);
         // A change of another line keeps it
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:3\nchange $file +3 the end\n*w"));
