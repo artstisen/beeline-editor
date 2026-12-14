@@ -4,8 +4,9 @@
 
 - **Moving the cursor**: `cursor up`, `down`, `left` and `right` move the cursor by lines or columns, and `cursor word`, `back` and `wordend` to the start of the next word, the start of the word before and the end of the word, with a number for more (`cursor down 3`).
 - **Words between blanks**: `-p` makes all between blanks a word, so a link or a piece of code is one (`cursor word -p`, `select word -p`), and `W` does the same in steps: `cursor +2W`, `~+W`.
-- **Putting the cursor at a line**: `cursor 12` puts the cursor at the start of line 12, and `cursor 12 end` at the end (`*12`, `*12$`, `*12:9`). With no cursor yet, `cursor` and the moves start at the start of `$line`, so `*w` works in a file just opened.
-- **Searching from a line**: `cursor 12/text` (`*12/text`) puts the cursor at the next place with the text from line 12, and `cursor /` (`*/`) at the next place of the text searched for last, by `cursor` or `select`.
+- **Putting the cursor at a line**: `cursor 12` puts the cursor at the start of line 12, and `cursor 12 end` at the end (`*12`, `*12$`, `*12:9`). With no cursor yet, `cursor` and the moves start at what the last search of `peek` found in the file, or at the start of `$line`, so `*w` works in a file just opened.
+- **Searching from a line**: `cursor 12/text` (`*12/text`) puts the cursor at the next place with the text from line 12, `cursor /` (`*/`) at the next place of the text searched for last, by `cursor` or `select`, and `cursor ?` (`*?`) at the place before.
+- **Top, middle and bottom**: `cursor top`, `cursor middle` and `cursor bottom` (`*^^`, `*:`, `*_`) put the cursor at the start of the first, the middle or the last line.
 - **`*` is the cursor**: `*` shows the line with the cursor, and `*+3`, `*d`, `*3u`, `*w`, `*b`, `*e`, `*W`, `*^`, `*$` and `*/text` move it, as the forms of `~` change the selection. `*` no longer makes a new buffer to type in: `e new` makes one, and `a` types into it.
 - **Carets in a peek**: a peek shows a line of `^` under the cursor and the selection in the window, as `print` does, and counts the row when it fits the peek to the window. The setting `peekcarets` turns it off.
 

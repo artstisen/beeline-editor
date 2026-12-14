@@ -586,6 +586,22 @@ public class ShellTests : IDisposable
         Assert.Equal("1:1", Found("*3/storm\n*/\ncursor /"));
         Assert.Equal("2:5", Found("line 2\n*./storm"));
         Assert.Contains("  cursor 12/the storm\n", Run("explain *12/the storm\n").Output);
+        // ? the place before, back over the top to the end
+        Assert.Equal("3:7", Found("*3/storm\n*/\n*?"));
+        Assert.Equal("2:5", Found("*3/storm\ncursor ?"));
+        Assert.Equal("3:13", Found("*1/storm\n*?"));
+        Assert.Equal("1:1", Found("*2/storm\n*?storm"));
+        Assert.Contains("  cursor ?\n", Run("explain *?\n").Output);
+        // With no cursor yet, the moves start at what the last search of peek found in the file
+        Assert.Equal("2:10", Found("peek s.md /storm\n/\n*e"));
+        // Top, middle and bottom of the file: the start of the line (*1, *:, *_)
+        Assert.Equal("1:1", Found("*3$\ncursor top"));
+        Assert.Equal("2:1", Found("*:"));
+        Assert.Equal("3:1", Found("*_"));
+        Assert.Contains("  cursor bottom\n", Run("explain *_\n").Output);
+        Assert.Equal("1:1", Found("*3$\n*^^"));
+        Assert.Equal("3:1", Found("*3$\n*^"));
+        Assert.Contains("  cursor top\n", Run("explain *^^\n").Output);
         Assert.Equal("2:1", Placed("*2"));
         Assert.Equal("2:5", Placed("*2:5"));
         Assert.Equal("2:18", Placed("*2$"));

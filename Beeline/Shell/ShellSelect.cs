@@ -139,6 +139,13 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // ("cursor ?": the place before the cursor with the text searched for last; "cursor ?text" with a text)
+        if (words[0].StartsWith('?'))
+        {
+            if (NextText(argument, true, back: true) is { } found) SetCursor(found.Item, found.File, found.Lines, found.Start);
+            return;
+        }
+
         // ("cursor 12/text": the next place with the text from the start of line 12)
         if (LineSearch().Match(argument.Trim()) is { Success: true } lineSearch)
         {
@@ -170,9 +177,9 @@ internal sealed partial class ShellSession
         }
 
         // (a step as typed: +2W, words between blanks, is not +2w)
-        if (words.Count == 1 && (word is "start" or "end" or "^" or "$" || StepPattern().IsMatch(words[0])))
+        if (words.Count == 1 && (word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom" || StepPattern().IsMatch(words[0])))
         {
-            MoveCursor(word is "start" or "end" or "^" or "$" ? word : words[0]);
+            MoveCursor(word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom" ? word : words[0]);
             return;
         }
 
@@ -209,6 +216,10 @@ internal sealed partial class ShellSession
         {
             "start" or "^" => now.At with { Index = 0 },
             "end" or "$" => now.At with { Index = line.Length },
+            // (the start of the first line, the middle line or the last line of the file)
+            "top" => new Place(1, 0),
+            "middle" => new Place((now.Lines.Count + 1) / 2, 0),
+            "bottom" => new Place(now.Lines.Count, 0),
             _ when StepPattern().Match(word) is { Groups: [_, var sign, var count, { Value: "l" or "L" }] } =>
                 LinesOn(now.Lines, now.At, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture)),
             _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
@@ -810,7 +821,7 @@ internal sealed partial class ShellSession
     {
         if (_cursor is null && orStart && _file is not null && PlacedFile(_file, false) is { Lines.Count: > 0 } start)
         {
-            _cursor = new Cursor(Path.GetFullPath(start.Item.Path), new Place(Math.Clamp(FileLine ?? 1, 1, start.Lines.Count), 0));
+            _cursor = new Cursor(Path.GetFullPath(start.Item.Path), StartOfCursor(start.Item.Path, start.Lines));
         }
 
         if (_cursor is not { } cursor)
@@ -835,6 +846,29 @@ internal sealed partial class ShellSession
         }
 
         return (file.Item, file.File, file.Lines, cursor.At);
+    }
+
+    // Where a cursor starts in a file that has none yet: at what the last search of peek found in the file (peek /storm,
+    // /storm), else at the start of $line, or of the first line when the file has no line yet
+    private Place StartOfCursor(string path, List<string> lines)
+    {
+        if (_lastSearch is { } search && FileOperations.SamePath(search.Path, path) && search.Line >= 1 && search.Line <= lines.Count &&
+            FileSearch.SearchPattern(search.Text, search.Expression, out _) is { } pattern)
+        {
+            var line = lines[search.Line - 1];
+            try
+            {
+                if (pattern.Match(line) is { Success: true } found && IsBoundary(line, found.Index)) return new Place(search.Line, found.Index);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // (a search that takes too long: the start of the line found)
+            }
+
+            return new Place(search.Line, 0);
+        }
+
+        return new Place(Math.Clamp(FileLine ?? 1, 1, lines.Count), 0);
     }
 
     // $file (null, and told: no file yet)
@@ -866,7 +900,9 @@ internal sealed partial class ShellSession
     // after the last line), from the cursor ("forCursor": after the character it is at) or after the selection, or from
     // $line; null (and told) for none
     // "/" alone: the text searched for last ("fromLine": from the start of a line, cursor 12/text)
-    private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null)
+    // ("back": the place before the cursor, cursor ?)
+    private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null,
+        bool back = false)
     {
         var typed = argument.Trim()[1..].Trim();
         var text = Unquoted(typed) ?? typed;
@@ -887,7 +923,16 @@ internal sealed partial class ShellSession
             : _selection is { } s && Here(s.Path) ? s.End
             : _cursor is { } at && Here(at.Path) ? at.At
             : new Place(FileLine ?? 1, 0);
-        if (FoundAfter(file.Lines, from, text) is { } found) return (file.Item, file.File, file.Lines, found.Start, found.End);
+        if (back)
+        {
+            var before = _cursor is { } here && Here(here.Path) ? here.At : new Place(FileLine ?? 1, 0);
+            if (FoundBefore(file.Lines, before, text) is { } earlier) return (file.Item, file.File, file.Lines, earlier.Start, earlier.End);
+        }
+        else if (FoundAfter(file.Lines, from, text) is { } found)
+        {
+            return (file.Item, file.File, file.Lines, found.Start, found.End);
+        }
+
         Error(Lang.F("No line with {0} in {1}", text, file.Item.Path));
         return null;
     }
@@ -912,6 +957,38 @@ internal sealed partial class ShellSession
                 if (IsBoundary(line, index) && IsBoundary(line, index + text.Length)) return (new Place(number, index), new Place(number, index + text.Length));
                 at = index;
             }
+        }
+
+        return null;
+    }
+
+    // The place before a place where a text is in the lines (letter case alike), back to the top, then from the end; on
+    // the line it started at, a match after the place is found last
+    private static (Place Start, Place End)? FoundBefore(List<string> lines, Place before, string text)
+    {
+        if (lines.Count == 0) return null;
+        var first = Math.Clamp(before.Line, 1, lines.Count);
+        for (var i = 0; i <= lines.Count; i++)
+        {
+            var number = ((first - 1 - i) % lines.Count + lines.Count) % lines.Count + 1;
+            var line = lines[number - 1];
+            // (on the line it started at: first the matches before the place, at last those at it or after it)
+            var low = i == lines.Count ? before.Index : 0;
+            var high = i == 0 ? before.Index : int.MaxValue;
+            (Place, Place)? last = null;
+            for (var at = 0; at + text.Length <= line.Length; at++)
+            {
+                var index = line.IndexOf(text, at, StringComparison.OrdinalIgnoreCase);
+                if (index < 0 || index >= high) break;
+                if (index >= low && IsBoundary(line, index) && IsBoundary(line, index + text.Length))
+                {
+                    last = (new Place(number, index), new Place(number, index + text.Length));
+                }
+
+                at = index;
+            }
+
+            if (last is { } found) return found;
         }
 
         return null;

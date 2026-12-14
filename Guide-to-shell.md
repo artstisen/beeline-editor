@@ -557,7 +557,8 @@ o3x6-7 runs:
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `copy`, `paste`, `clear`, `put text` | |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (`~>+3` is the same as `~+3`) | |
 | `~$`, `~^` | `select to end`, `select to start` | |
-| `*`, `*/text`, `*/` | `cursor`, `cursor /text`, `cursor /` | |
+| `*`, `*/text`, `*/`, `*?` | `cursor`, `cursor /text`, `cursor /`, `cursor ?` | |
+| `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` | |
 | `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` | |
 | `*12`, `*12:9`, `*12^`, `*12$`, `*.` | `cursor 12`, `cursor 12:9`, `cursor 12 start`, `cursor 12 end`, `cursor .` | |
 | `*+3`, `*-2w`, `*+1W`, `*+l` | `cursor +3`, `cursor -2w`, `cursor +1W`, `cursor +1l` (no number: one) | |
@@ -2204,13 +2205,15 @@ Copied to the clipboard
 | `cursor start`, `cursor end` (`cursor ^`, `cursor $`) | The cursor to the start or the end of the line it is in |
 | `cursor 12/text` (`*12/text`) | The cursor to the next place with the text in `$file`, from the start of line 12. `cursor ./text` searches from the start of `$line` |
 | `cursor /` (`*/`) | The cursor to the next place of the text searched for last, by `cursor` or `select`: type it again for the match after that |
+| `cursor ?` (`*?`) | The cursor to the place before, with the text searched for last (from the end again after the first). `cursor ?text` (`*?text`) searches back for a text |
+| `cursor top`, `cursor middle`, `cursor bottom` (`*^^`, `*:`, `*_`) | The cursor to the start of the first line of `$file`, the middle line or the last line (`*1` is the top too). `*^` alone is the start of the line the cursor is in |
 | `cursor /text` | The cursor to the next place with the text in `$file`, after the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
 | `cursor +3`, `cursor -2w`, `cursor +1W` (`*+3`, `*-2w`, `*+W`) | Move the cursor 3 characters on, or 2 words back, also past the end of a line into the next. `W` counts all between blanks as a word: a link or a piece of code is one |
 | `cursor down`, `cursor up 2` (`*d`, `*2u`) | The cursor a line down, or two up, at the same column (at the end of a shorter line). `cursor +1l` and `cursor -2l` do the same |
 | `cursor right 3`, `cursor left 2` (`*3r`, `*2l`) | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line. `cursor += 3` and `cursor -= 2` do the same |
 | `cursor word`, `cursor back`, `cursor wordend` (`*w`, `*b`, `*e`) | The cursor to the start of the next word, to the start of the word before (or of the word it is in), or to the end of the word, on over the lines. A number moves so many words: `cursor word 3` (`*3w`) |
 | `cursor word -p`, `cursor back -p`, `cursor wordend -p` (`*W`, `*B`, `*E`) | The same, with all between blanks as a word: `https://example.com/a?b=c` and `list.Add(x);` are one word each |
-| `cursor` (`*`) | Show the line with the cursor. With no cursor yet, the cursor is put at the start of `$line` (the first line when `$file` has no line yet), and so are the moves: `*w` in a file just opened goes to the first word after the start of `$line` |
+| `cursor` (`*`) | Show the line with the cursor. With no cursor yet, the cursor is put at what the last search of `peek` found in `$file` (`peek notes.md /storm`, then `*e` goes to the end of _storm_), else at the start of `$line` (the first line when `$file` has no line yet), and the moves start there too |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |

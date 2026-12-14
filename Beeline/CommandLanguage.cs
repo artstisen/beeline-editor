@@ -46,8 +46,9 @@ internal static partial class CommandLanguage
 
     // The forms of the cursor: "*+3", "*-2w", "*+1W", "*+l" (moved by characters, words, words between blanks or lines);
     // "*2u", "*d", "*3l", "*r" (up, down, left, right); "*w", "*b", "*e" (the start of the next word, the start of the
-    // word before, the end of the word; "*W", "*B", "*E" between blanks); "*^", "*$" (the start and the end of the line)
-    [GeneratedRegex(@"^\*(?:([+-])([1-9][0-9]{0,8})?([wWlL]?)|([1-9][0-9]{0,8})?([udlrwbeWBE])|([\^$]))$")]
+    // word before, the end of the word; "*W", "*B", "*E" between blanks); "*^", "*$" (the start and the end of the line); "*:", "*_" (the
+    // middle line and the last line of the file; the top is *^^)
+    [GeneratedRegex(@"^\*(?:([+-])([1-9][0-9]{0,8})?([wWlL]?)|([1-9][0-9]{0,8})?([udlrwbeWBE])|([\^$:_]))$")]
     private static partial Regex CursorForm();
 
     // "*12/text", "*./text": the cursor to a text searched for from a line
@@ -178,7 +179,11 @@ internal static partial class CommandLanguage
             case "*":
                 return argument.Length == 0 ? ("cursor", null) : (null, Lang.T("* takes nothing after it: */text puts the cursor at the next text"));
             // ("*/text", "*12/text", "*./text": the cursor to the next place with the text, from a line; "*/" the next)
+            // ("*^^": the top of the file, as ^ is the top of a peek; *^ is the start of the line)
+            case "*^^":
+                return argument.Length == 0 ? ("cursor top", null) : (null, Lang.F("{0} takes nothing after it", typed));
             case ['*', '/', ..]:
+            case ['*', '?', ..]:
             case var _ when CursorSearchForm().IsMatch(typed):
                 return ("cursor " + line[1..], null);
             case var _ when CursorPlaceForm().Match(typed) is { Success: true } place:
@@ -232,7 +237,17 @@ internal static partial class CommandLanguage
     private static string CursorCommandOf(Match form)
     {
         if (form.Groups[1].Success) return "cursor " + form.Groups[1].Value + (form.Groups[2].Length > 0 ? form.Groups[2].Value : "1") + StepUnit(form.Groups[3].Value);
-        if (form.Groups[6].Success) return form.Groups[6].Value == "^" ? "cursor start" : "cursor end";
+        if (form.Groups[6].Success)
+        {
+            return form.Groups[6].Value switch
+            {
+                "^" => "cursor start",
+                "$" => "cursor end",
+                ":" => "cursor middle",
+                _ => "cursor bottom"
+            };
+        }
+
         var count = form.Groups[4].Length > 0 ? form.Groups[4].Value : "1";
         var letter = form.Groups[5].Value;
         var where = char.ToLowerInvariant(letter[0]) switch

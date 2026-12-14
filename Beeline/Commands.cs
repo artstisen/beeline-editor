@@ -79,7 +79,7 @@ internal static class Commands
             ChangesFiles: true),
         new("word", ["[-p] [<file>|<row>|@] [<line>] <number> replace|before|after|delete|upper|lower|title|break [<text>]",
             "[-p] [<file>|<row>|@] [<line>] <number> move before|after <number>"], ChangesFiles: true),
-        new("cursor", ["", "<text>", "start|end|^|$", "/<text>", "+=|-= <number>", "up|down|left|right [<number>]", "word|back|wordend [-p] [<number>]", "<line> [start|end]"]),
+        new("cursor", ["", "<text>", "start|end|^|$", "/<text>", "+=|-= <number>", "up|down|left|right [<number>]", "word|back|wordend [-p] [<number>]", "<line> [start|end]", "top|middle|bottom"]),
         new("select", ["", "<text> [<number>]", "/<text>", "word [-p]", "none", "<line> [<text>]", "grow|shrink [start|end] <text>", "to end|start"]),
         new("selection", ["", "cut|copy|paste|delete|upper|lower|title|clear", "put <text>"], ChangesFiles: true),
         new("trim", ["[<file>|<row>]"], ChangesFiles: true),

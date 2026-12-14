@@ -191,7 +191,8 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection clear`, `selection put text` |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (no number: one) |
 | `~$`, `~^` | `select to end`, `select to start` |
-| `*`, `*/text`, `*/` | `cursor`, `cursor /text`, `cursor /` (the next place of the text searched for last) |
+| `*`, `*/text`, `*/`, `*?` | `cursor`, `cursor /text`, `cursor /` (the next place of the text searched for last), `cursor ?` (the place before) |
+| `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` (`*^` is the start of the line) |
 | `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |
 | `*12`, `*12:9`, `*12^`, `*12$`, `*.` | `cursor 12`, `cursor 12:9`, `cursor 12 start`, `cursor 12 end`, `cursor .` (`.`: `$line`) |
 | `*+3`, `*-2w`, `*+1W`, `*+l` | `cursor +3`, `cursor -2w`, `cursor +1W`, `cursor +1l` (no number: one) |
