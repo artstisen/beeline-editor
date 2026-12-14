@@ -754,6 +754,37 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Selection_ThatHasChanged_IsLetGoWithTheCursor_AndMarksNoLine()
+    {
+        File.WriteAllText(In("work", "t.md"), "one storm\ntwo\nthree\n");
+        var changed = Lang.F("The selection in {0} has changed: select it again", In("work", "t.md"));
+
+        // The cursor of a selection that has changed: the selection's message, and both let go
+        var (_, errors, _, _) = Run("file t.md\nselect 1-3\nchange $file +2 Changed two.\ncursor\n~\n");
+        Assert.Contains(changed, errors);
+        Assert.DoesNotContain(Lang.F("The line of the cursor in {0} has changed: put the cursor again", In("work", "t.md")), errors);
+        Assert.Contains(Lang.T("Nothing selected: select 12:9-20, or select /text"), errors);
+        // Print marks no line of it, also not the lines that are as they were
+        File.WriteAllText(In("work", "t.md"), "one storm\ntwo\nthree\n");
+        var output = Run("file t.md\nselect 1-3\nchange $file +2 X\nprint 1-3\n").Output.ReplaceLineEndings("\n");
+        Assert.DoesNotContain("^", output[output.LastIndexOf("  1  one storm", StringComparison.Ordinal)..]);
+        // ~c tells that it had changed; a new cursor then has no old selection behind it
+        File.WriteAllText(In("work", "t.md"), "one storm\ntwo\nthree\n");
+        output = Run("file t.md\nselect /storm\nchange $file +1 A storm came.\n~c\n").Output;
+        Assert.Contains(changed, output);
+        Assert.Contains(Lang.T("Nothing selected"), output);
+        File.WriteAllText(In("work", "t.md"), "one storm\ntwo\nthree\n");
+        Assert.Equal("[A storm]", SelectedAfter("t.md", "select /storm\nchange $file +1 A storm came.\ncursor 1:1\nselect grow 1w\nselect grow 1w"));
+        // select /text goes on from the cursor, not from the end of a selection that has changed
+        File.WriteAllText(In("work", "t.md"), "storm one\nstorm two\nthree storm\n");
+        Assert.Equal("[storm]", SelectedAfter("t.md", "select 3:7-11\nchange $file +3 three storms\nline 1\nselect /storm"));
+        // ~p and ~! start a cursor as the other commands at the cursor do
+        File.WriteAllText(In("work", "t.md"), "one\ntwo\n");
+        Run("file t.md\nline 2\n~! X\n");
+        Assert.Equal("one\nXtwo\n", File.ReadAllText(In("work", "t.md")).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public void Register_HoldsAFormOfTheCursorOrTheSelection_AndRunsIt()
     {
         File.WriteAllText(In("work", "t.md"), "They left before dawn.\n");
@@ -12254,7 +12285,9 @@ public class ShellTests : IDisposable
         Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\ndrop\nbuffer u.md\n~x\n"));
         Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\ndrop\n~\n"));
         Assert.Contains(none, Errors("buffer t.md\nselect 2:5-9\nbuffer u.md\n~x\n"));
-        Assert.Contains(Lang.T("No cursor yet: cursor 12 (*12) puts it at the start of line 12 of $file, cursor 12:9 (*12:9) at column 9"), Errors("buffer t.md\ncursor 2:5\ndrop\nbuffer u.md\n~! X\n"));
+        // (the cursor of the dropped buffer is gone: ~! starts a cursor in the next buffer, where cursor would put one)
+        var put = Errors("buffer t.md\ncursor 2:5\ndrop\nbuffer u.md\n~! X\n");
+        Assert.Equal(string.Empty, put);
         // A directory deleted with the file in it; forget
         Directory.CreateDirectory(In("work", "Draft"));
         File.WriteAllText(In("work", "Draft", "d.md"), "a word\n");

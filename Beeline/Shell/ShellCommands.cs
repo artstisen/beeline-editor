@@ -1454,6 +1454,8 @@ internal sealed partial class ShellSession
         var width = numbers[^1].ToString(CultureInfo.InvariantCulture).Length;
         var state = 0;
         var next = 1;
+        // (whether the selection holds in the lines, once for all of them; the lines of "^" print writes)
+        var printCarets = CaretsIn(path, lines, true);
         foreach (var number in numbers)
         {
             SyntaxStyle[]? styles = null;
@@ -1467,12 +1469,12 @@ internal sealed partial class ShellSession
             if (spelled is not null && spelled.TryGetValue(number, out var wrong)) styles = Painted(lines[number - 1], styles, wrong, SyntaxStyle.Misspelled);
             if (found is not null) styles = WithMatches(lines[number - 1], styles, found);
             // (the selection, or the cursor, in reverse colors in the window, and a line of "^" under the line)
-            var marked = Marked(path, number, lines[number - 1]);
+            var marked = Marked(path, number, lines[number - 1], printCarets.Held);
             styles = WithSelection(lines[number - 1], styles, marked);
 
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
             // (the line of "^" print writes, as PrintedAt counts it when it fits the lines to the window)
-            if (carets && CaretUnder(new CaretRows(path, true), lines, number, width, true) is { } caret) StyledTextLine(caret);
+            if (carets && CaretUnder(printCarets, lines, number, width, true) is { } caret) StyledTextLine(caret);
         }
     }
 
@@ -1502,7 +1504,7 @@ internal sealed partial class ShellSession
         if (Terminal && _runDepth == 0 && WindowSize?.Invoke() is { Width: > 0, Height: > 2 } size &&
             // (print writes a line of "^" under the cursor and the selection, which takes a row too)
             FitPeek(lines, text, Math.Max(1, size.Height - 1 - Math.Max(1, _rows)), lines.Count, new PeekStart(1, false, place, null, 0), true,
-                new CaretRows(path, true)) is
+                CaretsIn(path, lines, true)) is
             { } fit)
         {
             first = fit.First;

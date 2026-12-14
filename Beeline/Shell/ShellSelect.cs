@@ -483,7 +483,17 @@ internal sealed partial class ShellSession
     // was selected
     private void SelectNothing()
     {
-        LetSelectionGo(false);
+        // (a selection that has changed: told, and its cursor let go with it)
+        if (_selection is { } selection && SelectionNow() is null)
+        {
+            Line(Lang.F("The selection in {0} has changed: select it again", selection.Path));
+            LetSelectionGo(true);
+        }
+        else
+        {
+            LetSelectionGo(false);
+        }
+
         Line(Lang.T("Nothing selected"));
     }
 
@@ -838,7 +848,7 @@ internal sealed partial class ShellSession
         // (paste and put: in place of the selection, or at the cursor when nothing is selected)
         if (action is "paste" or "put" && _selection is null)
         {
-            if (CurrentCursor(true) is { } at) Replaced(at.Item, at.File, at.Lines, at.At, at.At, text, action);
+            if (CurrentCursor(true, orStart: true) is { } at) Replaced(at.Item, at.File, at.Lines, at.At, at.At, text, action);
             return;
         }
 
@@ -1049,6 +1059,15 @@ internal sealed partial class ShellSession
         // the selection is, rather than move in a line it was not put in)
         if (!IsAt(file.Lines, cursor))
         {
+            // (the cursor at the start of a selection: the selection has changed, and both are let go, as a command of the
+            // selection lets them go)
+            if (cursor.Line is null && _selection is not null)
+            {
+                LetSelectionGo(true);
+                Error(Lang.F("The selection in {0} has changed: select it again", cursor.Path));
+                return null;
+            }
+
             _cursor = null;
             Error(Lang.F("The line of the cursor in {0} has changed: put the cursor again", cursor.Path));
             return null;
@@ -1121,7 +1140,7 @@ internal sealed partial class ShellSession
             ? FoundBefore(file.Lines, _cursor is { } here && Here(here.Path) && IsAt(file.Lines, here) ? here.At : start, text)
             : FoundAfter(file.Lines, fromLine ?? (forCursor
                 ? _cursor is { } c && Here(c.Path) && IsAt(file.Lines, c) ? c.At with { Index = c.At.Index + 1 } : start
-                : _selection is { } s && Here(s.Path) ? s.End
+                : SelectionNow() is { Selection: var s } && Here(s.Path) ? s.End
                 : _cursor is { } at && Here(at.Path) && IsAt(file.Lines, at) ? at.At
                 : start), text);
         if (found is { } place) return (file.Item, file.File, file.Lines, place.Start, place.End);
@@ -1279,9 +1298,11 @@ internal sealed partial class ShellSession
     // The part of a line print and peek mark: the part of the selection in it, or else the cursor (a length of 0); null
     // for none in the line, and for a line of the selection with nothing of it (an empty line among the lines). Only as it
     // is: a line whose part of the selection has changed is not marked
-    private (int Start, int Length)? Marked(string path, int number, string line)
+    // ("held": the whole selection is still there in the lines shown, SelectionHoldsIn, worked out once for all of them:
+    // a selection that has changed marks no line, also not the lines of it that are as they were)
+    private (int Start, int Length)? Marked(string path, int number, string line, bool held)
     {
-        if (_selection is { } selection && number >= selection.Start.Line && number <= selection.End.Line &&
+        if (held && _selection is { } selection && number >= selection.Start.Line && number <= selection.End.Line &&
             FileOperations.SamePath(selection.Path, path))
         {
             var start = number == selection.Start.Line ? selection.Start.Index : 0;
@@ -1292,9 +1313,9 @@ internal sealed partial class ShellSession
             return end > start && line[start..end] == selection.Parts[number - selection.Start.Line] ? (start, end - start) : null;
         }
 
-        if (_cursor is { } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.At.Index <= line.Length &&
-            // (the cursor at the start of a selection: while the selection is there, which tells its own lines)
-            (cursor.Line is { } kept ? line == kept : _selection is { } held && held.Start == cursor.At && FileOperations.SamePath(held.Path, path)))
+        // (the cursor at the start of a selection has no line of its own: the selection marks that line while it holds)
+        if (_cursor is { Line: { } kept } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) &&
+            cursor.At.Index <= line.Length && line == kept)
         {
             return (cursor.At.Index, 0);
         }
@@ -1304,7 +1325,27 @@ internal sealed partial class ShellSession
 
     // Where a line of "^" goes under the cursor or the selection in a file: in a peek, in the window only (setting
     // "peekcarets"), or in print, always ("Print")
-    private readonly record struct CaretRows(string Path, bool Print);
+    // ("Held": the selection holds in the lines, SelectionHoldsIn)
+    private readonly record struct CaretRows(string Path, bool Print, bool Held);
+
+    // Where the lines of "^" go in the lines of a file, with whether the selection holds in them, worked out once
+    private CaretRows CaretsIn(string path, IReadOnlyList<string> lines, bool print) => new(path, print, SelectionHoldsIn(path, lines));
+
+    // The selection is in the file, and each line of it still has the part it selected: once for the lines shown, so a
+    // selection that has changed marks none of them
+    private bool SelectionHoldsIn(string path, IReadOnlyList<string> lines)
+    {
+        if (_selection is not { } selection || !FileOperations.SamePath(selection.Path, path) || selection.End.Line > lines.Count) return false;
+        for (var number = selection.Start.Line; number <= selection.End.Line; number++)
+        {
+            var line = lines[number - 1];
+            var start = number == selection.Start.Line ? selection.Start.Index : 0;
+            var end = number == selection.End.Line ? selection.End.Index : line.Length;
+            if (end > line.Length || start > end || line[start..end] != selection.Parts[number - selection.Start.Line]) return false;
+        }
+
+        return true;
+    }
 
     // The line of "^" under a line with the cursor or the selection: in a peek not with the blank space shown, and never
     // under a line wider than the window (CaretLine); "cutLast": the last line of a window, cut, which has none. Null: none
@@ -1312,7 +1353,7 @@ internal sealed partial class ShellSession
     {
         if (cutLast || carets is not { } of || (!of.Print && (!Shell.PeekCarets || ShowStyledLine is null || _blanksShown))) return null;
         var line = lines[number - 1];
-        return Marked(of.Path, number, line) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
+        return Marked(of.Path, number, line, of.Held) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
     }
 
     // The rows of the line of "^" under a line: one or none
