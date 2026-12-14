@@ -39,7 +39,7 @@ internal sealed partial class ShellSession
     // The selection the cursor is at the start of is still there, with the text it selected
     private bool SelectionHolds(List<string> lines, Cursor cursor) =>
         _selection is { } selection && FileOperations.SamePath(selection.Path, cursor.Path) && selection.Start == cursor.At &&
-        IsIn(lines, selection.End) && TextBetween(lines, selection.Start, selection.End) == selection.Text;
+        IsIn(lines, selection.Start) && IsIn(lines, selection.End) && TextBetween(lines, selection.Start, selection.End) == selection.Text;
 
     // Nothing selected: the cursor at the start of the selection keeps the line it is in from then on, as a cursor put
     // there does; a selection that has changed lets that cursor go too
@@ -487,7 +487,8 @@ internal sealed partial class ShellSession
         Line(Lang.T("Nothing selected"));
     }
 
-    // "select word": the word the cursor is in, or the one it is at the start of ("select word -p": all between blanks)
+    // "select word": the word the cursor is in, or the one it is at the start of, or else the one that ends at the cursor
+    // (after *e or cursor wordend); "select word -p": all between blanks
     private void SelectWord(bool blanks)
     {
         if (CurrentCursor(orStart: true) is not { } at) return;
@@ -1292,7 +1293,8 @@ internal sealed partial class ShellSession
         }
 
         if (_cursor is { } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.At.Index <= line.Length &&
-            (cursor.Line is null || line == cursor.Line))
+            // (the cursor at the start of a selection: while the selection is there, which tells its own lines)
+            (cursor.Line is { } kept ? line == kept : _selection is { } held && held.Start == cursor.At && FileOperations.SamePath(held.Path, path)))
         {
             return (cursor.At.Index, 0);
         }

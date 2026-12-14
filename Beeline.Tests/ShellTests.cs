@@ -746,6 +746,11 @@ public class ShellTests : IDisposable
         Assert.Contains(changed, Run("file t.md\nselect 2:1-5\n~c\ninsert $file +1 NEW\n*w\n").Errors);
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "select 2:1-5\n~c\n*w"));
+        // (a selection over lines whose first line was made shorter since: nothing selected, without a failure)
+        File.WriteAllText(In("work", "t.md"), "abcdef\nxyz\n");
+        var (output, errors, _, _) = Run("file t.md\nselect 1:5-2:2\nchange $file +1 ab\n~c\nselect none\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.T("Nothing selected"), output);
     }
 
     [Fact]
