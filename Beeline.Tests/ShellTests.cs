@@ -858,6 +858,9 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "x"), Run("reg x = *.md notes\n$x\n").Errors);
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "p"), Run("reg p = ~/notes/plan.md\n$p\n").Errors);
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "q"), Run("reg q = ~/plan.md\n$q\n").Errors);
+        // (a search of the cursor with a "." in it is no path: it runs)
+        File.WriteAllText(In("work", "d.md"), "one\nThe end.\n");
+        Assert.Equal("2:5", CursorAfter("d.md", "reg s = */end.\ncursor 1:1\n$s"));
     }
 
     [Fact]

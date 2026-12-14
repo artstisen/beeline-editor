@@ -634,8 +634,10 @@ internal sealed partial class ShellSession
         // (a form of the cursor or the selection, "*e", "~w": a register holds them as a macro does)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
             // (but not a search of a path, "~/notes/plan.md": a path is no command, as below)
-            // (a path, "~/notes/plan.md", "~/plan.md": another separator or a "." in it)
-            (first is ['*' or '~', ..] && !(first is [_, '/' or '?', ..] && first.IndexOfAny(['/', '\\', '.'], 2) >= 0) &&
+            // (a path is no search: another separator in it, "~/notes/plan.md", or a "." after "~/", "~/plan.md", as only ~
+            // starts a home path; "*/end." is a search)
+            (first is ['*' or '~', ..] && !(first is [_, '/' or '?', ..] && first.IndexOfAny(['/', '\\'], 2) >= 0) &&
+             !(first is ['~', '/', ..] && first.IndexOf('.', 2) >= 0) &&
              CommandLanguage.ShortForm((value + " " + rest).Trim()) is { Problem: null }) ||
             // (a letter of the short language alone, "u", "s" with "$r teh the" typed: never a letter with words, which can be
             // a note, "x 2", "u turn")
