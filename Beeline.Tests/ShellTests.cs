@@ -695,6 +695,13 @@ public class ShellTests : IDisposable
         // taken (cursor searches a text as it is), so */ goes on with the text before
         Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
         Assert.Equal("2:5", Found("*1/storm\npeek s.md /st?rm\n*1\n*/"));
+        // A search of peek in the file of the cursor moves the cursor to what it found, while nothing is selected
+        File.WriteAllText(In("work", "b.md"), "the the end\nA boat came.\n");
+        Assert.Equal("[boat]", SelectedAfter("b.md", "cursor 1:5\n~! x\npeek b.md /boat\nselect word"));
+        Assert.Equal("[the]", SelectedAfter("b.md", "select 1:1-3\npeek b.md /boat\nselection"));
+        // A search in a file that is gone is told
+        var (_, gone, _, _) = Run("file b.md\ndelete b.md\n*/boat\n", yes: true);
+        Assert.NotEqual(string.Empty, gone);
         // forget forgets the text searched for last
         Assert.Contains(Lang.T("Give a text: select /storm selects the next storm, cursor /storm puts the cursor at it"),
             Run("file s.md\n*/storm\nforget\n*/\n", yes: true).Errors);

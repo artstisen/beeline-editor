@@ -205,7 +205,7 @@ internal sealed partial class ShellSession
             new("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
             new("select line [#n-m]", Lang.T("Select a line of $file, or words of a line, numbered as words shows them (select 12 #3-5)")),
             new("select word [-p]", Lang.T("Select the word at the cursor (-p: all between blanks, a link or a piece of code as one word)")),
-            new("select /text", Lang.T("Select the next place with the text, after the selection or from the cursor (/ alone: the text searched for last)")),
+            new("select /text", Lang.T("Select the next place with the text, after the selection or after the cursor (/ alone: the text searched for last)")),
             new("select grow|shrink [start|end] n", Lang.T("Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w)")),
             new("select to end|start|top|bottom", Lang.T("The selection to the end or the start of the line, or of the file, from the cursor when nothing is selected (~$, ~^, ~^^, ~_)")),
             new("select to word|back|wordend [-p] [n]", Lang.T("The selection to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks)")),

@@ -1146,6 +1146,7 @@ internal sealed partial class ShellSession
         var target = found.Count == 0 ? 0 : found.MinBy(i => Math.Abs(i - line));
         if (target > 0) _lastSearch = (Path.GetFullPath(path), searched, target, expression);
         PeekAtLine(path, target > 0 ? target : line, target > 0, null, text);
+        if (target > 0) CursorToSearch(path);
     }
 
     // The window of a peek around a line (two lines of it above; the line at the top of a window of 1 or 2 lines),
@@ -1235,6 +1236,7 @@ internal sealed partial class ShellSession
         if (!expression && text.IndexOfAny(['*', '?']) < 0) _textSearched = text;
         _marked = (path, pattern);
         PeekAtLine(path, target, true, (found.IndexOf(target) + 1, found.Count), file.Text);
+        CursorToSearch(path);
     }
 
     // "/" and "?" alone: the next line with the text searched last, or the one before, from $line, in the file peeked last

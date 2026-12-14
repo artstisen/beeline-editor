@@ -292,7 +292,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `select line:col-line:col, lines` | Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines |
 | `select line [#n-m]` | Select a line of $file, or words of a line, numbered as words shows them (select 12 #3-5) |
 | `select word [-p]` | Select the word at the cursor (-p: all between blanks, a link or a piece of code as one word) |
-| `select /text` | Select the next place with the text, after the selection or from the cursor (/ alone: the text searched for last) |
+| `select /text` | Select the next place with the text, after the selection or after the cursor (/ alone: the text searched for last) |
 | `select grow\|shrink [start\|end] n` | Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w) |
 | `select to end\|start\|top\|bottom` | The selection to the end or the start of the line, or of the file, from the cursor when nothing is selected (~$, ~^, ~^^, ~\_) |
 | `select to word\|back\|wordend [-p] [n]` | The selection to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
