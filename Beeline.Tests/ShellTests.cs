@@ -796,7 +796,7 @@ public class ShellTests : IDisposable
         // A selection that ends on an empty line: told that n:0 ends it there
         Assert.Contains(Lang.F("Line {0} is empty: {0}:0 ends the selection with the line break before it", 3), Run("file t.md\nselect 2:2-3:1\n").Errors);
         // An edit that takes lines out tells the lines before and after
-        Assert.Contains(Lang.F("{0}: {1} changed into {2}", In("work", "t.md"), Lang.F("lines {0}-{1}", 2, 4), Lang.F("line {0}", 2)),
+        Assert.Contains(Lang.F("{0}: lines {1}-{2} changed into line {3}", In("work", "t.md"), 2, 4, 2),
             Run("file t.md\nselect 2-4\n~! X\n").Output);
         // select /text goes on after the cursor: not the same place again after ~c
         File.WriteAllText(In("work", "s.md"), "a storm and a storm\n");
@@ -12139,7 +12139,7 @@ public class ShellTests : IDisposable
         Assert.Contains("[Day one.\nThey left]\n", Run("file t.md\nselect 2:1-9\n~<+l\necho [$selected]\n").Output);
         // A file with CRLF line endings keeps them when lines are pasted in
         File.WriteAllText(In("work", "c.md"), "one\r\ntwo\r\n");
-        Assert.Contains(Lang.F("{0}: {1} changed into {2}", In("work", "c.md"), Lang.F("line {0}", 2), Lang.F("lines {0}-{1}", 2, 3)),
+        Assert.Contains(Lang.F("{0}: line {1} changed into lines {2}-{3}", In("work", "c.md"), 2, 2, 3),
             Run("file c.md\nselect 1-2\n~y\ncursor 2:4\n~p\n").Output);
         Assert.Equal("one\r\ntwoone\r\ntwo\r\n", File.ReadAllText(In("work", "c.md")));
         // Characters over the line break: one character

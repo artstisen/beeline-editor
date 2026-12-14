@@ -941,8 +941,10 @@ internal sealed partial class ShellSession
         // (lines taken out or put in: the lines before and the lines now)
         if (last - first != end.Line - start.Line)
         {
-            static string Told(int from, int to) => from == to ? Lang.F("line {0}", from) : Lang.F("lines {0}-{1}", from, to);
-            Line(Lang.F("{0}: {1} changed into {2}", item.Path, Told(start.Line, end.Line), Told(first, last)));
+            // (each a whole text, as word order and the forms of the words differ in other languages)
+            Line(first == last ? Lang.F("{0}: lines {1}-{2} changed into line {3}", item.Path, start.Line, end.Line, first)
+                : start.Line == end.Line ? Lang.F("{0}: line {1} changed into lines {2}-{3}", item.Path, start.Line, first, last)
+                : Lang.F("{0}: lines {1}-{2} changed into lines {3}-{4}", item.Path, start.Line, end.Line, first, last));
             return;
         }
 
@@ -1142,8 +1144,8 @@ internal sealed partial class ShellSession
     }
 
     // "cursor /text", "select /text": the next place a text is in $file (as typed, letter case alike, from the top again
-    // after the last line), from the cursor ("forCursor": after the character it is at) or after the selection, or from
-    // $line; null (and told) for none
+    // after the last line): after the selection, or else after the character the cursor is at (cursor /text and select
+    // /text alike), or from $line; null (and told) for none
     // "/" alone: the text searched for last ("fromLine": from the start of a line, cursor 12/text)
     // ("back": the place before the cursor, cursor ?)
     private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null,
