@@ -557,6 +557,8 @@ internal sealed partial class ShellSession
         void Finish(List<Item> files)
         {
             if (files.Count > 0) LastList = [.. files.DistinctBy(item => item.Path)];
+            // (the cursor in a file undone or redone stays where it was, with the line as it is now)
+            foreach (var item in files) CursorKeptBy(item.Path);
             if (done is null) (_file, _line) = here;
             // (no $file before the command: the line it left is no line of the file as it is now)
             else if ((redo ? done.Now : done.Was) is { File: { } file } place)

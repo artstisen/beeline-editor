@@ -745,6 +745,11 @@ public class ShellTests : IDisposable
         // A line put in above it, or the line changed: let go, as the selection is, and not moved in another line
         Assert.Contains(changed, Run("file t.md\ncursor 2:3\ninsert $file +2 NEW LINE\n*w\n").Errors);
         Assert.Contains(changed, Run("file t.md\ncursor 2:3\nchange $file +2 new text here\n*w\n").Errors);
+        // undo and redo of a change of your own keep the cursor at its place, with the line as it is then
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\nselect word\n~x\nundo\n*w"));
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\n~! X \nundo\n*w"));
         // A change of another line keeps it
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:3\nchange $file +3 the end\n*w"));

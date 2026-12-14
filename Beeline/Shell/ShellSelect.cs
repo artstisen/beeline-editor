@@ -45,7 +45,9 @@ internal sealed partial class ShellSession
     // A selection is still there in the lines of its file: both ends in the lines, at the start of a character, with the
     // text it selected between them (the one check of a selection: commands, values, print and peek)
     private static bool Holds(Selection selection, IReadOnlyList<string> lines) =>
-        IsIn(lines, selection.Start) && IsIn(lines, selection.End) && TextBetween(lines, selection.Start, selection.End) == selection.Text;
+        // (the start before the end, as a selection is always made: never a slice from the end back)
+        selection.Start.CompareTo(selection.End) <= 0 && IsIn(lines, selection.Start) && IsIn(lines, selection.End) &&
+        TextBetween(lines, selection.Start, selection.End) == selection.Text;
 
     // Nothing selected: the cursor at the start of the selection keeps the line it is in from then on, as a cursor put
     // there does; a selection that has changed lets that cursor go too
@@ -959,12 +961,25 @@ internal sealed partial class ShellSession
         return (file.Item, file.File, file.Lines, cursor.At);
     }
 
+    // A file undone or redone: the cursor put in it stays at its place, with the line as it is now. undo is a step back of
+    // your own (the line of a cut, as it was before the cut), so it does not let the cursor go as a change by another
+    // command does; a place no longer in the lines is let go at the next use, as told then. The cursor of a selection
+    // goes with the selection
+    private void CursorKeptBy(string path)
+    {
+        if (_cursor is { Line: not null } cursor && FileOperations.SamePath(cursor.Path, path) && LinesNow(path) is { } lines && IsIn(lines, cursor.At))
+        {
+            _cursor = CursorAt(path, lines, cursor.At);
+        }
+    }
+
     // A search of peek in the file of the cursor: the cursor to what it found, the place just looked at (as a cursor
     // started there would be), so the next *e or select word works on it. Not while something is selected: a search
     // only looks, and does not let a selection go
     private void CursorToSearch(string path)
     {
-        if (_selection is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
+        // (a selection that holds: kept as it is; one that has changed is let go by the next command, as told then)
+        if (SelectionNow() is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
         _cursor = CursorAt(path, lines, StartOfCursor(path, lines));
     }
 
