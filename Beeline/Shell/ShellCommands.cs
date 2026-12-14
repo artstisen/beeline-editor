@@ -363,6 +363,9 @@ internal sealed partial class ShellSession
                 ? Lang.T("again, !n and !! are refused in a macro: they would run the macro itself")
                 : number >= 1 && number <= kept.Count
                     ? null
+                    // ("again 3-5": a range is kept in a register, not run)
+                    : number == 0 && CommandLine.Argument(line).Contains('-')
+                    ? Lang.T("again runs one command (again 3): a range of them is kept in a register, again 3-5 > $tidy")
                     : kept.Count == 0
                         ? Terminal
                             ? NoCommandsYet

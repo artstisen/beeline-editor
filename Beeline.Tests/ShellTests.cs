@@ -842,6 +842,9 @@ public class ShellTests : IDisposable
         var output = Run("run s1.txt\n").Output;
         Assert.Contains("OUT=<hello>", output);
         Assert.Contains("LAST=<two>", output);
+        // (again with a range, not kept in a register: told how)
+        Assert.Contains(Lang.T("again runs one command (again 3): a range of them is kept in a register, again 3-5 > $tidy"),
+            Run("echo a\necho b\nagain 1-2\n", terminal: true).Errors);
     }
 
     [Fact]

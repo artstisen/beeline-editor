@@ -484,9 +484,10 @@ internal sealed partial class ShellSession
         finally
         {
             var written = _outNow;
-            if (written.Count > 0 && !_keepOut) ShellRegisters.Out = string.Join("\n", written);
+            var lines = written.Count > 0 ? string.Join("\n", written) : null;
+            if (lines is not null && !_keepOut) ShellRegisters.Out = lines;
             (_outNow, _keepOut) = (outer, keepOuter);
-            if (written.Count > 0) KeepWritten(string.Join("\n", written));
+            if (lines is not null) KeepWritten(lines);
         }
     }
 

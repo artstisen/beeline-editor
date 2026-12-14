@@ -892,8 +892,8 @@ internal sealed partial class ShellSession
     // nothing there. $out stays as it was
     private void GetOut(List<string> range)
     {
-        // (also when it is refused: what it tells is not the lines of a command. Typed at the prompt only: in a run, the
-        // lines of the run are $out)
+        // (also when it is refused: what it tells is not the lines of a command. Typed at the prompt only: in a run, $out
+        // is the lines of the command before, and refused here the run stops)
         _keepOut = _runDepth == 0;
         if (range.Count > 1)
         {
