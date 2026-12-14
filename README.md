@@ -9,7 +9,7 @@ Home: [beeline-editor.com](https://beeline-editor.com). Source and releases: [gi
 
 Beeline comes with a comprehensive user manual with a tutorial, so you can dive into the wonderful concept of line editing. It is a Markdown file next to the program, which you can open in Beeline, and a PDF on the [releases page](https://github.com/artstisen/beeline-editor/releases).
 
-The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)).
+The project began in 2022, with the application architecture and codebase written by hand. In later versions, I've used agentic tools to refine, rewrite, test, and conduct code reviews (see [CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit)). All assisted code has been carefully reviewed and thoroughly tested.
 
 ## Why a line editor
 
