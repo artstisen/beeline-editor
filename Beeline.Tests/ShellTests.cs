@@ -554,11 +554,28 @@ public class ShellTests : IDisposable
         Assert.False(Directory.EnumerateFiles(Path.Combine(_data, "buffers")).Any());
     }
 
+    // The place of the cursor ("12:9") after a script on a file, which must run without an error
+    private string CursorAfter(string file, string script)
+    {
+        var (output, errors, _, _) = Run("file " + file + "\n" + script + "\necho $cursor\n");
+        Assert.Equal(string.Empty, errors);
+        return output.Split('\n')[^2];
+    }
+
+    // The text selected after a script on a file, also over lines ("[...]": between the last [ and ]), which must run
+    // without an error
+    private string SelectedAfter(string file, string script)
+    {
+        var (output, errors, _, _) = Run("file " + file + "\n" + script + "\necho [$selected]\n");
+        Assert.Equal(string.Empty, errors);
+        output = output.ReplaceLineEndings("\n");
+        return output[output.LastIndexOf('[')..(output.LastIndexOf(']') + 1)];
+    }
+
     [Fact]
-    public void Star_IsTheCursor_AndEndNewStartsANewBuffer()
+    public void Star_IsTheCursor_AndENewStartsANewBuffer()
     {
         File.WriteAllText(In("work", "t.md"), "See https://example.com/a?b=c now.\nlist.Add(x); done\nend\n");
-        string Cursor(string script) => Run("file t.md\ncursor 1:1\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
 
         // * alone shows the line with the cursor; the forms of * are the cursor commands
         Assert.Contains("  cursor\n", Run("explain *\n").Output);
@@ -570,72 +587,55 @@ public class ShellTests : IDisposable
         Assert.Contains("  cursor back 1\n", Run("explain *b\n").Output);
         Assert.Contains("  cursor start\n", Run("explain *^\n").Output);
         Assert.Contains("  cursor /now\n", Run("explain */now\n").Output);
-        Assert.Contains(Lang.F("{0} takes nothing after it", "*w"), Run("*w 3\n").Errors);
-        // Put at a line, with no cursor yet: the start of it, a column, the start or the end; "." is $line
-        string Placed(string script) => Run("file t.md\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
-        // With no cursor yet, * and the moves start at the start of $line
-        Assert.Equal("2:1", Placed("line 2\n*"));
-        Assert.Equal("2:6", Placed("line 2\n*w"));
-        Assert.Equal("3:1", Placed("line 2\ncursor down"));
-        // A search from a line: the next place with the text from the start of the line; / alone the next one
-        File.WriteAllText(In("work", "s.md"), "storm one\ntwo storm\nthree storm storm\n");
-        string Found(string script) => Run("file s.md\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
-        Assert.Equal("2:5", Found("cursor 2/storm"));
-        Assert.Equal("3:7", Found("*3/storm"));
-        Assert.Equal("3:13", Found("*3/storm\n*/"));
-        Assert.Equal("1:1", Found("*3/storm\n*/\ncursor /"));
-        Assert.Equal("2:5", Found("line 2\n*./storm"));
         Assert.Contains("  cursor 12/the storm\n", Run("explain *12/the storm\n").Output);
-        // ? the place before, back over the top to the end
-        Assert.Equal("3:7", Found("*3/storm\n*/\n*?"));
-        Assert.Equal("2:5", Found("*3/storm\ncursor ?"));
-        Assert.Equal("3:13", Found("*1/storm\n*?"));
-        Assert.Equal("1:1", Found("*2/storm\n*?storm"));
         Assert.Contains("  cursor ?\n", Run("explain *?\n").Output);
-        // With no cursor yet, the moves start at what the last search of peek found in the file
-        Assert.Equal("2:10", Found("peek s.md /storm\n/\n*e"));
-        // (only while $line is the line found: after line 3, at the start of line 3)
-        Assert.Equal("3:1", Found("peek s.md /two\nline 3\n*"));
-        // A search of peek is the text searched for last: */ goes on with it
-        Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
-        // (a search with the wildcards * and ? is not taken: cursor searches a text as it is, so */ goes on with the text before)
-        Assert.Equal("2:5", Found("*1/storm\npeek s.md /st?rm\n*1\n*/"));
-        // Up and down keep the column they started at, over a shorter line; another move forgets it
-        File.WriteAllText(In("work", "c.md"), "a line that is long\nshort\nanother long line here\n");
-        string Moved(string script) => Run("file c.md\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
-        Assert.Equal("2:6", Moved("cursor 1:12\n*d"));
-        Assert.Equal("3:12", Moved("cursor 1:12\n*d\n*d"));
-        Assert.Equal("1:12", Moved("cursor 1:12\n*d\n*u"));
-        Assert.Equal("3:12", Moved("cursor 1:12\ncursor +1l\ncursor down"));
-        Assert.Equal("3:5", Moved("cursor 1:12\n*d\n*l\n*d"));
-        // * with no file: told there is no file; explain of a form that is not one: an unknown command
-        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("drop\nforget\n*\n", yes: true).Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*U"), Run("explain *U\n").Errors);
-        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "~Q"), Run("explain ~Q\n").Errors);
-        // select word starts a cursor too, and an empty file has no line for one
-        Assert.Equal("[two]", Run("file s.md\nline 2\nselect word\necho [$selected]\n").Output.Split('\n')[^2]);
-        File.WriteAllText(In("work", "e.md"), string.Empty);
-        Assert.Contains(Lang.F("{0} is empty: there is no line for the cursor yet", "e.md"), Run("file e.md\n*w\n").Errors);
-        // Top, middle and bottom of the file: the start of the line (*1, *:, *_)
-        Assert.Equal("1:1", Found("*3$\ncursor top"));
-        Assert.Equal("2:1", Found("*:"));
-        Assert.Equal("3:1", Found("*_"));
         Assert.Contains("  cursor bottom\n", Run("explain *_\n").Output);
-        Assert.Equal("1:1", Found("*3$\n*^^"));
-        Assert.Equal("3:1", Found("*3$\n*^"));
         Assert.Contains("  cursor top\n", Run("explain *^^\n").Output);
-        Assert.Equal("2:1", Placed("*2"));
-        Assert.Equal("2:5", Placed("*2:5"));
-        Assert.Equal("2:18", Placed("*2$"));
-        Assert.Equal("3:1", Placed("*3^"));
-        Assert.Equal("2:18", Placed("cursor 2 end"));
-        Assert.Equal("1:1", Placed("cursor 1 start"));
-        Assert.Equal("2:1", Placed("cursor 1 end\ncursor +1"));
-        Assert.Equal("3:4", Placed("line 3\n*.$"));
-        Assert.Equal("1:5", Placed("*1\n*w"));
         Assert.Contains("  cursor 12:9\n", Run("explain *12:9\n").Output);
         Assert.Contains("  cursor . end\n", Run("explain *.$\n").Output);
+        Assert.Contains("  select grow end 2W\n", Run("explain ~+2W\n").Output);
+        // A form takes nothing after it; one that is no form is an unknown command, also to explain
+        Assert.Contains(Lang.F("{0} takes nothing after it", "*w"), Run("*w 3\n").Errors);
         Assert.Contains(Lang.F("{0} takes nothing after it", "*12"), Run("*12 x\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*.md"), Run("*.md\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*U"), Run("explain *U\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "~Q"), Run("explain ~Q\n").Errors);
+        // With no file: told there is no file; an empty file has no line for a cursor
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("drop\nforget\n*\n", yes: true).Errors);
+        File.WriteAllText(In("work", "e.md"), string.Empty);
+        Assert.Contains(Lang.F("{0} is empty: there is no line for the cursor yet", "e.md"), Run("file e.md\n*w\n").Errors);
+        // e new: a new buffer
+        var (output, errors, _, _) = Run("e new\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.T("$buffer: an empty buffer, with no file yet (write notes.md gives it one)"), output);
+    }
+
+    [Fact]
+    public void Cursor_IsPutAtALine_AndMovesByLinesColumnsAndWords_ToTheEdgesOfTheFile()
+    {
+        File.WriteAllText(In("work", "t.md"), "See https://example.com/a?b=c now.\nlist.Add(x); done\nend\n");
+        string Cursor(string script) => CursorAfter("t.md", "cursor 1:1\n" + script);
+
+        // With no cursor yet, * and the moves start at the start of $line
+        Assert.Equal("2:1", CursorAfter("t.md", "line 2\n*"));
+        Assert.Equal("2:6", CursorAfter("t.md", "line 2\n*w"));
+        Assert.Equal("3:1", CursorAfter("t.md", "line 2\ncursor down"));
+        // Put at a line: the start of it, a column, the start or the end; "." is $line
+        Assert.Equal("2:1", CursorAfter("t.md", "*2"));
+        Assert.Equal("2:5", CursorAfter("t.md", "*2:5"));
+        Assert.Equal("2:18", CursorAfter("t.md", "*2$"));
+        Assert.Equal("3:1", CursorAfter("t.md", "*3^"));
+        Assert.Equal("2:18", CursorAfter("t.md", "cursor 2 end"));
+        Assert.Equal("1:1", CursorAfter("t.md", "cursor 1 start"));
+        Assert.Equal("2:1", CursorAfter("t.md", "cursor 1 end\ncursor +1"));
+        Assert.Equal("3:4", CursorAfter("t.md", "line 3\n*.$"));
+        Assert.Equal("1:5", CursorAfter("t.md", "*1\n*w"));
+        // Top, middle and bottom of the file, and the start of the line
+        Assert.Equal("1:1", Cursor("*3$\ncursor top"));
+        Assert.Equal("2:1", Cursor("*:"));
+        Assert.Equal("3:1", Cursor("*_"));
+        Assert.Equal("1:1", Cursor("*3$\n*^^"));
+        Assert.Equal("3:1", Cursor("*3$\n*^"));
         // Up, down, left and right; a count, and the file and the line stop them
         Assert.Equal("2:1", Cursor("*d"));
         Assert.Equal("3:4", Cursor("cursor 2:9\ncursor down 5"));
@@ -656,18 +656,95 @@ public class ShellTests : IDisposable
         Assert.Equal("1:30", Cursor("*w\ncursor +1W"));
         Assert.Contains(Lang.T("-p (words between blanks) goes with word, back and wordend"), Run("file t.md\ncursor up -p\n").Errors);
         Assert.Contains(Lang.F("Give how many, or nothing for one: {0} 3", "cursor down"), Run("file t.md\ncursor down two\n").Errors);
-        // A selection: a word between blanks, and grown by one
-        string Selected(string script) => Run("file t.md\ncursor 1:5\n" + script + "\necho [$selected]\n").Output.Split('\n')[^2];
-        Assert.Equal("[https://example.com/a?b=c]", Selected("select word -p"));
-        Assert.Equal("[https]", Selected("select word"));
-        Assert.Equal("[https://example.com/a?b=c]", Selected("~+W"));
-        Assert.Contains("  select grow end 2W\n", Run("explain ~+2W\n").Output);
-        // e new: a new buffer (* is no longer one)
-        var (output, errors, _, _) = Run("e new\n");
-        Assert.Equal(string.Empty, errors);
-        Assert.Contains(Lang.T("$buffer: an empty buffer, with no file yet (write notes.md gives it one)"), output);
-        // (a word that starts with * and is no form of the cursor is told as an unknown command)
-        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*.md"), Run("*.md\n").Errors);
+        // A selection at the cursor: a word, a word between blanks, and grown by one; select word starts a cursor too
+        Assert.Equal("[https://example.com/a?b=c]", SelectedAfter("t.md", "cursor 1:5\nselect word -p"));
+        Assert.Equal("[https]", SelectedAfter("t.md", "cursor 1:5\nselect word"));
+        Assert.Equal("[https://example.com/a?b=c]", SelectedAfter("t.md", "cursor 1:5\n~+W"));
+        Assert.Equal("[list]", SelectedAfter("t.md", "line 2\nselect word"));
+    }
+
+    [Fact]
+    public void Cursor_SearchesFromALine_OnAndBack_AndGoesOnWithASearchOfPeek()
+    {
+        File.WriteAllText(In("work", "s.md"), "storm one\ntwo storm\nthree storm storm\n");
+        string Found(string script) => CursorAfter("s.md", script);
+
+        // From the start of a line; / alone the next place, from the top again after the last
+        Assert.Equal("2:5", Found("cursor 2/storm"));
+        Assert.Equal("3:7", Found("*3/storm"));
+        Assert.Equal("3:13", Found("*3/storm\n*/"));
+        Assert.Equal("1:1", Found("*3/storm\n*/\ncursor /"));
+        Assert.Equal("2:5", Found("line 2\n*./storm"));
+        // ? the place before, back over the top to the end
+        Assert.Equal("3:7", Found("*3/storm\n*/\n*?"));
+        Assert.Equal("2:5", Found("*3/storm\ncursor ?"));
+        Assert.Equal("3:13", Found("*1/storm\n*?"));
+        Assert.Equal("1:1", Found("*2/storm\n*?storm"));
+        // With no cursor yet, the moves start at what the last search of peek found, while $line is that line
+        Assert.Equal("2:10", Found("peek s.md /storm\n/\n*e"));
+        Assert.Equal("3:1", Found("peek s.md /two\nline 3\n*"));
+        // A search of peek is the text searched for last: */ goes on with it; one with the wildcards * and ? is not
+        // taken (cursor searches a text as it is), so */ goes on with the text before
+        Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
+        Assert.Equal("2:5", Found("*1/storm\npeek s.md /st?rm\n*1\n*/"));
+    }
+
+    [Fact]
+    public void Cursor_UpAndDown_KeepTheColumn_UntilTheCursorMovesAnotherWay()
+    {
+        File.WriteAllText(In("work", "c.md"), "a line that is long\nshort\nanother long line here\n");
+        string Moved(string script) => CursorAfter("c.md", script);
+
+        // Over a shorter line and on, or back: the column it started at
+        Assert.Equal("2:6", Moved("cursor 1:12\n*d"));
+        Assert.Equal("3:12", Moved("cursor 1:12\n*d\n*d"));
+        Assert.Equal("1:12", Moved("cursor 1:12\n*d\n*u"));
+        Assert.Equal("3:12", Moved("cursor 1:12\ncursor +1l\ncursor down"));
+        // Another move, a selection or a cursor put somewhere forgets it
+        Assert.Equal("3:5", Moved("cursor 1:12\n*d\n*l\n*d"));
+        Assert.Equal("3:6", Moved("cursor 1:12\n*d\n~+1\n~c\n*d"));
+        Assert.Equal("3:6", Moved("cursor 1:12\n*d\ncursor 2:6\n*d"));
+    }
+
+    [Fact]
+    public void Cursor_IsLetGo_WhenTheLineItIsInChanges()
+    {
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        var changed = Lang.F("The line of the cursor in {0} has changed: put the cursor again", In("work", "t.md"));
+
+        // A line put in above it, or the line changed: let go, as the selection is, and not moved in another line
+        Assert.Contains(changed, Run("file t.md\ncursor 2:3\ninsert $file +2 NEW LINE\n*w\n").Errors);
+        Assert.Contains(changed, Run("file t.md\ncursor 2:3\nchange $file +2 new text here\n*w\n").Errors);
+        // A change of another line keeps it
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:3\nchange $file +3 the end\n*w"));
+    }
+
+    [Fact]
+    public void Register_HoldsAFormOfTheCursorOrTheSelection_AndRunsIt()
+    {
+        File.WriteAllText(In("work", "t.md"), "They left before dawn.\n");
+
+        Assert.Equal("[left]", SelectedAfter("t.md", "reg m = ~e\ncursor 1:6\n$m"));
+        Assert.Equal("1:10", CursorAfter("t.md", "reg n = *e\ncursor 1:6\n$n"));
+        // (a note in a register is no command: told as one)
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "x"), Run("reg x = *.md notes\n$x\n").Errors);
+    }
+
+    [Fact]
+    public void Help_OfStarAndTilde_ShowsEveryFormOfTheCursorAndTheSelection()
+    {
+        var star = Run("help *\n").Output;
+        foreach (var form in new[] { "*12, *12:9", "*^^, *:, *_", "*^, *$", "*+3, *-2w", "*u, *d", "*w, *b, *e", "*/text, *?text", "*12/text" })
+        {
+            Assert.Contains(form, star);
+        }
+
+        var tilde = Run("help ~\n").Output;
+        foreach (var form in new[] { "~, ~x", "~! text", "~c", "~+3, ~-3", "~w, ~b, ~e", "~$, ~^, ~^^, ~_", "~/text, ~/" })
+        {
+            Assert.Contains(form, tilde);
+        }
     }
 
     [Fact]
@@ -11572,20 +11649,43 @@ public class ShellTests : IDisposable
         Assert.Equal(new string(' ', peek[under - 1].Text.IndexOf("storm", StringComparison.Ordinal)) + "^^^^^", peek[under].Text);
         Assert.Single(peek[under].Bar);
         Assert.Single(CaretsOf(peek));
-        // (the rows of the peek are as many as before: one line fewer, for the row of "^")
+        // (one part of the bar for each row; and one line of the file fewer than without the row of "^")
         Assert.Equal(peek.Sum(line => line.Bar.Length), peek.Count(line => line.Bar.Length > 0));
+        static int LastLineOf(List<StyledLine> lines) => lines.Select(line => System.Text.RegularExpressions.Regex.Match(line.Text, @"^[ >]*(\d+)  Line"))
+            .Where(match => match.Success).Max(match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+        var withCarets = LastLineOf(peek);
         Assert.DoesNotContain("^", ShellRegisters.Peek);
         // The cursor: one ^
         peek = InWindow("file s.md\ncursor 4:3\npeek s.md +3\n", (40, 12)).Shown;
         var four = peek.FindLastIndex(line => line.Text.EndsWith("Line 4", StringComparison.Ordinal));
         Assert.Equal(new string(' ', peek[four].Text.IndexOf("Line 4", StringComparison.Ordinal) + 2) + "^", peek[four + 1].Text);
-        // Not under a line wider than the window, where the colors alone show it; and not with peekcarets off
-        Assert.Empty(CaretsOf(InWindow("file s.md\nselect 31:1-4\npeek s.md bottom\n", (40, 12)).Shown));
+        // Not under a line wider than the window, where the colors alone show it (selected, in the colors)
+        var wide = InWindow("file s.md\nselect 31:1-4\npeek s.md bottom\n", (40, 12)).Shown;
+        Assert.Empty(CaretsOf(wide));
+        Assert.Contains(SyntaxStyle.Selected, wide.Last(line => line.Text.Contains("A line much wider", StringComparison.Ordinal)).Styles!);
+        // With peekwrap off: the row of "^" too, with a part of the bar of its own
+        Shell.PeekWrap = false;
+        try
+        {
+            var unwrapped = InWindow("file s.md\nselect 5:8-12\npeek s.md +3\n", (40, 12)).Shown;
+            unwrapped = unwrapped[unwrapped.FindLastIndex(line => line.Text.Contains("  3  Line 3", StringComparison.Ordinal))..];
+            var caret = unwrapped.FindIndex(line => line.Text.TrimStart().StartsWith('^'));
+            Assert.True(caret > 0);
+            Assert.Single(unwrapped[caret].Bar);
+        }
+        finally
+        {
+            Shell.PeekWrap = true;
+        }
+
+        // Not with peekcarets off, and the peek shows one line more
         Shell.PeekCarets = false;
         try
         {
-            // (the one of select, which prints the line with "^" under it, and none in the peek)
-            Assert.Single(CaretsOf(InWindow("file s.md\nselect 5:8-12\npeek s.md +3\n", (40, 12)).Shown));
+            var plain = InWindow("file s.md\nselect 5:8-12\npeek s.md +3\n", (40, 12)).Shown;
+            plain = plain[plain.FindLastIndex(line => line.Text.Contains("  3  Line 3", StringComparison.Ordinal))..];
+            Assert.Empty(CaretsOf(plain));
+            Assert.Equal(withCarets + 1, LastLineOf(plain));
         }
         finally
         {
@@ -11978,13 +12078,7 @@ public class ShellTests : IDisposable
     public void SelectTo_AWordEnd_TheNextWord_TheTopOrBottom_OrAText()
     {
         File.WriteAllText(In("work", "t.md"), "They left before dawn, see https://ex.com/a?b now.\nThe ferry was late.\nend\n");
-        // (the text selected, also over lines: between the last [ and ])
-        string Selected(string script)
-        {
-            var output = Run("file t.md\n" + script + "\necho [$selected]\n").Output.ReplaceLineEndings("\n");
-            var open = output.LastIndexOf('[');
-            return output[open..(output.LastIndexOf(']') + 1)];
-        }
+        string Selected(string script) => SelectedAfter("t.md", script);
 
         // To the end of the word the selection ends in, or the start of the next word (the blank with it)
         Assert.Equal("[left]", Selected("select 1:6-7\n~e"));
@@ -12001,12 +12095,14 @@ public class ShellTests : IDisposable
         Assert.Contains("  select to wordend 3\n", Run("explain ~3e\n").Output);
         // To the top or the end of the file
         Assert.Equal("[They left before dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("select 2:5-9\n~^^"));
-        Assert.StartsWith("[late.\nend", Selected("select 2:15-19\n~_"));
+        Assert.Equal("[late.\nend]", Selected("select 2:15-19\n~_"));
         Assert.Contains("  select to top\n", Run("explain ~^^\n").Output);
         // To a text, the text included, also over lines; / alone: the text searched for last
         Assert.Equal("[ferry was late]", Selected("select 2:5-9\n~/late"));
         Assert.Equal("[dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("select 1:18-21\nselect to /ferry"));
         Assert.Equal("[The ferry]", Selected("cursor 2:1\n~/ferry"));
+        Assert.Equal("[dawn, see https://ex.com/a?b now.\nThe ferry]", Selected("cursor 1:18\n~/ferry"));
+        Assert.Equal("[The ferry]", Selected("*1/ferry\ncursor 2:1\n~/"));
         Assert.Contains(Lang.F("No {0} after the selection in {1}", "They", In("work", "t.md")), Run("file t.md\nselect 2:5-9\n~/They\n").Errors);
         Assert.Contains(Lang.F("No {0} after the cursor in {1}", "They", In("work", "t.md")), Run("file t.md\ncursor 2:5\n~/They\n").Errors);
         // (a place with the text that starts in the selection and ends after it)

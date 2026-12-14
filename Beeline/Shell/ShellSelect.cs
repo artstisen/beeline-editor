@@ -23,7 +23,18 @@ internal sealed partial class ShellSession
     }
 
     // The cursor: the file and the place (the column is worked out from the line as it is, when it is shown)
-    private readonly record struct Cursor(string Path, Place At);
+    // The cursor: the file, the place, the text of the line it is in (a line changed since lets the cursor go, as the
+    // selection is let go; null for the cursor at the start of a selection, which the selection keeps right), and the
+    // column up and down keep ("Column": while the cursor moves up and down; any other cursor is made without it)
+    private readonly record struct Cursor(string Path, Place At, string? Line, int? Column = null);
+
+    // A cursor at a place of the lines of a file
+    private static Cursor CursorAt(string path, List<string> lines, Place at, int? column = null) =>
+        new(Path.GetFullPath(path), at, lines[at.Line - 1], column);
+
+    // The cursor is where it was put: its line is there, with the text it had
+    private static bool IsAt(List<string> lines, Cursor cursor) =>
+        IsIn(lines, cursor.At) && (cursor.Line is null || lines[cursor.At.Line - 1] == cursor.Line);
 
     // The selection: the file, where it starts and where it ends (the end not in it), and the text selected (lines joined
     // with "\n", and the parts of it in each line)
@@ -36,13 +47,6 @@ internal sealed partial class ShellSession
     private readonly record struct Edges(Item Item, TextFile File, List<string> Lines, Place Start, Place End, bool Empty);
 
     private Cursor? _cursor;
-
-    // The column the cursor keeps while it moves up and down, with the cursor it was kept for: a cursor moved another way
-    // (or put somewhere) is another cursor, and forgets it
-    private (Cursor Cursor, int Column)? _keptColumn;
-
-    // The column an up or down move asks to keep, until the move is done (KeepColumn)
-    private int? _columnToKeep;
 
     // The text cursor /text or select /text searched for last, for cursor / and select / alone
     private string? _textSearched;
@@ -84,7 +88,7 @@ internal sealed partial class ShellSession
     // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines (the last column the last one the selection
     // covers; 0: it ends with the line break before that line); $selected: the text selected. The columns of the lines as
     // they are now; null for none, and for a text another command has changed (as the commands of the selection let it go)
-    private string? CursorValue() => _cursor is { } cursor && LinesNow(cursor.Path) is { } lines && IsIn(lines, cursor.At)
+    private string? CursorValue() => _cursor is { } cursor && LinesNow(cursor.Path) is { } lines && IsAt(lines, cursor)
         ? Number(cursor.At.Line) + ":" + Number(LineWords.ColumnOf(lines[cursor.At.Line - 1], cursor.At.Index))
         : null;
 
@@ -224,6 +228,13 @@ internal sealed partial class ShellSession
     private void MoveCursor(string word)
     {
         if (CurrentCursor(orStart: true) is not { } now) return;
+        if (StepPattern().Match(word) is { Groups: [_, var sign, var count, { Value: "l" or "L" }] })
+        {
+            var (place, column) = UpOrDown(now, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture));
+            SetCursor(now.Item, now.File, now.Lines, place, column);
+            return;
+        }
+
         var line = now.Lines[now.At.Line - 1];
         var to = word switch
         {
@@ -233,12 +244,9 @@ internal sealed partial class ShellSession
             "top" => new Place(1, 0),
             "middle" => new Place((now.Lines.Count + 1) / 2, 0),
             "bottom" => new Place(now.Lines.Count, 0),
-            _ when StepPattern().Match(word) is { Groups: [_, var sign, var count, { Value: "l" or "L" }] } =>
-                UpOrDown(now, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture)),
             _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
         };
         SetCursor(now.Item, now.File, now.Lines, to);
-        KeepColumn();
     }
 
     // "cursor up|down|left|right [n]" (lines, at the same column, or columns on the line), "cursor word|back|wordend [-p]
@@ -248,15 +256,17 @@ internal sealed partial class ShellSession
         if (CountOf("cursor " + where, where, words) is not { } step) return;
         var (count, blanks) = step;
         if (CurrentCursor(orStart: true) is not { } now) return;
-        var line = now.Lines[now.At.Line - 1];
-        var to = where switch
+        if (where is "up" or "down")
         {
-            "up" or "down" => UpOrDown(now, where == "down", count),
-            "left" or "right" => ColumnsOn(line, now.At, where == "right", count),
-            _ => WordMoved(now.Lines, now.At, where, count, blanks)
-        };
+            var (place, column) = UpOrDown(now, where == "down", count);
+            SetCursor(now.Item, now.File, now.Lines, place, column);
+            return;
+        }
+
+        var to = where is "left" or "right"
+            ? ColumnsOn(now.Lines[now.At.Line - 1], now.At, where == "right", count)
+            : WordMoved(now.Lines, now.At, where, count, blanks);
         SetCursor(now.Item, now.File, now.Lines, to);
-        KeepColumn();
     }
 
     // How many words, lines or columns a command goes ("cursor down 3", "select to word 2 -p": one without a number), and
@@ -315,22 +325,14 @@ internal sealed partial class ShellSession
         return at;
     }
 
-    // The cursor moved by lines (cursor up|down, +1l): to the column it had when it first moved up or down, so a short
-    // line on the way does not change it, or the end of a shorter line (the start of a wide character it would fall in
-    // the middle of). The column is kept until the cursor is moved another way (KeepColumn)
-    private Place UpOrDown((Item Item, TextFile File, List<string> Lines, Place At) now, bool forward, int count)
+    // The cursor moved by lines (cursor up|down, +1l): the place, at the column the cursor had when it first moved up or
+    // down (kept in the cursor), so a short line on the way does not change it, or at the end of a shorter line (the start
+    // of a wide character it would fall in the middle of); and that column, for the cursor to keep
+    private (Place Place, int Column) UpOrDown((Item Item, TextFile File, List<string> Lines, Place At) now, bool forward, int count)
     {
-        var column = _keptColumn is { } kept && kept.Cursor == _cursor ? kept.Column : LineWords.ColumnOf(now.Lines[now.At.Line - 1], now.At.Index);
-        _columnToKeep = column;
+        var column = _cursor?.Column ?? LineWords.ColumnOf(now.Lines[now.At.Line - 1], now.At.Index);
         var number = Math.Clamp(forward ? now.At.Line + count : now.At.Line - count, 1, now.Lines.Count);
-        return new Place(number, IndexAtColumn(now.Lines[number - 1], column));
-    }
-
-    // After a move: the column of an up or down move kept with the cursor, or (another move) none
-    private void KeepColumn()
-    {
-        _keptColumn = _columnToKeep is { } column && _cursor is { } cursor ? (cursor, column) : null;
-        _columnToKeep = null;
+        return (new Place(number, IndexAtColumn(now.Lines[number - 1], column)), column);
     }
 
     // "cursor += 3", "cursor -= 2": the cursor moved by columns, on the line it is in, and stopped at its start and end
@@ -857,7 +859,7 @@ internal sealed partial class ShellSession
         else
         {
             _selection = null;
-            _cursor = new Cursor(Path.GetFullPath(item.Path), after);
+            _cursor = CursorAt(item.Path, lines, after);
         }
 
         ShowMarked(item.Path, JoinedAs(file, lines), lines, first, last);
@@ -865,12 +867,11 @@ internal sealed partial class ShellSession
     }
 
     // The cursor put at a place (nothing selected then: a selection starts at the cursor), and the line shown with it
-    private void SetCursor(Item item, TextFile file, List<string> lines, Place at)
+    // ("column": the column an up or down move keeps; any other move forgets it)
+    private void SetCursor(Item item, TextFile file, List<string> lines, Place at, int? column = null)
     {
-        // (a cursor put anywhere forgets the column of up and down; an up or down move keeps it again after this)
-        _keptColumn = null;
         _selection = null;
-        _cursor = new Cursor(Path.GetFullPath(item.Path), at);
+        _cursor = CursorAt(item.Path, lines, at, column);
         ShowMarked(item.Path, file.Text, lines, at.Line, at.Line);
     }
 
@@ -885,7 +886,9 @@ internal sealed partial class ShellSession
     {
         var full = Path.GetFullPath(path);
         _selection = new Selection(full, start, end, TextBetween(lines, start, end));
-        _cursor = new Cursor(full, start);
+        // (the cursor at the start of the selection: the selection tells when its text has changed, and the rest of the
+        // line may change, so the cursor keeps no line of its own)
+        _cursor = new Cursor(full, start, null);
     }
 
     // The lines of the selection shown, as print shows them
@@ -965,7 +968,7 @@ internal sealed partial class ShellSession
                 return null;
             }
 
-            _cursor = new Cursor(Path.GetFullPath(start.Item.Path), StartOfCursor(start.Item.Path, start.Lines));
+            _cursor = CursorAt(start.Item.Path, start.Lines, StartOfCursor(start.Item.Path, start.Lines));
         }
 
         if (_cursor is not { } cursor)
@@ -982,7 +985,9 @@ internal sealed partial class ShellSession
         }
 
         if (PlacedFile(cursor.Path, editable) is not { } file) return null;
-        if (!IsIn(file.Lines, cursor.At))
+        // (a line changed since the cursor was put, also by lines put in or taken out above it: the cursor is let go, as
+        // the selection is, rather than move in a line it was not put in)
+        if (!IsAt(file.Lines, cursor))
         {
             _cursor = null;
             Error(Lang.F("The line of the cursor in {0} has changed: put the cursor again", cursor.Path));
@@ -1135,7 +1140,7 @@ internal sealed partial class ShellSession
         if (unit is "l" or "L")
         {
             // (an end at the start of a line, after the line break, counts from the line before it)
-            var from = !atStart && at.Index == 0 && at.Line > 1 ? at.Line - 1 : at.Line;
+            var from = !atStart && at is { Index: 0, Line: > 1 } ? at.Line - 1 : at.Line;
             var target = forward ? from + count : from - count;
             // (made smaller by more lines than there are on that side: nothing is left, as told then)
             if (inward && (target < 1 || target > lines.Count)) return atStart ? new Place(lines.Count, lines[^1].Length) : new Place(1, 0);
@@ -1221,7 +1226,8 @@ internal sealed partial class ShellSession
             return end > start && line[start..end] == selection.Parts[number - selection.Start.Line] ? (start, end - start) : null;
         }
 
-        if (_cursor is { } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.At.Index <= line.Length)
+        if (_cursor is { } cursor && cursor.At.Line == number && FileOperations.SamePath(cursor.Path, path) && cursor.At.Index <= line.Length &&
+            (cursor.Line is null || line == cursor.Line))
         {
             return (cursor.At.Index, 0);
         }

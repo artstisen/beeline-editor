@@ -628,7 +628,9 @@ internal sealed partial class ShellSession
         // (a program, or a command typed without blanks, "p2", "o3p1l20", "a%+6": with more than letters in its first word, so
         // a note of words, "do it", is never run; "+1 a note" is told above)
         // (a letter alone as typed: "P 4" is no command)
+        // (a form of the cursor or the selection, "*e", "~w": a register holds them as a macro does)
         if (Commands.IsKnown(first.Length == 1 ? first : first.ToLowerInvariant()) || first.StartsWith('!') ||
+            (first is ['*' or '~', ..] && CommandLanguage.ShortForm((value + " " + rest).Trim()) is { Problem: null }) ||
             // (a letter of the short language alone, "u", "s" with "$r teh the" typed: never a letter with words, which can be
             // a note, "x 2", "u turn")
             (value.Trim().Length == 1 && CommandLanguage.LetterCommand(first[0]) is not null &&
@@ -1467,7 +1469,8 @@ internal sealed partial class ShellSession
             styles = WithSelection(lines[number - 1], styles, marked);
 
             StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
-            if (carets && marked is { } shown && CaretLine(lines[number - 1], number, width, shown) is { } caret) StyledTextLine(caret);
+            // (the line of "^" print writes, as PrintedAt counts it when it fits the lines to the window)
+            if (carets && CaretUnder(new CaretRows(path, true), lines, number, width, true) is { } caret) StyledTextLine(caret);
         }
     }
 
@@ -3222,9 +3225,10 @@ internal sealed partial class ShellSession
         sign.Length == 0
             ? []
             : ShortFormRows(rows).Where(row => row != shown && row.Command.Split(", ").Any(form =>
-                form.Length > sign.Length && form.StartsWith(sign, StringComparison.Ordinal) && (char.IsLetter(sign[0])
+                // (* and ~: all the forms of the cursor and the selection, "*12", "~+3", "~/text" too)
+                form.Length > sign.Length && form.StartsWith(sign, StringComparison.Ordinal) && (sign is "*" or "~" || (char.IsLetter(sign[0])
                     ? sign.Length == 1 && (form[1] is not '%' && !char.IsLetterOrDigit(form[1]) || form == sign + sign)
-                    : form[sign.Length] == ' ' || char.IsLetter(form[sign.Length]))));
+                    : form[sign.Length] == ' ' || char.IsLetter(form[sign.Length])))));
 
     // The rows of help of the verbose command a short form runs ("retype" for c): those that name the short form
     // ("peek, ." for .), or else those with the rest of the command in them ("peek [file|n] top|middle|bottom|n%" for ^,

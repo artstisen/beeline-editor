@@ -2245,6 +2245,7 @@ Copied to the clipboard
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). `~p` puts `$clip` in at the cursor, and each line break in it breaks the line there, so the last line of `$clip` goes on with the rest of the line. To move whole lines, select them with the line break after them (`select 12-14`, then `~+1`), cut them, and paste at the start of a line
 - The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and `cursor`, `select` and `selection` still work in the file they were set in. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. The cursor and the selection follow the file they were set in when the file is renamed or moved, and are cleared when that file is deleted
 - The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is cleared, and Beeline tells you to select again, rather than change the wrong text
+- The cursor keeps the text of the line where the cursor is, in the same way: when another command changes that line, or puts lines in or takes lines out above it, the cursor is let go, and Beeline tells you to put the cursor again, rather than move in another line. The cursor at the start of a selection goes with the selection
 - `$cursor` is the place of the cursor (`12:9`), `$selection` the place of the selection (`12:9-20`), and `$selected` the text selected: `find -t $selected`, `insert todo.md bottom $selected`
 - From the end of a line, `cursor +3` goes over the line break into the next line, while `cursor += 3` stays at the end: use `+n` to move through the text, and `+= n` to stay in the line
 - An example of `~p` with lines copied: with `$clip` "abc def" and "xyz" (`clip lines notes.md 1-2`) and the cursor at 1:4 of "abc def", `~p` makes line 1 "abcabc def", then "xyz def"
@@ -3044,7 +3045,7 @@ $op plot.md                             runs: open plot.md
 
 When the register starts with a command, the rest of the line is added after the command.
 
-- A command typed without blanks (`a%+6`), a short program (`o3p1l20`) and a letter of a short program alone (`u`) count as commands too, and `!!` runs them again. A letter with words after it (`x 2`, `u turn`) is a note, and is never run
+- A command typed without blanks (`a%+6`), a short program (`o3p1l20`), a letter of a short program alone (`u`) and a form of the cursor or the selection (`*e`, `~w`) count as commands too, and `!!` runs them again. A letter with words after it (`x 2`, `u turn`) is a note, and is never run
 - A register that holds a path (`file x > $r`) or a text is no command: put the register in a command (`open $r`). A register of several lines is run with `run`
 - A register with `+12!` can be the start of a command too (`reg w = +12!`, then `$w New text`). A register that already has the text (`+1 for the plan`) is not run when the name is typed alone, as the register can be a note: `run $r` runs it
 - A name set by Beeline (`$file`, `$clip` ...) is not a command
