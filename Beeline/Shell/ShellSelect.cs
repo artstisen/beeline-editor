@@ -486,7 +486,9 @@ internal sealed partial class ShellSession
         // (a selection that has changed: told, and its cursor let go with it)
         if (_selection is { } selection && SelectionNow() is null)
         {
-            Line(Lang.F("The selection in {0} has changed: select it again", selection.Path));
+            Line(FileOperations.IsFileThere(selection.Path)
+                ? Lang.F("The selection in {0} has changed: select it again", selection.Path)
+                : Lang.F("{0} is not there: the selection is let go", selection.Path));
             LetSelectionGo(true);
         }
         else
@@ -627,7 +629,10 @@ internal sealed partial class ShellSession
         var last = at.Lines[endLine - 1];
         if ((to == 0 && endLine > at.Line ? 0 : EndOfColumn(last, to)) is not { } end)
         {
-            Error(NoColumn(endLine, last, to, false));
+            // (an empty last line has no column to end at: the line break before it is the end, column 0)
+            Error(last.Length == 0 && endLine > at.Line
+                ? Lang.F("Line {0} is empty: {0}:0 ends the selection with the line break before it", endLine)
+                : NoColumn(endLine, last, to, false));
             return;
         }
 
@@ -933,6 +938,14 @@ internal sealed partial class ShellSession
         }
 
         ShowMarked(item.Path, JoinedAs(file, lines), lines, first, last);
+        // (lines taken out or put in: the lines before and the lines now)
+        if (last - first != end.Line - start.Line)
+        {
+            static string Told(int from, int to) => from == to ? Lang.F("line {0}", from) : Lang.F("lines {0}-{1}", from, to);
+            Line(Lang.F("{0}: {1} changed into {2}", item.Path, Told(start.Line, end.Line), Told(first, last)));
+            return;
+        }
+
         TellChanged(item.Path, first, last);
     }
 
@@ -968,8 +981,12 @@ internal sealed partial class ShellSession
     }
 
     // Lines shown as print shows them, with the cursor or the selection marked (see Marked), and a line of "^" under them
-    private void ShowMarked(string path, string text, List<string> lines, int first, int last) =>
+    // (in another file than $file, the file named first: the cursor and the selection stay in the file they were set in)
+    private void ShowMarked(string path, string text, List<string> lines, int first, int last)
+    {
+        if (!IsFile(path)) Line(Lang.F("In {0}", Buffers.Shown(path)));
         PrintNumbered(path, text, lines, [.. Enumerable.Range(first, last - first + 1)], carets: true);
+    }
 
     // The text from a place to a place, the lines joined with "\n"
     private static string TextBetween(List<string> lines, Place start, Place end) => start.Line == end.Line
@@ -1141,7 +1158,8 @@ internal sealed partial class ShellSession
             : FoundAfter(file.Lines, fromLine ?? (forCursor
                 ? _cursor is { } c && Here(c.Path) && IsAt(file.Lines, c) ? c.At with { Index = c.At.Index + 1 } : start
                 : SelectionNow() is { Selection: var s } && Here(s.Path) ? s.End
-                : _cursor is { } at && Here(at.Path) && IsAt(file.Lines, at) ? at.At
+                // (after the cursor, as cursor /text: the place the cursor is at was found already)
+                : _cursor is { } at && Here(at.Path) && IsAt(file.Lines, at) ? at.At with { Index = at.At.Index + 1 }
                 : start), text);
         if (found is { } place) return (file.Item, file.File, file.Lines, place.Start, place.End);
 
@@ -1308,8 +1326,8 @@ internal sealed partial class ShellSession
             var start = number == selection.Start.Line ? selection.Start.Index : 0;
             var end = number == selection.End.Line ? selection.End.Index : line.Length;
             if (end > line.Length || start > end) return null;
-            // (only the line break after the first line of the selection: one ^ after the line)
-            if (start == end && start == line.Length && number == selection.Start.Line && selection.End.Line > number) return (start, 0);
+            // (only the line break after a line of the selection, the first one or an empty one among them: one ^ after it)
+            if (start == end && start == line.Length && selection.End.Line > number) return (start, 0);
             return end > start && line[start..end] == selection.Parts[number - selection.Start.Line] ? (start, end - start) : null;
         }
 
@@ -1342,6 +1360,8 @@ internal sealed partial class ShellSession
             var start = number == selection.Start.Line ? selection.Start.Index : 0;
             var end = number == selection.End.Line ? selection.End.Index : line.Length;
             if (end > line.Length || start > end || line[start..end] != selection.Parts[number - selection.Start.Line]) return false;
+            // (the ends at the start of a character, as the other checks take them: not half a letter with an accent)
+            if ((number == selection.Start.Line && !IsBoundary(line, start)) || (number == selection.End.Line && !IsBoundary(line, end))) return false;
         }
 
         return true;
