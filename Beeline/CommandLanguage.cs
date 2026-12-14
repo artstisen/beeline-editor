@@ -163,6 +163,49 @@ internal static partial class CommandLanguage
             // (".!": the last peek again, without the marks of a search)
             case ".!":
                 return argument.Length == 0 ? ("peek unmark", null) : (null, Lang.T(".! takes nothing after it: .! alone shows the last peek again without the marks"));
+            // (the forms of the cursor and the selection: CursorOrSelectionForm)
+            case ['*' or '~', ..] when CursorOrSelectionForm(line, typed, name, argument) is { } form:
+                return form;
+            // ("+12:9": the cursor at column 9 of line 12; "+12:9-20": columns 9 to 20 selected; ".:9" on $line)
+            case ['+', ..] when PlaceForm().IsMatch(name):
+                return argument.Length == 0
+                    ? ((name.Contains('-') ? "select " : "cursor ") + name[1..], null)
+                    : (null, Lang.F("{0} takes nothing after it", name));
+            // ("pp": the lines printed last again)
+            case "pp":
+                return argument.Length == 0 ? ("print again", null) : (null, Lang.T("pp takes nothing after it: pp alone prints the lines printed last again"));
+            // ("<" and ">": a file back and forward, nav; "< 3" and "<3": three files)
+            case ['<' or '>', .. var count] when count.All(char.IsAsciiDigit) && (count.Length == 0 || argument.Length == 0):
+                var navSteps = count.Length > 0 ? count : argument;
+                var way = name[0] == '<' ? "nav back" : "nav forward";
+                return navSteps.Length == 0 ? (way, null)
+                    : navSteps.All(char.IsAsciiDigit) && navSteps.TrimStart('0').Length > 0 ? (way + " " + navSteps, null)
+                    : (null, Lang.F("{0} takes how many files, or nothing: {0} 3", name[0]));
+            case "/" or "?":
+                return argument.Length == 0 ? ("peek " + name, null) : (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
+            // ("?storm": ? takes nothing after it; only / takes a text)
+            case ['?', ..]:
+                return (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"));
+            // ("/and/or" and "/Users" too: "peek / text" is always a search, "peek /Users" can be a path)
+            case ['/', ..]:
+                return ("peek / " + line[1..], null);
+        }
+
+        // ("a before": before is for input alone, and i is short for it)
+        if (name == "a" && CommandLine.Name(argument).Equals("before", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, Lang.T("Give a file and where, or nothing: input, input notes.md, input notes.md +12"));
+        }
+
+        return ShortForms.FirstOrDefault(form => form.Short == name) is { Command: { } verbose } ? (With(verbose), null) : null;
+    }
+
+    // A form of the cursor (*) or the selection (~), with the verbose command it runs or what it does not take; null for
+    // a word that starts with * or ~ and is no form of them (told then as an unknown command)
+    private static (string? Command, string? Problem)? CursorOrSelectionForm(string line, string typed, string name, string argument)
+    {
+        switch (name)
+        {
             // ("~": the selection; "~x", "~y", "~p": cut, copy, paste; "~c": nothing selected; "~! text": a text in its place)
             case "~":
                 return argument.Length == 0 ? ("selection", null) : (null, Lang.T("~ takes nothing after it: ~! text puts a text in place of the selection"));
@@ -213,38 +256,9 @@ internal static partial class CommandLanguage
                     ? ("select to " + (char.ToLowerInvariant(toWord.Groups[2].Value[0]) switch { 'w' => "word", 'b' => "back", _ => "wordend" }) + " " +
                        (toWord.Groups[1].Length > 0 ? toWord.Groups[1].Value : "1") + (char.IsUpper(toWord.Groups[2].Value[0]) ? " -p" : string.Empty), null)
                     : (null, Lang.F("{0} takes nothing after it", typed));
-            // ("+12:9": the cursor at column 9 of line 12; "+12:9-20": columns 9 to 20 selected; ".:9" on $line)
-            case ['+', ..] when PlaceForm().IsMatch(name):
-                return argument.Length == 0
-                    ? ((name.Contains('-') ? "select " : "cursor ") + name[1..], null)
-                    : (null, Lang.F("{0} takes nothing after it", name));
-            // ("pp": the lines printed last again)
-            case "pp":
-                return argument.Length == 0 ? ("print again", null) : (null, Lang.T("pp takes nothing after it: pp alone prints the lines printed last again"));
-            // ("<" and ">": a file back and forward, nav; "< 3" and "<3": three files)
-            case ['<' or '>', .. var count] when count.All(char.IsAsciiDigit) && (count.Length == 0 || argument.Length == 0):
-                var navSteps = count.Length > 0 ? count : argument;
-                var way = name[0] == '<' ? "nav back" : "nav forward";
-                return navSteps.Length == 0 ? (way, null)
-                    : navSteps.All(char.IsAsciiDigit) && navSteps.TrimStart('0').Length > 0 ? (way + " " + navSteps, null)
-                    : (null, Lang.F("{0} takes how many files, or nothing: {0} 3", name[0]));
-            case "/" or "?":
-                return argument.Length == 0 ? ("peek " + name, null) : (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", name));
-            // ("?storm": ? takes nothing after it; only / takes a text)
-            case ['?', ..]:
-                return (null, Lang.F("{0} takes nothing after it: peek notes.md /storm, then {0}", "?"));
-            // ("/and/or" and "/Users" too: "peek / text" is always a search, "peek /Users" can be a path)
-            case ['/', ..]:
-                return ("peek / " + line[1..], null);
         }
 
-        // ("a before": before is for input alone, and i is short for it)
-        if (name == "a" && CommandLine.Name(argument).Equals("before", StringComparison.OrdinalIgnoreCase))
-        {
-            return (null, Lang.T("Give a file and where, or nothing: input, input notes.md, input notes.md +12"));
-        }
-
-        return ShortForms.FirstOrDefault(form => form.Short == name) is { Command: { } verbose } ? (With(verbose), null) : null;
+        return null;
     }
 
     // The unit of a step as the commands take it: W (words between blanks) as typed, w and l in small letters

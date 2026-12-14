@@ -857,6 +857,7 @@ public class ShellTests : IDisposable
         // (a note in a register is no command, and neither is a path that looks like a search: told as one)
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "x"), Run("reg x = *.md notes\n$x\n").Errors);
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "p"), Run("reg p = ~/notes/plan.md\n$p\n").Errors);
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "q"), Run("reg q = ~/plan.md\n$q\n").Errors);
     }
 
     [Fact]
@@ -11787,6 +11788,10 @@ public class ShellTests : IDisposable
         peek = InWindow("file s.md\ncursor 4:3\npeek s.md +3\n", (40, 12)).Shown;
         var four = peek.FindLastIndex(line => line.Text.EndsWith("Line 4", StringComparison.Ordinal));
         Assert.Equal(new string(' ', peek[four].Text.IndexOf("Line 4", StringComparison.Ordinal) + 2) + "^", peek[four + 1].Text);
+        // A search of peek moves the cursor before the peek is shown: the ^ under the line found, not where the cursor was
+        var searched = InWindow("file s.md\ncursor 3:1\npeek s.md /storm\n", (40, 12)).Shown;
+        searched = searched[searched.FindLastIndex(line => line.Text.Contains("Line 5 storm", StringComparison.Ordinal))..];
+        Assert.Equal("^", searched[1].Text.Trim());
         // Not under a line wider than the window, where the colors alone show it (selected, in the colors)
         var wide = InWindow("file s.md\nselect 31:1-4\npeek s.md bottom\n", (40, 12)).Shown;
         Assert.Empty(CaretsOf(wide));

@@ -62,11 +62,8 @@ internal sealed partial class ShellSession
     }
 
     // The selection: the file, where it starts and where it ends (the end not in it), and the text selected (lines joined
-    // with "\n", and the parts of it in each line)
-    private sealed record Selection(string Path, Place Start, Place End, string Text)
-    {
-        internal string[] Parts { get; } = Text.Split('\n');
-    }
+    // with "\n")
+    private sealed record Selection(string Path, Place Start, Place End, string Text);
 
     // The selection, or an empty one at the cursor to grow from, with the file and its lines
     private readonly record struct Edges(Item Item, TextFile File, List<string> Lines, Place Start, Place End, bool Empty);
@@ -147,10 +144,12 @@ internal sealed partial class ShellSession
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor 12 [start|end]", "cursor start|end" (or ^ and $), "cursor /text"
-    // (the next text after the cursor), "cursor +3", "cursor -2w", "cursor +1W" (characters, words or words between
-    // blanks, on over the lines), "cursor +1l" (lines, at the same column), "cursor += 3", "cursor -= 2" (columns, on the
-    // line the cursor is in), "cursor up|down|left|right [n]", "cursor word|back|wordend [-p] [n]"
+    // "cursor": the line with the cursor marked; "cursor 12:9", "cursor .:9", "cursor 12 [start|end]", "cursor start|end"
+    // (or ^ and $), "cursor top|middle|bottom"; "cursor /text", "cursor ?text" (the next place with the text after the
+    // cursor, or the one before; / and ? alone: the text searched for last), "cursor 12/text" (from a line); "cursor +3",
+    // "cursor -2w", "cursor +1W" (characters, words or words between blanks, on over the lines), "cursor +1l" (lines, at
+    // the same column), "cursor += 3", "cursor -= 2" (columns, on the line the cursor is in), "cursor up|down|left|right
+    // [n]", "cursor word|back|wordend [-p] [n]"
     private void CursorCommand(string argument)
     {
         var words = Words(argument);
@@ -209,13 +208,13 @@ internal sealed partial class ShellSession
             return;
         }
 
-        // (a step as typed: +2W, words between blanks, is not +2w)
         if (words.Count == 1 && word is "start" or "end" or "^" or "$" or "top" or "middle" or "bottom")
         {
             MoveCursor(word);
             return;
         }
 
+        // (a step as typed: +2W, words between blanks, is not +2w)
         if (words.Count == 1 && StepPattern().IsMatch(words[0]))
         {
             MoveCursor(words[0]);
@@ -246,7 +245,8 @@ internal sealed partial class ShellSession
         SetCursor(at.Item, at.File, at.Lines, new Place(at.Line, index));
     }
 
-    // "cursor start|end|^|$", "cursor +3", "cursor -2w", "cursor +1W", "cursor +1l": the cursor moved from where it is
+    // "cursor start|end|^|$", "cursor top|middle|bottom", "cursor +3", "cursor -2w", "cursor +1W", "cursor +1l": the cursor
+    // moved from where it is
     private void MoveCursor(string word)
     {
         if (CurrentCursor() is not { } now) return;
@@ -751,7 +751,7 @@ internal sealed partial class ShellSession
                 {
                     "upper" => selected.ToUpperInvariant(),
                     "lower" => selected.ToLowerInvariant(),
-                    _ => string.Join("\n", now.Selection.Parts.Select(LineWords.TitleLine))
+                    _ => string.Join("\n", now.Selection.Text.Split('\n').Select(LineWords.TitleLine))
                 };
                 if (text == selected)
                 {
@@ -999,21 +999,23 @@ internal sealed partial class ShellSession
     // A search of peek in the file of the cursor: the cursor to what it found, the place just looked at (as a cursor
     // started there would be), so the next *e or select word works on it. Not while something is selected: a search
     // only looks, and does not let a selection go
-    private void CursorToSearch(string path)
+    // ("line": the line found, given before the peek is shown, so the peek marks the cursor where it is now)
+    private void CursorToSearch(string path, int line)
     {
         // (a selection that holds: kept as it is)
         if (SelectionNow() is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
         // (a selection that has changed: let go, as the cursor of it moves on; an undo can then not bring it back apart from
         // its cursor)
         _selection = null;
-        _cursor = CursorAt(path, lines, StartOfCursor(path, lines));
+        _cursor = CursorAt(path, lines, StartOfCursor(path, lines, line));
     }
 
     // Where a cursor starts in a file that has none yet: at what the last search of peek found in the file (peek /storm,
     // /storm), else at the start of $line, or of the first line when the file has no line yet
-    private Place StartOfCursor(string path, List<string> lines)
+    // ("at": the line to start at, else $line)
+    private Place StartOfCursor(string path, List<string> lines, int? at = null)
     {
-        var here = Math.Clamp(FileLine ?? 1, 1, lines.Count);
+        var here = Math.Clamp(at ?? FileLine ?? 1, 1, lines.Count);
         // (only while $line is the line found: after line 40, the cursor starts at line 40)
         if (_lastSearch is { } search && FileOperations.SamePath(search.Path, path) && search.Line == here &&
             FileSearch.SearchPattern(search.Text, search.Expression, out _) is { } pattern)

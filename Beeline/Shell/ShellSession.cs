@@ -466,7 +466,7 @@ internal sealed partial class ShellSession
         }
         finally
         {
-            if (_outNow.Count > 0 && !_keepOut) ShellRegisters.Out = string.Join("\n", _outNow);
+            KeptAsOut(_outNow);
             _outNow = null;
         }
     }
@@ -483,12 +483,19 @@ internal sealed partial class ShellSession
         }
         finally
         {
-            var written = _outNow;
-            var lines = written.Count > 0 ? string.Join("\n", written) : null;
-            if (lines is not null && !_keepOut) ShellRegisters.Out = lines;
+            var lines = KeptAsOut(_outNow);
             (_outNow, _keepOut) = (outer, keepOuter);
             if (lines is not null) KeepWritten(lines);
         }
+    }
+
+    // The lines a command wrote made $out, when it wrote any and was not get $out; the text of them (null: none)
+    private string? KeptAsOut(List<string> written)
+    {
+        if (written.Count == 0) return null;
+        var lines = string.Join("\n", written);
+        if (!_keepOut) ShellRegisters.Out = lines;
+        return lines;
     }
 
     // A line written, kept for $out (a text of several lines as its lines)
