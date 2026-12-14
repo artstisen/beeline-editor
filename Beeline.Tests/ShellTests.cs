@@ -661,6 +661,14 @@ public class ShellTests : IDisposable
         Assert.Equal("[https]", SelectedAfter("t.md", "cursor 1:5\nselect word"));
         Assert.Equal("[https://example.com/a?b=c]", SelectedAfter("t.md", "cursor 1:5\n~+W"));
         Assert.Equal("[list]", SelectedAfter("t.md", "line 2\nselect word"));
+        // (after *e the cursor is just after the word: select word takes the word that ends there)
+        Assert.Equal("[See]", SelectedAfter("t.md", "cursor 1:1\n*e\nselect word"));
+        // A count as large as an int stops at the edges, and does not go round
+        Assert.Equal("3:1", Cursor("cursor down 2147483647"));
+        Assert.Equal("1:35", Cursor("cursor right 2147483647"));
+        Assert.Equal("1:1", Cursor("*$\ncursor left 2147483647"));
+        // Nothing to select at the end of the file
+        Assert.Contains(Lang.T("Nothing to select: the place is at the end of the file"), Run("file t.md\nselect 3:4 3\n").Errors);
     }
 
     [Fact]
@@ -687,6 +695,21 @@ public class ShellTests : IDisposable
         // taken (cursor searches a text as it is), so */ goes on with the text before
         Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
         Assert.Equal("2:5", Found("*1/storm\npeek s.md /st?rm\n*1\n*/"));
+        // forget forgets the text searched for last
+        Assert.Contains(Lang.T("Give a text: select /storm selects the next storm, cursor /storm puts the cursor at it"),
+            Run("file s.md\n*/storm\nforget\n*/\n", yes: true).Errors);
+    }
+
+    [Fact]
+    public void Cursor_StepsManyWordsOfAVeryLongLine_ReadingTheLineOnce()
+    {
+        // (100 000 words on one line: a step of each word reads the words of the line again, which would take minutes)
+        File.WriteAllText(In("work", "long.md"), string.Concat(Enumerable.Repeat("ab ", 100_000)) + "\nend\n");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.Equal("2:1", CursorAfter("long.md", "cursor 1:1\ncursor word 999999999"));
+        Assert.Equal("1:299998", CursorAfter("long.md", "cursor 2:1\n*b"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), watch.Elapsed.ToString());
     }
 
     [Fact]
@@ -718,6 +741,11 @@ public class ShellTests : IDisposable
         // A change of another line keeps it
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:3\nchange $file +3 the end\n*w"));
+        // The cursor a selection leaves: checked once nothing is selected (~c), as a cursor put there
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Contains(changed, Run("file t.md\nselect 2:1-5\n~c\ninsert $file +1 NEW\n*w\n").Errors);
+        File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
+        Assert.Equal("2:7", CursorAfter("t.md", "select 2:1-5\n~c\n*w"));
     }
 
     [Fact]
@@ -727,8 +755,9 @@ public class ShellTests : IDisposable
 
         Assert.Equal("[left]", SelectedAfter("t.md", "reg m = ~e\ncursor 1:6\n$m"));
         Assert.Equal("1:10", CursorAfter("t.md", "reg n = *e\ncursor 1:6\n$n"));
-        // (a note in a register is no command: told as one)
+        // (a note in a register is no command, and neither is a path that looks like a search: told as one)
         Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "x"), Run("reg x = *.md notes\n$x\n").Errors);
+        Assert.Contains(Lang.F("${0} does not start with a command: put it in one (open ${0})", "p"), Run("reg p = ~/notes/plan.md\n$p\n").Errors);
     }
 
     [Fact]

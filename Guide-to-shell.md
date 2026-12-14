@@ -2173,7 +2173,7 @@ A cursor and a selection let you work inside lines, the insert and print way (se
 
 ![A word of a line selected with +6:41 and ~+1w, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp](docs/screenshots/shell-select.png)
 
-The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection goes from one place to another: `12:9-20` is columns 9 to 20 of line 12, and `12:9-14:3` goes from column 9 of line 12 to column 3 of line 14. `print` shows them: a line of `^` under each line marks the selection, or the cursor, and in the window the selection is in reverse colors. `peek` shows the selection in reverse colors too.
+The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection goes from one place to another: `12:9-20` is columns 9 to 20 of line 12, and `12:9-14:3` goes from column 9 of line 12 to column 3 of line 14. `print` shows them: a line of `^` under each line marks the selection, or the cursor, and in the window the selection is in reverse colors. `peek` shows them the same way, with the line of `^` in the window.
 
 ```
 ~/trip> select 3:5-9
@@ -2213,15 +2213,15 @@ Copied to the clipboard
 | `cursor right 3`, `cursor left 2` (`*3r`, `*2l`) | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line. `cursor += 3` and `cursor -= 2` do the same |
 | `cursor word`, `cursor back`, `cursor wordend` (`*w`, `*b`, `*e`) | The cursor to the start of the next word, to the start of the word before (or of the word it is in), or to the end of the word (at the end of a word, to the end of the next), on over the lines. A number moves so many words: `cursor word 3` (`*3w`) |
 | `cursor word -p`, `cursor back -p`, `cursor wordend -p` (`*W`, `*B`, `*E`) | The same, with all between blanks as a word: `https://example.com/a?b=c` and `list.Add(x);` are one word each |
-| `cursor /text` (`*/text`) | The cursor to the next place with the text in `$file`, after the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line) |
-| `cursor /` (`*/`) | The cursor to the next place of the text searched for last, by `cursor`, `select` or a search of `peek`: type it again for the match after that |
+| `cursor /text` (`*/text`) | The cursor to the next place with the text in `$file`, after the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; from the top again after the last line) |
+| `cursor /` (`*/`) | The cursor to the next place of the text searched for last, by `cursor`, `select` or a search of `peek` without `*` or `?`: type it again for the match after that |
 | `cursor ?` (`*?`) | The cursor to the place before, with the text searched for last. Before the first place in the file, it goes on from the end of the file. `cursor ?text` (`*?text`) searches back for a text |
 | `cursor 12/text` (`*12/text`) | The cursor to the next place with the text in `$file`, from the start of line 12. `cursor ./text` searches from the start of `$line` |
 | `select 12:9-20` (`+12:9-20`) | Select columns 9 to 20 of line 12 |
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
-| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text exactly, `*` and `?` too, in any letter case; from the top again after the last line). `select /` alone selects the next place of the text searched for last |
+| `select /text` | Select the next place with the text in `$file`, after the selection or from the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; from the top again after the last line). `select /` alone selects the next place of the text searched for last |
 | `select word` | Select the word the cursor is in |
 | `select word -p` | Select all between blanks where the cursor is: a link, a path or a piece of code as one word |
 | `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of the line, numbered as `words` shows them. `select .` is the line of `$line`, and `select .:9-20` columns of it |
@@ -2239,7 +2239,7 @@ Copied to the clipboard
 | `selection clear` (`~c`), `select none` | Select nothing (the two are the same): the text stays as it is, and the cursor at the start of what was selected |
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused. A tab counts as one column, as `words` counts it, though the window shows it to the next tab stop
-- `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor, and with no cursor yet where `cursor` would put it (at what a search of `peek` found, else at the start of `$line`): `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
+- `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor, and with no cursor yet (also for `select word`) where `cursor` would put it (at what a search of `peek` found, else at the start of `$line`): `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
 - After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
 - Growing by words takes the end of the selection to the end of the next word, on into the next lines when the line has no more, and the start to the start of the word before. Shrinking by words takes off the last word (or the first) and the blanks next to it. Growing by lines takes the end to the end of the next line, and the start to the start of the line above; shrinking by lines goes the other way. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). `~p` puts `$clip` in at the cursor, and each line break in it breaks the line there, so the last line of `$clip` goes on with the rest of the line. To move whole lines, select them with the line break after them (`select 12-14`, then `~+1`), cut them, and paste at the start of a line

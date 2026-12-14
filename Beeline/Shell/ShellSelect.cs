@@ -22,7 +22,6 @@ internal sealed partial class ShellSession
         public int CompareTo(Place other) => Line != other.Line ? Line.CompareTo(other.Line) : Index.CompareTo(other.Index);
     }
 
-    // The cursor: the file and the place (the column is worked out from the line as it is, when it is shown)
     // The cursor: the file, the place, the text of the line it is in (a line changed since lets the cursor go, as the
     // selection is let go; null for the cursor at the start of a selection, which the selection keeps right), and the
     // column up and down keep ("Column": while the cursor moves up and down; any other cursor is made without it)
@@ -32,9 +31,27 @@ internal sealed partial class ShellSession
     private static Cursor CursorAt(string path, List<string> lines, Place at, int? column = null) =>
         new(Path.GetFullPath(path), at, lines[at.Line - 1], column);
 
-    // The cursor is where it was put: its line is there, with the text it had
-    private static bool IsAt(List<string> lines, Cursor cursor) =>
-        IsIn(lines, cursor.At) && (cursor.Line is null || lines[cursor.At.Line - 1] == cursor.Line);
+    // The cursor is where it was put: its line is there, with the text it had; the cursor at the start of a selection, while
+    // the selection holds, with the text selected
+    private bool IsAt(List<string> lines, Cursor cursor) =>
+        IsIn(lines, cursor.At) && (cursor.Line is { } line ? lines[cursor.At.Line - 1] == line : SelectionHolds(lines, cursor));
+
+    // The selection the cursor is at the start of is still there, with the text it selected
+    private bool SelectionHolds(List<string> lines, Cursor cursor) =>
+        _selection is { } selection && FileOperations.SamePath(selection.Path, cursor.Path) && selection.Start == cursor.At &&
+        IsIn(lines, selection.End) && TextBetween(lines, selection.Start, selection.End) == selection.Text;
+
+    // Nothing selected: the cursor at the start of the selection keeps the line it is in from then on, as a cursor put
+    // there does; a selection that has changed lets that cursor go too
+    private void LetSelectionGo(bool changed)
+    {
+        if (_selection is { } selection && _cursor is { Line: null } cursor && FileOperations.SamePath(selection.Path, cursor.Path))
+        {
+            _cursor = !changed && LinesNow(cursor.Path) is { } lines && SelectionHolds(lines, cursor) ? cursor with { Line = lines[cursor.At.Line - 1] } : null;
+        }
+
+        _selection = null;
+    }
 
     // The selection: the file, where it starts and where it ends (the end not in it), and the text selected (lines joined
     // with "\n", and the parts of it in each line)
@@ -69,7 +86,6 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^([+-])([1-9][0-9]{0,8})([wWlL]?)$")]
     private static partial Regex StepPattern();
 
-    // "+= 3", "-=2": how many columns on, or back, on the line
     // "12/text", "./text": a text searched for from a line (cursor 12/text)
     [GeneratedRegex(@"^([0-9]{1,9}|\.)(/.*)$")]
     private static partial Regex LineSearch();
@@ -78,6 +94,7 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^([0-9]{1,9}|\.)$")]
     private static partial Regex LineAlone();
 
+    // "+= 3", "-=2": how many columns on, or back, on the line
     [GeneratedRegex(@"^([+-])=\s*([0-9]{1,9})$")]
     private static partial Regex ColumnStepPattern();
 
@@ -292,12 +309,47 @@ internal sealed partial class ShellSession
 
     // A place moved by words: "word" to the start of the next word, "wordend" to the end of the word, "back" to the start
     // of the word (or of the word before), so many times ("blanks": all between blanks is a word)
-    private static Place WordMoved(List<string> lines, Place at, string where, int count, bool blanks) => where switch
+    private static Place WordMoved(List<string> lines, Place at, string where, int count, bool blanks)
     {
-        "word" => Repeated(at, count, place => WordStart(lines, place, blanks)),
-        "wordend" => Repeated(at, count, place => WordStep(lines, place, true, false, blanks)),
-        _ => Repeated(at, count, place => WordStep(lines, place, false, false, blanks))
-    };
+        // (the words of each line found once for all the steps)
+        var words = new WordsOfLines(lines, blanks);
+        return where switch
+        {
+            "word" => Repeated(at, count, place => WordStart(words, place)),
+            "wordend" => Repeated(at, count, place => WordStep(words, place, true, false)),
+            _ => Repeated(at, count, place => WordStep(words, place, false, false))
+        };
+    }
+
+    // The words of the lines of a file, each line read once ("blanks": all between blanks is a word), so many steps over
+    // a long line do not read the line again for every word
+    private sealed class WordsOfLines(List<string> lines, bool blanks)
+    {
+        private readonly Dictionary<int, List<(int Start, int Length)>> _found = [];
+
+        internal List<string> Lines => lines;
+
+        internal List<(int Start, int Length)> Of(int number)
+        {
+            if (!_found.TryGetValue(number, out var words)) _found[number] = words = LineWords.Find(lines[number - 1], blanks);
+            return words;
+        }
+    }
+
+    // The first of the words (in order, so their starts and their ends grow) for which "past" is true, found by halves;
+    // the count of the words for none
+    private static int FirstWord(List<(int Start, int Length)> words, Func<(int Start, int Length), bool> past)
+    {
+        var (low, high) = (0, words.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (past(words[middle])) high = middle;
+            else low = middle + 1;
+        }
+
+        return low;
+    }
 
     // A step taken so many times, or until it moves no more (the start or the end of the file)
     private static Place Repeated(Place at, int count, Func<Place, Place> step)
@@ -314,12 +366,13 @@ internal sealed partial class ShellSession
 
     // The start of the next word after a place, over the lines ("blanks": all between blanks is a word); the place itself
     // when no word comes after it
-    private static Place WordStart(List<string> lines, Place at, bool blanks)
+    private static Place WordStart(WordsOfLines words, Place at)
     {
-        for (var number = at.Line; number <= lines.Count; number++)
+        for (var number = at.Line; number <= words.Lines.Count; number++)
         {
             var after = number == at.Line ? at.Index : -1;
-            if (LineWords.Find(lines[number - 1], blanks).FirstOrDefault(word => word.Start > after) is { Length: > 0 } next) return new Place(number, next.Start);
+            var inLine = words.Of(number);
+            if (FirstWord(inLine, word => word.Start > after) is var next && next < inLine.Count) return new Place(number, inLine[next].Start);
         }
 
         return at;
@@ -331,7 +384,8 @@ internal sealed partial class ShellSession
     private (Place Place, int Column) UpOrDown((Item Item, TextFile File, List<string> Lines, Place At) now, bool forward, int count)
     {
         var column = _cursor?.Column ?? LineWords.ColumnOf(now.Lines[now.At.Line - 1], now.At.Index);
-        var number = Math.Clamp(forward ? now.At.Line + count : now.At.Line - count, 1, now.Lines.Count);
+        // (in long: a count as large as an int does not go round)
+        var number = (int)Math.Clamp(forward ? (long)now.At.Line + count : (long)now.At.Line - count, 1, now.Lines.Count);
         return (new Place(number, IndexAtColumn(now.Lines[number - 1], column)), column);
     }
 
@@ -346,7 +400,8 @@ internal sealed partial class ShellSession
     // A place moved by columns on the line, stopped at the start and the end of the line
     private static Place ColumnsOn(string line, Place at, bool forward, int columns)
     {
-        var column = LineWords.ColumnOf(line, at.Index) + (forward ? columns : -columns);
+        // (in long: a count as large as an int does not go round; the line stops it anyway)
+        var column = (int)Math.Clamp(LineWords.ColumnOf(line, at.Index) + (forward ? (long)columns : -(long)columns), 0, int.MaxValue);
         return at with { Index = IndexAtColumn(line, column, forward) };
     }
 
@@ -428,7 +483,7 @@ internal sealed partial class ShellSession
     // was selected
     private void SelectNothing()
     {
-        _selection = null;
+        LetSelectionGo(false);
         Line(Lang.T("Nothing selected"));
     }
 
@@ -437,7 +492,11 @@ internal sealed partial class ShellSession
     {
         if (CurrentCursor(orStart: true) is not { } at) return;
         var line = at.Lines[at.At.Line - 1];
-        if (LineWords.Find(line, blanks).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
+        // (the word the cursor is in, or else the one that ends at the cursor: after *e or cursor wordend)
+        var words = LineWords.Find(line, blanks);
+        if ((words.FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is { Length: > 0 } inWord
+                ? inWord
+                : words.FirstOrDefault(w => at.At.Index == w.Start + w.Length)) is not { Length: > 0 } word)
         {
             Error(Lang.T("No word at the cursor: put the cursor on a word (cursor 12:9, *w)"));
             return;
@@ -484,7 +543,7 @@ internal sealed partial class ShellSession
         var end = Stepped(at.Lines, from, StepPattern().Match("+" + count.Value));
         if (end.CompareTo(from) <= 0)
         {
-            Error(Lang.T("The selection would be empty: shrink it less, or select none"));
+            Error(Lang.T("Nothing to select: the place is at the end of the file"));
             return;
         }
 
@@ -945,7 +1004,7 @@ internal sealed partial class ShellSession
         if (!IsIn(file.Lines, selection.Start) || !IsIn(file.Lines, selection.End) ||
             TextBetween(file.Lines, selection.Start, selection.End) != selection.Text)
         {
-            _selection = null;
+            LetSelectionGo(true);
             Error(Lang.F("The selection in {0} has changed: select it again", selection.Path));
             return null;
         }
@@ -1053,16 +1112,16 @@ internal sealed partial class ShellSession
     private (Item Item, TextFile File, List<string> Lines, Place Start, Place End)? NextText(string argument, bool forCursor, Place? fromLine = null,
         bool back = false)
     {
-        if (SearchedText(argument, Lang.T("Give a text: select /storm selects the next storm, cursor / the next place of the text searched for last")) is not { } text) return null;
+        if (SearchedText(argument, Lang.T("Give a text: select /storm selects the next storm, cursor /storm puts the cursor at it")) is not { } text) return null;
         if (CurrentFile() is not { } path || PlacedFile(path, false) is not { } file) return null;
         bool Here(string other) => FileOperations.SamePath(other, file.Item.Path);
         var start = new Place(FileLine ?? 1, 0);
         var found = back
-            ? FoundBefore(file.Lines, _cursor is { } here && Here(here.Path) ? here.At : start, text)
+            ? FoundBefore(file.Lines, _cursor is { } here && Here(here.Path) && IsAt(file.Lines, here) ? here.At : start, text)
             : FoundAfter(file.Lines, fromLine ?? (forCursor
-                ? _cursor is { } c && Here(c.Path) ? c.At with { Index = c.At.Index + 1 } : start
+                ? _cursor is { } c && Here(c.Path) && IsAt(file.Lines, c) ? c.At with { Index = c.At.Index + 1 } : start
                 : _selection is { } s && Here(s.Path) ? s.End
-                : _cursor is { } at && Here(at.Path) ? at.At
+                : _cursor is { } at && Here(at.Path) && IsAt(file.Lines, at) ? at.At
                 : start), text);
         if (found is { } place) return (file.Item, file.File, file.Lines, place.Start, place.End);
 
@@ -1148,7 +1207,8 @@ internal sealed partial class ShellSession
             return new Place(line, atStart ? 0 : lines[line - 1].Length);
         }
 
-        return Repeated(at, count, place => unit.Length > 0 ? WordStep(lines, place, forward, inward, unit == "W") : CharStep(lines, place, forward));
+        var words = new WordsOfLines(lines, unit == "W");
+        return Repeated(at, count, place => unit.Length > 0 ? WordStep(words, place, forward, inward) : CharStep(lines, place, forward));
     }
 
     // A place one character on or back: the line break between two lines is one character
@@ -1168,15 +1228,18 @@ internal sealed partial class ShellSession
     // A place a word on (to the end of the next word, or of the word the place is in) or back (to the start of the word
     // before, or of the word the place is in), over the lines; "inward": and the blanks after it (on) or before it (back);
     // "blanks": all between blanks is a word
-    private static Place WordStep(List<string> lines, Place at, bool forward, bool inward, bool blanks = false)
+    private static Place WordStep(WordsOfLines words, Place at, bool forward, bool inward)
     {
+        var lines = words.Lines;
         if (forward)
         {
             for (var number = at.Line; number <= lines.Count; number++)
             {
                 var line = lines[number - 1];
                 var from = number == at.Line ? at.Index : -1;
-                if (LineWords.Find(line, blanks).FirstOrDefault(word => word.Start + word.Length > from) is not { Length: > 0 } next) continue;
+                var inLine = words.Of(number);
+                if (FirstWord(inLine, word => word.Start + word.Length > from) is var found && found == inLine.Count) continue;
+                var next = inLine[found];
                 var index = next.Start + next.Length;
                 if (inward) while (index < line.Length && char.IsWhiteSpace(line[index])) index++;
                 return new Place(number, index);
@@ -1189,8 +1252,10 @@ internal sealed partial class ShellSession
         {
             var line = lines[number - 1];
             var before = number == at.Line ? at.Index : line.Length + 1;
-            if (LineWords.Find(line, blanks).LastOrDefault(word => word.Start < before) is not { Length: > 0 } previous) continue;
-            var index = previous.Start;
+            var inLine = words.Of(number);
+            // (the last word that starts before: the one before the first that does not)
+            if (FirstWord(inLine, word => word.Start >= before) is var found && found == 0) continue;
+            var index = inLine[found - 1].Start;
             if (inward) while (index > 0 && char.IsWhiteSpace(line[index - 1])) index--;
             return new Place(number, index);
         }
