@@ -1230,8 +1230,9 @@ internal sealed partial class ShellSession
         }
 
         _lastSearch = (path, text, target, expression);
-        // (a search of peek is the text cursor / and select / go on with; a regular expression is not a text)
-        if (!expression) _textSearched = text;
+        // (a search of peek is the text cursor / and select / go on with: not a regular expression, and not a text with the
+        // wildcards * and ?, which cursor and select take as they are)
+        if (!expression && text.IndexOfAny(['*', '?']) < 0) _textSearched = text;
         _marked = (path, pattern);
         PeekAtLine(path, target, true, (found.IndexOf(target) + 1, found.Count), file.Text);
     }

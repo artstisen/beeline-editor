@@ -37,6 +37,13 @@ internal sealed partial class ShellSession
 
     private Cursor? _cursor;
 
+    // The column the cursor keeps while it moves up and down, with the cursor it was kept for: a cursor moved another way
+    // (or put somewhere) is another cursor, and forgets it
+    private (Cursor Cursor, int Column)? _keptColumn;
+
+    // The column an up or down move asks to keep, until the move is done (KeepColumn)
+    private int? _columnToKeep;
+
     // The text cursor /text or select /text searched for last, for cursor / and select / alone
     private string? _textSearched;
 
@@ -227,10 +234,11 @@ internal sealed partial class ShellSession
             "middle" => new Place((now.Lines.Count + 1) / 2, 0),
             "bottom" => new Place(now.Lines.Count, 0),
             _ when StepPattern().Match(word) is { Groups: [_, var sign, var count, { Value: "l" or "L" }] } =>
-                LinesOn(now.Lines, now.At, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture)),
+                UpOrDown(now, sign.Value == "+", int.Parse(count.Value, CultureInfo.InvariantCulture)),
             _ => Stepped(now.Lines, now.At, StepPattern().Match(word))
         };
         SetCursor(now.Item, now.File, now.Lines, to);
+        KeepColumn();
     }
 
     // "cursor up|down|left|right [n]" (lines, at the same column, or columns on the line), "cursor word|back|wordend [-p]
@@ -243,11 +251,12 @@ internal sealed partial class ShellSession
         var line = now.Lines[now.At.Line - 1];
         var to = where switch
         {
-            "up" or "down" => LinesOn(now.Lines, now.At, where == "down", count),
+            "up" or "down" => UpOrDown(now, where == "down", count),
             "left" or "right" => ColumnsOn(line, now.At, where == "right", count),
             _ => WordMoved(now.Lines, now.At, where, count, blanks)
         };
         SetCursor(now.Item, now.File, now.Lines, to);
+        KeepColumn();
     }
 
     // How many words, lines or columns a command goes ("cursor down 3", "select to word 2 -p": one without a number), and
@@ -306,13 +315,22 @@ internal sealed partial class ShellSession
         return at;
     }
 
-    // The cursor moved by lines: to the same column of the line, or the end of a shorter one (the start of a wide
-    // character it would fall in the middle of)
-    private static Place LinesOn(List<string> lines, Place at, bool forward, int count)
+    // The cursor moved by lines (cursor up|down, +1l): to the column it had when it first moved up or down, so a short
+    // line on the way does not change it, or the end of a shorter line (the start of a wide character it would fall in
+    // the middle of). The column is kept until the cursor is moved another way (KeepColumn)
+    private Place UpOrDown((Item Item, TextFile File, List<string> Lines, Place At) now, bool forward, int count)
     {
-        var number = Math.Clamp(forward ? at.Line + count : at.Line - count, 1, lines.Count);
-        var column = LineWords.ColumnOf(lines[at.Line - 1], at.Index);
-        return new Place(number, IndexAtColumn(lines[number - 1], column));
+        var column = _keptColumn is { } kept && kept.Cursor == _cursor ? kept.Column : LineWords.ColumnOf(now.Lines[now.At.Line - 1], now.At.Index);
+        _columnToKeep = column;
+        var number = Math.Clamp(forward ? now.At.Line + count : now.At.Line - count, 1, now.Lines.Count);
+        return new Place(number, IndexAtColumn(now.Lines[number - 1], column));
+    }
+
+    // After a move: the column of an up or down move kept with the cursor, or (another move) none
+    private void KeepColumn()
+    {
+        _keptColumn = _columnToKeep is { } column && _cursor is { } cursor ? (cursor, column) : null;
+        _columnToKeep = null;
     }
 
     // "cursor += 3", "cursor -= 2": the cursor moved by columns, on the line it is in, and stopped at its start and end
@@ -419,7 +437,7 @@ internal sealed partial class ShellSession
         var line = at.Lines[at.At.Line - 1];
         if (LineWords.Find(line, blanks).FirstOrDefault(w => at.At.Index >= w.Start && at.At.Index < w.Start + w.Length) is not { Length: > 0 } word)
         {
-            Error(Lang.T("No word at the cursor: cursor 12:9 puts it on one"));
+            Error(Lang.T("No word at the cursor: put the cursor on a word (cursor 12:9, *w)"));
             return;
         }
 
@@ -849,6 +867,8 @@ internal sealed partial class ShellSession
     // The cursor put at a place (nothing selected then: a selection starts at the cursor), and the line shown with it
     private void SetCursor(Item item, TextFile file, List<string> lines, Place at)
     {
+        // (a cursor put anywhere forgets the column of up and down; an up or down move keeps it again after this)
+        _keptColumn = null;
         _selection = null;
         _cursor = new Cursor(Path.GetFullPath(item.Path), at);
         ShowMarked(item.Path, file.Text, lines, at.Line, at.Line);
@@ -935,6 +955,8 @@ internal sealed partial class ShellSession
     // $line of $file, or of the first line when $file has no line yet
     private (Item Item, TextFile File, List<string> Lines, Place At)? CurrentCursor(bool editable = false, bool orStart = false)
     {
+        // (with no file, "No file yet" tells what to do: there is no line for a cursor)
+        if (_cursor is null && orStart && CurrentFile() is null) return null;
         if (_cursor is null && orStart && _file is not null && PlacedFile(_file, false) is { } start)
         {
             if (start.Lines.Count == 0)

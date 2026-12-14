@@ -309,6 +309,12 @@ internal static partial class CommandLanguage
             return new Reading([spaced], null, true);
         }
 
+        // ("*U", "~Q": no form of the cursor or the selection, and no program: told as typing it tells it)
+        if (name.Length > 0 && name[0] is '*' or '~')
+        {
+            return new Reading([], Lang.F("Unknown command: {0} (help commands lists the commands)", name), false);
+        }
+
         return spaced != line.Trim() ? new Reading([spaced], null, false) : ReadProgram(spaced);
     }
 

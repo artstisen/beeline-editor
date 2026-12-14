@@ -67,7 +67,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `*^, *$` | `cursor start\|end` | The cursor to the start or the end of the line |
 | `*+3, *-2w, *+1W, *+l` | `cursor +n\|-n` | The cursor n characters on or back (w: words, W: words between blanks, l: lines) |
 | `*u, *d, *l, *r` | `cursor up\|down\|left\|right` | The cursor a line up or down, or a column left or right (\*3d: three lines) |
-| `*w, *b, *e` | `cursor word\|back\|wordend` | The cursor to the start of the next word, the word before, or the end of the word (\*W, \*B, \*E: -p) |
+| `*w, *b, *e` | `cursor word\|back\|wordend` | The cursor to the start of the next word, back to the start of the word, or to the end of the word (\*W, \*B, \*E: -p) |
 | `*/text, *?text, */, *?` | `cursor /text\|?text\|/\|?` | The cursor to the next place with the text, or the one before (\*/, \*?: the text searched for last) |
 | `*12/text` | `cursor line/text` | The cursor to the text, searched for from the start of line 12 (\*./text: $line) |
 | `~, ~x, ~y, ~p` | `selection [cut\|copy\|paste]` | Show, cut or copy the selection, or put $clip in place of the selection |
@@ -75,7 +75,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `~c` | `selection clear` | Select nothing |
 | `~+3, ~-3, ~<+2w` | `select grow\|shrink` | Grow or shrink the selection at the end (< at the start; w: words, W: words between blanks, l: lines) |
 | `~w, ~b, ~e` | `select to word\|back\|wordend` | The selection to the start of the next word, back to the start of the word, or to the end of the word (~W, ~B, ~E: -p) |
-| `~$, ~^, ~_, ~^^` | `select to end\|start\|bottom\|top` | The selection to the end or the start of the line, or of the file |
+| `~$, ~^, ~^^, ~_` | `select to end\|start\|top\|bottom` | The selection to the end or the start of the line, or of the file |
 | `~/text, ~/` | `select to /text` | The selection to the end of the next text, the text included (~/: the text searched for last) |
 
 ### Files
@@ -285,16 +285,16 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `cursor +n\|-n` | The cursor n characters on or back, over the lines (+2w: words, +2W: words between blanks, +1l: lines) |
 | `cursor += n, -= n` | The cursor n columns on or back in the line: it stops at the start and the end of the line |
 | `cursor up\|down\|left\|right [n]` | The cursor n lines up or down, at the same column, or n columns left or right in the line |
-| `cursor word\|back\|wordend [-p] [n]` | The cursor to the start of the next word, the word before, or the end of the word (-p: words between blanks) |
-| `cursor /text\|?text` | The cursor to the next place with the text, or the one before (\*/text, \*?text) |
-| `cursor line/text, cursor /, ?` | The cursor to the text, searched for from a line (cursor 12/storm), or to the next place of the text searched for last, or the one before |
+| `cursor word\|back\|wordend [-p] [n]` | The cursor to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
+| `cursor /text\|?text, /, ?` | The cursor to the next place with the text, or the one before (/ and ? alone: the text searched for last; \*/text, \*?text) |
+| `cursor line/text` | The cursor to the text, searched for from the start of a line: cursor 12/storm (\*12/text, cursor ./text from $line) |
 | `select line:col-col` | Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5 |
 | `select line:col-line:col, lines` | Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines |
 | `select line [#n-m]` | Select a line of $file, or words of a line, numbered as words shows them (select 12 #3-5) |
 | `select word [-p]` | Select the word at the cursor (-p: all between blanks, a link or a piece of code as one word) |
 | `select /text` | Select the next place with the text, after the selection or from the cursor (/ alone: the text searched for last) |
 | `select grow\|shrink [start\|end] n` | Make the selection larger or smaller at the end or the start (2w: words, 1l: lines; ~+3, ~<-2w) |
-| `select to end\|start\|top\|bottom` | The selection to the end or the start of the line, or of the file, from the cursor when nothing is selected (~$, ~^, ~\_, ~^^) |
+| `select to end\|start\|top\|bottom` | The selection to the end or the start of the line, or of the file, from the cursor when nothing is selected (~$, ~^, ~^^, ~\_) |
 | `select to word\|back\|wordend [-p] [n]` | The selection to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
 | `select to /text` | The selection to the end of the next place with the text, the text included (/ alone: the text searched for last) |
 | `select none` | Select nothing (the same as selection clear, ~c) |

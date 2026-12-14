@@ -187,20 +187,21 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `+12/text`, `+12#` | `words $file +12 /text`, `words $file +12` |
 | `+. ...` | the same, with `$line` in the place of the number |
 | `+_ text`, `+^ text` | `insert $file bottom text`, `insert $file top text` |
-| `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` |
+| `+12:9`, `+12:9-20` | `cursor 12:9`, `select 12:9-20` (`+.:9` on `$line`) |
 | `~`, `~x`, `~y`, `~p`, `~c`, `~! text` | `selection`, `selection cut`, `selection copy`, `selection paste`, `selection clear`, `selection put text` |
 | `~+3`, `~-2w`, `~<+1w`, `~+l` | `select grow end 3`, `select shrink end 2w`, `select grow start 1w`, `select grow end 1l` (no number: one) |
-| `~$`, `~^`, `~_`, `~^^` | `select to end`, `select to start`, `select to bottom`, `select to top` |
+| `~$`, `~^`, `~^^`, `~_` | `select to end`, `select to start`, `select to top`, `select to bottom` |
 | `~w`, `~b`, `~e`, `~2e`, `~W`, `~B`, `~E` | `select to word 1`, `select to back 1`, `select to wordend 1`, `select to wordend 2`, and the same with `-p` |
 | `~/text`, `~/` | `select to /text` (the text included), `select to /` (the text searched for last) |
-| `*`, `*/text`, `*/`, `*?` | `cursor`, `cursor /text`, `cursor /` (the next place of the text searched for last), `cursor ?` (the place before) |
-| `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` (`*^` is the start of the line) |
-| `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |
+| `*` | `cursor` (with no cursor yet: put at what a search of peek found, or at `$line`) |
 | `*12`, `*12:9`, `*12^`, `*12$`, `*.` | `cursor 12`, `cursor 12:9`, `cursor 12 start`, `cursor 12 end`, `cursor .` (`.`: `$line`) |
+| `*^^`, `*:`, `*_` | `cursor top`, `cursor middle`, `cursor bottom` (`*^` is the start of the line) |
+| `*^`, `*$` | `cursor start`, `cursor end` |
 | `*+3`, `*-2w`, `*+1W`, `*+l` | `cursor +3`, `cursor -2w`, `cursor +1W`, `cursor +1l` (no number: one) |
 | `*u`, `*d`, `*l`, `*r`, `*3d` | `cursor up 1`, `cursor down 1`, `cursor left 1`, `cursor right 1`, `cursor down 3` |
 | `*w`, `*b`, `*e`, `*W`, `*B`, `*E` | `cursor word 1`, `cursor back 1`, `cursor wordend 1`, and the same with `-p` (`W`: all between blanks is a word) |
-| `*^`, `*$` | `cursor start`, `cursor end` |
+| `*/text`, `*?text`, `*/`, `*?` | `cursor /text`, `cursor ?text`, `cursor /` (the next place of the text searched for last), `cursor ?` (the place before) |
+| `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

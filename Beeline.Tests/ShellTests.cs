@@ -598,6 +598,20 @@ public class ShellTests : IDisposable
         Assert.Equal("3:1", Found("peek s.md /two\nline 3\n*"));
         // A search of peek is the text searched for last: */ goes on with it
         Assert.Equal("2:5", Found("peek s.md /storm\n*1\n*/"));
+        // (a search with the wildcards * and ? is not taken: cursor searches a text as it is, so */ goes on with the text before)
+        Assert.Equal("2:5", Found("*1/storm\npeek s.md /st?rm\n*1\n*/"));
+        // Up and down keep the column they started at, over a shorter line; another move forgets it
+        File.WriteAllText(In("work", "c.md"), "a line that is long\nshort\nanother long line here\n");
+        string Moved(string script) => Run("file c.md\n" + script + "\necho $cursor\n").Output.Split('\n')[^2];
+        Assert.Equal("2:6", Moved("cursor 1:12\n*d"));
+        Assert.Equal("3:12", Moved("cursor 1:12\n*d\n*d"));
+        Assert.Equal("1:12", Moved("cursor 1:12\n*d\n*u"));
+        Assert.Equal("3:12", Moved("cursor 1:12\ncursor +1l\ncursor down"));
+        Assert.Equal("3:5", Moved("cursor 1:12\n*d\n*l\n*d"));
+        // * with no file: told there is no file; explain of a form that is not one: an unknown command
+        Assert.Contains(Lang.T("No file yet: open, peek, insert, new ... give $file"), Run("drop\nforget\n*\n", yes: true).Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "*U"), Run("explain *U\n").Errors);
+        Assert.Contains(Lang.F("Unknown command: {0} (help commands lists the commands)", "~Q"), Run("explain ~Q\n").Errors);
         // select word starts a cursor too, and an empty file has no line for one
         Assert.Equal("[two]", Run("file s.md\nline 2\nselect word\necho [$selected]\n").Output.Split('\n')[^2]);
         File.WriteAllText(In("work", "e.md"), string.Empty);
