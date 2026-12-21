@@ -94,7 +94,7 @@ $file:4> .
 - [Typing lines in](#typing-lines-in) and [Peeking into a file](#peeking-into-a-file) tell the rest of input and peek, and [Working on one line](#working-on-one-line) and [Changing text with short forms](#changing-text-with-short-forms) the rest of insert and print
 
 ## Window
-The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom:
+The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom (or at the top, with `set prompttop true`: see [Prompt and lists](#prompt-and-lists)):
 
 ```
 ~/novel> peek plot.md 3-4                                upper part
@@ -109,13 +109,13 @@ Beeline starts with these two parts alone. More can go between them, one setting
 
 ```
 ─────────────────────────────────── list: plot.md ──     line across
- INSERT  @ plot.md:3 | pb -- | & --                      info line
+ INSERT  @ plot.md:3 | line 3 | * -- | ~ -- | grab --    info line
 ~/novel>                                                 line you type
 ```
 
 - The line across the window (`set separator true`) sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
 - The info line (`set infoline true`) tells where you are: the file and the line, the cursor, the selection, the files grabbed and the lines of a split. With the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
-- The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines above it stay in place, and the next key you type brings the view back
+- The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines with it stay in place, and the next key you type brings the view back
 - Text in the window is not selected with the mouse: `clip` copies paths, lines, words and whole files to the clipboard, `clip $peek` the lines of the last peek, and `get $out` brings what the last command wrote to the prompt, to copy a part. `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`) pastes
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
 - `set fontsize 22` and `set font 2` change the text at once, and `set columns 120` and `set rows 40` the size of the window
@@ -162,13 +162,13 @@ With `set infoline @ pb &`, the info line above the prompt tells what `@`, `pb` 
 
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
-- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with), and five parts that show numbers, never paths: `line` (`$line`, `line 43`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (a line of each file of the last `split`, the upper first, `split 12 40`: the line you are at in it, or the first line the split showed when you gave lines or the same file twice). `cursor` and `selection` can be typed for `*` and `~`
+- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with), and five parts that show numbers, never paths: `line` (`$line`, `line 43`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (a line of each file of the last `split`, the upper first, `split 12 40`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice). `cursor` and `selection` can be typed for `*` and `~`
 - `set infoline @ tag &` shows those three parts, `set infoline true` shows `@ line * ~ grab split`, and `set infoline false`, as Beeline starts, leaves the line out
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line; in a narrow window the start of the path is cut (`...`), so the folder you are in stays. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
-- `set separator true` puts a line across the window above these lines, to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
-- `set prompttop true` puts the prompt, these lines and the line across at the top of the window, and what the commands show under them, with the line across under the prompt. Each command you type then starts right under the prompt, where you read it, and what the commands before it showed goes into the scrollback: `Shift+PageUp` or the mouse wheel shows it. Lines you type in input mode, and answers to questions, go on under what the command showed. `set prompttop false`, as Beeline starts, puts them back at the bottom
+- `set separator true` puts a line across the window above these lines (under the prompt, with `prompttop`), to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
+- `set prompttop true` puts the prompt, these lines and the line across at the top of the window, with the line across under the prompt. The upper part, where the commands show their lines, is then under them. Each command you type then starts right under the prompt, where you read it, and what the commands before it showed goes into the scrollback: `Shift+PageUp` or the mouse wheel shows it. Lines you type in input mode, and answers to questions, go on under what the command showed. `set prompttop false`, as Beeline starts, puts them back at the bottom
 - An info line or a path line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
@@ -423,7 +423,7 @@ The line you type is read key by key:
 - `Left`, `Right`, `Home` and `End` move on the line, `Ctrl+Left` and `Ctrl+Right` a word at a time (`Option+Left` and `Option+Right` on macOS), and `Ctrl+A` and `Ctrl+E` to the start and the end, as in bash. `Backspace` and `Delete` delete, `Ctrl+U` deletes the line before the cursor, `Ctrl+W` the word before it. `Esc` goes to Normal mode, where the keys of Vim edit the line (see [Editing the line with Vim keys](#editing-the-line-with-vim-keys)); with `set editmode plain`, `Esc` empties the line. A line wider than the window scrolls sideways, and stays on one row
 - `Ctrl+C` drops what you have typed, and `Ctrl+D` on an empty line leaves, as `exit` does (`Ctrl+Z` does not: in other programs it is the key of undo)
 - The close button of the window (or `Alt+F4`, `Cmd+Q`) leaves as `exit` does. At the prompt, a question or a pause, the window closes at once; while a command runs, the command ends first, so a directory copied or moved is never left half done
-- `Alt+Enter` or `F11` switches to full screen and back, at any time; on macOS `Ctrl+Cmd+F` does it, as for any window. In full screen the window has more rows and columns, and the line you type stays at the bottom
+- `Alt+Enter` or `F11` switches to full screen and back, at any time; on macOS `Ctrl+Cmd+F` does it, as for any window. In full screen the window has more rows and columns, and the line you type stays in place
 - Some commands are a letter apart, or take words that look alike. When the words fit the other command, Beeline says which one to use, and does nothing:
 
   | Typed | Meant |
@@ -929,7 +929,7 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 - A window kept is the file, the first line and how many lines, never the text: `peek back` shows the lines as the file is now. Lines put in above the window move the text down, so `peek back` shows the same line numbers, not the same text
 - After `peek back` the window is the last peek, so `+`, `.` and `_` go on from it
 - `ps` is short for `peek save` and `pb` for `peek back`: `ps storm`, then `pb storm`; `pb` alone, `pb 2` and `ps -d storm` work as the long forms do, and `Tab` offers the names after `pb`
-- The info line above the prompt shows the window saved or brought back last: `pb storm`, or `pb (default)` for the window saved without a name
+- With `pb` in the info line (`set infoline @ pb &`), the info line shows the window saved or brought back last: `pb storm`, or `pb (default)` for the window saved without a name
 - `pb` alone brings back the window saved without a name, also while the info line shows another window: type the name to go to that window (`pb storm`)
 - When no window is saved without a name, `pb` alone brings back the window in the info line: `ps storm`, then `pb`. When the info line shows none (after a start), it is the last row of `peek saved`
 
@@ -1706,7 +1706,7 @@ $file:14> .
 - In a long line, give a text to start at: `input -e +12 /storm` (or `a-e+12/storm`) puts the cursor on _storm_, in the middle of the row, with the text around it in view. See [Editing a part of a long line](#editing-a-part-of-a-long-line)
 - To end at once, press `Ctrl+C` and then type `.`: a `.` typed after the text of the line is part of the line
 - The dot commands work as in any `input`: `.e` and `.u` bring back the last line typed, or the line edited when no line was typed after it (or all were deleted), and `.d` deletes only the lines typed, not the line that was there before. `a -e` works as `input -e` (`a` is `input`), and `Tab` offers `-e` after both; `i -e` is refused: `i` puts lines in before a line, and after `-e` the lines typed go in below the line edited. `undo` takes back the change and the lines in one step
-- At the prompt only: in a script for `run` it is refused, and the script stops there. Use `change notes.md +12 New text` and then `input` in the script instead. Without line editing (`set completion false`), the line is shown above the prompt: type it again, or press `Enter` alone to keep it
+- At the prompt only: in a script for `run` it is refused, and the script stops there. Use `change notes.md +12 New text` and then `input` in the script instead. Without line editing (`set completion false`), the line is shown as a line of output: type it again, or press `Enter` alone to keep it
 
 ### Editing lines in place
 `get` (`g` for short) brings lines of a file to the prompt one by one, with the text, so you change them where they are: the lines of a paragraph, a list, a part of a chapter. `Enter` writes the line and brings the next, and after the last line `get` ends and tells which lines changed.
@@ -1821,7 +1821,7 @@ After `.u`, `The ferry was ` is back at the prompt, and you type only `late`.
 | `.d` | Delete the last line typed: you go on at that line number. `.d` again deletes the line before |
 | `.p` | Show the lines typed in this `input`, numbered |
 | `.e 13`, `.d 13`, `.u 13` | The same for line 13, as `.p` numbers it: bring it back whole or without the last word, or delete it (the lines below move up). A line that is not one of this input is refused, with the lines that are |
-| `.k` | Bring the line above the prompt back, as `.e`. At a line brought back, `.k` goes one line up and `.j` one line down. With the keys of Vim, `Esc` and `k` or `j` do the same, and keep the line you changed (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
+| `.k` | Bring the last line typed back, as `.e`. At a line brought back, `.k` goes one line up and `.j` one line down. With the keys of Vim, `Esc` and `k` or `j` do the same, and keep the line you changed (see [Moving between the lines with k and j](#moving-between-the-lines-with-k-and-j)) |
 | `..` | End, as `.` does, and peek the lines typed, in the middle of the window |
 | `.?` | List the dot commands |
 
@@ -1856,7 +1856,7 @@ $file:11> .
 
 The first `.u 9` brings line 9 back without _rail_, and `.u 9` typed after the words kept takes off _old_ too. `.e 9` brings the line back whole, `Enter` keeps it as it was, and typing goes on at line 11.
 
-- Without line editing (`set completion false`) the line brought back is shown above the prompt. After `.u`, what you type goes after the words kept; after `.e`, you type the line again. `Enter` alone keeps the line as shown
+- Without line editing (`set completion false`) the line brought back is shown as a line of output. After `.u`, what you type goes after the words kept; after `.e`, you type the line again. `Enter` alone keeps the line as shown
 - The dot commands work only on the lines typed in this `input`, never on the lines that were in the file before. `undo` still takes back the whole `input` in one step
 - A dot command is a dot and one letter (`.e`, `.d` and `.u` with a line number too: `.e 13`), or `..`, alone on the line, or at a line brought back after the text: `.unity`, `...` and ` .u` are text. To put in a line that is only `.u` or `.`, use `insert` afterwards. Typed at the prompt only: in a script for `run`, the lines after `input` are text up to the `.`
 

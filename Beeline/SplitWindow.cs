@@ -76,6 +76,9 @@ internal sealed class SplitWindow : IDisposable
         // can take it along, SetHeight)
         _promptShown = _top && _promptRow < _canvas.Rows ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : null;
         var value = read();
+        // (only for a window made larger or smaller while the key is read: after it the row is that of a line typed before,
+        // which the next prompt must not bring back)
+        _promptShown = null;
         (Output.AutoPresent, Input.AutoPresent) = (false, false);
         _showing.Change(Math.Max(FirstShownAfter, ShownEvery), ShownEvery);
         return value;
@@ -223,6 +226,7 @@ internal sealed class SplitWindow : IDisposable
         // smaller while a line is typed keeps it, as the line is drawn again only at the next key)
         // (a window made lower than the row of the prompt has cut that row: the copy made when a key was read last)
         var prompt = !_top ? null : _promptRow < _canvas.Rows ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : _promptShown;
+        _promptShown = null;
         if (_top)
         {
             row = MoveUpperPart(height, row);

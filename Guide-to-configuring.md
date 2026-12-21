@@ -30,10 +30,10 @@ A line across the window separates what the commands show from the line you type
 ~/novel> set infoline true
 ```
 
-The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`), how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in it, or the first line shown when you gave lines):
+The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`), how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice):
 
 ```
-──────────────────────────────── list: ls novel (3) ──
+─────────────────────────────────────── list: ls novel (3) ──
 @ plot.md:4 | line 4 | * 4:9 | ~ 4:9-13 | grab 2 | split 4 12
 ~/novel>
 ```
@@ -70,7 +70,7 @@ A texture goes behind the text: shades that grow stronger toward the right edge 
 - `set texturecolor teal` gives the shades another color: `gray`, `green`, `amber`, `blue`, `darkblue`, `purple`, `magenta`, `pink`, `red`, `teal` or `cyan`, or a mix of two (`aurora`, `ocean`, `sunset`, `ember`, `frost`)
 - `set texturestrength 4` makes the texture fainter (1 to 8), and `set texturefade 100` lets the texture reach the left edge (10 to 100 percent of the width)
 - `set texturedither false` gives the shades in bands instead of a fine grain
-- `set texturerows upper` keeps it behind what the commands show only, not behind the lines at the bottom
+- `set texturerows upper` keeps it behind what the commands show only, not behind the prompt and the lines with it
 
 ## Colors, font and frame
 - `set colorscheme nord` changes all the colors at once: `classic`, `dracula`, `tokyonight`, `nord`, `monokai` or `ayu`

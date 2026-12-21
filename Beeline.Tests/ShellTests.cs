@@ -11737,6 +11737,33 @@ public class ShellTests : IDisposable
         }
     }
 
+    [Fact]
+    public void PromptTop_AWindowMadeLowWhileACommandRuns_BringsBackNoLineTypedBefore()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (true, false, [], true);
+        using var canvas = new AsciiCanvas.CellCanvas(30, 10) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            window.ShowLines(["L1", "L2", "L3"]);
+            window.Input.Out.Write("> delete chapter.md");
+            // (the key read last: Enter of the command, which then runs)
+            window.Shown(() => 0);
+            window.Input.Out.WriteLine();
+            window.Output.WriteLine("done");
+
+            canvas.Resize(30, 3);
+            window.ShowLines(["L1", "L2", "L3"]);
+            canvas.Present();
+
+            Assert.DoesNotContain("delete", RowOf(canvas, 0), StringComparison.Ordinal);
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -11775,11 +11802,14 @@ public class ShellTests : IDisposable
         {
             window.ShowLines(["L1", "L2", "L3"]);
             window.Input.Out.Write("> abc");
-            // (a key read: the window keeps a copy of the row of the prompt, row 3)
-            window.Shown(() => 0);
-
-            canvas.Resize(18, 3);
-            window.ShowLines(["L1", "L2", "L3"]);
+            // (the window made lower while a key is read, as the window is drawn again then: the copy of the row of the prompt,
+            // row 3, kept when the read began)
+            window.Shown(() =>
+            {
+                canvas.Resize(18, 3);
+                window.ShowLines(["L1", "L2", "L3"]);
+                return 0;
+            });
             canvas.Present();
 
             Assert.Equal(("> abc", new string('─', 18)), (RowOf(canvas, 0), RowOf(canvas, 1)));
