@@ -30,16 +30,16 @@ A line across the window separates what the commands show from the line you type
 ~/novel> set infoline true
 ```
 
-The info line goes above the prompt, and tells what `@`, `pb` and `&` stand for: the file and the line you are at, the window of `peek` saved or brought back last, and the command `&` repeats:
+The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`), how many files are grabbed (`grab`), and the line you are at in each file of the last split (`split`):
 
 ```
 ──────────────────────────────── list: ls novel (3) ──
-@ plot.md:4 | pb storm | & insert todo.md +7
+@ plot.md:4 | line 4 | * 4:9 | ~ 4:9-13 | grab 2 | split 4 12
 ~/novel>
 ```
 
-- A part without a value shows `--`: `@ --` before there is a file, and `pb --` and `& --` the same way
-- `set infoline @ tag &` shows the parts you give, in the order you give them. The parts are `@`, `&`, `pb` and `tag` (`$tag`, the tag you work with). `set infoline false` leaves the line out
+- A part without a value shows `--`: `@ --` before there is a file, `* --` before there is a cursor, and the others the same way
+- `set infoline @ pb &` shows the parts you give, in the order you give them: here the file and the line, the window of `peek` saved or brought back last (`pb storm`), and the command `&` repeats (`& insert todo.md +7`). The other parts are `tag` (`$tag`, the tag you work with), `line`, `*`, `~`, `grab` and `split`. `set infoline false` leaves the line out
 - `set infolineinvert true` turns the info line into a bar from edge to edge
 - `set pathline true` adds a line below the info line with the whole path of the directory you are in, and `set pathlineinvert true` makes it a bar too
 - `set prompt mode` shows a shorter prompt (`>`, or the mode of the line with the Vim keys), when the path line or the frame tells where you are. `set prompt short` is the prompt Beeline starts with (`~/../novel>`)

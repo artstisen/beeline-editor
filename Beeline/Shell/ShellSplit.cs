@@ -23,6 +23,9 @@ internal sealed partial class ShellSession
     // The two files the last split showed, the upper first, for $split (empty: no split yet)
     private readonly List<string> _splitShown = [];
 
+    // The first line the last split showed of each of its files, the upper first (0: an empty file)
+    private int[] _splitFirst = [];
+
     // The last split given with files, and the file you were at then: "split" alone shows it again while you work on one of
     // the two files, or on that file
     private (List<SplitPart> Parts, string? File)? _lastSplit;
@@ -95,10 +98,11 @@ internal sealed partial class ShellSession
             ? size.Height - 1 - Math.Max(1, _rows) - 2
             : null;
         // (both shown: $split and the split to show again; a file that cannot be read leaves them as they were)
-        if (!ShowSplitPart(parts[0], room / 2) | !ShowSplitPart(parts[1], room - room / 2)) return;
+        if (!ShowSplitPart(parts[0], room / 2, out var upper) | !ShowSplitPart(parts[1], room - room / 2, out var lower)) return;
         if (words.Count > 0) _lastSplit = (parts, _file);
         _splitShown.Clear();
         _splitShown.AddRange(parts.Select(part => part.Path));
+        _splitFirst = [upper, lower];
     }
 
     // "split" alone after a split given with files: the same files again, as they are now (a file shown around a line, around
@@ -137,6 +141,17 @@ internal sealed partial class ShellSession
         return null;
     }
 
+    // The files of the last split for the info line: the line you are at in each, the upper first ("split 12 40"), else the
+    // first line the split showed of it ("--": an empty file, or no split yet)
+    private string SplitLinesShown()
+    {
+        var files = SplitFiles();
+        if (files.Count == 0 || files.Count != _splitFirst.Length) return "--";
+        return string.Join(' ', files.Select((path, i) => (LineWorkedOn(path) ?? _splitFirst[i]) is int line and > 0
+            ? line.ToString(CultureInfo.InvariantCulture)
+            : "--"));
+    }
+
     // The line you were at in a file: $line in $file, else the line nav keeps for it (null: none, the top)
     private int? LineWorkedOn(string path) =>
         _file is not null && FileOperations.SamePath(path, _file) ? _line : FileNavigation.LineOf(path);
@@ -170,8 +185,9 @@ internal sealed partial class ShellSession
     // A file of a split: a heading with the name and the lines shown, and the lines, in as many rows as it has (null: half
     // the setting peeklines)
     // (false: the file could not be shown, and that is told)
-    private bool ShowSplitPart(SplitPart part, int? rows)
+    private bool ShowSplitPart(SplitPart part, int? rows, out int shown)
     {
+        shown = 0;
         if (ReadableFile(new Item(part.Path, false)) is not { } file) return false;
         var lines = LinesOfText(file.Text);
         var name = Buffers.Shown(Path.GetFileName(part.Path));
@@ -211,6 +227,7 @@ internal sealed partial class ShellSession
             end = Math.Min(part.To is null ? lines.Count : to, first + count - 1);
         }
 
+        shown = first;
         // (the heading on one row of the window, cut with … when wider: the room of each half counts it as one)
         var heading = TopMarker + name + "  " + Lang.F("lines {0}-{1} of {2}", first, end, lines.Count);
         if (rows is not null && WindowSize?.Invoke() is { Width: > 1 } size && TextMetrics.WidthOf(heading) > size.Width - 1)

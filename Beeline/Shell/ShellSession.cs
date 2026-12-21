@@ -800,12 +800,18 @@ internal sealed partial class ShellSession
     internal static string PathLineOf(string path, int width) =>
         TextMetrics.WidthOf(path) <= width ? path : "..." + TextMetrics.EndPart(path, Math.Max(1, width - 3));
 
-    // A part of the info line: its name, and what it stands for ("--": nothing yet)
+    // A part of the info line: its name, and what it stands for ("--": nothing yet). Numbers and places only, never
+    // paths: the files grabbed are counted, and the files of a split are given by the line you are at in each
     private string InfoPart(string part) => part switch
     {
         "@" => "@ " + AtShown(),
         "&" => "& " + RepeatShown(),
         "pb" => "pb " + (_lastWindow is null ? "--" : _lastWindow.Length == 0 ? Lang.T("(default)") : _lastWindow),
+        "line" => "line " + (ShellRegisters.Get("line") ?? "--"),
+        "*" => "* " + (CursorValue() ?? "--"),
+        "~" => "~ " + (SelectionValue() ?? "--"),
+        "grab" => "grab " + (_grabbed.Count == 0 ? "--" : _grabbed.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        "split" => "split " + SplitLinesShown(),
         _ => "tag " + (ShellRegisters.Get("tag") ?? "--")
     };
 

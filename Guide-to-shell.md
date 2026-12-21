@@ -114,7 +114,7 @@ Beeline starts with these two parts alone. More can go between them, one setting
 ```
 
 - The line across the window (`set separator true`) sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
-- The info line (`set infoline true`) tells what `@`, `pb` and `&` stand for, and with the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
+- The info line (`set infoline true`) tells where you are: the file and the line, the cursor, the selection, the files grabbed and the lines of a split. With the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
 - The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines above it stay in place, and the next key you type brings the view back
 - Text in the window is not selected with the mouse: `clip` copies paths, lines, words and whole files to the clipboard, `clip $peek` the lines of the last peek, and `get $out` brings what the last command wrote to the prompt, to copy a part. `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`) pastes
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
@@ -152,7 +152,7 @@ The prompt shows the directory you are in, from `~` in your home directory, with
 ~/../novel> peek 4
 ```
 
-With `set infoline true`, the info line above the prompt tells what `@`, `pb` and `&` stand for: the file and the line of `@` (see [Working on one line](#working-on-one-line)), the window of `peek` saved or brought back last (see [Come back to a peek](#come-back-to-a-peek)), and the command `&` repeats, without the text typed (see [Text and settings](#text-and-settings)):
+With `set infoline @ pb &`, the info line above the prompt tells what `@`, `pb` and `&` stand for: the file and the line of `@` (see [Working on one line](#working-on-one-line)), the window of `peek` saved or brought back last (see [Come back to a peek](#come-back-to-a-peek)), and the command `&` repeats, without the text typed (see [Text and settings](#text-and-settings)):
 
 ```
 ──────────────────────── list: ls novel (4) ──
@@ -162,7 +162,8 @@ With `set infoline true`, the info line above the prompt tells what `@`, `pb` an
 
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
-- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` shows `@ pb &`, and `set infoline false`, as Beeline starts, leaves the line out
+- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with). `set infoline @ tag &` shows those three, `set infoline true` shows `@ line * ~ grab split`, and `set infoline false`, as Beeline starts, leaves the line out
+- Five more parts show numbers, never paths: `line` (`$line`, `line 43`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (the line you are at in each file of the last `split`, the upper first, `split 12 40`). `set infoline @ * ~` shows the file, the cursor and the selection; `cursor` and `selection` can be typed for `*` and `~`
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line; in a narrow window the start of the path is cut (`...`), so the folder you are in stays. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
 - A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)

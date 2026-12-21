@@ -1025,7 +1025,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "n.md"), "one\ntwo\n");
         try
         {
-            Shell.InfoLine = Shell.InfoLineParts;
+            Shell.InfoLine = ["@", "pb", "&"];
             // Before a file, a window and an &: "--" for each; then the file and the line of @, and the insert of &
             // without its text, the file by its name
             var (output, _, _, _) = Run("insert n.md +2 New line\nexit\n", terminal: true);
@@ -1071,11 +1071,49 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void ParseInfoLine_TakesLineCursorSelectionGrabAndSplit_CursorAndSelectionAsTheirSigns()
+    {
+        Assert.Equal(["line", "*", "~", "grab", "split"], Shell.ParseInfoLine("line cursor selection grab split"));
+        Assert.Equal(["~", "*", "@"], Shell.ParseInfoLine("~,*,@"));
+        Assert.Equal("line * ~ grab split", Shell.InfoLineText(["line", "*", "~", "grab", "split"]));
+    }
+
+    [Fact]
+    public void InfoLine_ShowsTheLine_TheCursor_TheSelection_TheFilesGrabbed_AndTheLinesOfTheSplit_AsNumbers()
+    {
+        File.WriteAllText(In("work", "n.md"), "one two\nthree four\nfive six\n");
+        File.WriteAllText(In("work", "m.md"), "a\nb\nc\nd\ne\nf\n");
+        try
+        {
+            Shell.InfoLine = ["line", "*", "~", "grab", "split"];
+            // Nothing yet: "--" for each
+            var (output, _, _, _) = Run("open n.md +2\ncursor 2:3\nselect 3:1-4\ngrab n.md\ngrab m.md\nsplit n.md m.md +4\nexit\n", terminal: true);
+            Assert.Contains("line -- | * -- | ~ -- | grab -- | split --\n", output);
+            Assert.Contains("line 2 | * -- | ~ -- | grab -- | split --\n", output);
+            Assert.Contains("line 2 | * 2:3 | ~ -- | grab -- | split --\n", output);
+            // (the cursor of a selection is at the start of it)
+            Assert.Contains("* 3:1 | ~ 3:1-4 | grab -- | split --\n", output);
+            // grab: how many files, not their paths
+            Assert.Contains("| grab 1 | split --\n", output);
+            Assert.Contains("| grab 2 | split --\n", output);
+            // split: the line you are at in each file ($line in $file), else the first line it showed
+            Assert.Matches(@"\| grab 2 \| split [0-9]+ 4\n", output);
+            // (never a path: the files are counted, and the split is told by lines)
+            Assert.All(output.Split('\n').Where(line => line.StartsWith("line ", StringComparison.Ordinal)),
+                line => Assert.DoesNotContain(In("work"), line, StringComparison.Ordinal));
+        }
+        finally
+        {
+            Shell.InfoLine = [];
+        }
+    }
+
+    [Fact]
     public void Separator_IsALineOfUnderscores_AsLongAsTheInfoLine_OrThePathLineWithoutIt()
     {
         try
         {
-            Shell.InfoLine = Shell.InfoLineParts;
+            Shell.InfoLine = ["@", "pb", "&"];
             Shell.Separator = true;
             var (output, _, _, _) = Run("exit\n", terminal: true);
             Assert.Contains("\n" + new string('_', "@ -- | pb -- | & --".Length) + "\n@ -- | pb -- | & --\n", "\n" + output);
@@ -1273,6 +1311,8 @@ public class ShellTests : IDisposable
     [InlineData(" , ")]
     [InlineData("@ x")]
     [InlineData("@ @")]
+    [InlineData("* cursor")]
+    [InlineData("~ selection")]
     public void ParseInfoLine_RefusesCommasAlone_UnknownAndTwiceTheSamePart(string value)
     {
         Assert.Null(Shell.ParseInfoLine(value));
@@ -1286,7 +1326,7 @@ public class ShellTests : IDisposable
         {
             var (output, errors, _, _) = Run("set infoline @ tag\nset infoline true\nset infoline false\nset infoline @ when\n");
             Assert.Contains("  infoline = @ tag\n", output);
-            Assert.Contains("  infoline = @ pb &\n", output);
+            Assert.Contains("  infoline = @ line * ~ grab split\n", output);
             Assert.Contains("  infoline = false\n", output);
             Assert.Contains(Lang.F("{0} cannot be {1}: it stays {2}", "infoline", "@ when", "false"), errors);
             Assert.Empty(Shell.InfoLine);
@@ -11649,7 +11689,7 @@ public class ShellTests : IDisposable
     [Fact]
     public void SeparatorInvert_AndInfoLineInvert_DrawTheRowsInverted_AndTheModeInItsColors()
     {
-        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.Completion) = (true, true, Shell.InfoLineParts, true);
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.Completion) = (true, true, ["@", "pb", "&"], true);
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
         using var window = new SplitWindow(canvas);
         window.ShowList("list: none");
@@ -15653,7 +15693,7 @@ public class ShellTests : IDisposable
     public async Task TheWindow_GivesTextTypedAheadAtAPause_ToTheQuestionAfterIt(bool completion)
     {
         Shell.Paging = true;
-        (Shell.Separator, Shell.InfoLine) = (true, Shell.InfoLineParts);
+        (Shell.Separator, Shell.InfoLine) = (true, ["@", "pb", "&"]);
         // (with the setting completion off the prompt is read as a line too, from the same queue)
         Shell.Completion = completion;
         try
@@ -16086,7 +16126,7 @@ public class ShellTests : IDisposable
     [Fact]
     public async Task TheWindow_PresentsNothing_WhileACommandWorks_AndNotLongAfterItBegan()
     {
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         using var canvas = new AsciiCanvas.CellCanvas(60, 10);
         using var window = new SplitWindow(canvas) { ShownEvery = 20 };
         window.ShowLines(["info"]);
@@ -16429,7 +16469,7 @@ public class ShellTests : IDisposable
     {
         // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
         Shell.EditMode = Shell.VimEditMode;
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         FileIo.SaveSettings();
         File.WriteAllText(In("work", "n.md"), "one\n");
         await InTheWindow(100, 12, async (canvas, _, shell) =>
@@ -16451,7 +16491,7 @@ public class ShellTests : IDisposable
     public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText()
     {
         Shell.Separator = true;
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         for (var round = 0; round < 200; round++)
         {
             using var canvas = new AsciiCanvas.CellCanvas(40, 30);
@@ -21170,7 +21210,7 @@ public class ShellTests : IDisposable
     {
         // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
         Shell.EditMode = Shell.VimEditMode;
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         Shell.Separator = true;
         await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
@@ -21235,7 +21275,7 @@ public class ShellTests : IDisposable
     {
         // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
         Shell.EditMode = Shell.VimEditMode;
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         Shell.Separator = true;
         await InTheWindow(150, 10, async (canvas, _, shell) =>
         {
@@ -21263,7 +21303,7 @@ public class ShellTests : IDisposable
     [InlineData(2)]
     public async Task SplitWindow_MadeAsLowAsTheLowerPart_WritesNoCommandOverTheSeparator(int rows)
     {
-        (Shell.InfoLine, Shell.Separator, Shell.PathLine) = (Shell.InfoLineParts, true, false);
+        (Shell.InfoLine, Shell.Separator, Shell.PathLine) = (["@", "pb", "&"], true, false);
         await InTheWindow(60, 12, async (canvas, _, shell) =>
         {
             TypeLine(canvas, "echo one");
@@ -21300,7 +21340,7 @@ public class ShellTests : IDisposable
         // (the keys of Vim, and the mode on the info line: the setting editmode is plain unless set)
         Shell.EditMode = Shell.VimEditMode;
         // (the separator, the info line, the path line and the prompt: a lower part of 4 rows)
-        Shell.InfoLine = Shell.InfoLineParts;
+        Shell.InfoLine = ["@", "pb", "&"];
         Shell.Separator = true;
         Shell.PathLine = true;
         await InTheWindow(60, 10, async (canvas, _, shell) =>

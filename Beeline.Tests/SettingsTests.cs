@@ -433,7 +433,7 @@ backup=
         Assert.False(WindowTexture.On);
         Assert.Equal(Shell.PlainEditMode, Shell.EditMode);
 
-        // A settings file without them starts plain too; one with them turns each on (infoline true: @ pb &)
+        // A settings file without them starts plain too; one with them turns each on (infoline true: @ line * ~ grab split)
         File.WriteAllText(SettingsFile, "[SETTINGS]\nfontsize=18\n");
         Assert.True(FileIo.LoadSettings());
         Assert.False(Shell.Separator);
@@ -441,7 +441,7 @@ backup=
         File.WriteAllText(SettingsFile, "[SETTINGS]\nseparator=true\ninfoline=true\ntexture=true\neditmode=vim\n");
         Assert.True(FileIo.LoadSettings());
         Assert.True(Shell.Separator);
-        Assert.Equal(["@", "pb", "&"], Shell.InfoLine);
+        Assert.Equal(["@", "line", "*", "~", "grab", "split"], Shell.InfoLine);
         Assert.True(WindowTexture.On);
         Assert.Equal(Shell.VimEditMode, Shell.EditMode);
     }

@@ -61,8 +61,8 @@ internal static class Shell
     internal const bool DefaultPeekNumbers = true;
 
     /// <summary>
-    /// The parts of the line above the prompt, in their order: "@ notes.md:43 | pb intro | &amp; insert todo.md +7"
-    /// (setting "infoline": the parts, "true" for "@ pb &amp;", "false" for none, as unless set). At a terminal only. Only in
+    /// The parts of the line above the prompt, in their order: "@ notes.md:43 | pb intro | &amp; insert todo.md +7 | * 12:9"
+    /// (setting "infoline": the parts, "true" for "@ line * ~ grab split", "false" for none, as unless set). At a terminal only. Only in
     /// the settings file, or with "set"
     /// </summary>
     internal static IReadOnlyList<string> InfoLine { get; set; } = DefaultInfoLine;
@@ -76,13 +76,22 @@ internal static class Shell
     /// <summary>
     /// The parts of the info line "true" gives
     /// </summary>
-    internal static IReadOnlyList<string> InfoLineParts => ["@", "pb", "&"];
+    internal static IReadOnlyList<string> InfoLineParts => ["@", "line", "*", "~", "grab", "split"];
 
     /// <summary>
     /// The parts the info line can show: @ (the file and the line), &amp; (what &amp; repeats), pb (the window of peek
-    /// saved or brought back last), tag ($tag)
+    /// saved or brought back last), tag ($tag), line ($line), * ($cursor), ~ ($selection), grab (how many files are
+    /// grabbed) and split (the line you are at in each file of the last split)
     /// </summary>
-    private static readonly IReadOnlyList<string> InfoParts = ["@", "&", "pb", "tag"];
+    private static readonly IReadOnlyList<string> InfoParts = ["@", "&", "pb", "tag", "line", "*", "~", "grab", "split"];
+
+    // The names of a part that are taken for its sign: "cursor" for *, "selection" for ~
+    private static string InfoPartOf(string name) => name switch
+    {
+        "cursor" => "*",
+        "selection" => "~",
+        _ => name
+    };
 
     /// <summary>
     /// The parts of the info line a value of the setting gives: "true" (or nothing) the default parts, "false" none,
@@ -94,13 +103,13 @@ internal static class Shell
         if (value.Length == 0) return DefaultInfoLine;
         if (value == DialogText.BTrue) return InfoLineParts;
         if (value == DialogText.BFalse) return [];
-        var parts = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+        var parts = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(InfoPartOf).ToArray();
         // (commas or blanks alone are no parts: refused, not taken as none)
         return parts.Length > 0 && parts.All(InfoParts.Contains) && parts.Distinct().Count() == parts.Length ? parts : null;
     }
 
     /// <summary>
-    /// The parts of the info line as the settings file has them: "@ pb &amp;", or "false" for none
+    /// The parts of the info line as the settings file has them: "@ line * ~ grab split", or "false" for none
     /// </summary>
     internal static string InfoLineText(IReadOnlyList<string> parts) => parts.Count == 0 ? DialogText.BFalse : string.Join(' ', parts);
 
