@@ -38,6 +38,7 @@ internal sealed class SplitWindow : IDisposable
     private int _height = 1; // The rows of the lower part: the line across, the lines above the prompt and the line typed
     private bool _top; // The lower part at the top of the window (setting "prompttop"), as the window has it now
     private int _promptRow; // The row the prompt was put on last (SetMargins), so a prompt that moves is taken along
+    private CellGrid? _promptShown; // The row of the prompt when a key was read last, at the top (Shown)
     private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
 
@@ -71,6 +72,9 @@ internal sealed class SplitWindow : IDisposable
     internal T Shown<T>(Func<T> read)
     {
         Show();
+        // (the row of the prompt as it is drawn now, at the top: a window made lower than that row cuts it before the window
+        // can take it along, SetHeight)
+        _promptShown = _top && _promptRow < _canvas.Rows ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : null;
         var value = read();
         (Output.AutoPresent, Input.AutoPresent) = (false, false);
         _showing.Change(Math.Max(FirstShownAfter, ShownEvery), ShownEvery);
@@ -206,13 +210,19 @@ internal sealed class SplitWindow : IDisposable
     private void SetHeight()
     {
         var height = Math.Min((Shell.Separator ? 1 : 0) + _lines.Count + 1, Math.Max(1, _canvas.Rows - 1));
-        if (height == _height && PromptRowAt(height) == _promptRow) return;
+        // (at the bottom the prompt is always on the last row, which the canvas keeps itself: nothing to do for the height
+        // the same)
+        if (height == _height && (!_top || PromptRowAt(height) == _promptRow)) return;
+        // (the cursor of the window on the prompt, as while a line is typed, and not in what the commands show, as at a pause
+        // of a long output: it stays where it is)
+        var onPrompt = _canvas.CursorRow == Input.CursorRow && _canvas.CursorColumn == Input.CursorColumn;
         var rows = _canvas.Rows;
         var row = Output.CursorRow;
         var column = Output.CursorColumn;
         // (at the top, the prompt and the line typed are taken along to the row the prompt moves to: a window made larger or
         // smaller while a line is typed keeps it, as the line is drawn again only at the next key)
-        var prompt = _top ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : null;
+        // (a window made lower than the row of the prompt has cut that row: the copy made when a key was read last)
+        var prompt = !_top ? null : _promptRow < _canvas.Rows ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : _promptShown;
         if (_top)
         {
             row = MoveUpperPart(height, row);
@@ -233,8 +243,7 @@ internal sealed class SplitWindow : IDisposable
         SetMargins();
         if (prompt is not null) _canvas.Blit(prompt, 0, _promptRow);
         Output.SetCursorPosition(column, Math.Max(UpperTop, row));
-        // (the cursor of the window back on the prompt, where a line is typed)
-        Input.SetCursorPosition(Input.CursorColumn, _promptRow);
+        if (onPrompt) Input.SetCursorPosition(Input.CursorColumn, _promptRow);
     }
 
     // The lower part at the top made higher or lower: the upper part under it moves down or up, and the row it was written

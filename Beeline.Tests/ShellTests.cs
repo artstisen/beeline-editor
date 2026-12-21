@@ -1102,6 +1102,11 @@ public class ShellTests : IDisposable
             (output, _, _, _) = Run("open m.md +6\nopen n.md +3\nsplit n.md 2-3 m.md +4\nsplit n.md n.md +3\nexit\n", terminal: true);
             Assert.Contains("| split 2 4\n", output);
             Assert.Matches(@"\| split [12] 3\n", output);
+            // A change by Beeline that keeps the size of the file: the info line reads it again (the cursor in a changed line
+            // is let go)
+            (output, _, _, _) = Run("open n.md +1\ncursor 1:2\nchange n.md +1 ONE TWO\nexit\n", terminal: true);
+            Assert.Contains("line 1 | * 1:2 |", output);
+            Assert.Equal("* --", output.Split('\n').Last(row => row.StartsWith("line ", StringComparison.Ordinal)).Split(" | ")[1]);
             // No line yet, as in a new buffer: "--", not 0
             (output, _, _, _) = Run("buffer new\nexit\n", terminal: true);
             Assert.Contains("line -- | * --", output.Split("$buffer:", 2)[1], StringComparison.Ordinal);
@@ -11729,6 +11734,59 @@ public class ShellTests : IDisposable
         {
             (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
             Shell.Gutter = Shell.DefaultGutter;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resize_AtAPauseOfALongOutput_LeavesTheCursorAfterTheOutput_NotOnThePrompt(bool top)
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (true, false, [], top);
+        using var canvas = new AsciiCanvas.CellCanvas(30, 10) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            window.ShowLines(["~/novel"]);
+            window.Output.WriteLine("one");
+            window.Output.Write("-- More --");
+            var at = (canvas.CursorColumn, canvas.CursorRow);
+
+            canvas.Resize(30, 8);
+            window.ShowLines(["~/novel"]);
+
+            // (the cursor goes with the output when the window moves it, and stays in it)
+            Assert.Equal((window.Output.CursorColumn, window.Output.CursorRow), (canvas.CursorColumn, canvas.CursorRow));
+            Assert.Equal(at.CursorColumn, canvas.CursorColumn);
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
+    public void PromptTop_AWindowLowerThanTheRowOfThePrompt_KeepsThePromptAndTheLineTyped()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (true, false, [], true);
+        using var canvas = new AsciiCanvas.CellCanvas(18, 6) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            window.ShowLines(["L1", "L2", "L3"]);
+            window.Input.Out.Write("> abc");
+            // (a key read: the window keeps a copy of the row of the prompt, row 3)
+            window.Shown(() => 0);
+
+            canvas.Resize(18, 3);
+            window.ShowLines(["L1", "L2", "L3"]);
+            canvas.Present();
+
+            Assert.Equal(("> abc", new string('─', 18)), (RowOf(canvas, 0), RowOf(canvas, 1)));
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
         }
     }
 

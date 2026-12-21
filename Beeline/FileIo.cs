@@ -212,8 +212,17 @@ internal static class FileIo
     /// </summary>
     internal static void CreateNewFile(string path)
     {
+        Interlocked.Increment(ref _writes);
         Logged("New: " + Path.GetFullPath(path), () => new FileStream(path, FileMode.CreateNew).Dispose());
     }
+
+    /// <summary>
+    /// How many times Beeline has written or made a file: what is kept of a file read before (the lines the info line shows)
+    /// is read again after it, also when the size and the time of the file stay the same
+    /// </summary>
+    internal static long Writes => Interlocked.Read(ref _writes);
+
+    private static long _writes;
 
     /// <summary>
     /// Delete a file of Beeline's own (if it is there)
@@ -262,6 +271,7 @@ internal static class FileIo
     internal static void WriteAllBytesSafe(string path, byte[] content)
     {
         path = FileOperations.LinkedFile(path);
+        Interlocked.Increment(ref _writes);
         Logged((File.Exists(path) ? "Write: " : "New: ") + Path.GetFullPath(path), () => WriteSafe(path, content));
     }
 

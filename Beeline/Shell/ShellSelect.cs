@@ -152,22 +152,25 @@ internal sealed partial class ShellSession
         }
     }
 
-    // The lines the info line read last, with the size and the time the file was written then
-    private (string Path, long Length, DateTime Written, List<string> Lines)? _keptLines;
+    // The lines the info line read last, with the size and the time the file was written then, and the writes of Beeline
+    private (string Path, long Length, DateTime Written, long Writes, List<string> Lines)? _keptLines;
 
     // The lines of a file for the info line, which shows the cursor and the selection at every prompt: those read last while
-    // the file keeps its size and the time it was written, so a large file (or one on a slow drive) is not read at each prompt,
-    // nor twice for the cursor and the selection. Only for showing: the commands read the file as it is (LinesNow)
+    // the file keeps its size and the time it was written, and Beeline has written no file since, so a large file (or one on
+    // a slow drive) is not read at each prompt, nor twice for the cursor and the selection. The size and the time are those of
+    // the file a link points to, taken before it is read (a write meanwhile reads it again next time). Only for showing: the
+    // commands read the file as it is (LinesNow)
     private List<string>? KeptLines(string path)
     {
         try
         {
             if (!FileOperations.IsFileThere(path)) return null;
-            var file = new FileInfo(path);
-            if (_keptLines is { } kept && kept.Path == path && kept.Length == file.Length && kept.Written == file.LastWriteTimeUtc)
+            var file = new FileInfo(FileOperations.LinkedFile(path));
+            var (length, written, writes) = (file.Length, file.LastWriteTimeUtc, FileIo.Writes);
+            if (_keptLines is { } kept && kept.Path == path && (kept.Length, kept.Written, kept.Writes) == (length, written, writes))
                 return kept.Lines;
             var lines = LinesOfText(TextFile.Load(path).Text);
-            _keptLines = (path, file.Length, file.LastWriteTimeUtc, lines);
+            _keptLines = (path, length, written, writes, lines);
             return lines;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
