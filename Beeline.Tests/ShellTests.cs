@@ -11571,6 +11571,64 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void PromptTop_PutsTheLowerPartAtTheTop_AndWhatTheCommandsShowUnderIt()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine) = (true, false, []);
+        using var canvas = new AsciiCanvas.CellCanvas(20, 8) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        var line = new string('─', 20);
+        string Row(int y)
+        {
+            canvas.Present();
+            return RowOf(canvas, y);
+        }
+
+        try
+        {
+            window.Output.WriteLine("one");
+            window.ShowLines(["~/novel"]);
+            Assert.Equal(("one", line, "~/novel"), (Row(0), Row(5), Row(6)));
+            // At the top: the path line, the prompt, the line across, and what was shown under them, with the same rows
+            Shell.PromptTop = true;
+            window.ShowLines(["~/novel"]);
+            window.Input.Out.Write("> ");
+            Assert.Equal(("~/novel", ">", line, "one"), (Row(0), Row(1), Row(2), Row(3)));
+            Assert.True(canvas.ScrollbackPinnedAtTop);
+            Assert.Equal(3, canvas.ScrollbackPinnedRows);
+            // A command typed starts under the lower part: what the commands before it showed goes into the scrollback
+            window.StartCommand();
+            window.ShowTyped("> peek");
+            Assert.Equal((" > peek", ""), (Row(3), Row(4)));
+            Assert.Equal(1, canvas.ScrollbackCount);
+            // A long output scrolls under the lower part, which stays, and the lines that leave the top go into the scrollback
+            for (var i = 1; i <= 10; i++) window.Output.WriteLine("line " + i);
+            Assert.Equal(("~/novel", line, " line 7", " line 10", ""), (Row(0), Row(2), Row(3), Row(6), Row(7)));
+            Assert.Equal(1 + 7, canvas.ScrollbackCount);
+            // Scrolled back, the lower part stays at the top, and the lines before show under it
+            canvas.ScrollbackOffset = 2;
+            Assert.Equal(("~/novel", line, " line 5", " line 6"), (RowOf(canvas, 0), RowOf(canvas, 2), RowOf(canvas, 3), RowOf(canvas, 4)));
+            canvas.ScrollbackOffset = 0;
+            // A line more in the lower part: what is shown under it moves down, the top line into the scrollback
+            window.ShowLines(["@ notes.md:3", "~/novel"]);
+            Assert.Equal(("@ notes.md:3", "~/novel", line, " line 8", " line 10"), (Row(0), Row(1), Row(3), Row(4), Row(6)));
+            // A smaller window keeps the lower part at the top
+            canvas.Resize(20, 6);
+            window.ShowLines(["@ notes.md:3", "~/novel"]);
+            Assert.Equal(("@ notes.md:3", "~/novel", line), (Row(0), Row(1), Row(3)));
+            // Back at the bottom: what is shown goes up with it
+            Shell.PromptTop = false;
+            window.ShowLines(["~/novel"]);
+            Assert.False(canvas.ScrollbackPinnedAtTop);
+            Assert.Equal((line, "~/novel"), (Row(3), Row(4)));
+            Assert.Equal((" line 10", ""), (Row(0), Row(1)));
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
     public void ListLine_IsDrawnAtTheRightOfTheSeparator()
     {
         (Shell.Separator, Shell.ListLine) = (true, true);
@@ -16560,6 +16618,28 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "n.md"), "one\ntwo three four\nfive six\nseven\n");
         var (_, _, errors, _) = AtPrompt("open n.md\n", keys);
         Assert.Equal((string.Empty, text), (errors, Text("n.md")));
+    }
+
+    [Fact]
+    public void StartCommand_ComesBeforeACommandTyped_NotBeforeALineOfTextOrABlankLine()
+    {
+        File.WriteAllText(In("work", "n.md"), "one\n");
+        var typed = new List<string>();
+        var keys = new Queue<ConsoleKeyInfo>("a n.md\nline two\n.\n   \necho hi\n\u0004".Select(KeyOf));
+        var session = new ShellSession(new StringReader(string.Empty), new StringWriter(), new StringWriter(), In("work"), true)
+        {
+            ShowTyped = typed.Add,
+            StartCommand = () => typed.Add("(start)")
+        };
+        session.ReadLinesWith(keys.Dequeue, () => 80);
+
+        Shell.Run(session);
+
+        Assert.Equal(2, typed.Count(line => line == "(start)"));
+        Assert.Equal("(start)", typed[typed.FindIndex(line => line.EndsWith("a n.md", StringComparison.Ordinal)) - 1]);
+        Assert.Equal("(start)", typed[typed.FindIndex(line => line.EndsWith("echo hi", StringComparison.Ordinal)) - 1]);
+        Assert.NotEqual("(start)", typed[typed.FindIndex(line => line.EndsWith("line two", StringComparison.Ordinal)) - 1]);
+        Assert.Equal("one\nline two\n", Text("n.md"));
     }
 
     [Fact]

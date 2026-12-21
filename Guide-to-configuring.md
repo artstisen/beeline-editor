@@ -23,6 +23,7 @@ A line across the window separates what the commands show from the line you type
 - `set separatorinvert true` turns the line into a bar, with the name of the last list in the color of the background
 - `set listline false` leaves the last list off the line
 - Without the line, `status` and `recent` tell the last list too (`list` in `status`, and `list:` under `recent`)
+- `set prompttop true` puts the prompt and the lines with it at the top of the window, with the line across under them: each command you type then starts right under the prompt
 
 ## Info line
 ```

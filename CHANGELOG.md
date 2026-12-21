@@ -2,6 +2,8 @@
 
 ## v0.5.3 (not released)
 
+- **The prompt at the top**: `set prompttop true` puts the prompt, the lines above it and the line across the window at the top of the window, and what the commands show under them. Each command typed starts right under the prompt, where it is read, and what the commands before it showed goes into the scrollback (`Shift+PageUp` or the mouse wheel shows it). `set prompttop false`, as Beeline starts, puts them back at the bottom.
+
 ## v0.5.2 (2026-12-14)
 
 - **`*` is the cursor**: `*` shows the line with the cursor, and the forms of `*` move it, as the forms of `~` change the selection (`*+3`, `*d`, `*w`, `*e`, `*^^`, `*12`, `*/text` ...; `help *` lists them). `*` no longer makes a new buffer to type in: `e new` makes one, and `a` types into it. A form of `*` or `~` that does not exist (`*U`) is told as an unknown command, also by `explain`.

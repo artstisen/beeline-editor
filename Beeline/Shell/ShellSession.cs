@@ -192,6 +192,12 @@ internal sealed partial class ShellSession
     internal Action<string>? ShowTyped { get; init; }
 
     /// <summary>
+    /// A command typed at the prompt, before it is shown (ShowTyped): the window starts what the command shows under the
+    /// prompt when the prompt is at the top (setting prompttop). Null: the lines go on
+    /// </summary>
+    internal Action? StartCommand { get; init; }
+
+    /// <summary>
     /// Shows a line with the styles of its chars: a line of a file that a peek shows, or a row of help (the window of
     /// Beeline colors the text, and wraps a long line of a peek at a blank, setting "peekwrap"). Null: it is written
     /// as a line of the output, the same text without the colors
@@ -668,6 +674,8 @@ internal sealed partial class ShellSession
                 }
             }
 
+            // (a command typed, not a line of text or an answer: the window can start what it shows at a new place)
+            if (line is not null && Terminal && !text && line.Trim().Length > 0) StartCommand?.Invoke();
             // (broken: the line above the break, as the rest is brought to the prompt)
             if (line is not null && Terminal) ShowTyped?.Invoke(PromptShown(prompt) + (_lineBreak?.First ?? line));
             if (line is not null) return line;

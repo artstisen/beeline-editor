@@ -482,6 +482,8 @@ internal static class FileIo
         settings += "listline=" + (Shell.ListLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // A line above the prompt with the whole path of the directory (on: shown)
         settings += "pathline=" + (Shell.PathLine ? DialogText.BTrue : DialogText.BFalse) + '\n';
+        // The prompt and the lines with it at the top of the window (off: at the bottom)
+        settings += "prompttop=" + (Shell.PromptTop ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The path line inverted: the color of the line behind the path
         settings += "pathlineinvert=" + (Shell.PathLineInvert ? DialogText.BTrue : DialogText.BFalse) + '\n';
         // The splash screen when Beeline starts at a terminal (off: the first line alone, as for a screen reader)
@@ -597,6 +599,7 @@ internal static class FileIo
         Shell.PathLine = Shell.DefaultPathLine;
         Shell.Separator = Shell.DefaultSeparator;
         Shell.SeparatorInvert = Shell.DefaultSeparatorInvert;
+        Shell.PromptTop = Shell.DefaultPromptTop;
         Shell.InfoLineInvert = Shell.DefaultInfoLineInvert;
         Shell.PathLineInvert = Shell.DefaultPathLineInvert;
         Shell.ListLine = Shell.DefaultListLine;
@@ -826,6 +829,7 @@ internal static class FileIo
         Shell.PathLine = OffUnlessOn("pathline");
         Shell.Separator = OffUnlessOn("separator");
         Shell.SeparatorInvert = OffUnlessOn("separatorinvert");
+        Shell.PromptTop = OffUnlessOn("prompttop");
         Shell.InfoLineInvert = OffUnlessOn("infolineinvert");
         Shell.PathLineInvert = OffUnlessOn("pathlineinvert");
         Shell.ListLine = OnUnlessOff("listline");

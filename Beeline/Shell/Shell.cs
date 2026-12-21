@@ -161,6 +161,14 @@ internal static class Shell
     internal const bool DefaultSeparatorInvert = false;
 
     /// <summary>
+    /// The prompt, the lines above it and the line across the window at the top of the window, and what the commands show
+    /// under them (setting "prompttop", off unless turned on: at the bottom). Only in the settings file, or with "set"
+    /// </summary>
+    internal static bool PromptTop { get; set; } = DefaultPromptTop;
+
+    internal const bool DefaultPromptTop = false;
+
+    /// <summary>
     /// The info line inverted: the whole row in the color of the line, with the text in the color of the background, as
     /// the mode of the line typed is (setting "infolineinvert", off unless turned on). Only in the settings file, or
     /// with "set"
@@ -659,6 +667,7 @@ internal static class Shell
                 press.Key == Key.Escape ||
                 (press.Key == Key.C && (press.Modifiers & KeyModifiers.Control) != 0)),
             ShowTyped = window.ShowTyped,
+            StartCommand = window.StartCommand,
             ShowStyledLine = window.ShowStyledLine,
             ShowLineMode = window.ShowLineMode,
             // (also of a line read whole, with the setting completion off)

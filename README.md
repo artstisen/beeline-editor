@@ -77,6 +77,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - Six color schemes: the classic colors, and schemes after Dracula, Tokyo Night, Nord, Monokai and ayu (`set colorscheme nord`), and any of them in one color tone (`set monochrome green`)
 - Presets: three built-in looks to pick from (`preset lush`), and your own settings saved under a name (`preset save mine`)
 - The line across the window (`set separator true`) tells what the last list is, so you know which list a row number (`open 3`) is taken from. The line across, the info line and the path line can be inverted into bars (`set separatorinvert true`)
+- The prompt at the top of the window, with each command and what it shows right under it (`set prompttop true`), or at the bottom, as Beeline starts
 - 1000 rows to scroll back to (the setting `scrollback`), with the mouse wheel or `Shift+PageUp`
 - English built in, and ten more languages as files that can be changed or added to (`set language de`)
 - Runs on Windows, Linux (also Raspberry Pi) and macOS, with nothing else to install

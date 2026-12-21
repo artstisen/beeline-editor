@@ -266,7 +266,7 @@ backup=
             Assert.False(settings.ContainsKey(gone), gone);
         }
 
-        Assert.Equal(63, settings.Count);
+        Assert.Equal(64, settings.Count);
         Assert.Equal("en", settings["language"]);
         // (spelllang of Blyant is a setting of Beeline too: the languages of spell)
         Assert.Equal("en", settings["spelllang"]);
@@ -300,6 +300,8 @@ backup=
         Assert.Equal("false", settings["separatorinvert"]);
         Assert.Equal("false", settings["infolineinvert"]);
         Assert.Equal("false", settings["pathlineinvert"]);
+        // (the prompt at the bottom unless prompttop is turned on)
+        Assert.Equal("false", settings["prompttop"]);
         Assert.Equal("true", settings["peekbar"]);
         Assert.Equal("true", settings["peekcarets"]);
         // An empty buffer made at the start unless that is turned off
@@ -407,7 +409,7 @@ backup=
         [
             "language", "spelllang", "filetype", "newlineendings", "deletetotrash", "clipboard", "pastebin", "pastebinappend",
             "pastebinfile", "paging", "completion", "recentfirst", "autopeek", "infoline", "infolineinvert", "separator", "separatorinvert", "listline",
-            "prompt", "pathline", "pathlineinvert", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
+            "prompt", "pathline", "pathlineinvert", "prompttop", "startbuffer", "markers", "peeknumbers", "splash", "peeklines", "peekstep",
             "peekbigstep", "peekenter", "enterstep", "tabspaces", "undosteps", "commandhistory", "startdir", "columns",
             "rows", "gutter", "scrollback", "syntaxcolors", "peekwrap", "peekbar", "peekcarets", "editmode", "cursorblink", "monochrome"
         ];

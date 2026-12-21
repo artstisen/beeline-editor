@@ -6,8 +6,9 @@ namespace Beeline;
 /// The window of Beeline, split in two: what the commands show scrolls in the upper part (with the scrollback), and the
 /// line typed stays at the bottom, in green. Between them: a line across the window (setting "separator") and the lines
 /// above the prompt (settings "infoline" and "pathline"). The commands typed are also shown in the upper part, in green, so
-/// it reads as before. Two terminals of AsciiCanvas share the canvas: Output above, Input on the last row. Behind the text,
-/// the window paints a texture (settings "texture" ..., WindowTexture)
+/// it reads as before. Two terminals of AsciiCanvas share the canvas: Output above, Input on the last row. With the setting
+/// "prompttop" the two parts change places: the lines and the prompt at the top, the line across under them, and what the
+/// commands show under that. Behind the text, the window paints a texture (settings "texture" ..., WindowTexture)
 /// </summary>
 internal sealed class SplitWindow : IDisposable
 {
@@ -34,6 +35,7 @@ internal sealed class SplitWindow : IDisposable
     private IReadOnlyList<string> _lines = [];
     private string _list = string.Empty; // The last list, told at the right of the line across
     private int _height = 1; // The rows of the lower part: the line across, the lines under it and the line typed
+    private bool _top; // The lower part at the top of the window (setting "prompttop"), as the window has it now
     private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
 
@@ -138,10 +140,56 @@ internal sealed class SplitWindow : IDisposable
         // (one step: a window made larger or smaller meanwhile would leave a part of it among the text)
         _canvas.Update(() =>
         {
+            ApplyLayout();
             SetHeight();
             DrawLower();
         });
         Present();
+    }
+
+    // The first row of the lower part: under the upper part, or the top row (setting "prompttop")
+    private int LowerTop => _top ? 0 : Math.Max(0, _canvas.Rows - _height);
+
+    // The first row of the upper part: the top row, or under the lower part (setting "prompttop")
+    private int UpperTop => _top ? Math.Min(_height, _canvas.Rows - 1) : 0;
+
+    // The row of the prompt and the line typed: the last row, or the last of the lower part at the top above the line across
+    private int PromptRow => _top ? Math.Max(0, _height - 1 - (SeparatorShown ? 1 : 0)) : _canvas.Rows - 1;
+
+    // The parts where the setting "prompttop" has them: what the upper part shows goes with it, and the lower part is drawn
+    // again in its place. Both parts keep their rows, so the upper part shows the same lines
+    private void ApplyLayout()
+    {
+        if (_top == Shell.PromptTop) return;
+        var columns = _canvas.Columns;
+        var rows = Math.Max(0, _canvas.Rows - _height);
+        var shown = rows > 0 ? _canvas.Capture(new CellRect(0, UpperTop, columns, rows)) : null;
+        var row = Output.CursorRow - UpperTop;
+        var column = Output.CursorColumn;
+        _canvas.Clear();
+        _top = Shell.PromptTop;
+        _canvas.ScrollbackPinnedAtTop = _top;
+        SetMargins();
+        if (shown is not null) _canvas.Blit(shown, 0, UpperTop);
+        Output.SetCursorPosition(column, UpperTop + Math.Max(0, row));
+    }
+
+    // The rows of the two terminals, and the rows that stay in place while the view is scrolled back: the lower part
+    private void SetMargins()
+    {
+        if (_top)
+        {
+            (Output.MarginTop, Output.MarginBottom) = (_height, 0);
+            // (one row: that of the prompt, under the lines at the top)
+            (Input.MarginTop, Input.MarginBottom) = (PromptRow, int.MaxValue);
+        }
+        else
+        {
+            (Output.MarginTop, Output.MarginBottom) = (0, _height);
+            (Input.MarginTop, Input.MarginBottom) = (int.MaxValue, 0);
+        }
+
+        _canvas.ScrollbackPinnedRows = _height;
     }
 
     // The lower part as high as the lines in it need
@@ -153,7 +201,11 @@ internal sealed class SplitWindow : IDisposable
             var rows = _canvas.Rows;
             var row = Output.CursorRow;
             var column = Output.CursorColumn;
-            if (height > _height)
+            if (_top)
+            {
+                row = MoveUpperPart(height, row);
+            }
+            else if (height > _height)
             {
                 // (only as far as the last line written needs: an upper part with room below its text stays as it is)
                 var grow = Math.Max(0, row + 1 - (rows - height));
@@ -166,10 +218,39 @@ internal sealed class SplitWindow : IDisposable
             }
 
             _height = height;
-            Output.MarginBottom = height;
-            _canvas.ScrollbackPinnedRows = height;
-            Output.SetCursorPosition(column, Math.Max(0, row));
+            SetMargins();
+            Output.SetCursorPosition(column, Math.Max(UpperTop, row));
         }
+    }
+
+    // The lower part at the top made higher or lower: the upper part under it moves down or up, and the row it was written
+    // to comes back. Made higher, the top rows of the upper part go into the scrollback first, as far as the last line
+    // written needs; made lower, the rows the lower part had are taken by the upper part. The row of the prompt is emptied,
+    // for the prompt is written there again
+    private int MoveUpperPart(int height, int row)
+    {
+        var rows = _canvas.Rows;
+        var columns = _canvas.Columns;
+        if (height > _height)
+        {
+            var grow = height - _height;
+            var area = new CellRect(0, _height, columns, rows - _height);
+            var up = Math.Max(0, row + 1 + grow - rows);
+            // (from the top of the upper part: these rows go into the scrollback)
+            if (up > 0) _canvas.Scroll(area, 0, -up);
+            _canvas.Scroll(area, 0, grow);
+            row += grow - up;
+        }
+        else
+        {
+            var shrink = _height - height;
+            _canvas.Scroll(new CellRect(0, height, columns, rows - height), 0, -shrink);
+            row -= shrink;
+        }
+
+        var promptRow = Math.Max(0, height - 1 - (Shell.Separator && height > 1 ? 1 : 0));
+        _canvas.Fill(new CellRect(0, promptRow, columns, 1));
+        return row;
     }
 
     /// <summary>
@@ -194,7 +275,7 @@ internal sealed class SplitWindow : IDisposable
             else
             {
                 // (the row of the line typed: the line typed comes there again at the next prompt)
-                var row = _canvas.Rows - 1;
+                var row = PromptRow;
                 _canvas.Fill(new CellRect(0, row, _canvas.Columns, 1));
                 if (text is not null)
                 {
@@ -229,6 +310,25 @@ internal sealed class SplitWindow : IDisposable
     /// A line typed (the prompt with it), shown in the upper part after Enter
     /// </summary>
     internal void ShowTyped(string line) => Output.WriteLine(line, InputStyle);
+
+    /// <summary>
+    /// A command typed at the prompt, before it is shown: with the lower part at the top (setting "prompttop"), what the
+    /// commands before it showed goes into the scrollback, so the command and what it shows start right under the lower part,
+    /// where they are read. At the bottom the lines go on as in a terminal
+    /// </summary>
+    internal void StartCommand()
+    {
+        if (!_top) return;
+        _canvas.Update(() =>
+        {
+            var top = UpperTop;
+            var used = Output.CursorRow - top + (Output.CursorColumn > Output.MarginLeft ? 1 : 0);
+            if (used <= 0) return;
+            // (from the top of the upper part: the rows go into the scrollback)
+            _canvas.Scroll(new CellRect(0, top, _canvas.Columns, _canvas.Rows - top), 0, -used);
+            Output.SetCursorPosition(Output.MarginLeft, top);
+        });
+    }
 
     /// <summary>
     /// "clear": the upper part emptied, and the rows that can be scrolled back to with it, so it starts clean, as clear
@@ -353,7 +453,7 @@ internal sealed class SplitWindow : IDisposable
 
         if (selected is { } part)
         {
-            var row = _canvas.Rows - 1;
+            var row = PromptRow;
             for (var x = part.From; x < Math.Min(part.To, _canvas.Columns); x++)
             {
                 var cell = _canvas.GetCell(x, row);
@@ -482,28 +582,20 @@ internal sealed class SplitWindow : IDisposable
 
     private void DrawLower()
     {
-        var rows = _canvas.Rows;
         var columns = _canvas.Columns;
-        var y = Math.Max(0, rows - _height);
-        if (SeparatorShown)
+        var y = LowerTop;
+        // (at the bottom: the line across first, over the lines; at the top: the lines first, and the line across under the
+        // prompt, so it still parts the lower part from what the commands show)
+        if (!_top && SeparatorShown)
         {
-            // (inverted, setting separatorinvert: a bar in the color of the line, the list on it in the color of the
-            // background)
-            var lineStyle = Shell.SeparatorInvert ? InvertedLineStyle : LineStyle;
-            if (Shell.SeparatorInvert) _canvas.Fill(new CellRect(0, y, columns, 1), ' ', lineStyle);
-            else _canvas.HLine(0, y, columns, BoxStyle.SingleLine, lineStyle);
-            // (how far a long task is, while it runs, in place of the last list)
-            if ((_progress ?? (Shell.ListLine ? _list : null)) is { } shown && ListPart(shown, columns) is { Length: > 0 } part)
-            {
-                _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(part), y, part, lineStyle);
-            }
-
+            DrawSeparator(y);
             y++;
         }
 
+        var promptRow = PromptRow;
         for (var i = 0; i < _lines.Count; i++)
         {
-            if (y >= rows - 1) break;
+            if (y >= promptRow) break;
             var line = _lines[i];
             // (the info line is the first, when there is one, and the path line after it; inverted, settings
             // infolineinvert and pathlineinvert: the whole row)
@@ -525,6 +617,24 @@ internal sealed class SplitWindow : IDisposable
 
             y++;
         }
+
+        if (_top && SeparatorShown) DrawSeparator(promptRow + 1);
+    }
+
+    // The line across the window, with the last list on it (setting "listline"), or how far a long task is while it runs
+    private void DrawSeparator(int y)
+    {
+        var columns = _canvas.Columns;
+        // (inverted, setting separatorinvert: a bar in the color of the line, the list on it in the color of the
+        // background)
+        var lineStyle = Shell.SeparatorInvert ? InvertedLineStyle : LineStyle;
+        if (Shell.SeparatorInvert) _canvas.Fill(new CellRect(0, y, columns, 1), ' ', lineStyle);
+        else _canvas.HLine(0, y, columns, BoxStyle.SingleLine, lineStyle);
+        // (how far a long task is, while it runs, in place of the last list)
+        if ((_progress ?? (Shell.ListLine ? _list : null)) is { } shown && ListPart(shown, columns) is { Length: > 0 } part)
+        {
+            _canvas.Write(columns - ListMargin - TextMetrics.WidthOf(part), y, part, lineStyle);
+        }
     }
 
     // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert,
@@ -537,6 +647,8 @@ internal sealed class SplitWindow : IDisposable
     private int? ModeRow()
     {
         if (!Shell.Completion || Shell.EditMode != Shell.VimEditMode || Shell.InfoLine.Count == 0 || _lines.Count == 0) return null;
+        // (at the top the info line is the first row, when there is room for it above the prompt)
+        if (_top) return PromptRow > 0 ? 0 : null;
         var row = Math.Max(0, _canvas.Rows - _height) + (Shell.Separator ? 1 : 0);
         return row < _canvas.Rows - 1 ? row : null;
     }
