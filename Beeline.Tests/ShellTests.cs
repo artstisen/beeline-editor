@@ -11856,6 +11856,32 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void PromptTop_AWindowOfOneRowMadeLargerAgain_WritesWhatTheCommandsShowUnderThePrompt()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (false, false, [], true);
+        using var canvas = new AsciiCanvas.CellCanvas(30, 1) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            // The prompt put at the top in a window of one row, then the window made larger: the lower part keeps its one row
+            window.ShowLines([]);
+            canvas.Resize(30, 8);
+            window.ShowLines([]);
+            window.Input.Out.Write("> ");
+
+            window.Output.Write("one\ntwo\nthree\n");
+            canvas.Present();
+
+            // (the prompt stays on row 0, and what the commands show starts on row 1)
+            Assert.Equal((">", "one"), (RowOf(canvas, 0), RowOf(canvas, 1).Trim()));
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
     public void ListLine_IsDrawnAtTheRightOfTheSeparator()
     {
         (Shell.Separator, Shell.ListLine) = (true, true);

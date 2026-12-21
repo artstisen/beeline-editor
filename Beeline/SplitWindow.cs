@@ -216,7 +216,9 @@ internal sealed class SplitWindow : IDisposable
     {
         if (_top)
         {
-            (Output.MarginTop, Output.MarginBottom) = (UpperTop, 0);
+            // (the height, not UpperTop: the terminal keeps a row for itself in a window of one row, and a window made larger
+            // again keeps the height while SetHeight has nothing to change, which a row taken from the window would not)
+            (Output.MarginTop, Output.MarginBottom) = (_height, 0);
             // (one row: that of the prompt, under the lines at the top)
             (Input.MarginTop, Input.MarginBottom) = (PromptRow, int.MaxValue);
         }
