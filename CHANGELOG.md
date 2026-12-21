@@ -1,5 +1,7 @@
 # Changes
 
+## v0.5.3 (not released)
+
 ## v0.5.2 (2026-12-14)
 
 - **`*` is the cursor**: `*` shows the line with the cursor, and the forms of `*` move it, as the forms of `~` change the selection (`*+3`, `*d`, `*w`, `*e`, `*^^`, `*12`, `*/text` ...; `help *` lists them). `*` no longer makes a new buffer to type in: `e new` makes one, and `a` types into it. A form of `*` or `~` that does not exist (`*U`) is told as an unknown command, also by `explain`.
