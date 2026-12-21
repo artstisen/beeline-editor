@@ -3,7 +3,7 @@
 ## v0.5.3 (not released)
 
 - **The prompt at the top**: `set prompttop true` puts the prompt, the lines above it and the line across the window at the top of the window, and what the commands show under them. Each command typed starts right under the prompt, where it is read, and what the commands before it showed goes into the scrollback (`Shift+PageUp` or the mouse wheel shows it). `set prompttop false`, as Beeline starts, puts them back at the bottom.
-- **More parts of the info line**: `line` (`$line`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (the line you are at in each file of the last split, `split 12 40`), as numbers, never paths: `set infoline @ * ~ grab`. `cursor` and `selection` can be typed for `*` and `~`. `set infoline true` shows these, after `@`: `@ line * ~ grab split` (it showed `@ pb &`, which `set infoline @ pb &` still shows).
+- **More parts of the info line**: `line` (`$line`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (the line you are at in each file of the last split, or the first line it showed when lines or the same file twice were given, `split 12 40`), as numbers, never paths: `set infoline @ * ~ grab`. `cursor` and `selection` can be typed for `*` and `~`. `set infoline true` shows these, after `@`: `@ line * ~ grab split` (it showed `@ pb &`, which `set infoline @ pb &` still shows).
 
 ## v0.5.2 (2026-12-14)
 

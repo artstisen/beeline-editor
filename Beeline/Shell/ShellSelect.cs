@@ -110,13 +110,23 @@ internal sealed partial class ShellSession
     // $cursor: "12:9"; $selection: "12:9-20", or "12:9-14:3" over lines (the last column the last one the selection
     // covers; 0: it ends with the line break before that line); $selected: the text selected. The columns of the lines as
     // they are now; null for none, and for a text another command has changed (as the commands of the selection let it go)
-    private string? CursorValue() => _cursor is { } cursor && LinesNow(cursor.Path) is { } lines && IsAt(lines, cursor)
+    private string? CursorValue() => CursorPlace(LinesNow);
+
+    // $cursor for the info line, from the lines read last while the file is unchanged
+    private string? CursorShown() => CursorPlace(KeptLines);
+
+    private string? CursorPlace(Func<string, List<string>?> read) => _cursor is { } cursor && read(cursor.Path) is { } lines && IsAt(lines, cursor)
         ? Number(cursor.At.Line) + ":" + Number(LineWords.ColumnOf(lines[cursor.At.Line - 1], cursor.At.Index))
         : null;
 
-    private string? SelectionValue()
+    private string? SelectionValue() => SelectionPlace(SelectionNow());
+
+    // $selection for the info line, from the lines read last while the file is unchanged
+    private string? SelectionShown() => SelectionPlace(SelectionNow(KeptLines));
+
+    private static string? SelectionPlace((Selection Selection, List<string> Lines)? now)
     {
-        if (SelectionNow() is not ({ } selection, var lines)) return null;
+        if (now is not ({ } selection, var lines)) return null;
         var (start, end) = (selection.Start, selection.End);
         var to = end.Index == 0 ? 0 : LineWords.ColumnOf(lines[end.Line - 1], end.Index) - 1;
         return Number(start.Line) + ":" + Number(LineWords.ColumnOf(lines[start.Line - 1], start.Index)) + "-" +
@@ -126,8 +136,8 @@ internal sealed partial class ShellSession
     private string? SelectedValue() => SelectionNow()?.Selection.Text;
 
     // The selection, when the text selected is still there in the file, with the lines of the file
-    private (Selection Selection, List<string> Lines)? SelectionNow() =>
-        _selection is { } selection && LinesNow(selection.Path) is { } lines && Holds(selection, lines) ? (selection, lines) : null;
+    private (Selection Selection, List<string> Lines)? SelectionNow(Func<string, List<string>?>? read = null) =>
+        _selection is { } selection && (read ?? LinesNow)(selection.Path) is { } lines && Holds(selection, lines) ? (selection, lines) : null;
 
     // The lines of a file as they are now, read without telling why they cannot be (null then)
     private static List<string>? LinesNow(string path)
@@ -135,6 +145,30 @@ internal sealed partial class ShellSession
         try
         {
             return FileOperations.IsFileThere(path) ? LinesOfText(TextFile.Load(path).Text) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    // The lines the info line read last, with the size and the time the file was written then
+    private (string Path, long Length, DateTime Written, List<string> Lines)? _keptLines;
+
+    // The lines of a file for the info line, which shows the cursor and the selection at every prompt: those read last while
+    // the file keeps its size and the time it was written, so a large file (or one on a slow drive) is not read at each prompt,
+    // nor twice for the cursor and the selection. Only for showing: the commands read the file as it is (LinesNow)
+    private List<string>? KeptLines(string path)
+    {
+        try
+        {
+            if (!FileOperations.IsFileThere(path)) return null;
+            var file = new FileInfo(path);
+            if (_keptLines is { } kept && kept.Path == path && kept.Length == file.Length && kept.Written == file.LastWriteTimeUtc)
+                return kept.Lines;
+            var lines = LinesOfText(TextFile.Load(path).Text);
+            _keptLines = (path, file.Length, file.LastWriteTimeUtc, lines);
+            return lines;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {

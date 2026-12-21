@@ -23,8 +23,10 @@ internal sealed partial class ShellSession
     // The two files the last split showed, the upper first, for $split (empty: no split yet)
     private readonly List<string> _splitShown = [];
 
-    // The first line the last split showed of each of its files, the upper first (0: an empty file)
-    private int[] _splitFirst = [];
+    // The first line the last split showed of each of its files, the upper first (0: an empty file), and whether the info line
+    // keeps to it: for a file given with lines (split notes.md 4-40), or shown twice, the line you are at in it says nothing
+    // of what the split shows
+    private (int First, bool Kept)[] _splitFirst = [];
 
     // The last split given with files, and the file you were at then: "split" alone shows it again while you work on one of
     // the two files, or on that file
@@ -102,7 +104,8 @@ internal sealed partial class ShellSession
         if (words.Count > 0) _lastSplit = (parts, _file);
         _splitShown.Clear();
         _splitShown.AddRange(parts.Select(part => part.Path));
-        _splitFirst = [upper, lower];
+        var twice = FileOperations.SamePath(parts[0].Path, parts[1].Path);
+        _splitFirst = [(upper, twice || parts[0].From is not null), (lower, twice || parts[1].From is not null)];
     }
 
     // "split" alone after a split given with files: the same files again, as they are now (a file shown around a line, around
@@ -141,14 +144,15 @@ internal sealed partial class ShellSession
         return null;
     }
 
-    // The files of the last split for the info line: the line you are at in each, the upper first ("split 12 40"), else the
-    // first line the split showed of it ("--": an empty file, or no split yet)
+    // The files of the last split for the info line, the upper first ("split 12 40"): the line you are at in each, else the
+    // first line the split showed of it; the first line shown for a file given with lines, or shown twice ("--": an empty
+    // file, or no split yet)
     private string SplitLinesShown()
     {
         var files = SplitFiles();
-        if (files.Count == 0 || files.Count != _splitFirst.Length) return "--";
-        return string.Join(' ', files.Select((path, i) => (LineWorkedOn(path) ?? _splitFirst[i]) is int line and > 0
-            ? line.ToString(CultureInfo.InvariantCulture)
+        if (files.Count == 0) return "--";
+        return string.Join(' ', files.Select((path, i) => _splitFirst[i] is var (first, kept) && (kept ? first : LineWorkedOn(path) ?? first) is > 0 and var line
+            ? Number(line)
             : "--"));
     }
 

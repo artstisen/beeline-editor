@@ -318,7 +318,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `reload` | Read the settings file and the registers again, after you edit the files |
 | `set tabspaces 4` | Tab stops: a tab typed in input becomes blanks to the next stop (1 to 8) |
 | `set commandhistory 50` | Commands kept for the next start (0: none; at most 200) |
-| `set infoline @ pb & tag` | The parts of the line above the prompt, in the order given (false: no line) |
+| `set infoline @ line * ~ grab split` | The parts of the line above the prompt, in the order given (false: no line) |
 | `set prompt short\|full\|mode\|arrow\|none` | The prompt: last folder, whole path, [N]> mode, > alone, or nothing |
 | `set pathline true` | The whole path of the directory above the prompt |
 | `set separator true` | A line across the window, with the name of the last list |

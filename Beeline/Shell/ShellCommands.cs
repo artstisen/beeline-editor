@@ -230,7 +230,7 @@ internal sealed partial class ShellSession
             new("reload", Lang.T("Read the settings file and the registers again, after you edit the files")),
             new("set tabspaces 4", Lang.T("Tab stops: a tab typed in input becomes blanks to the next stop (1 to 8)")),
             new("set commandhistory 50", Lang.T("Commands kept for the next start (0: none; at most 200)")),
-            new("set infoline @ pb & tag", Lang.T("The parts of the line above the prompt, in the order given (false: no line)")),
+            new("set infoline @ line * ~ grab split", Lang.T("The parts of the line above the prompt, in the order given (false: no line)")),
             new("set prompt short|full|mode|arrow|none", Lang.T("The prompt: last folder, whole path, [N]> mode, > alone, or nothing")),
             new("set pathline true", Lang.T("The whole path of the directory above the prompt")),
             new("set separator true", Lang.T("A line across the window, with the name of the last list")),

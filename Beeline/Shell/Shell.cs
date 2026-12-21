@@ -62,8 +62,8 @@ internal static class Shell
 
     /// <summary>
     /// The parts of the line above the prompt, in their order: "@ notes.md:43 | pb intro | &amp; insert todo.md +7 | * 12:9"
-    /// (setting "infoline": the parts, "true" for "@ line * ~ grab split", "false" for none, as unless set). At a terminal only. Only in
-    /// the settings file, or with "set"
+    /// (setting "infoline": the parts, "true" for "@ line * ~ grab split", "false" for none, as unless set). Only in the
+    /// settings file, or with "set"
     /// </summary>
     internal static IReadOnlyList<string> InfoLine { get; set; } = DefaultInfoLine;
 
@@ -76,7 +76,7 @@ internal static class Shell
     /// <summary>
     /// The parts of the info line "true" gives
     /// </summary>
-    internal static IReadOnlyList<string> InfoLineParts => ["@", "line", "*", "~", "grab", "split"];
+    private static readonly IReadOnlyList<string> InfoLineParts = ["@", "line", "*", "~", "grab", "split"];
 
     /// <summary>
     /// The parts the info line can show: @ (the file and the line), &amp; (what &amp; repeats), pb (the window of peek

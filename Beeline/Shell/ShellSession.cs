@@ -807,10 +807,11 @@ internal sealed partial class ShellSession
         "@" => "@ " + AtShown(),
         "&" => "& " + RepeatShown(),
         "pb" => "pb " + (_lastWindow is null ? "--" : _lastWindow.Length == 0 ? Lang.T("(default)") : _lastWindow),
-        "line" => "line " + (ShellRegisters.Get("line") ?? "--"),
-        "*" => "* " + (CursorValue() ?? "--"),
-        "~" => "~ " + (SelectionValue() ?? "--"),
-        "grab" => "grab " + (_grabbed.Count == 0 ? "--" : _grabbed.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        // (no line yet, as in an empty buffer: "--", as for the other parts)
+        "line" => "line " + (_file is not null && _line is > 0 and var line ? Number(line) : "--"),
+        "*" => "* " + (CursorShown() ?? "--"),
+        "~" => "~ " + (SelectionShown() ?? "--"),
+        "grab" => "grab " + (_grabbed.Count == 0 ? "--" : Number(_grabbed.Count)),
         "split" => "split " + SplitLinesShown(),
         _ => "tag " + (ShellRegisters.Get("tag") ?? "--")
     };

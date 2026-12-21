@@ -1098,6 +1098,14 @@ public class ShellTests : IDisposable
             Assert.Contains("| grab 2 | split --\n", output);
             // split: the line you are at in each file ($line in $file), else the first line it showed
             Assert.Matches(@"\| grab 2 \| split [0-9]+ 4\n", output);
+            // A split given with lines, or of one file twice: the lines it showed, not the line you are at
+            (output, _, _, _) = Run("open m.md +6\nopen n.md +3\nsplit n.md 2-3 m.md +4\nsplit n.md n.md +3\nexit\n", terminal: true);
+            Assert.Contains("| split 2 4\n", output);
+            Assert.Matches(@"\| split [12] 3\n", output);
+            // No line yet, as in a new buffer: "--", not 0
+            (output, _, _, _) = Run("buffer new\nexit\n", terminal: true);
+            Assert.Contains("line -- | * --", output.Split("$buffer:", 2)[1], StringComparison.Ordinal);
+            Assert.DoesNotContain("line 0", output, StringComparison.Ordinal);
             // (never a path: the files are counted, and the split is told by lines)
             Assert.All(output.Split('\n').Where(line => line.StartsWith("line ", StringComparison.Ordinal)),
                 line => Assert.DoesNotContain(In("work"), line, StringComparison.Ordinal));
@@ -11665,6 +11673,62 @@ public class ShellTests : IDisposable
         finally
         {
             (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
+    public void PromptTop_TakesThePromptAndTheLineTypedAlong_WhenTheRowOfThePromptMoves()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (true, false, [], true);
+        using var canvas = new AsciiCanvas.CellCanvas(20, 10) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        var line = new string('─', 20);
+        string Row(int y)
+        {
+            canvas.Present();
+            return RowOf(canvas, y);
+        }
+
+        try
+        {
+            // The line across goes and the path line comes, the height the same: the prompt moves under the path line, and the
+            // line across is gone
+            window.ShowLines([]);
+            window.Input.Out.Write("> abc");
+            Assert.Equal(("> abc", line), (Row(0), Row(1)));
+            Shell.Separator = false;
+            window.ShowLines(["~/novel"]);
+            Assert.Equal(("~/novel", "> abc"), (Row(0), Row(1)));
+            Assert.Equal(1, canvas.CursorRow);
+            // A window made smaller than the lower part, and larger again, while a line is typed: the prompt and the line go
+            // along, and the cursor stays on them
+            Shell.Separator = true;
+            window.ShowLines(["@ n.md:3", "~/novel"]);
+            Assert.Equal(("@ n.md:3", "~/novel", "> abc", line), (Row(0), Row(1), Row(2), Row(3)));
+            canvas.Resize(20, 3);
+            window.ShowLines(["@ n.md:3", "~/novel"]);
+            Assert.Equal(("> abc", line), (Row(0), Row(1)));
+            Assert.Equal(0, canvas.CursorRow);
+            canvas.Resize(20, 10);
+            window.ShowLines(["@ n.md:3", "~/novel"]);
+            Assert.Equal(("@ n.md:3", "~/novel", "> abc", line), (Row(0), Row(1), Row(2), Row(3)));
+            Assert.Equal(2, canvas.CursorRow);
+            // A gutter made smaller: a command typed moves the lines written into the scrollback, and no blank row with them
+            Shell.Gutter = 4;
+            window.ShowLines(["@ n.md:3", "~/novel"]);
+            window.Output.WriteLine("x");
+            Shell.Gutter = 0;
+            window.ShowLines(["@ n.md:3", "~/novel"]);
+            canvas.Present();
+            var before = canvas.ScrollbackCount;
+            window.StartCommand();
+            canvas.Present();
+            Assert.Equal(before + 1, canvas.ScrollbackCount);
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+            Shell.Gutter = Shell.DefaultGutter;
         }
     }
 
