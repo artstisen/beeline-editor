@@ -322,6 +322,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `set prompt short\|full\|mode\|arrow\|none` | The prompt: last folder, whole path, [N]> mode, > alone, or nothing |
 | `set pathline true` | The whole path of the directory above the prompt |
 | `set separator true` | A line across the window, with the name of the last list |
+| `set prompttop true` | Prompt and the lines with it at the top, what the commands show under them |
 | `set texture true` | A texture behind the text (texturecolor, texturestrength ...) |
 | `set font 2, set fontsize 22` | Font (1 or 2), and size of the text (8 to 40) |
 | `set frame canvas` | A frame drawn in the window (system: the frame of the system) |

@@ -234,6 +234,7 @@ internal sealed partial class ShellSession
             new("set prompt short|full|mode|arrow|none", Lang.T("The prompt: last folder, whole path, [N]> mode, > alone, or nothing")),
             new("set pathline true", Lang.T("The whole path of the directory above the prompt")),
             new("set separator true", Lang.T("A line across the window, with the name of the last list")),
+            new("set prompttop true", Lang.T("Prompt and the lines with it at the top, what the commands show under them")),
             new("set texture true", Lang.T("A texture behind the text (texturecolor, texturestrength ...)")),
             new("set font 2, set fontsize 22", Lang.T("Font (1 or 2), and size of the text (8 to 40)")),
             new("set frame canvas", Lang.T("A frame drawn in the window (system: the frame of the system)")),

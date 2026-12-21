@@ -1336,6 +1336,26 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void SetPrompttop_TypedAsACommand_PutsThePromptAtTheTop_KeepsIt_AndHelpFindsIt()
+    {
+        FileIo.SaveSettings();
+        try
+        {
+            var (output, errors, _, _) = Run("set prompttop true\nhelp -t top\n");
+
+            Assert.Empty(errors);
+            Assert.True(Shell.PromptTop);
+            Assert.Contains("  prompttop = true\n", output);
+            Assert.Contains("set prompttop true", output);
+            Assert.Contains("prompttop=true", File.ReadAllText(Path.Combine(_data, FileIo.SettingsFileName)));
+        }
+        finally
+        {
+            Shell.PromptTop = false;
+        }
+    }
+
+    [Fact]
     public void SetInfoline_TakesTheParts_TrueAndFalse_AndRefusesAPartThatIsNot()
     {
         FileIo.SaveSettings();
@@ -16700,11 +16720,17 @@ public class ShellTests : IDisposable
         Assert.Equal(In("work", "n.md"), Shell.LastFile);
     }
 
-    [Fact]
-    public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText(bool top)
     {
         Shell.Separator = true;
         Shell.InfoLine = ["@", "pb", "&"];
+        Shell.PromptTop = top;
+        // (the info line and the line across: at the bottom above the prompt, on the last rows; at the top the info line
+        // first, the prompt, and the line across under it)
+        var (infoRow, lineRow) = top ? (0, 2) : (48, 47);
         for (var round = 0; round < 200; round++)
         {
             using var canvas = new AsciiCanvas.CellCanvas(40, 30);
@@ -16721,9 +16747,11 @@ public class ShellTests : IDisposable
             // (as the resize is told at the next key)
             window.ShowLines(["info"]);
             var rows = Enumerable.Range(0, 50).Select(y => RowOf(canvas, y)).ToList();
-            Assert.Equal([48], Enumerable.Range(0, 50).Where(y => rows[y].Contains("info")));
-            Assert.Equal([47], Enumerable.Range(0, 50).Where(y => rows[y].Contains("──")));
+            Assert.Equal([infoRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("info")));
+            Assert.Equal([lineRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("──")));
         }
+
+        Shell.PromptTop = false;
     }
 
     [Fact]

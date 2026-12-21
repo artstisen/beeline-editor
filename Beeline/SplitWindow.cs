@@ -201,6 +201,8 @@ internal sealed class SplitWindow : IDisposable
         var shown = rows > 0 ? _canvas.Capture(new CellRect(0, UpperTop, columns, rows)) : null;
         var row = Output.CursorRow - UpperTop;
         var column = Output.CursorColumn;
+        // (a row the canvas kept aside, in a window no higher than the lower part, goes with the rows emptied here: a line
+        // written in part then, in a window that small, is not brought back)
         _canvas.Clear();
         _top = Shell.PromptTop;
         _canvas.ScrollbackPinnedAtTop = _top;

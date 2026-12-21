@@ -23,7 +23,6 @@ A line across the window separates what the commands show from the line you type
 - `set separatorinvert true` turns the line into a bar, with the name of the last list in the color of the background
 - `set listline false` leaves the last list off the line
 - Without the line, `status` and `recent` tell the last list too (`list` in `status`, and `list:` under `recent`)
-- `set prompttop true` puts the prompt and the lines with it at the top of the window, with the line across under them: each command you type then starts right under the prompt
 
 ## Info line
 ```
@@ -43,6 +42,28 @@ The info line goes above the prompt, and tells where you are: the file and the l
 - `set infolineinvert true` turns the info line into a bar from edge to edge
 - `set pathline true` adds a line below the info line with the whole path of the directory you are in, and `set pathlineinvert true` makes it a bar too
 - `set prompt mode` shows a shorter prompt (`>`, or the mode of the line with the Vim keys), when the path line or the frame tells where you are. `set prompt short` is the prompt Beeline starts with (`~/../novel>`)
+
+## Prompt at the top
+```
+~/novel> set prompttop true
+```
+
+The prompt goes to the top of the window, with the info line and the path line above it and the line across under it. What the commands show goes under the line across, and each command you type starts right there, under the prompt, where you read it:
+
+```
+@ plot.md:4 | line 4 | * -- | ~ -- | grab -- | split --
+~/novel>
+─────────────────────────────────────── list: ls novel (3) ──
+~/novel> ls
+/home/anna/novel
+  1  chapters/
+  2  plot.md
+  3  todo.md
+```
+
+- What the commands before showed goes into the scrollback, as many rows as the setting `scrollback` keeps (with 0, none): `Shift+PageUp` or the mouse wheel shows it
+- Lines you type in input mode, and answers to questions, go on under what the command showed
+- `set prompttop false`, as Beeline starts, puts the prompt back at the bottom
 
 ## Vim keys
 ```

@@ -61,7 +61,7 @@ internal static class Shell
     internal const bool DefaultPeekNumbers = true;
 
     /// <summary>
-    /// The parts of the line above the prompt, in their order: "@ notes.md:43 | pb intro | &amp; insert todo.md +7 | * 12:9"
+    /// The parts of the line above the prompt, in their order: "@ notes.md:43 | line 43 | * 43:9 | grab 2" (or with pb and &amp;)
     /// (setting "infoline": the parts, "true" for "@ line * ~ grab split", "false" for none, as unless set). Only in the
     /// settings file, or with "set"
     /// </summary>
