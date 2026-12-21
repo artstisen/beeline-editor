@@ -410,7 +410,9 @@ def run(work, steps, path, project=PROJECT, take=picture):
     proc = subprocess.Popen([os.path.join(work, 'Beeline.exe')], cwd=project)
     try:
         hwnd = window_of(proc.pid)
-        time.sleep(4)
+        # (time for the window to take keys: a command pasted sooner is lost, as happened on a busy computer after a long
+        # run, and the picture shows the commands after it without it)
+        time.sleep(7)
         for step in steps:
             to_front(hwnd)
             for part in re.split(r'(<[^>]+>)', step):
@@ -570,10 +572,11 @@ SCENES = [
      {'peeklines': '22'},
      [PROJECT], ['<wait>', 'cd ../Website<Enter>', 'peek index.html<Enter>'], True),
     # Insert and print inside a line, in short forms: the cursor put in a line, a word selected and grown by a word, the
-    # lines printed with the selection marked by ^, the selection typed over, and the lines printed again with pp
+    # lines printed with the selection marked by ^, the selection typed over, and the lines printed again with pp. With the
+    # info line alone above the arrow prompt, which tells the line, the cursor and the selection
     ('shell-select', 'Beeline: a part of a line selected, printed with the selection marked, and typed over',
-     {},
-     [PROJECT], ['<wait>', 'file chapter-01.md<Enter>', '+6:41<Enter>', '~+1w<Enter>', '~+1w<Enter>', 'p 6-8<Enter>',
+     {'infoline': 'true', 'prompt': 'arrow', 'pathline': 'false', 'separator': 'false', 'editmode': 'plain'},
+     [PROJECT], ['<wait>', 'file chapter-01.md 6<Enter>', '+6:41<Enter>', '~+1w<Enter>', '~+1w<Enter>', 'p 6-8<Enter>',
                             '~! beacon stood<Enter>', 'pp<Enter>'], True),
     # The dot commands further up: .k at the prompt brings the line above back, .k typed after it goes up again,
     # where a typo is fixed; the lines shown with .p
