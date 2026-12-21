@@ -94,7 +94,7 @@ $file:4> .
 - [Typing lines in](#typing-lines-in) and [Peeking into a file](#peeking-into-a-file) tell the rest of input and peek, and [Working on one line](#working-on-one-line) and [Changing text with short forms](#changing-text-with-short-forms) the rest of insert and print
 
 ## Window
-The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom (or at the top, with `set prompttop true`: see [Prompt and lists](#prompt-and-lists)):
+The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom:
 
 ```
 ~/novel> peek plot.md 3-4                                upper part
@@ -105,16 +105,17 @@ The window has two parts. What the commands show scrolls in the upper part, and 
 ~/novel>                                                 line you type
 ```
 
-Beeline starts with these two parts alone. More can go between them, one setting at a time, as [Configuring Beeline](Guide-to-configuring.md) shows:
+Beeline starts with these two parts alone. More can go with the line you type, one setting at a time, as [Configuring Beeline](Guide-to-configuring.md) shows (here at the bottom, as Beeline starts):
 
 ```
 ─────────────────────────────────── list: plot.md ──     line across
- INSERT  @ plot.md:3 | line 3 | * -- | ~ -- | grab --    info line
+ INSERT  @ plot.md:3 | line 3 | * -- | ~ -- | grab -- …  info line
 ~/novel>                                                 line you type
 ```
 
 - The line across the window (`set separator true`) sets the two parts apart, and tells what the last list is: where a row number (`open 3`) is taken from
-- The info line (`set infoline true`) tells where you are: the file and the line, the cursor, the selection, the files grabbed and the lines of a split. With the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
+- The info line (`set infoline true`) tells where you are: the file and the line, the cursor, the selection, how many files are grabbed and the lines of a split. With the keys of Vim (`set editmode vim`) the info line starts with the mode of the line you type: `INSERT`, `NORMAL`, `VISUAL` or `V-LINE` (see [Prompt and lists](#prompt-and-lists) and [Editing the line with Vim keys](#editing-the-line-with-vim-keys))
+- `set prompttop true` puts the line you type and the lines with it at the top of the window, and what the commands show under them (see [Prompt and lists](#prompt-and-lists)). In this guide the upper part is the part where the commands show, also when it is under the prompt
 - The mouse wheel, or `Shift+PageUp` and `Shift+PageDown`, scrolls back to what was shown before. The line you type and the lines with it stay in place, and the next key you type brings the view back
 - Text in the window is not selected with the mouse: `clip` copies paths, lines, words and whole files to the clipboard, `clip $peek` the lines of the last peek, and `get $out` brings what the last command wrote to the prompt, to copy a part. `Ctrl+V` (`Cmd+V` on macOS, or `Shift+Insert`) pastes
 - `Alt+Enter` or `F11` (`Ctrl+Cmd+F` on macOS) switches to full screen and back
@@ -162,13 +163,13 @@ With `set infoline @ pb &`, the info line above the prompt tells what `@`, `pb` 
 
 - Before there is a file, it says `@ --`, before a window is saved or brought back `pb --`, and before there is a command for `&`, `& --`. The buffer is `@ $buffer:12`, and the window saved without a name `pb (default)`
 - `pb` in the info line reminds you of the window you were at: `pb storm` brings it back. See [Come back to a peek](#come-back-to-a-peek) for what `pb` alone does
-- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with), and five parts that show numbers, never paths: `line` (`$line`, `line 43`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (a line of each file of the last `split`, the upper first, `split 12 40`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice). `cursor` and `selection` can be typed for `*` and `~`. `*` and `~` show places in `$file`: with the cursor or the selection in another file, they show `--`
-- `set infoline @ tag &` shows those three parts, `set infoline true` shows `@ line * ~ grab split`, and `set infoline false`, as Beeline starts, leaves the line out
+- The setting `infoline` takes the parts to show, in the order you give them: `@` (the file and the line), `&` (what `&` repeats), `pb` (the window saved or brought back last) and `tag` (`$tag`, the tag you work with), and five parts that show numbers, never paths: `line` (`$line`, `line 43`), `*` (`$cursor`, `* 12:9`), `~` (`$selection`, `~ 12:9-20`), `grab` (how many files are grabbed, `grab 3`) and `split` (a line of each file of the last `split`, the upper first, `split 12 40`: the line you are at in that file; when you gave `split` lines, or one file twice, the first line the split showed). `cursor` and `selection` can be typed for `*` and `~`. `*` and `~` show places in `$file`: with the cursor or the selection in another file, they show `--`
+- `set infoline @ tag &` shows `@`, `tag` and `&`, `set infoline true` shows `@ line * ~ grab split`, and `set infoline false`, as Beeline starts, leaves the line out
 - `set prompt full` shows the whole path in the prompt (`~/projects/novel>`), and `set pathline true` shows the whole path on a separate line, below the info line; in a narrow window the start of the path is cut (`...`), so the folder you are in stays. With `set frame canvas` the title at the top of the frame shows the directory too (`set frametitle false` leaves it out); the frame of the system shows `Beeline` alone
-- A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown above the prompt after Enter have the prompt as it is set
+- A shorter prompt leaves more room for the line you type: `set prompt mode` shows the mode of the line (`[N]>` in Normal mode, `[I]>` in Insert mode, `[V]>` and `[L]>` in Visual mode; with `set editmode plain` or `set completion false`, `>`), `set prompt arrow` shows `>` alone, and `set prompt none` nothing but the cursor. `[$buffer*]` (changes not written) and `[unprotected]` stay in each (`[N][$buffer*]>`), and the commands shown in the window after Enter have the prompt as it is set
 - `set prompt short`, the prompt Beeline starts with, shows the directory (`~/../novel>`)
-- `set separator true` puts a line across the window above these lines (under the prompt, with `prompttop`), to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
-- `set prompttop true` puts the prompt, these lines and the line across at the top of the window, with the line across under the prompt. The part where the commands show their lines is then under them. Each command you type starts right under the prompt and any line across, where you read it, and what the commands before it showed goes into the scrollback, as many rows as the setting `scrollback` keeps: `Shift+PageUp` or the mouse wheel shows it. Lines you type in input mode, and answers to questions, go on under what the command showed. `set prompttop false`, as Beeline starts, puts them back at the bottom
+- `set separator true` puts a line across the window above these lines, to set them apart from what the commands show: Beeline starts without it. `set separatorinvert true` turns the line across into a bar, with the last list on it in the color of the background (with `separator` on). `set infolineinvert true` and `set pathlineinvert true` make the info line and the path line bars from edge to edge, the info line with the mode of the line typed in the colors of the mode
+- `set prompttop true` puts the prompt, these lines and the line across at the top of the window, with the line across under the prompt. What the commands show is then under the prompt. Each command you type starts right under the prompt and any line across, so you read the command and what it shows from the top of the window, and what the commands before it showed goes into the scrollback, as many rows as the setting `scrollback` keeps: `Shift+PageUp` or the mouse wheel shows it. Lines you type in input mode, and answers to questions, go on under what the command showed. `set prompttop false`, as Beeline starts, puts them back at the bottom
 - An info line or a path line wider than the window is cut, so each takes one row. The examples leave the info line out
 
 Every list a command shows is numbered, and a number given to the next command is a row of that list: `peek 4` shows the lines of `plot.md`, `cd 1` goes to `chapters`. A path works too (`peek plot.md`, `cd ../other`), and a relative path starts from the directory you are in. A file or directory that is not there is marked `(missing)`.
@@ -930,8 +931,8 @@ peek save -d storm                          delete it (-d alone: the one unnamed
 - After `peek back` the window is the last peek, so `+`, `.` and `_` go on from it
 - `ps` is short for `peek save` and `pb` for `peek back`: `ps storm`, then `pb storm`; `pb` alone, `pb 2` and `ps -d storm` work as the long forms do, and `Tab` offers the names after `pb`
 - With `pb` in the info line (`set infoline @ pb &`), the info line shows the window saved or brought back last: `pb storm`, or `pb (default)` for the window saved without a name
-- `pb` alone brings back the window saved without a name, also while the info line shows another window: type the name to go to that window (`pb storm`)
-- When no window is saved without a name, `pb` alone brings back the window in the info line: `ps storm`, then `pb`. When the info line shows none (after a start), it is the last row of `peek saved`
+- `pb` alone brings back the window saved without a name, also after another window was saved or brought back: type the name to go to that window (`pb storm`)
+- When no window is saved without a name, `pb` alone brings back the window saved or brought back last (the one `pb` shows in the info line): `ps storm`, then `pb`. Before there is one (after a start), it is the last row of `peek saved`
 
 ```
 ~/novel> peek plot.md +3 2
@@ -2174,7 +2175,9 @@ What to type for each change:
 ## Cursor and selection
 A cursor and a selection let you work inside lines, the insert and print way (see [Two ways of working](#two-ways-of-working)), and a peek shows them and can place the cursor: put the cursor at a place, select a part of a line or of several lines, and cut, copy, paste or type over it, one command at a time. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
 
-![A word of a line selected with +6:41 and ~+1w twice, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp](docs/screenshots/shell-select.png)
+![A word of a line selected with +6:41 and ~+1w twice, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp, with the info line above the prompt >](docs/screenshots/shell-select.png)
+
+In the picture the info line above the prompt (`set infoline true`, with `set prompt arrow`) tells where the cursor is after the selection was typed over (`* 6:53`), and that nothing is selected (`~ --`).
 
 The cursor is a place in `$file`, given as a line and a column: `12:9` is column 9 of line 12. The selection goes from one place to another: `12:9-20` is columns 9 to 20 of line 12, and `12:9-14:3` goes from column 9 of line 12 to column 3 of line 14. `print` shows them: a line of `^` under each line marks the selection, or the cursor, and in the window the selection is in reverse colors. `peek` shows them the same way, with the line of `^` in the window.
 

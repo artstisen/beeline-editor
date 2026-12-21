@@ -40,7 +40,7 @@ exit             Leave Beeline
 The prompt shows where you are: `~` is your home directory, and a deeper folder is shown by name after `..` (`~/../chapters`).
 
 - `set prompt mode` shows a short prompt (`>`, or the mode of the line typed with the keys of Vim, `[N]>`), `set prompt full` the whole path, and `set prompt short` goes back to the prompt Beeline starts with
-- Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells where you are: the file and the line (`@`, `line`), the cursor (`*`), the selection (`~`), the files grabbed (`grab`) and the lines of a split (`split`). These come later in this tutorial, and the examples here leave the info line out
+- Beeline starts plain, with nothing else around the prompt: [Configuring Beeline](Guide-to-configuring.md) shows how to add a line across the window, the info line, the keys of Vim and a texture. The info line tells where you are: the file and the line (`@`, `line`), the cursor (`*`), the selection (`~`), how many files are grabbed (`grab`) and the lines of a split (`split`). These come later in this tutorial, and the examples here leave the info line out
 - `help` shows the help overview, `help commands` lists the commands, `help shift` explains one command, `help -t start` finds the rows of `help` with _start_ in them, and `exit` (or `Ctrl+D`) leaves Beeline
 - `set language de` switches Beeline to German (`en`, `da`, `nb`, `sv`, `es`, `fr`, `it`, `pl`, `nl` and `fi` are also available); the commands stay the same
 

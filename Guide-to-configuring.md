@@ -29,7 +29,7 @@ A line across the window separates what the commands show from the line you type
 ~/novel> set infoline true
 ```
 
-The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`) in that file, how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice):
+The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`) in that file, how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in that file; when you gave `split` lines, or one file twice, the first line the split showed):
 
 ```
 ─────────────────────────────────────── list: ls novel (3) ──
@@ -48,7 +48,7 @@ The info line goes above the prompt, and tells where you are: the file and the l
 ~/novel> set prompttop true
 ```
 
-The prompt goes to the top of the window, with any info line and path line above it, and any line across under it. What the commands show goes under them: each command you type starts right there, under the prompt and any line across, where you read it:
+The prompt goes to the top of the window, with any info line and path line above it, and any line across under it. What the commands show goes under them. Each command you type starts right under the prompt and any line across, so you read the command and what it shows from the top of the window:
 
 ```
 @ plot.md:4 | line 4 | * -- | ~ -- | grab -- | split --

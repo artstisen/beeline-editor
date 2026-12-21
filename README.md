@@ -47,7 +47,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - `undo` and `redo` for every change, and `changes` lists them
 - Commands typed are kept for `Up`, `again` and `!3`; `Tab` completes commands, files, words and the values of settings
 - `..` ends the typing and shows the lines typed, and with the keys of Vim, `Esc` in Normal mode asks before dropping the line you are typing
-- The info line above the prompt (`set infoline true`) tells the mode of the line typed and where you are: the file and the line, the cursor, the selection, the files grabbed and the lines of a split, and the prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
+- The info line above the prompt (`set infoline true`) tells where you are: the file and the line, the cursor, the selection, how many files are grabbed and the lines of a split, and with the keys of Vim the mode of the line typed. The prompt keeps to the last folder (`~/../novel>`), or shows only the mode of the line typed (`set prompt mode`, `[N]>`)
 
 **For writing and code**
 - Beeline edits any text file: prose and notes in Markdown or Typst, web pages, source code, scripts and configuration files
@@ -93,9 +93,9 @@ The screenshots are from a made-up writing project.
 | ![A C# tool peeked in the colors of C#](docs/screenshots/shell-csharp.png) | ![An HTML page peeked in the colors of HTML](docs/screenshots/shell-html.png) |
 | `peek` on a C# file: keywords, strings, comments and a regular expression in color | `peek` on an HTML page: tags, attributes, values and a comment in color |
 
-![A word of a line selected with +6:41 and ~+1w, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp](docs/screenshots/shell-select.png)
+![A word of a line selected with +6:41 and ~+1w twice, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp, with the info line above the prompt >](docs/screenshots/shell-select.png)
 
-The cursor put in line 6 with `+6:41`, the selection grown a word at a time with `~+1w`, the lines printed with the selection marked by `^` (`p 6-8`), the selection typed over with `~! beacon stood`, and the lines printed again with `pp`
+The cursor put in line 6 with `+6:41`, the selection grown a word at a time with `~+1w`, the lines printed with the selection marked by `^` (`p 6-8`), the selection typed over with `~! beacon stood`, and the lines printed again with `pp`. The info line above the prompt tells the place of the cursor (`* 6:53`) and of any selection (`~`)
 
 | | |
 |---|---|
