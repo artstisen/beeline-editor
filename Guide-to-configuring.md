@@ -48,7 +48,7 @@ The info line goes above the prompt, and tells where you are: the file and the l
 ~/novel> set prompttop true
 ```
 
-The prompt goes to the top of the window, with the info line and the path line above it and the line across under it. What the commands show goes under the line across, and each command you type starts right there, under the prompt, where you read it:
+The prompt goes to the top of the window, with any info line and path line above it, and any line across under it. What the commands show goes under the line across: each command you type starts there, right under the prompt, where you read it:
 
 ```
 @ plot.md:4 | line 4 | * -- | ~ -- | grab -- | split --
@@ -61,7 +61,7 @@ The prompt goes to the top of the window, with the info line and the path line a
   3  todo.md
 ```
 
-- What the commands before showed goes into the scrollback, as many rows as the setting `scrollback` keeps (with 0, none): `Shift+PageUp` or the mouse wheel shows it
+- What earlier commands showed goes into the scrollback, as many rows as the setting `scrollback` keeps (with 0, none): `Shift+PageUp` or the mouse wheel shows it
 - Lines you type in input mode, and answers to questions, go on under what the command showed
 - `set prompttop false`, as Beeline starts, puts the prompt back at the bottom
 

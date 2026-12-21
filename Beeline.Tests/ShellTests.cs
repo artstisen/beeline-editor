@@ -1341,13 +1341,16 @@ public class ShellTests : IDisposable
         FileIo.SaveSettings();
         try
         {
-            var (output, errors, _, _) = Run("set prompttop true\nhelp -t top\n");
+            var (output, errors, _, _) = Run("set prompttop true\n");
+            var (help, _, _, _) = Run("help -t top\n");
 
             Assert.Empty(errors);
             Assert.True(Shell.PromptTop);
             Assert.Contains("  prompttop = true\n", output);
-            Assert.Contains("set prompttop true", output);
             Assert.Contains("prompttop=true", File.ReadAllText(Path.Combine(_data, FileIo.SettingsFileName)));
+            // (help -t top: the row of prompttop, and not the rows without "top")
+            Assert.Contains("set prompttop true", help);
+            Assert.DoesNotContain("set separator true", help);
         }
         finally
         {
@@ -16725,33 +16728,43 @@ public class ShellTests : IDisposable
     [InlineData(true)]
     public async Task TheWindow_ResizedWhileTheLowerPartIsDrawn_LeavesNoneOfItAmongTheText(bool top)
     {
-        Shell.Separator = true;
-        Shell.InfoLine = ["@", "pb", "&"];
-        Shell.PromptTop = top;
+        (Shell.Separator, Shell.InfoLine, Shell.PromptTop) = (true, ["@", "pb", "&"], top);
         // (the info line and the line across: at the bottom above the prompt, on the last rows; at the top the info line
         // first, the prompt, and the line across under it)
         var (infoRow, lineRow) = top ? (0, 2) : (48, 47);
-        for (var round = 0; round < 200; round++)
+        try
         {
-            using var canvas = new AsciiCanvas.CellCanvas(40, 30);
-            using var window = new SplitWindow(canvas);
-            window.ShowLines(["info"]);
-            var resizing = Task.Run(() =>
+            for (var round = 0; round < 200; round++)
             {
-                Thread.SpinWait(Random.Shared.Next(20000));
-                canvas.Resize(40, 50);
-            });
-            window.ShowLines(["info", "path"]);
-            window.ShowLines(["info"]);
-            await resizing;
-            // (as the resize is told at the next key)
-            window.ShowLines(["info"]);
-            var rows = Enumerable.Range(0, 50).Select(y => RowOf(canvas, y)).ToList();
-            Assert.Equal([infoRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("info")));
-            Assert.Equal([lineRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("──")));
+                using var canvas = new AsciiCanvas.CellCanvas(40, 30);
+                using var window = new SplitWindow(canvas);
+                window.ShowLines(["info"]);
+                var resizing = Task.Run(() =>
+                {
+                    Thread.SpinWait(Random.Shared.Next(20000));
+                    // (at the top, first lower than the lower part: the canvas cuts the rows pinned there, and they must come
+                    // back drawn in place, not among the text)
+                    if (top) canvas.Resize(40, 2);
+                    canvas.Resize(40, 50);
+                });
+                window.ShowLines(["info", "path"]);
+                window.ShowLines(["info"]);
+                await resizing;
+                // (as the resize is told at the next key)
+                window.ShowLines(["info"]);
+                var rows = Enumerable.Range(0, 50).Select(y => RowOf(canvas, y)).ToList();
+                Assert.Equal([infoRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("info")));
+                Assert.Equal([lineRow], Enumerable.Range(0, 50).Where(y => rows[y].Contains("──")));
+                // What the commands show goes on in the upper part: under the line across at the top, above it at the bottom
+                window.Output.WriteLine("out");
+                var outRow = Enumerable.Range(0, 50).Single(y => RowOf(canvas, y).Contains("out"));
+                Assert.True(top ? outRow > lineRow : outRow < lineRow, "out on row " + outRow);
+            }
         }
-
-        Shell.PromptTop = false;
+        finally
+        {
+            (Shell.Separator, Shell.InfoLine, Shell.PromptTop) = (false, [], false);
+        }
     }
 
     [Fact]
