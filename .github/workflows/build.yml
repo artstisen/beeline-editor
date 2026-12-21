@@ -18,7 +18,7 @@ jobs:
         with:
           repository: artstisen/AsciiCanvas
           # (the commit Beeline is built with: changed here when a newer one of AsciiCanvas is pushed, AGENTS.md)
-          ref: 47d969d0dabc5145bf4de033374f35ee882a5646
+          ref: 11999d4f037be968149204ce4d60d040b13d3248
           path: external/AsciiCanvas
       - uses: actions/setup-dotnet@v5
         with:
