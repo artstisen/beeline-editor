@@ -1342,9 +1342,10 @@ public class ShellTests : IDisposable
         try
         {
             var (output, errors, _, _) = Run("set prompttop true\n");
-            var (help, _, _, _) = Run("help -t top\n");
+            var (help, helpErrors, _, _) = Run("help -t top\n");
 
             Assert.Empty(errors);
+            Assert.Empty(helpErrors);
             Assert.True(Shell.PromptTop);
             Assert.Contains("  prompttop = true\n", output);
             Assert.Contains("prompttop=true", File.ReadAllText(Path.Combine(_data, FileIo.SettingsFileName)));
@@ -11897,6 +11898,32 @@ public class ShellTests : IDisposable
 
             // (the prompt stays on row 0, and what the commands show starts on row 1)
             Assert.Equal((">", "one"), (RowOf(canvas, 0), RowOf(canvas, 1).Trim()));
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
+    public void PromptTop_AWindowMadeLowWhileNoKeyIsRead_LeavesNoLineOfTheLowerPartOnTheRowOfThePrompt()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop) = (true, false, [], true);
+        using var canvas = new AsciiCanvas.CellCanvas(40, 30);
+        using var window = new SplitWindow(canvas);
+        try
+        {
+            // The prompt on row 2, under the two lines; the window made 2 rows high, which cuts the rows to the two lines
+            window.ShowLines(["info"]);
+            window.ShowLines(["info", "path"]);
+            canvas.Resize(40, 2);
+            window.ShowLines(["info"]);
+            canvas.Resize(40, 50);
+            window.ShowLines(["info"]);
+            canvas.Present();
+
+            // (the info line on row 0 alone, the row of the prompt empty, the line across under it)
+            Assert.Equal(("info", "", new string('─', 40)), (RowOf(canvas, 0), RowOf(canvas, 1), RowOf(canvas, 2)));
         }
         finally
         {

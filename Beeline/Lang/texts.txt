@@ -394,7 +394,7 @@ en: "The parts of the line above the prompt, in the order given (false: no line)
 en: "The prompt: last folder, whole path, [N]> mode, > alone, or nothing"
 en: "The whole path of the directory above the prompt"
 en: "A line across the window, with the name of the last list"
-en: "The prompt and the lines with it at the top, with what the commands show under them"
+en: "The prompt and the lines with it at the top, and what the commands show under them"
 en: "A texture behind the text (texturecolor, texturestrength ...)"
 en: "Font (1 or 2), and size of the text (8 to 40)"
 en: "A frame drawn in the window (system: the frame of the system)"

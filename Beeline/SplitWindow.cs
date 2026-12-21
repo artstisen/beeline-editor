@@ -273,6 +273,9 @@ internal sealed class SplitWindow : IDisposable
         _height = height;
         SetMargins();
         if (prompt is not null) _canvas.Blit(prompt, 0, _promptRow);
+        // (no prompt to take along, as when a window made lower cut its row while no key was read: the row it moves to is
+        // emptied, so nothing of the lower part before stays there as if it were the prompt)
+        else if (_top) _canvas.Fill(new CellRect(0, _promptRow, _canvas.Columns, 1));
         Output.SetCursorPosition(column, Math.Max(UpperTop, row));
         if (onPrompt) Input.SetCursorPosition(Input.CursorColumn, _promptRow);
     }

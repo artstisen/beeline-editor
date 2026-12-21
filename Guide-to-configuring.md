@@ -48,7 +48,7 @@ The info line goes above the prompt, and tells where you are: the file and the l
 ~/novel> set prompttop true
 ```
 
-The prompt goes to the top of the window, with any info line and path line above it, and any line across under it. What the commands show goes under the line across: each command you type starts there, right under the prompt, where you read it:
+The prompt goes to the top of the window, with any info line and path line above it, and any line across under it. What the commands show goes under them: each command you type starts right there, under the prompt and any line across, where you read it:
 
 ```
 @ plot.md:4 | line 4 | * -- | ~ -- | grab -- | split --
