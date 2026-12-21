@@ -801,7 +801,8 @@ internal sealed partial class ShellSession
         TextMetrics.WidthOf(path) <= width ? path : "..." + TextMetrics.EndPart(path, Math.Max(1, width - 3));
 
     // A part of the info line: its name, and what it stands for ("--": nothing yet). Numbers and places only, never
-    // paths: the files grabbed are counted, and the files of a split are given by the line you are at in each
+    // paths: the files grabbed are counted, and the files of a split are given by the line you are at in each. The cursor and
+    // the selection are places in $file: in another file they show "--", as their numbers would be read as lines of $file
     private string InfoPart(string part) => part switch
     {
         "@" => "@ " + AtShown(),
@@ -813,7 +814,9 @@ internal sealed partial class ShellSession
         "~" => "~ " + (SelectionShown() ?? "--"),
         "grab" => "grab " + (_grabbed.Count == 0 ? "--" : Number(_grabbed.Count)),
         "split" => "split " + SplitLinesShown(),
-        _ => "tag " + (ShellRegisters.Get("tag") ?? "--")
+        "tag" => "tag " + (ShellRegisters.Get("tag") ?? "--"),
+        // (no other part gets past the setting: the name alone, should one come)
+        _ => part
     };
 
     // The window of peek saved or brought back last, by its name ("": the one without a name; null: none yet), for

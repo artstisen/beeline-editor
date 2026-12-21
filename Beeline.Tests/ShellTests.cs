@@ -1107,6 +1107,10 @@ public class ShellTests : IDisposable
             (output, _, _, _) = Run("open n.md +1\ncursor 1:2\nchange n.md +1 ONE TWO\nexit\n", terminal: true);
             Assert.Contains("line 1 | * 1:2 |", output);
             Assert.Equal("* --", output.Split('\n').Last(row => row.StartsWith("line ", StringComparison.Ordinal)).Split(" | ")[1]);
+            // The cursor and the selection in another file than $file: "--", not numbers that read as lines of $file
+            (output, _, _, _) = Run("open n.md +1\ncursor 1:2\nselect 2:1-3\nopen m.md\nexit\n", terminal: true);
+            Assert.Contains("* 2:1 | ~ 2:1-3 |", output);
+            Assert.Equal("* -- | ~ --", string.Join(" | ", output.Split('\n').Last(row => row.StartsWith("line ", StringComparison.Ordinal)).Split(" | ")[1..3]));
             // No line yet, as in a new buffer: "--", not 0
             (output, _, _, _) = Run("buffer new\nexit\n", terminal: true);
             Assert.Contains("line -- | * --", output.Split("$buffer:", 2)[1], StringComparison.Ordinal);
@@ -11817,6 +11821,37 @@ public class ShellTests : IDisposable
         finally
         {
             (Shell.PromptTop, Shell.Separator, Shell.ListLine, Shell.InfoLine) = (false, false, false, []);
+        }
+    }
+
+    [Fact]
+    public void PromptTop_DrawsTheModeOnTheInfoLineAtTheTop_AndTheProgressOnTheRowOfThePrompt()
+    {
+        (Shell.Separator, Shell.ListLine, Shell.InfoLine, Shell.PromptTop, Shell.Completion) = (false, false, Shell.ParseInfoLine("@")!, true, true);
+        Shell.EditMode = Shell.VimEditMode;
+        using var canvas = new AsciiCanvas.CellCanvas(40, 8) { ScrollbackLimit = 100 };
+        using var window = new SplitWindow(canvas);
+        string Row(int y)
+        {
+            canvas.Present();
+            return RowOf(canvas, y);
+        }
+
+        try
+        {
+            // The mode of the line typed at the start of the info line, the first row
+            window.ShowLines(["@ notes.md:3", "~/novel"]);
+            Assert.StartsWith(" INSERT  @ notes.md:3", Row(0));
+            // Without the line across, how far a long task is goes on the row of the prompt (row 2), before the prompt
+            window.ShowProgress("search: 12/46", "~/novel>");
+            Assert.Equal("search: 12/46  ~/novel>", Row(2));
+            window.ShowProgress(null, "~/novel>");
+            Assert.Equal("", Row(2));
+        }
+        finally
+        {
+            (Shell.PromptTop, Shell.InfoLine) = (false, []);
+            Shell.EditMode = Shell.DefaultEditMode;
         }
     }
 

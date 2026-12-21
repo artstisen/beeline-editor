@@ -30,7 +30,7 @@ A line across the window separates what the commands show from the line you type
 ~/novel> set infoline true
 ```
 
-The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`), how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice):
+The info line goes above the prompt, and tells where you are: the file and the line (`@`, `line`), the place of the cursor (`*`) and of the selection (`~`) in that file, how many files are grabbed (`grab`), and a line of each file of the last split (`split`: the line you are at in that file, or the first line the split showed when you gave lines or the same file twice):
 
 ```
 ─────────────────────────────────────── list: ls novel (3) ──

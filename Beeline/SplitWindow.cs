@@ -13,6 +13,14 @@ namespace Beeline;
 /// </summary>
 internal sealed class SplitWindow : IDisposable
 {
+    // When a command that works is shown on the way the first time: not so soon that one that takes a moment (a large file
+    // read) is more than one picture
+    private const int FirstShownAfter = 120; // In milliseconds
+
+    private const int ListMargin = 2; // The cells of the line across after the last list
+    private const int ListLeft = 20; // The cells of the line across that are always before the list
+    private const int ListLeast = 14; // Less room than this: the list is not shown
+
     /// <summary>
     /// The line typed, and the commands typed as the upper part shows them
     /// </summary>
@@ -28,17 +36,29 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal static readonly CellStyle ErrorStyle = new(CellColor.BrightYellow);
 
-    // When a command that works is shown on the way the first time: not so soon that one that takes a moment (a large file
-    // read) is more than one picture
-    private const int FirstShownAfter = 120; // In milliseconds
+    // The mark of a line found, in a color no other part of a peek has in the margin, so it is easy to see
+    // (a color of the 256: the magenta of the 16 colors is too dark to stand out. A scheme has its own for it)
+    internal static readonly CellStyle MarkStyle = new(CellColor.FromIndex(ColorSchemes.MarkIndex));
+
+    // The thumb of the bar of a peek, in the yellow of the markers that tell there is more of the file
+    private static readonly CellStyle BarThumbStyle = new(CellColor.Yellow);
+
+    // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert,
+    // infolineinvert and pathlineinvert): that color behind, and the color of the background for the text. After LineStyle,
+    // which it is made from
+    private static readonly CellStyle InvertedLineStyle = LineStyle with { Attributes = CellAttributes.Reverse };
 
     private readonly CellCanvas _canvas;
     private IReadOnlyList<string> _lines = [];
     private string _list = string.Empty; // The last list, told at the right of the line across
     private int _height = 1; // The rows of the lower part: the line across, the lines above the prompt and the line typed
     private bool _top; // The lower part at the top of the window (setting "prompttop"), as the window has it now
-    private int _promptRow; // The row the prompt was put on last (SetMargins), so a prompt that moves is taken along
-    private CellGrid? _promptShown; // The row of the prompt when a key was read last, at the top (Shown)
+    // The row the prompt was put on last (SetMargins), so a prompt that moves at the top is taken along. At the bottom it may
+    // be that of a window before it was made larger or smaller: the canvas keeps the prompt on the last row itself
+    private int _promptRow;
+    // The row of the prompt as it was when the key being read was awaited, at the top (Shown): null when no key is read
+    private CellGrid? _promptShown;
+    private string? _progress; // How far a long task is ("search: 1200/4380"), shown while it runs (null: none)
     private VimMode _mode = VimMode.Insert; // The mode of the line typed, shown at the start of the info line
     private (int Columns, int Rows)? _grid; // The settings columns and rows the window was sized for last
 
@@ -49,13 +69,13 @@ internal sealed class SplitWindow : IDisposable
     internal SplitWindow(CellCanvas canvas)
     {
         _canvas = canvas;
-        Output = new TextTerminal(canvas) { MarginBottom = _height };
-        Input = new TextTerminal(canvas) { MarginTop = int.MaxValue, Pen = InputStyle };
+        Output = new TextTerminal(canvas);
+        Input = new TextTerminal(canvas) { Pen = InputStyle };
         Errors = new StyledWriter(Output, ErrorStyle);
         // (the window made larger or smaller: told when a key is read, on the thread of the shell)
         Input.Resized += Draw;
-        canvas.ScrollbackPinnedRows = _height;
-        _promptRow = canvas.Rows - 1;
+        // (the lower part at the bottom, one row high, until the settings and the lines come)
+        SetMargins();
         _showing = new Timer(_ => canvas.Present());
     }
 
@@ -189,12 +209,14 @@ internal sealed class SplitWindow : IDisposable
         Output.SetCursorPosition(column, UpperTop + Math.Max(0, row));
     }
 
-    // The rows of the two terminals, and the rows that stay in place while the view is scrolled back: the lower part
+    // The rows of the two terminals, and the rows that stay in place while the view is scrolled back: the lower part. It
+    // can draw: fewer pinned rows give room again to a row the canvas kept aside, which it puts back, so it comes after
+    // anything that scrolls or empties rows (SetHeight)
     private void SetMargins()
     {
         if (_top)
         {
-            (Output.MarginTop, Output.MarginBottom) = (_height, 0);
+            (Output.MarginTop, Output.MarginBottom) = (UpperTop, 0);
             // (one row: that of the prompt, under the lines at the top)
             (Input.MarginTop, Input.MarginBottom) = (PromptRow, int.MaxValue);
         }
@@ -224,7 +246,8 @@ internal sealed class SplitWindow : IDisposable
         var column = Output.CursorColumn;
         // (at the top, the prompt and the line typed are taken along to the row the prompt moves to: a window made larger or
         // smaller while a line is typed keeps it, as the line is drawn again only at the next key)
-        // (a window made lower than the row of the prompt has cut that row: the copy made when a key was read last)
+        // (a window made lower than the row of the prompt, while a key is read, has cut that row: the copy made when the read
+        // began)
         var prompt = !_top ? null : _promptRow < _canvas.Rows ? _canvas.Capture(new CellRect(0, _promptRow, _canvas.Columns, 1)) : _promptShown;
         _promptShown = null;
         if (_top)
@@ -285,9 +308,6 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void ShowList(string text) => _list = text;
 
-    // How far a long task is ("search: 1200/4380"), shown while it runs (null: none)
-    private string? _progress;
-
     /// <summary>
     /// How far a long task is, shown while it runs: in place of the last list on the line across the window, or, without
     /// that line, at the start of the row of the prompt, before the prompt. Null: done, and the window is as it was
@@ -318,11 +338,7 @@ internal sealed class SplitWindow : IDisposable
     private bool SeparatorShown => SeparatorShownAt(_height);
 
     // The line across the window is there with a lower part this high: there is a row for it besides the prompt
-    private bool SeparatorShownAt(int height) => Shell.Separator && Math.Max(0, _canvas.Rows - height) < _canvas.Rows - 1;
-
-    private const int ListMargin = 2; // The cells of the line after the last list
-    private const int ListLeft = 20; // The cells of the line that are always before it
-    private const int ListLeast = 14; // Less room than this: not shown
+    private bool SeparatorShownAt(int height) => Shell.Separator && height > 1 && _canvas.Rows > 1;
 
     /// <summary>
     /// The last list as it is set in the line across a window, with a blank at each side: cut ("…") when it is too long,
@@ -567,13 +583,6 @@ internal sealed class SplitWindow : IDisposable
         Output.Write(marked ? margin[2..] : margin[1..]);
     }
 
-    // The mark of a line found, in a color no other part of a peek has in the margin, so it is easy to see
-    // (a color of the 256: the magenta of the 16 colors is too dark to stand out. A scheme has its own for it)
-    internal static readonly CellStyle MarkStyle = new(CellColor.FromIndex(ColorSchemes.MarkIndex));
-
-    // The thumb of the bar of a peek, in the yellow of the markers that tell there is more of the file
-    private static readonly CellStyle BarThumbStyle = new(CellColor.Yellow);
-
     // The color of a style: the colors of the Default scheme of Blyant (its Syntax 1 to 12), with green a shade darker
     // than the green of the commands typed, so text in quotes and code are not read as a command
     private static CellColor ColorOf(SyntaxStyle style) => style switch
@@ -635,6 +644,7 @@ internal sealed class SplitWindow : IDisposable
         }
 
         var promptRow = PromptRow;
+        var modeRow = ModeRow();
         for (var i = 0; i < _lines.Count; i++)
         {
             if (y >= promptRow) break;
@@ -645,7 +655,7 @@ internal sealed class SplitWindow : IDisposable
             var style = (isInfoLine ? Shell.InfoLineInvert : Shell.PathLineInvert) ? InvertedLineStyle : LineStyle;
             if (style == LineStyle) _canvas.Fill(new CellRect(0, y, columns, 1));
             else _canvas.Fill(new CellRect(0, y, columns, 1), ' ', style);
-            if (y == ModeRow())
+            if (y == modeRow)
             {
                 // (the mode first, then the info line, cut to the room left)
                 var x = DrawMode(y, style);
@@ -679,20 +689,15 @@ internal sealed class SplitWindow : IDisposable
         }
     }
 
-    // The color of the line across the window and the lines above the prompt, inverted (settings separatorinvert,
-    // infolineinvert and pathlineinvert): that color behind, and the color of the background for the text
-    private static readonly CellStyle InvertedLineStyle = LineStyle with { Attributes = CellAttributes.Reverse };
-
     // The row of the info line, where the mode of the line typed is shown (the keys of Vim, setting "editmode" vim):
     // null without the keys of Vim (also with the setting completion off) or the info line, or when the window has no room for
     // it
     private int? ModeRow()
     {
         if (!Shell.Completion || Shell.EditMode != Shell.VimEditMode || Shell.InfoLine.Count == 0 || _lines.Count == 0) return null;
-        // (at the top the info line is the first row, when there is room for it above the prompt)
-        if (_top) return PromptRow > 0 ? 0 : null;
-        var row = Math.Max(0, _canvas.Rows - _height) + (SeparatorShown ? 1 : 0);
-        return row < _canvas.Rows - 1 ? row : null;
+        // (the first line above the prompt: the top row, or under the line across at the bottom; when there is room for it)
+        var row = _top ? 0 : LowerTop + (SeparatorShown ? 1 : 0);
+        return row < PromptRow ? row : null;
     }
 
     // The mode at the start of a row, in its colors, and a blank after it: where the rest of the row starts

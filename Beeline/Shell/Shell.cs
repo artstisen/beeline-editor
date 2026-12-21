@@ -76,14 +76,14 @@ internal static class Shell
     /// <summary>
     /// The parts of the info line "true" gives
     /// </summary>
-    private static readonly IReadOnlyList<string> InfoLineParts = ["@", "line", "*", "~", "grab", "split"];
+    private static readonly IReadOnlyList<string> TrueInfoParts = ["@", "line", "*", "~", "grab", "split"];
 
     /// <summary>
     /// The parts the info line can show: @ (the file and the line), &amp; (what &amp; repeats), pb (the window of peek
     /// saved or brought back last), tag ($tag), line ($line), * ($cursor), ~ ($selection), grab (how many files are
     /// grabbed) and split (the line you are at in each file of the last split)
     /// </summary>
-    private static readonly IReadOnlyList<string> InfoParts = ["@", "&", "pb", "tag", "line", "*", "~", "grab", "split"];
+    private static readonly IReadOnlyList<string> AllInfoParts = ["@", "&", "pb", "tag", "line", "*", "~", "grab", "split"];
 
     // The names of a part that are taken for its sign: "cursor" for *, "selection" for ~
     private static string InfoPartOf(string name) => name switch
@@ -94,18 +94,19 @@ internal static class Shell
     };
 
     /// <summary>
-    /// The parts of the info line a value of the setting gives: "true" (or nothing) the default parts, "false" none,
-    /// else the parts, between blanks or commas, each once. Null when it is not such a value
+    /// The parts of the info line a value of the setting gives: nothing, as unless set (none); "true" the parts
+    /// "@ line * ~ grab split"; "false" none; else the parts, between blanks or commas, each once ("cursor" and "selection"
+    /// for * and ~). Null when it is not such a value
     /// </summary>
     internal static IReadOnlyList<string>? ParseInfoLine(string? text)
     {
         var value = text?.Trim().ToLowerInvariant() ?? string.Empty;
         if (value.Length == 0) return DefaultInfoLine;
-        if (value == DialogText.BTrue) return InfoLineParts;
+        if (value == DialogText.BTrue) return TrueInfoParts;
         if (value == DialogText.BFalse) return [];
         var parts = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(InfoPartOf).ToArray();
         // (commas or blanks alone are no parts: refused, not taken as none)
-        return parts.Length > 0 && parts.All(InfoParts.Contains) && parts.Distinct().Count() == parts.Length ? parts : null;
+        return parts.Length > 0 && parts.All(AllInfoParts.Contains) && parts.Distinct().Count() == parts.Length ? parts : null;
     }
 
     /// <summary>

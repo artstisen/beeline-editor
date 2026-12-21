@@ -112,17 +112,20 @@ internal sealed partial class ShellSession
     // they are now; null for none, and for a text another command has changed (as the commands of the selection let it go)
     private string? CursorValue() => CursorPlace(LinesNow);
 
-    // $cursor for the info line, from the lines read last while the file is unchanged
-    private string? CursorShown() => CursorPlace(KeptLines);
+    // $cursor for the info line: in $file only, from the lines read last while the file is unchanged
+    private string? CursorShown() => _cursor is { } cursor && InFile(cursor.Path) ? CursorPlace(KeptLines) : null;
 
     private string? CursorPlace(Func<string, List<string>?> read) => _cursor is { } cursor && read(cursor.Path) is { } lines && IsAt(lines, cursor)
         ? Number(cursor.At.Line) + ":" + Number(LineWords.ColumnOf(lines[cursor.At.Line - 1], cursor.At.Index))
         : null;
 
-    private string? SelectionValue() => SelectionPlace(SelectionNow());
+    private string? SelectionValue() => SelectionPlace(SelectionNow(LinesNow));
 
-    // $selection for the info line, from the lines read last while the file is unchanged
-    private string? SelectionShown() => SelectionPlace(SelectionNow(KeptLines));
+    // $selection for the info line: in $file only, from the lines read last while the file is unchanged
+    private string? SelectionShown() => _selection is { } selection && InFile(selection.Path) ? SelectionPlace(SelectionNow(KeptLines)) : null;
+
+    // A file is $file
+    private bool InFile(string path) => _file is not null && FileOperations.SamePath(path, _file);
 
     private static string? SelectionPlace((Selection Selection, List<string> Lines)? now)
     {
@@ -133,11 +136,11 @@ internal sealed partial class ShellSession
                (end.Line == start.Line ? string.Empty : Number(end.Line) + ":") + Number(to);
     }
 
-    private string? SelectedValue() => SelectionNow()?.Selection.Text;
+    private string? SelectedValue() => SelectionNow(LinesNow)?.Selection.Text;
 
     // The selection, when the text selected is still there in the file, with the lines of the file
-    private (Selection Selection, List<string> Lines)? SelectionNow(Func<string, List<string>?>? read = null) =>
-        _selection is { } selection && (read ?? LinesNow)(selection.Path) is { } lines && Holds(selection, lines) ? (selection, lines) : null;
+    private (Selection Selection, List<string> Lines)? SelectionNow(Func<string, List<string>?> read) =>
+        _selection is { } selection && read(selection.Path) is { } lines && Holds(selection, lines) ? (selection, lines) : null;
 
     // The lines of a file as they are now, read without telling why they cannot be (null then)
     private static List<string>? LinesNow(string path)
@@ -152,11 +155,12 @@ internal sealed partial class ShellSession
         }
     }
 
-    // The lines the info line read last, with the size and the time the file was written then, and the writes of Beeline
+    // The lines the info line read last, with the size and the time the file was written then, and how often Beeline had
+    // written that file
     private (string Path, long Length, DateTime Written, long Writes, List<string> Lines)? _keptLines;
 
     // The lines of a file for the info line, which shows the cursor and the selection at every prompt: those read last while
-    // the file keeps its size and the time it was written, and Beeline has written no file since, so a large file (or one on
+    // the file keeps its size and the time it was written, and Beeline has not written it since, so a large file (or one on
     // a slow drive) is not read at each prompt, nor twice for the cursor and the selection. The size and the time are those of
     // the file a link points to, taken before it is read (a write meanwhile reads it again next time). Only for showing: the
     // commands read the file as it is (LinesNow)
@@ -165,8 +169,9 @@ internal sealed partial class ShellSession
         try
         {
             if (!FileOperations.IsFileThere(path)) return null;
-            var file = new FileInfo(FileOperations.LinkedFile(path));
-            var (length, written, writes) = (file.Length, file.LastWriteTimeUtc, FileIo.Writes);
+            var linked = FileOperations.LinkedFile(path);
+            var file = new FileInfo(linked);
+            var (length, written, writes) = (file.Length, file.LastWriteTimeUtc, FileIo.WritesOf(linked));
             if (_keptLines is { } kept && kept.Path == path && (kept.Length, kept.Written, kept.Writes) == (length, written, writes))
                 return kept.Lines;
             var lines = LinesOfText(TextFile.Load(path).Text);
@@ -418,7 +423,7 @@ internal sealed partial class ShellSession
     private void SelectNothing()
     {
         // (a selection that has changed: told, and its cursor let go with it)
-        if (_selection is { } selection && SelectionNow() is null)
+        if (_selection is { } selection && SelectionNow(LinesNow) is null)
         {
             Line(FileOperations.IsFileThere(selection.Path)
                 ? Lang.F("The selection in {0} has changed: select it again", selection.Path)
@@ -1040,7 +1045,7 @@ internal sealed partial class ShellSession
     private void CursorToSearch(string path, int line)
     {
         // (a selection that holds: kept as it is)
-        if (SelectionNow() is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
+        if (SelectionNow(LinesNow) is not null || _cursor is not { } cursor || !FileOperations.SamePath(cursor.Path, path) || LinesNow(path) is not { Count: > 0 } lines) return;
         // (a selection that has changed: let go, as the cursor of it moves on; an undo can then not bring it back apart from
         // its cursor)
         _selection = null;

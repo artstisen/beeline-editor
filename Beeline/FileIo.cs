@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Collections.Concurrent;
+using System.Text;
 
 namespace Beeline;
 
@@ -41,6 +42,9 @@ internal static class FileIo
 
     private static string? _chosenIn; // The directory Beeline ran in when the data directory was chosen
     private static bool _localData; // The data directory is "data" in that directory
+
+    // How often Beeline has written each file, by its full path (WritesOf)
+    private static readonly ConcurrentDictionary<string, long> _writes = new(FileOperations.NameComparer);
 
     /// <summary>
     /// The data directory, for tests (so nothing is written to the data directory of the program)
@@ -212,17 +216,18 @@ internal static class FileIo
     /// </summary>
     internal static void CreateNewFile(string path)
     {
-        Interlocked.Increment(ref _writes);
+        Written(path);
         Logged("New: " + Path.GetFullPath(path), () => new FileStream(path, FileMode.CreateNew).Dispose());
     }
 
     /// <summary>
-    /// How many times Beeline has written or made a file: what is kept of a file read before (the lines the info line shows)
-    /// is read again after it, also when the size and the time of the file stay the same
+    /// How many times Beeline has replaced or made a file with WriteAllBytesSafe or CreateNewFile: what is kept of the file
+    /// read before (the lines the info line shows) is read again after it, also when its size and time stay the same. Other
+    /// files written (the lists, the settings) do not count
     /// </summary>
-    internal static long Writes => Interlocked.Read(ref _writes);
+    internal static long WritesOf(string path) => _writes.GetValueOrDefault(Path.GetFullPath(path));
 
-    private static long _writes;
+    private static void Written(string path) => _writes.AddOrUpdate(Path.GetFullPath(path), 1, (_, count) => count + 1);
 
     /// <summary>
     /// Delete a file of Beeline's own (if it is there)
@@ -271,7 +276,7 @@ internal static class FileIo
     internal static void WriteAllBytesSafe(string path, byte[] content)
     {
         path = FileOperations.LinkedFile(path);
-        Interlocked.Increment(ref _writes);
+        Written(path);
         Logged((File.Exists(path) ? "Write: " : "New: ") + Path.GetFullPath(path), () => WriteSafe(path, content));
     }
 

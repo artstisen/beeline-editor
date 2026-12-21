@@ -20,13 +20,13 @@ internal sealed partial class ShellSession
     [GeneratedRegex(@"^(\+[0-9]+|[0-9]+-[0-9]+)$")]
     private static partial Regex SplitLinesPattern();
 
-    // The two files the last split showed, the upper first, for $split (empty: no split yet)
-    private readonly List<string> _splitShown = [];
+    // A file the last split showed: the first line it showed of it (0: an empty file), and whether the info line keeps to that
+    // line: for a file given with lines (split notes.md 4-40), or shown twice, the line you are at in that file says nothing of
+    // what the split shows
+    private readonly record struct SplitShown(string Path, int First, bool Kept);
 
-    // The first line the last split showed of each of its files, the upper first (0: an empty file), and whether the info line
-    // keeps to it: for a file given with lines (split notes.md 4-40), or shown twice, the line you are at in it says nothing
-    // of what the split shows
-    private (int First, bool Kept)[] _splitFirst = [];
+    // The two files the last split showed, the upper first, for $split and the info line (empty: no split yet)
+    private readonly List<SplitShown> _splitShown = [];
 
     // The last split given with files, and the file you were at then: "split" alone shows it again while you work on one of
     // the two files, or on that file
@@ -102,10 +102,9 @@ internal sealed partial class ShellSession
         // (both shown: $split and the split to show again; a file that cannot be read leaves them as they were)
         if (!ShowSplitPart(parts[0], room / 2, out var upper) | !ShowSplitPart(parts[1], room - room / 2, out var lower)) return;
         if (words.Count > 0) _lastSplit = (parts, _file);
-        _splitShown.Clear();
-        _splitShown.AddRange(parts.Select(part => part.Path));
         var twice = FileOperations.SamePath(parts[0].Path, parts[1].Path);
-        _splitFirst = [(upper, twice || parts[0].From is not null), (lower, twice || parts[1].From is not null)];
+        _splitShown.Clear();
+        _splitShown.AddRange([new(parts[0].Path, upper, twice || parts[0].From is not null), new(parts[1].Path, lower, twice || parts[1].From is not null)]);
     }
 
     // "split" alone after a split given with files: the same files again, as they are now (a file shown around a line, around
@@ -151,9 +150,11 @@ internal sealed partial class ShellSession
     {
         var files = SplitFiles();
         if (files.Count == 0) return "--";
-        return string.Join(' ', files.Select((path, i) => _splitFirst[i] is var (first, kept) && (kept ? first : LineWorkedOn(path) ?? first) is > 0 and var line
-            ? Number(line)
-            : "--"));
+        return string.Join(' ', files.Select(shown =>
+        {
+            var line = shown.Kept ? shown.First : LineWorkedOn(shown.Path) ?? shown.First;
+            return line > 0 ? Number(line) : "--";
+        }));
     }
 
     // The line you were at in a file: $line in $file, else the line nav keeps for it (null: none, the top)
@@ -163,13 +164,13 @@ internal sealed partial class ShellSession
     /// <summary>
     /// $split: the two files the last split showed, the upper first, one on each line (null: no split yet)
     /// </summary>
-    private string? SplitValue() => SplitFiles() is [] ? null : string.Join("\n", _splitShown);
+    private string? SplitValue() => SplitFiles() is [] ? null : string.Join("\n", _splitShown.Select(shown => shown.Path));
 
     // The files of $split, let go when one of them is no longer there (a buffer made again under another name, a file
     // deleted outside Beeline)
-    private List<string> SplitFiles()
+    private List<SplitShown> SplitFiles()
     {
-        if (_splitShown.Exists(path => !FileOperations.IsFileThere(path))) _splitShown.Clear();
+        if (_splitShown.Exists(shown => !FileOperations.IsFileThere(shown.Path))) _splitShown.Clear();
         return _splitShown;
     }
 
@@ -178,7 +179,7 @@ internal sealed partial class ShellSession
     {
         for (var i = 0; i < _splitShown.Count; i++)
         {
-            if (FileOperations.FollowedPath(_splitShown[i], oldPath, newPath) is { } shown) _splitShown[i] = shown;
+            if (FileOperations.FollowedPath(_splitShown[i].Path, oldPath, newPath) is { } path) _splitShown[i] = _splitShown[i] with { Path = path };
         }
 
         if (_lastSplit is not { } last) return;
@@ -245,7 +246,7 @@ internal sealed partial class ShellSession
     private void ForgetSplitOf(string path)
     {
         bool Gone(string shown) => FileOperations.SamePath(shown, path) || FileOperations.IsInside(shown, path);
-        if (_splitShown.Any(Gone)) _splitShown.Clear();
+        if (_splitShown.Any(shown => Gone(shown.Path))) _splitShown.Clear();
         if (_lastSplit is { } last && last.Parts.Any(part => Gone(part.Path))) _lastSplit = null;
     }
 }
