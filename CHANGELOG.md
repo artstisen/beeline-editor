@@ -1,6 +1,6 @@
 # Changes
 
-## v0.5.4 (not released)
+## v0.5.4 (2026-12-27)
 
 - **Putting text at the cursor**: `cursor put text` (`*! text`) puts a text at the cursor, and the cursor goes after it, so the next text goes on from there and `&` repeats with a new text. `*! $date` puts in the date, as a register is put in. `cursor repeat 20 -` (`*20! -`) puts a text 20 times, for a line across or blanks (`*4! " "`), `cursor paste` (`*p`) puts `$clip` at the cursor, and `cursor break` (`*\`) breaks the line there. None of them take anything out: with something selected, the text goes in at the start of the selection, and nothing is selected after it. `undo` puts the cursor and the selection back where they were before a change, and `redo` where they were after it: an undone put leaves the cursor where the text started, and an undone cut the text selected again. The cursor and the selection come back together, and Beeline says when the cursor comes back in another file.
 - **Cursor and buffer**: when a file is read into the buffer (`buffer notes.md`), a cursor or a selection in the file goes with the text into the buffer, so what is put at the cursor goes into the buffer, and the file is changed only by `write`.
