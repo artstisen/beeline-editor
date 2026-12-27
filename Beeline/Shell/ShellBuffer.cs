@@ -76,6 +76,7 @@ internal sealed partial class ShellSession
         // buffer has the same path, and another text)
         ForgetBufferSteps();
         ForgetSelectionOf(buffer.Path);
+        ForgetRepeatIn(buffer.Path);
         // (a cursor or selection in the file read goes with the text into the buffer, the same text, so what is put at the
         // cursor goes into the buffer, and the file is changed only by write)
         if (source is not null) FollowSelection(source, buffer.Path);
@@ -330,6 +331,7 @@ internal sealed partial class ShellSession
             // (a split and a cursor or selection in the buffer let it go, as for a file deleted)
             ForgetSplitOf(buffer.Path);
             ForgetSelectionOf(buffer.Path);
+            ForgetRepeatIn(buffer.Path);
             if (_lastList.Exists(item => FileOperations.SamePath(item.Path, buffer.Path)))
             {
                 // (a row that is gone keeps the number, so the rows below it keep theirs)

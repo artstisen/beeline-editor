@@ -283,7 +283,8 @@ internal sealed partial class ShellSession
     // "cursor put text", "cursor repeat 20 -", "cursor paste", "cursor break": a text put in at the cursor (once, or so many
     // times), $clip, or the line broken there; the cursor goes after it, as when typing. Nothing is taken out: with something
     // selected the text goes in at the cursor, at the start of the selection, and the selection is let go, as its text moved
-    // (refused: nothing for &, which would else repeat the put before)
+    // (a put or a repeat refused: nothing for &, which would else repeat the put before; paste and break, which & does not
+    // repeat, leave it as it is)
     private void PutAtCursor(string action, string argument, List<string> words)
     {
         string? text;
@@ -335,7 +336,6 @@ internal sealed partial class ShellSession
             default:
                 if (words.Count > 1)
                 {
-                    _repeat = null;
                     Error(Lang.F("{0} takes nothing after it", "cursor " + action));
                     return;
                 }

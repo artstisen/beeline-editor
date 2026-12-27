@@ -56,7 +56,14 @@ internal sealed partial class ShellSession
                 "repeat" when words.Count >= 2 => 2,
                 _ => (int?)null
             } : null;
-        if (count is not { } before) return;
+        if (count is not { } before)
+        {
+            // (one of the commands & repeats, without a text: refused, or a change without one, as an empty line or lines
+            // deleted. Nothing for &, which would else repeat the one before, on another file)
+            if (TakesText(name, words)) _repeat = null;
+            return;
+        }
+
         var text = AfterWords(argument, before);
         if (_changedFiles is not [var path])
         {
@@ -130,6 +137,36 @@ internal sealed partial class ShellSession
             default:
                 return null;
         }
+    }
+
+    // A command & repeats in a form that takes a text: insert and change; word with replace, before or after;
+    // lines with start, end, at or break; cursor put and cursor repeat
+    private static bool TakesText(string name, List<string> words)
+    {
+        switch (name)
+        {
+            // (c and retype with lines typed, no text: the lines typed are the text, and & keeps the command before)
+            case "insert" or "change":
+                return true;
+            case "word":
+                {
+                    var p = words.Count > 0 && words[0] == "-p" ? 1 : 0;
+                    return words.Count > p + 3 && WordTextActions.Contains(words[p + 3].ToLowerInvariant());
+                }
+            case "lines":
+                return LinesForm(words) is { Edit: >= 0 } form && LinesTextActions.Contains(words[form.Edit].ToLowerInvariant());
+            case "cursor":
+                return words is [var first, ..] && first.ToLowerInvariant() is "put" or "repeat";
+            default:
+                return false;
+        }
+    }
+
+    // & no longer repeats a command on a file that is gone with the buffer (drop, or a new buffer): it would else tell a
+    // path of the data directory
+    private void ForgetRepeatIn(string path)
+    {
+        if (_repeat is { } repeat && Words(repeat.Head).Any(word => FileOperations.SamePath(Unquoted(word) ?? word, path))) _repeat = null;
     }
 
     // "& new text": the command kept, run again with the new text (as typed), and kept again for the next &

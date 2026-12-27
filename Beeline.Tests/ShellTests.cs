@@ -835,6 +835,47 @@ public class ShellTests : IDisposable
             Run("file b.md\nclip text b.md\n+1:1-2\n~! $clip\n").Errors);
     }
 
+    [Theory]
+    [InlineData("word a.md 1 1 replace")]
+    [InlineData("word a.md 1 1 before")]
+    [InlineData("lines a.md 1 end")]
+    [InlineData("lines a.md 1 at 3")]
+    [InlineData("change a.md 99")]
+    [InlineData("insert a.md")]
+    [InlineData("insert a.md +1")]
+    [InlineData("change a.md 2")]
+    public void ACommandAmpersandRepeats_WithoutAText_LeavesNothingForAmpersand_NeverTheOneBeforeOnAnotherFile(string command)
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\nthree\n");
+        File.WriteAllText(In("work", "b.md"), "uno\n");
+
+        var (_, errors, _, _) = Run("insert b.md +1 X\n" + command + "\n& Y\n", yes: true);
+
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
+        Assert.Equal("X\nuno\n", File.ReadAllText(In("work", "b.md")));
+    }
+
+    [Fact]
+    public void Ampersand_IsKeptAfterARefusedPasteOrBreak_AndForgottenWithTheBuffer()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\n");
+        File.WriteAllText(In("work", "q.md"), "The storm came.\n");
+
+        // cursor paste and cursor break, which & does not repeat, refused: & repeats the insert still
+        foreach (var refused in new[] { "cursor paste x", "cursor break x" })
+        {
+            File.WriteAllText(In("work", "a.md"), "one\n");
+            var (_, errors, _, _) = Run("insert a.md +1 hello\nfile q.md\n+1:1\n" + refused + "\n& y\n");
+            Assert.DoesNotContain("none yet", errors);
+            Assert.Equal("hello\ny\none\n", File.ReadAllText(In("work", "a.md")));
+        }
+
+        // An insert into the buffer, then drop: nothing for &, rather than a path of the data directory
+        var (_, dropped, _, _) = Run("buffer a.md\ninsert % +1 X\ndrop\n& Y\n", yes: true);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), dropped);
+        Assert.DoesNotContain("buffers", dropped);
+    }
+
     [Fact]
     public void Peek_ShowsALastLineThatFitsWhole_WithoutTheBlankAfterIt_RatherThanCut()
     {
