@@ -448,11 +448,13 @@ public class ShellTests : IDisposable
         var (output, _, _, _) = Run("lines n.md 1 start -\n& +\nundo\n");
         Assert.Contains(Lang.F("Undone: {0}", "& +"), output);
         Assert.Equal("- eins\nAlef\nB (Fri) (Mon)\nY (Fri) (Mon)\n", Text("n.md"));
-        // Without a text it tells what it repeats; a command with two texts, or none, is not kept
+        // Without a text it tells what it repeats; a command with two texts, or none, is not kept; and & is refused when
+        // the file has changed since the command it repeats, as its lines can have moved
         (_, errors, _, _) = Run("insert n.md bottom Z\n&\nreplace n.md Z Zed\nlines n.md 1 upper\n& last\n");
         // (named as the info line names it: the command and the file, with the place)
         Assert.Contains(Lang.F("& takes the new text: & new text (it repeats {0})", "insert n.md +").TrimEnd(')'), errors);
-        Assert.EndsWith("Zed\nlast\n", Text("n.md"));
+        Assert.Contains(Lang.F("{0} has changed since the command & repeats: give that command again", In("work", "n.md")), errors);
+        Assert.EndsWith("Zed\n", Text("n.md"));
         Assert.StartsWith("- EINS\n", Text("n.md"));
         // forget forgets it
         (_, errors, _, _) = Run("insert n.md bottom Q\nforget\n& R\n", yes: true);
@@ -835,7 +837,35 @@ public class ShellTests : IDisposable
             Run("file b.md\nclip text b.md\n+1:1-2\n~! $clip\n").Errors);
     }
 
+    [Fact]
+    public void Ampersand_IsRefused_WhenItsFileChangedSince_AndRepeatsABlankPutOfARegister()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\nthree\nfour\n");
+
+        // Lines put in above the line changed, or an undo: & refuses, never changing another line
+        var changed = Lang.F("{0} has changed since the command & repeats: give that command again", In("work", "a.md"));
+        var (_, errors, _, _) = Run("change a.md 4 X\nblank a.md +1\n& Z\n");
+        Assert.Contains(changed, errors);
+        Assert.Contains("X", File.ReadAllText(In("work", "a.md")));
+        Assert.DoesNotContain("Z", File.ReadAllText(In("work", "a.md")));
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        (_, errors, _, _) = Run("insert a.md +1 A\nundo\n& B\n");
+        Assert.Contains(changed, errors);
+        Assert.Equal("one\ntwo\n", File.ReadAllText(In("work", "a.md")));
+        // (a chain of & on its own changes goes on)
+        (_, errors, _, _) = Run("insert a.md +1 A\n& B\n& C\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("A\nB\nC\none\ntwo\n", File.ReadAllText(In("work", "a.md")));
+
+        // & with a register of blanks alone after a cursor put keeps the put for the next &
+        File.WriteAllText(In("work", "q.md"), "The storm came.\n");
+        (_, errors, _, _) = Run("reg b = \" \"\nfile q.md\n+1:1\ncursor put x\n& $b\n& y\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("x yThe storm came.\n", File.ReadAllText(In("work", "q.md")));
+    }
+
     [Theory]
+    [InlineData("retype a.md +1\nNEW\n.")]
     [InlineData("word a.md 1 1 replace")]
     [InlineData("word a.md 1 1 before")]
     [InlineData("lines a.md 1 end")]
@@ -1808,9 +1838,10 @@ public class ShellTests : IDisposable
         var (_, errors, _, _) = Run("insert n.md top A\nchange n.md +99 Y\n& Z\n");
         Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
         Assert.Equal("A\n1\n2\n3\nX\n7\n", Text("n.md"));
-        // & after c with typed lines (no text): the command before stays
-        Run("insert n.md bottom B\nc n.md +1\nAA\n.\n& C\n");
-        Assert.Equal("AA\n1\n2\n3\nX\n7\nB\nC\n", Text("n.md"));
+        // & after c with typed lines (no text): nothing for &, so & never repeats the command before
+        (_, errors, _, _) = Run("insert n.md bottom B\nc n.md +1\nAA\n.\n& C\n");
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
+        Assert.Equal("AA\n1\n2\n3\nX\n7\nB\n", Text("n.md"));
     }
 
     [Fact]

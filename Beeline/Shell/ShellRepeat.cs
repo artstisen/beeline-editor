@@ -106,7 +106,13 @@ internal sealed partial class ShellSession
         }
 
         _repeat = (name is "c" or "retype" ? "change" : name, string.Join(' ', head));
+        // (the file as the command left it: & repeats on it only while it is so, never on a line moved since; at the cursor
+        // the cursor keeps its own line)
+        _repeatFile = name == "cursor" ? null : (path, TextHashOf(path));
     }
+
+    // The file of the command & repeats, with a hash of its text as the command left it (null: at the cursor)
+    private (string Path, int? Hash)? _repeatFile;
 
     // How many words come before the text of a command & can repeat, or null when it cannot: insert, change and c
     // (the file and the place or lines), word (the file, the line, the words and replace, before or after; "-p" first
@@ -139,14 +145,14 @@ internal sealed partial class ShellSession
         }
     }
 
-    // A command & repeats in a form that takes a text: insert and change; word with replace, before or after;
+    // A command & repeats in a form that takes a text: insert, change, c and retype (also with lines typed: & does not
+    // repeat those); word with replace, before or after;
     // lines with start, end, at or break; cursor put and cursor repeat
     private static bool TakesText(string name, List<string> words)
     {
         switch (name)
         {
-            // (c and retype with lines typed, no text: the lines typed are the text, and & keeps the command before)
-            case "insert" or "change":
+            case "insert" or "change" or "c" or "retype":
                 return true;
             case "word":
                 {
@@ -192,8 +198,18 @@ internal sealed partial class ShellSession
             return;
         }
 
+        // (the file changed since the command, by another command or undo: its lines can have moved, and & would change
+        // another line than the one meant)
+        if (_repeatFile is { Hash: { } was } file && File.Exists(file.Path) && TextHashOf(file.Path) is { } now && now != was)
+        {
+            Error(Lang.F("{0} has changed since the command & repeats: give that command again", Buffers.Shown(file.Path)));
+            return;
+        }
+
         var argument = last.Head + " " + text;
+        // (a text from the line as typed, PutTextOf: a put of blanks alone from a register is kept for & again)
+        var putTyped = _putText is { Length: > 0 };
         RunCommand(last.Name, argument);
-        KeepForRepeat(last.Name, argument);
+        KeepForRepeat(last.Name, argument, putTyped);
     }
 }

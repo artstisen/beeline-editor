@@ -1962,6 +1962,8 @@ en: "& takes the new text: & new text (it repeats {0})"
 de: "& braucht den neuen Text: & neuer Text (es wiederholt {0})"
 en: "No cursor for & to put the text at: put the cursor again (+12:9)"
 de: "Kein Cursor, an den & den Text setzen kann: den Cursor wieder setzen (+12:9)"
+en: "{0} has changed since the command & repeats: give that command again"
+de: "{0} wurde geändert seit dem Befehl, den & wiederholt: diesen Befehl wieder geben"
 
 # Shell/ShellReplace.cs
 en: "Not taken: {0} (-n: only show what would change, -i: any letter case, -x: a regular expression)"
