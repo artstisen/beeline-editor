@@ -44,17 +44,27 @@ internal sealed partial class ShellSession
     // A command that ran, with the argument as it ran ($names put in, @ as the file and the line): kept for &, when it
     // changed one file and ends with a text. One of these commands that changed nothing (refused, or failed) leaves
     // nothing for &: it would else repeat the one before, on another file
-    private void KeepForRepeat(string name, string argument)
+    // ("putTyped": the command had a text from the line as typed, PutTextOf: "cursor put" and "cursor repeat 4" with a
+    // register of blanks alone are kept, though the blanks are gone from the words)
+    private void KeepForRepeat(string name, string argument, bool putTyped = false)
     {
         var words = Words(argument);
-        if (TextWordsOf(name, words) is not { } count || AfterWords(argument, count) is not { Length: > 0 } text) return;
+        var count = TextWordsOf(name, words) is { } kept && AfterWords(argument, kept) is { Length: > 0 } ? kept
+            : putTyped && name == "cursor" && words is [var put, ..] ? put.ToLowerInvariant() switch
+            {
+                "put" => 1,
+                "repeat" when words.Count >= 2 => 2,
+                _ => (int?)null
+            } : null;
+        if (count is not { } before) return;
+        var text = AfterWords(argument, before);
         if (_changedFiles is not [var path])
         {
             _repeat = null;
             return;
         }
 
-        List<string> head = [.. words.Take(count)];
+        List<string> head = [.. words.Take(before)];
         // (the cursor is in one file already: its words stay as they are)
         if (name != "cursor") head[name == "word" && words[0] == "-p" ? 1 : 0] = PathTyped(path);
         if (name == "insert")

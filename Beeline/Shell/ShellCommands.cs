@@ -440,6 +440,9 @@ internal sealed partial class ShellSession
                 Error(refused);
                 // (from a file of commands or a pipe, the lines of text of an input refused, "a before", are skipped)
                 var refusedName = CommandLine.Name(line);
+                // (a put at the cursor refused, "*!" or "*3!" without a text: nothing for &, which would else repeat the one
+                // before)
+                if (refusedName.StartsWith('*') && refusedName.EndsWith('!')) _repeat = null;
                 _inputExpected = !Terminal && _runNext is null &&
                                  ReadsLines(refusedName.Length == 1 ? refusedName : refusedName.ToLowerInvariant(), CommandLine.Argument(line));
                 return true;
@@ -584,6 +587,9 @@ internal sealed partial class ShellSession
         var outerCommand = _command;
         _command = (true, was._file);
         var commandsBefore = _commandsRun;
+        // (the text the command puts in, worked out from the line as typed: & keeps the command also when the text is blanks
+        // alone from a register, gone from the words)
+        var putTyped = _putText is { Length: > 0 };
         bool going;
         try
         {
@@ -611,7 +617,7 @@ internal sealed partial class ShellSession
 
             LatestChanged();
             // (a command that changed a file with a text: what "&" repeats with another text)
-            KeepForRepeat(name, argument);
+            KeepForRepeat(name, argument, putTyped);
             _changedFiles = outerChanged;
         }
 

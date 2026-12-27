@@ -283,6 +283,7 @@ internal sealed partial class ShellSession
     // "cursor put text", "cursor repeat 20 -", "cursor paste", "cursor break": a text put in at the cursor (once, or so many
     // times), $clip, or the line broken there; the cursor goes after it, as when typing. Nothing is taken out: with something
     // selected the text goes in at the cursor, at the start of the selection, and the selection is let go, as its text moved
+    // (refused: nothing for &, which would else repeat the put before)
     private void PutAtCursor(string action, string argument, List<string> words)
     {
         string? text;
@@ -290,9 +291,14 @@ internal sealed partial class ShellSession
         {
             case "put":
                 text = PutText(argument, 1);
-                if (text is null) Error(Lang.T("Give the text: cursor put new text (*! new text)"));
+                if (text is null)
+                {
+                    _repeat = null;
+                    Error(Lang.T("Give the text: cursor put new text (*! new text)"));
+                }
                 else if (text.Length > MostRepeated)
                 {
+                    _repeat = null;
                     Error(Lang.F("The text is more than {0} characters: put a shorter text", MostRepeated));
                     return;
                 }
@@ -304,12 +310,14 @@ internal sealed partial class ShellSession
                 if (words.Count < 2 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) ||
                     times is < 1 or > MostRepeats)
                 {
+                    _repeat = null;
                     Error(Lang.F("Give how many times, from 1 to {0}, and the text: cursor repeat 20 - (*20! -)", MostRepeats));
                     return;
                 }
 
                 if (PutText(argument, 2) is not { } once)
                 {
+                    _repeat = null;
                     Error(Lang.T("Give the text: cursor repeat 20 - (*20! -)"));
                     return;
                 }
@@ -317,6 +325,7 @@ internal sealed partial class ShellSession
                 // (a large register many times: refused before it is made, rather than run out of memory)
                 if ((long)once.Length * times > MostRepeated)
                 {
+                    _repeat = null;
                     Error(Lang.F("{0} times the text is more than {1} characters: put it fewer times", times, MostRepeated));
                     return;
                 }
@@ -326,6 +335,7 @@ internal sealed partial class ShellSession
             default:
                 if (words.Count > 1)
                 {
+                    _repeat = null;
                     Error(Lang.F("{0} takes nothing after it", "cursor " + action));
                     return;
                 }

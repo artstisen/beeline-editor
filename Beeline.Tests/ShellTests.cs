@@ -812,6 +812,24 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"),
             Run("file b.md\nclip text b.md\n+1:1\n*! one\n*! $clip\n& two\n").Errors);
 
+        // A put of a register of blanks alone is what & repeats, in its file: never the command before, in another file
+        foreach (var put in new[] { "*4! $sp", "*! $sp" })
+        {
+            File.WriteAllText(In("work", "a.md"), "one\n");
+            File.WriteAllText(In("work", "q.md"), "The storm came.\n");
+            (output, errors, _, _) = Run("reg sp = \" \"\ninsert a.md +1 hello\nfile q.md\n+1:4\n" + put + "\n& X\n");
+            Assert.Equal(string.Empty, errors);
+            Assert.Equal("hello\none\n", File.ReadAllText(In("work", "a.md")));
+            Assert.Contains("X", File.ReadAllText(In("work", "q.md")));
+        }
+
+        // A put refused for no text leaves nothing for & either
+        foreach (var refused in new[] { "*!", "*3!", "cursor put", "cursor repeat 3" })
+        {
+            Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"),
+                Run("file q.md\n+1:1\n*! x\n" + refused + "\n& z\n").Errors);
+        }
+
         // ~! with $clip of several lines points to ~p
         Assert.Contains(Lang.T("$clip has more than one line: ~p (selection paste) puts it in place of the selection"),
             Run("file b.md\nclip text b.md\n+1:1-2\n~! $clip\n").Errors);
