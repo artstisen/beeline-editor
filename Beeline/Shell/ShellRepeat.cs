@@ -19,7 +19,8 @@
 /// end with one text. Not the commands with two texts (replace old new, lines ...
 /// replace old new), where it would not be clear which text is new. A command is kept only when it changed one file,
 /// and with the full path of that file, so &amp; works on it also after $file or the directory changed, or a list
-/// was shown.
+/// was shown. cursor put and cursor repeat go to the cursor, wherever it is when &amp; runs, and are refused when there
+/// is none.
 /// </para>
 /// <para>
 /// The text of &amp; is taken as the text of the command is ($date put in, a value with blanks as it is). &amp; is one

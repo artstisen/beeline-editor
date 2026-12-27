@@ -8,7 +8,8 @@ namespace Beeline;
 /// of line 12 of $file (columns as words counts them, a wide character two), "select 12:9-20" selects columns 9 to 20,
 /// "select 12:9-14:3" from column 9 of line 12 to column 3 of line 14, and "select 12-14" lines 12 to 14. "selection
 /// cut|copy|paste|put text|delete|upper|lower|title" works on the selection (paste and put at the cursor when nothing is
-/// selected), and "selection clear" selects nothing. "select grow" and "select shrink" make the selection larger or
+/// selected), and "selection clear" selects nothing. "cursor put text", "cursor repeat 20 text", "cursor paste" and
+/// "cursor break" put a text, $clip or a line break in at the cursor, which goes after it. "select grow" and "select shrink" make the selection larger or
 /// smaller, at the end or the start, by characters, words or lines, and "select to end|start" takes it to the end or the
 /// start of the line (from the cursor when nothing is selected); "select to top|bottom|word|back|wordend|/text" to the
 /// file, a word or a text. Both belong to the file they were set in, while Beeline runs. The selection keeps the text
@@ -191,7 +192,8 @@ internal sealed partial class ShellSession
     // cursor, or the one before; / and ? alone: the text searched for last), "cursor 12/text" (from a line); "cursor +3",
     // "cursor -2w", "cursor +1W" (characters, words or words between blanks, on over the lines), "cursor +1l" (lines, at
     // the same column), "cursor += 3", "cursor -= 2" (columns, on the line the cursor is in), "cursor up|down|left|right
-    // [n]", "cursor word|back|wordend [-p] [n]"
+    // [n]", "cursor word|back|wordend [-p] [n]"; "cursor put text", "cursor repeat 20 text", "cursor paste", "cursor break"
+    // (PutAtCursor)
     private void CursorCommand(string argument)
     {
         var words = Words(argument);

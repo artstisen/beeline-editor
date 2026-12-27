@@ -76,6 +76,9 @@ internal sealed partial class ShellSession
         // buffer has the same path, and another text)
         ForgetBufferSteps();
         ForgetSelectionOf(buffer.Path);
+        // (a cursor or selection in the file read goes with the text into the buffer, the same text, so what is put at the
+        // cursor goes into the buffer, and the file is changed only by write)
+        if (source is not null) FollowSelection(source, buffer.Path);
         // ($file is the buffer, at its last line: "a" goes on at the end, "c" takes the last line)
         _file = buffer.Path;
         _line = count;

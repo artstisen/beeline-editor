@@ -596,7 +596,9 @@ internal sealed partial class ShellSession
     private void MarksBack(List<Item> files, Marks marks, string? worked)
     {
         bool Undone(string path) => files.Any(file => FileOperations.SamePath(file.Path, path));
-        if (marks.Cursor is { } at && Undone(at.Path) && LinesNow(at.Path) is { } lines)
+        // (the cursor or the selection now in a file undone: they go, and the ones kept come back, also from another file)
+        var here = (_cursor is { } now && Undone(now.Path)) || (_selection is { } held && Undone(held.Path));
+        if (marks.Cursor is { } at && (Undone(at.Path) || here) && LinesNow(at.Path) is { } lines)
         {
             var (selection, cursor) = (_selection, _cursor);
             _selection = marks.Selection is { } was && FileOperations.SamePath(was.Path, at.Path) && Holds(was, lines) ? was : null;
@@ -608,12 +610,13 @@ internal sealed partial class ShellSession
                 return;
             }
 
-            // (kept, but it does not fit the files now, changed meanwhile: left as they are, and told at the next use)
             (_selection, _cursor) = (selection, cursor);
-            return;
+            // (kept in a file undone, but it does not fit the file now, changed meanwhile: left as they are, and told at the
+            // next use)
+            if (Undone(at.Path)) return;
         }
 
-        if ((_cursor is { } now && Undone(now.Path)) || (_selection is { } held && Undone(held.Path)))
+        if (here)
         {
             _cursor = null;
             _selection = null;

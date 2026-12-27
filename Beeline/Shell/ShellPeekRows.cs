@@ -57,15 +57,13 @@ internal sealed partial class ShellSession
 
     // A line of a peek: the margin with the number, and the text as it is shown. The line found has ">" in the margin.
     // Without numbers (the setting peeknumbers off) the text is after two blanks, so it is still told apart from the lines
-    // around it
+    // around it ("markAfter": the window draws a blank after the line in reverse colors, where the cursor is: MarkAfterEnd)
     private StyledLine PeekLine(IReadOnlyList<string> lines, string text, int number, int width, bool numbered, bool marked,
         SyntaxStyle[]? styles, bool markAfter = false)
     {
         var margin = NumberMargin(number, width, numbered);
         if (marked) margin = ">" + margin[1..];
         var line = lines[number - 1];
-        // ("markAfter": the window draws a blank after the line in reverse colors, where the cursor is: MarkAfterEnd)
-
         // (a last line without a line break has no "$"; the window shows the marks gray)
         return _blanksShown
             ? StyledLine.BlanksMarked(margin, line, Shell.TabSpaces, number < lines.Count || text.EndsWith('\n'))

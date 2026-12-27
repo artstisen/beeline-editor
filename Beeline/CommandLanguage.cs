@@ -200,12 +200,12 @@ internal static partial class CommandLanguage
         return ShortForms.FirstOrDefault(form => form.Short == name) is { Command: { } verbose } ? (With(verbose), null) : null;
     }
 
-    // A form of the cursor (*) or the selection (~), with the verbose command it runs or what it does not take; null for
-    // a word that starts with * or ~ and is no form of them (told then as an unknown command)
     // "*20!": a text put in at the cursor so many times (the text after it)
     [GeneratedRegex(@"^\*([0-9]+)!$")]
     private static partial Regex CursorRepeatForm();
 
+    // A form of the cursor (*) or the selection (~), with the verbose command it runs or what it does not take; null for
+    // a word that starts with * or ~ and is no form of them (told then as an unknown command)
     private static (string? Command, string? Problem)? CursorOrSelectionForm(string line, string typed, string name, string argument)
     {
         switch (name)

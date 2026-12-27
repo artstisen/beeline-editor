@@ -733,6 +733,39 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void CursorAndSelectionPut_TakeARegisterAsItIs_AndGoIntoTheBuffer_AndUndoKeepsACursorOfAnotherFile()
+    {
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+
+        // A register with blanks in it, in a text put in at the cursor or over the selection: its value as it is, no quotes
+        Run("file p.md\nreg two = two words\n+1:5\n*! \"A $two B \"\n");
+        Assert.Equal("The A two words B storm came.\n", File.ReadAllText(In("work", "p.md")));
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+        Run("file p.md\nreg two = two words\n+1:5-9\n~! A $two B\n");
+        Assert.Equal("The A two words B came.\n", File.ReadAllText(In("work", "p.md")));
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+        Run("file p.md\nreg two = two words\n+1:5\n*2! $two\n");
+        Assert.Equal("The two wordstwo wordsstorm came.\n", File.ReadAllText(In("work", "p.md")));
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+        // $clip of several lines at the cursor: told that *p puts it in
+        Assert.Contains(Lang.T("$clip has more than one line: *p (cursor paste) puts it at the cursor"),
+            Run("file p.md\nclip text p.md\ninsert p.md bottom more\nclip text p.md\n+1:1\n*! $clip\n").Errors);
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+
+        // A cursor set in a file read into the buffer goes into the buffer: the file is changed only by write
+        var (output, errors, _, _) = Run("file p.md\n+1:5\nbuffer p.md\n*! \"big \"\ninsert $buffer bottom More.\nwrite\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("The big storm came.\nMore.\n", File.ReadAllText(In("work", "p.md")));
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+
+        // undo of a change in b.md, with the cursor moved into b.md since: the cursor back in p.md, where it was
+        File.WriteAllText(In("work", "b.md"), "one\ntwo\n");
+        (output, errors, _, _) = Run("file p.md\n+1:2\ninsert b.md +1 x\n+2:1\nundo\necho [$cursor] [$file]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[1:2] [" + In("work", "p.md") + "]", output);
+    }
+
+    [Fact]
     public void Peek_ShowsALastLineThatFitsWhole_WithoutTheBlankAfterIt_RatherThanCut()
     {
         // Lines about as wide as the room for the text, the last of the window: shown as with no cursor, so a line that fits

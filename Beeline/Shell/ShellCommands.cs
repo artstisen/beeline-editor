@@ -529,6 +529,9 @@ internal sealed partial class ShellSession
                 "find" or "run" or "echo" or "calc" => 0,
                 // (the text of "lines todo.md 4 start ..." as it is)
                 "lines" => LinesWords(argument),
+                // (the text of "cursor put ...", "cursor repeat 20 ..." and "selection put ..." as it is, as in insert)
+                "cursor" or "selection" => TextWordsOf(name, Words(argument)) ?? (name == "selection" && Words(argument) is [var put, ..] &&
+                    put.Equals("put", StringComparison.OrdinalIgnoreCase) ? 1 : int.MaxValue),
                 // (the texts of "replace notes.md old new" as they are)
                 "replace" => ReplaceWords(argument),
                 _ => int.MaxValue
@@ -1001,7 +1004,10 @@ internal sealed partial class ShellSession
         if (oneLine && ShellRegisters.ReferencesIn(argument).FirstOrDefault(reference =>
                 ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: not null } several)
         {
-            return MoreThanOneLine(several);
+            // (at the cursor: cursor paste puts $clip of several lines in)
+            return name == "cursor" && several is { First: null, Name: var clip } && clip.Equals(ShellRegisters.ClipName, StringComparison.OrdinalIgnoreCase)
+                ? Lang.T("$clip has more than one line: *p (cursor paste) puts it at the cursor")
+                : MoreThanOneLine(several);
         }
 
         if (ShellRegisters.Calc is null && ShellRegisters.Mentions(argument, ShellRegisters.CalcName))
