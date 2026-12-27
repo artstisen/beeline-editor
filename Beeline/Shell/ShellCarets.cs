@@ -57,6 +57,16 @@ internal sealed partial class ShellSession
         return Marked(of.Path, number, line, of.Held) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
     }
 
+    // A cursor after the last character of a line, or the line break of a selection there, in the window, with no line of
+    // "^" under the line (wider than the window, peekcarets off, or a split): no character of the line can be shown in
+    // reverse colors, so a blank after the line is (PeekLine), and the place shows also there
+    private bool MarkAfterEnd(string line, (int Start, int Length)? marked, bool caretShown) =>
+        ShowStyledLine is not null && !_blanksShown && !caretShown && marked is { Length: 0 } at && at.Start == line.Length;
+
+    // The part of a line marked, where the lines of "^" go (CaretRows): null for none
+    private (int Start, int Length)? MarkedIn(CaretRows? carets, IReadOnlyList<string> lines, int number) =>
+        carets is { } of ? Marked(of.Path, number, lines[number - 1], of.Held) : null;
+
     // The rows of the line of "^" under a line: one or none
     private int CaretRowsOf(CaretRows? carets, IReadOnlyList<string> lines, int number, int width, bool numbered, bool cutLast = false) =>
         CaretUnder(carets, lines, number, width, numbered, cutLast) is null ? 0 : 1;

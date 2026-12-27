@@ -202,6 +202,8 @@ Every short form, and the verbose command the interpreter turns it into (`explai
 | `*w`, `*b`, `*e`, `*W`, `*B`, `*E` | `cursor word 1`, `cursor back 1`, `cursor wordend 1`, and the same with `-p` (`W`: all between blanks is a word) |
 | `*/text`, `*?text`, `*/`, `*?` | `cursor /text`, `cursor ?text`, `cursor /` (the next place of the text searched for last), `cursor ?` (the place before) |
 | `*12/text`, `*./text` | `cursor 12/text`, `cursor ./text` (searched for from the start of the line) |
+| `*! text`, `*20! text` | `cursor put text`, `cursor repeat 20 text` (the text at the cursor, once or 20 times) |
+| `*p`, `*\` | `cursor paste`, `cursor break` (`$clip` at the cursor, or the line broken there) |
 | `!!`, `!3` | `again 1`, `again 3` |
 | `a%+6`, `g+12/text` ... | the same with blanks: `input % +6`, `get +12 /text` |
 | `1` ... `64` | `macro 1` ... `macro 64` |

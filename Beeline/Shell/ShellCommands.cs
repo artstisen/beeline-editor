@@ -139,7 +139,7 @@ internal sealed partial class ShellSession
             new("get: Esc, o, O", Lang.T("While editing lines: o, O put in a blank line below or above")),
             new("get: Shift+Enter", Lang.T("While typing or editing lines: break the line at the cursor")),
             new("get $out [+line|from-to]", Lang.T("The lines the last command wrote: y copies, Enter to the prompt")),
-            new("repeat text", Lang.T("The last insert, change, retype, word or lines again, with a new text")),
+            new("repeat text", Lang.T("The last insert, change, retype, word, lines or cursor put again, with a new text")),
             new("shift [file|n] lines place", Lang.T("Move lines in a file: under a heading, +line, top or bottom")),
             new("shift! [file|n] lines place", Lang.T("Move lines, and tick or untick any task boxes")),
             new("shift [-s] [file|n] lines up|down [n]", Lang.T("Move lines up or down: by a line, or by n lines")),
@@ -201,6 +201,9 @@ internal sealed partial class ShellSession
             new("cursor word|back|wordend [-p] [n]", Lang.T("The cursor to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks)")),
             new("cursor /text|?text, /, ?", Lang.T("The cursor to the next place with the text, or the one before (/ and ? alone: the text searched for last; */text, *?text)")),
             new("cursor line/text", Lang.T("The cursor to the text, searched for from the start of a line: cursor 12/storm (*12/text, cursor ./text from $line)")),
+            new("cursor put text", Lang.T("Put a text at the cursor, which goes after it (*! text; *! $name puts a register, & repeats)")),
+            new("cursor repeat n text", Lang.T("Put a text at the cursor n times: cursor repeat 20 - (*20! -), cursor repeat 4 \" \" for blanks")),
+            new("cursor paste|break", Lang.T("Put $clip at the cursor, or break the line at the cursor (*p, *\\)")),
             new("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),
             new("select line:col-line:col, lines", Lang.T("Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines")),
             new("select line [#n-m]", Lang.T("Select a line of $file, or words of a line, numbered as words shows them (select 12 #3-5)")),
@@ -1479,9 +1482,11 @@ internal sealed partial class ShellSession
             var marked = Marked(path, number, lines[number - 1], printCarets.Held);
             styles = WithSelection(lines[number - 1], styles, marked);
 
-            StyledTextLine(PeekLine(lines, text, number, width, true, false, styles), number == numbers[^1] ? lastRows : null);
             // (the line of "^" print writes, as PrintedAt counts it when it fits the lines to the window)
-            if (carets && CaretUnder(printCarets, lines, number, width, true) is { } caret) StyledTextLine(caret);
+            var caret = carets ? CaretUnder(printCarets, lines, number, width, true) : null;
+            StyledTextLine(PeekLine(lines, text, number, width, true, false, styles, MarkAfterEnd(lines[number - 1], marked, caret is not null)),
+                number == numbers[^1] ? lastRows : null);
+            if (caret is not null) StyledTextLine(caret);
         }
     }
 
@@ -3173,6 +3178,8 @@ internal sealed partial class ShellSession
                 Verbose("*w, *b, *e", "cursor word|back|wordend", Lang.T("The cursor to the start of the next word, back to the start of the word, or to the end of the word (*W, *B, *E: -p)")),
                 Verbose("*/text, *?text, */, *?", "cursor /text|?text|/|?", Lang.T("The cursor to the next place with the text, or the one before (*/, *?: the text searched for last)")),
                 Verbose("*12/text", "cursor line/text", Lang.T("The cursor to the text, searched for from the start of line 12 (*./text: $line)")),
+                Verbose("*! text, *20! text", "cursor put|repeat", Lang.T("Put a text at the cursor, or the text 20 times (*20! -); the cursor goes after it")),
+                Verbose("*p, *\\", "cursor paste|break", Lang.T("Put $clip at the cursor, or break the line at the cursor")),
                 Verbose("~, ~x, ~y, ~p", "selection [cut|copy|paste]", Lang.T("Show, cut or copy the selection, or put $clip in place of the selection")),
                 Verbose("~! text", "selection put", Lang.T("Put a text in place of the selection, or at the cursor")),
                 Verbose("~c", "selection clear", Lang.T("Select nothing")),
@@ -3219,6 +3226,7 @@ internal sealed partial class ShellSession
             : Macros.IsKey(form, out _) ? MacroKeys
             // (the forms of the selection by the row that tells them: "~<+1w" by "~+3", "+.:9" by "+12:9")
             : form == "~!" ? "~! text"
+            : form.Length > 1 && form[0] == '*' && form[^1] == '!' && form[1..^1].All(char.IsAsciiDigit) ? (form == "*!" ? "*! text" : "*20! text")
             : form.Length > 1 && form[0] == '~' && form[1] is '+' or '-' or '<' or '>' ? "~+3"
             : form.StartsWith('+') && form.Contains(':') ? "+12:9"
             : form;

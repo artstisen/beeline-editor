@@ -59,11 +59,18 @@ internal sealed partial class ShellSession
     // Without numbers (the setting peeknumbers off) the text is after two blanks, so it is still told apart from the lines
     // around it
     private StyledLine PeekLine(IReadOnlyList<string> lines, string text, int number, int width, bool numbered, bool marked,
-        SyntaxStyle[]? styles)
+        SyntaxStyle[]? styles, bool markAfter = false)
     {
         var margin = NumberMargin(number, width, numbered);
         if (marked) margin = ">" + margin[1..];
         var line = lines[number - 1];
+        // ("markAfter": a blank after the line in reverse colors, where the cursor is: MarkAfterEnd)
+        if (markAfter && !_blanksShown)
+        {
+            return StyledLine.Of(margin, line + " ", TabsShown(line) + " ", [.. styles ?? new SyntaxStyle[line.Length], SyntaxStyle.Selected],
+                Shell.TabSpaces);
+        }
+
         // (a last line without a line break has no "$"; the window shows the marks gray)
         return _blanksShown
             ? StyledLine.BlanksMarked(margin, line, Shell.TabSpaces, number < lines.Count || text.EndsWith('\n'))
@@ -110,10 +117,11 @@ internal sealed partial class ShellSession
         var rows = new int[last - first + 1];
         for (var i = first; i <= last; i++)
         {
-            var line = PeekLine(lines, text, i, width, numbered, false, null);
+            var caretRows = CaretRowsOf(carets, lines, i, width, numbered, i == last && cut is not null);
+            var line = PeekLine(lines, text, i, width, numbered, false, null, MarkAfterEnd(lines[i - 1], MarkedIn(carets, lines, i), caretRows > 0));
             line = line with { Text = ControlsAsMarks(line.Text) };
             if (i == last && cut is { } most) line = line.CutTo(most, size.Width, WrapsAtBlanks);
-            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks) + CaretRowsOf(carets, lines, i, width, numbered, i == last && cut is not null);
+            rows[i - first] = line.RowCount(size.Width, WrapsAtBlanks) + caretRows;
         }
 
         return rows;
@@ -184,9 +192,9 @@ internal sealed partial class ShellSession
         {
             if (!counted.TryGetValue(number, out var count))
             {
-                var line = PeekLine(lines, text, number, width, numbered, false, null);
-                count = (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks) +
-                        CaretRowsOf(carets, lines, number, width, numbered);
+                var caretRows = CaretRowsOf(carets, lines, number, width, numbered);
+                var line = PeekLine(lines, text, number, width, numbered, false, null, MarkAfterEnd(lines[number - 1], MarkedIn(carets, lines, number), caretRows > 0));
+                count = (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks) + caretRows;
                 counted[number] = count;
             }
 

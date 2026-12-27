@@ -202,6 +202,10 @@ internal static partial class CommandLanguage
 
     // A form of the cursor (*) or the selection (~), with the verbose command it runs or what it does not take; null for
     // a word that starts with * or ~ and is no form of them (told then as an unknown command)
+    // "*20!": a text put in at the cursor so many times (the text after it)
+    [GeneratedRegex(@"^\*([0-9]{1,4})!$")]
+    private static partial Regex CursorRepeatForm();
+
     private static (string? Command, string? Problem)? CursorOrSelectionForm(string line, string typed, string name, string argument)
     {
         switch (name)
@@ -222,6 +226,15 @@ internal static partial class CommandLanguage
                     ? ("select " + (grown.Groups[2].Value == "+" ? "grow " : "shrink ") + (grown.Groups[1].Value == "<" ? "start " : "end ") +
                        (grown.Groups[3].Length > 0 ? grown.Groups[3].Value : "1") + StepUnit(grown.Groups[4].Value), null)
                     : (null, Lang.F("{0} takes nothing after it", name));
+            // ("*! text": a text put in at the cursor; "*20! -": the text 20 times; "*p": $clip; "*\": the line broken there)
+            case "*!":
+                return argument.Length > 0 ? ("cursor put " + argument, null) : (null, Lang.T("*! takes the text: *! new text, or *20! - for the text 20 times"));
+            case "*p" or "*\\":
+                return argument.Length == 0 ? (name == "*p" ? "cursor paste" : "cursor break", null) : (null, Lang.F("{0} takes nothing after it", name));
+            case var _ when CursorRepeatForm().Match(typed) is { Success: true } repeat:
+                return argument.Length > 0
+                    ? ("cursor repeat " + repeat.Groups[1].Value + " " + argument, null)
+                    : (null, Lang.T("*! takes the text: *! new text, or *20! - for the text 20 times"));
             // ("*": the cursor; "*+3", "*2u", "*w", "*^" ...: moved; as typed, so W, B and E are not w, b and e)
             case "*":
                 return argument.Length == 0 ? ("cursor", null) : (null, Lang.T("* takes nothing after it: */text puts the cursor at the next text"));

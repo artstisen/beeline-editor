@@ -32,7 +32,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `i` | `input before` | Type lines into a file before $line; a line with . ends |
 | `c` | `retype` | Type lines in place of the lines (alone: $line) |
 | `g` | `get` | Edit the lines at the prompt, one by one (alone: $line) |
-| `&` | `repeat` | The last insert, change, retype, word or lines again, with a new text |
+| `&` | `repeat` | The last insert, change, retype, word, lines or cursor put again, with a new text |
 
 ### Peek
 | Short form | Runs | What it does |
@@ -70,6 +70,8 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `*w, *b, *e` | `cursor word\|back\|wordend` | The cursor to the start of the next word, back to the start of the word, or to the end of the word (\*W, \*B, \*E: -p) |
 | `*/text, *?text, */, *?` | `cursor /text\|?text\|/\|?` | The cursor to the next place with the text, or the one before (\*/, \*?: the text searched for last) |
 | `*12/text` | `cursor line/text` | The cursor to the text, searched for from the start of line 12 (\*./text: $line) |
+| `*! text, *20! text` | `cursor put\|repeat` | Put a text at the cursor, or the text 20 times (\*20! -); the cursor goes after it |
+| `*p, *\` | `cursor paste\|break` | Put $clip at the cursor, or break the line at the cursor |
 | `~, ~x, ~y, ~p` | `selection [cut\|copy\|paste]` | Show, cut or copy the selection, or put $clip in place of the selection |
 | `~! text` | `selection put` | Put a text in place of the selection, or at the cursor |
 | `~c` | `selection clear` | Select nothing |
@@ -224,7 +226,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `get: Esc, o, O` | While editing lines: o, O put in a blank line below or above |
 | `get: Shift+Enter` | While typing or editing lines: break the line at the cursor |
 | `get $out [+line\|from-to]` | The lines the last command wrote: y copies, Enter to the prompt |
-| `repeat text` | The last insert, change, retype, word or lines again, with a new text |
+| `repeat text` | The last insert, change, retype, word, lines or cursor put again, with a new text |
 | `shift [file\|n] lines place` | Move lines in a file: under a heading, +line, top or bottom |
 | `shift! [file\|n] lines place` | Move lines, and tick or untick any task boxes |
 | `shift [-s] [file\|n] lines up\|down [n]` | Move lines up or down: by a line, or by n lines |
@@ -288,6 +290,9 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `cursor word\|back\|wordend [-p] [n]` | The cursor to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
 | `cursor /text\|?text, /, ?` | The cursor to the next place with the text, or the one before (/ and ? alone: the text searched for last; \*/text, \*?text) |
 | `cursor line/text` | The cursor to the text, searched for from the start of a line: cursor 12/storm (\*12/text, cursor ./text from $line) |
+| `cursor put text` | Put a text at the cursor, which goes after it (\*! text; \*! $name puts a register, & repeats) |
+| `cursor repeat n text` | Put a text at the cursor n times: cursor repeat 20 - (\*20! -), cursor repeat 4 " " for blanks |
+| `cursor paste\|break` | Put $clip at the cursor, or break the line at the cursor (\*p, \*\\) |
 | `select line:col-col` | Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5 |
 | `select line:col-line:col, lines` | Select over lines: select 12:9-14:3 to column 3 of line 14, select 12-14 whole lines |
 | `select line [#n-m]` | Select a line of $file, or words of a line, numbered as words shows them (select 12 #3-5) |

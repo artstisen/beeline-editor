@@ -432,7 +432,7 @@ public class ShellTests : IDisposable
         File.WriteAllText(In("work", "o.md"), "other\n");
         // Nothing to repeat yet
         var (_, errors, _, _) = Run("& text\n");
-        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
         // insert: each text after the line put in last, also after a peek of another file ($file changed)
         (_, errors, _, _) = Run("file n.md\ninsert $file +2 A\npeek o.md\n& B\n& C\n");
         Assert.Equal(string.Empty, errors);
@@ -455,7 +455,7 @@ public class ShellTests : IDisposable
         Assert.StartsWith("- EINS\n", Text("n.md"));
         // forget forgets it
         (_, errors, _, _) = Run("insert n.md bottom Q\nforget\n& R\n", yes: true);
-        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
     }
 
     [Fact]
@@ -608,6 +608,57 @@ public class ShellTests : IDisposable
         var (output, errors, _, _) = Run("e new\n");
         Assert.Equal(string.Empty, errors);
         Assert.Contains(Lang.T("$buffer: an empty buffer, with no file yet (write notes.md gives it one)"), output);
+    }
+
+    [Fact]
+    public void CursorPut_PutsTextRepeatsClipAndBreaks_AtTheCursor_AndTheCursorGoesAfter()
+    {
+        File.WriteAllText(In("work", "p.md"), "The storm came.\nend\n");
+
+        // The short forms are the cursor commands
+        Assert.Contains("  cursor put big\n", Run("explain *! big\n").Output);
+        Assert.Contains("  cursor repeat 20 -\n", Run("explain *20! -\n").Output);
+        Assert.Contains("  cursor paste\n", Run("explain *p\n").Output);
+        Assert.Contains("  cursor break\n", Run("explain *\\\n").Output);
+        Assert.Contains(Lang.T("*! takes the text: *! new text, or *20! - for the text 20 times"), Run("*!\n").Errors);
+        Assert.Contains(Lang.F("{0} takes nothing after it", "*p"), Run("*p x\n").Errors);
+
+        // A text put in, and the cursor after it, so the next goes on from there; & repeats with a new text
+        Assert.Equal("1:13", CursorAfter("p.md", "+1:5\n*! \"big \"\n*! \"old \"\n"));
+        Assert.Equal("The big old storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+        Assert.Equal("1:18", CursorAfter("p.md", "+1:13\n*! \"grey \"\n"));
+        Assert.Equal("The big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+        var (output, errors, _, _) = Run("file p.md\n+1:1\n*! Q\n& \"Q \"\necho [$cursor] [$line]\nundo 2\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[1:4] [1]", output);
+        Assert.Contains("QQ The big old grey storm came.", output);
+        Assert.Equal("The big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+
+        // A text so many times, blanks in quotes; a register put in as its text, a name that is none as typed
+        Assert.Equal("2:7", CursorAfter("p.md", "+2:4\n*3! -\n"));
+        Assert.Equal("end---", File.ReadAllLines(In("work", "p.md"))[1]);
+        CursorAfter("p.md", "*2$\n*2! \" \"\ncalc 2 + 3 > $w\n*! $w\n*! $nosuch\n");
+        Assert.Equal("end---  5$nosuch", File.ReadAllLines(In("work", "p.md"))[1]);
+        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("file p.md\ncursor repeat 0 x\n").Errors);
+
+        // $clip at the cursor, and the line broken there, with the cursor at the start of the new line
+        Assert.Equal("1:1", CursorAfter("p.md", "calc 7 > $x\nclip $x\n+1:1\n*p\n*^\n"));
+        Assert.Equal("7The big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+        Assert.Equal("2:1", CursorAfter("p.md", "+1:5\n*\\\n"));
+        Assert.Equal(["7The", " big old grey storm came."], File.ReadAllLines(In("work", "p.md"))[..2]);
+        // undo takes a break back as one step
+        CursorAfter("p.md", "+1:5\n*\\\nundo\n");
+        Assert.Equal(["7The", " big old grey storm came."], File.ReadAllLines(In("work", "p.md"))[..2]);
+        CursorAfter("p.md", "change p.md 1-2 7The big old grey storm came.\n");
+        Assert.Equal("7The big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+
+        // With something selected: the text goes in at the start of the selection, nothing is taken out, and the
+        // selection is let go
+        (output, errors, _, _) = Run("file p.md\n+1:5-7\n*! new\necho [$selection] [$cursor]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains(Lang.T("Nothing is selected now: the text went in at the cursor, at the start of the selection"), output);
+        Assert.Equal("7Thenew big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
+        Assert.Contains("[$selection] [1:8]", output);
     }
 
     [Fact]
@@ -1463,7 +1514,7 @@ public class ShellTests : IDisposable
         Assert.Equal("1\n2\n3\nX\n7\n", Text("n.md"));
         // & after a change that was refused: nothing repeated (the insert before it is not)
         var (_, errors, _, _) = Run("insert n.md top A\nchange n.md +99 Y\n& Z\n");
-        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
         Assert.Equal("A\n1\n2\n3\nX\n7\n", Text("n.md"));
         // & after c with typed lines (no text): the command before stays
         Run("insert n.md bottom B\nc n.md +1\nAA\n.\n& C\n");
@@ -12160,6 +12211,22 @@ public class ShellTests : IDisposable
         var wide = InWindow("file s.md\nselect 31:1-4\npeek s.md bottom\n", (40, 12)).Shown;
         Assert.Empty(CaretsOf(wide));
         Assert.Contains(SyntaxStyle.Selected, wide.Last(line => line.Text.Contains("A line much wider", StringComparison.Ordinal)).Styles!);
+        // The cursor after the last character of a line wider than the window: a blank after the line in the colors of the
+        // selection, as no character of the line can be, in a peek and in print; under a line that fits, the ^ alone
+        foreach (var command in new[] { "peek s.md bottom", "print 31" })
+        {
+            var past = InWindow("file s.md\ncursor 31 end\n" + command + "\n", (40, 12)).Shown;
+            Assert.Empty(CaretsOf(past));
+            var end = past.Last(line => line.Text.Contains("A line much wider", StringComparison.Ordinal));
+            Assert.EndsWith("end of it ", end.Text);
+            Assert.Equal(SyntaxStyle.Selected, end.Styles![^1]);
+            Assert.Equal(1, end.Styles!.Count(style => style == SyntaxStyle.Selected));
+        }
+
+        var fits = InWindow("file s.md\ncursor 4 end\nprint 4\n", (40, 12)).Shown;
+        var printed = fits.FindLastIndex(line => line.Text.Contains("Line 4", StringComparison.Ordinal));
+        Assert.EndsWith("Line 4", fits[printed].Text);
+        Assert.Equal("^", fits[printed + 1].Text.Trim());
         // With peekwrap off: the row of "^" too, with a part of the bar of its own
         Shell.PeekWrap = false;
         try
@@ -15653,7 +15720,7 @@ public class ShellTests : IDisposable
         foreach (var refused in (string[])["+0 x", "+1!", "+1=", "+1>", "+1!!", "+1! $e"])
         {
             var (_, errors, _, _) = Run("reg e = \"\"\nopen n.md\n+1! one\n" + refused + "\n& two\n");
-            Assert.Contains(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"), errors);
+            Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"), errors);
             Assert.Equal("one\nb\n", Text("n.md"));
         }
     }

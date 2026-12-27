@@ -201,6 +201,12 @@ internal sealed partial class ShellSession
             return;
         }
 
+        if (words[0].ToLowerInvariant() is "put" or "repeat" or "paste" or "break")
+        {
+            PutAtCursor(words[0].ToLowerInvariant(), argument, words);
+            return;
+        }
+
         if (ColumnStepPattern().Match(argument.Trim()) is { Success: true } columnStep)
         {
             MoveCursorByColumns(columnStep);
@@ -270,6 +276,54 @@ internal sealed partial class ShellSession
         }
 
         Error(Lang.T("Give a place: cursor 12:9 (line 12, column 9), cursor end, cursor /text, cursor +3, cursor down"));
+    }
+
+    // "cursor put text", "cursor repeat 20 -", "cursor paste", "cursor break": a text put in at the cursor (once, or so many
+    // times), $clip, or the line broken there; the cursor goes after it, as when typing. Nothing is taken out: with something
+    // selected the text goes in at the cursor, at the start of the selection, and the selection is let go, as its text moved
+    private void PutAtCursor(string action, string argument, List<string> words)
+    {
+        string? text;
+        switch (action)
+        {
+            case "put":
+                text = TextAfter(argument, 1);
+                if (text is null) Error(Lang.T("Give the text: cursor put new text (*! new text)"));
+                break;
+            case "repeat":
+                // ("cursor repeat 20 -": the text 20 times, as a line across or a row of blanks: cursor repeat 4 " ")
+                if (words.Count < 3 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) || times is < 1 or > 1000)
+                {
+                    Error(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
+                    return;
+                }
+
+                text = TextAfter(argument, 2) is { } once ? string.Concat(Enumerable.Repeat(once, times)) : null;
+                if (text is null) Error(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
+                break;
+            default:
+                if (words.Count > 1)
+                {
+                    Error(Lang.F("Nothing goes after {0}: cursor {0}", action));
+                    return;
+                }
+
+                text = action == "break" ? "\n" : TextToPut("paste", argument);
+                break;
+        }
+
+        if (text is null || CurrentCursor(true) is not { } at) return;
+        var selected = _selection is not null;
+        Replaced(at.Item, at.File, at.Lines, at.At, at.At, text, "cursor " + action);
+        if (selected) Line(Lang.T("Nothing is selected now: the text went in at the cursor, at the start of the selection"));
+    }
+
+    // The text after the first words of a command, as typed (in quotes as it is, so blanks are kept: " "); null for none
+    private static string? TextAfter(string argument, int words)
+    {
+        var typed = AfterWords(argument, words).Trim();
+        var text = Unquoted(typed) ?? typed;
+        return text.Length > 0 ? text : null;
     }
 
     // "cursor 12:9": the cursor at a place, also after the last character of the line
@@ -846,7 +900,8 @@ internal sealed partial class ShellSession
         var first = start.Line;
         var last = start.Line + parts.Length - 1;
         var where = item.Path + ":" + Number(first) + (last > first ? "-" + Number(last) : string.Empty);
-        if (!SavedEdit(file, JoinedAs(file, lines), "Edit selection (" + action + ")", where)) return;
+        var done = action.StartsWith("cursor ", StringComparison.Ordinal) ? "Edit at cursor (" + action[7..] + ")" : "Edit selection (" + action + ")";
+        if (!SavedEdit(file, JoinedAs(file, lines), done, where)) return;
 
         LastList = [new(item.Path, false, (first, 1))];
         var breaks = text.Count(c => c == '\n');

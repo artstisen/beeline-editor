@@ -975,9 +975,10 @@ internal sealed partial class ShellSession
             if (matches is not null && !_blanksShown) styles = WithMatches(lines[i - 1], styles, matches);
             // (the selection, or the cursor, in reverse colors, and a line of "^" under it: the rows the window was fitted to
             // count it, but not under the last line when it is cut)
-            if (ShowStyledLine is not null && !_blanksShown) styles = WithSelection(lines[i - 1], styles, Marked(path, i, lines[i - 1], carets.Held));
+            var marked = Marked(path, i, lines[i - 1], carets.Held);
+            if (ShowStyledLine is not null && !_blanksShown) styles = WithSelection(lines[i - 1], styles, marked);
             var caret = CaretUnder(carets, lines, i, width, numbered, i == shown.Last && cut is not null);
-            var line = PeekLine(lines, text, i, width, numbered, i == mark, styles);
+            var line = PeekLine(lines, text, i, width, numbered, i == mark, styles, MarkAfterEnd(lines[i - 1], marked, caret is not null));
             // (the other lines with what was searched for, in the window; without numbers the margin has no room)
             if (numbered && i != mark && matches is not null && FileSearch.Matches(matches, lines[i - 1]))
             {

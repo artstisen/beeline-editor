@@ -14,8 +14,9 @@
 /// &amp; (Monday)                      the same lines, with the new text
 /// </code>
 /// <para>
-/// What is kept: insert, change and c with a text, word with replace, before or after, and lines with start, end, at
-/// or break: the commands that end with one text. Not the commands with two texts (replace old new, lines ...
+/// What is kept: insert, change and c with a text, word with replace, before or after, lines with start, end, at
+/// or break, and cursor put and cursor repeat (at the cursor, which is after the text put in last): the commands that
+/// end with one text. Not the commands with two texts (replace old new, lines ...
 /// replace old new), where it would not be clear which text is new. A command is kept only when it changed one file,
 /// and with the full path of that file, so &amp; works on it also after $file or the directory changed, or a list
 /// was shown.
@@ -53,7 +54,8 @@ internal sealed partial class ShellSession
         }
 
         List<string> head = [.. words.Take(count)];
-        head[name == "word" && words[0] == "-p" ? 1 : 0] = PathTyped(path);
+        // (the cursor is in one file already: its words stay as they are)
+        if (name != "cursor") head[name == "word" && words[0] == "-p" ? 1 : 0] = PathTyped(path);
         if (name == "insert")
         {
             // (after the line put in last, so the lines come in the order they are typed: as input goes on)
@@ -97,6 +99,11 @@ internal sealed partial class ShellSession
         {
             case "insert" or "change" or "c" or "retype":
                 return words.Count > 2 ? 2 : null;
+            // ("cursor put text", "cursor repeat 20 text": at the cursor, which is after the text put in last)
+            case "cursor" when words.Count > 1 && words[0].Equals("put", StringComparison.OrdinalIgnoreCase):
+                return 1;
+            case "cursor" when words.Count > 2 && words[0].Equals("repeat", StringComparison.OrdinalIgnoreCase):
+                return 2;
             case "word":
                 {
                     var p = words.Count > 0 && words[0] == "-p" ? 1 : 0;
@@ -119,7 +126,7 @@ internal sealed partial class ShellSession
     {
         if (_repeat is not { } last)
         {
-            Error(Lang.T("& repeats the last insert, change, retype, word or lines with a text: none yet"));
+            Error(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"));
             return;
         }
 
