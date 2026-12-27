@@ -38,7 +38,11 @@ internal sealed partial class ShellSession
     // Where a line of "^" goes under the cursor or the selection in a file: in a peek, in the window only (setting
     // "peekcarets"), or in print, always ("Print")
     // ("Held": the selection holds in the lines, SelectionHoldsIn)
-    private readonly record struct CaretRows(string Path, bool Print, bool Held);
+    // ("Rows": false in a split, which marks the cursor and the selection in colors alone, with no line of "^")
+    private readonly record struct CaretRows(string Path, bool Print, bool Held)
+    {
+        internal bool Rows { get; init; } = true;
+    }
 
     // Where the lines of "^" go in the lines of a file, with whether the selection holds in them, worked out once
     private CaretRows CaretsIn(string path, IReadOnlyList<string> lines, bool print) => new(path, print, SelectionHoldsIn(path, lines));
@@ -52,7 +56,7 @@ internal sealed partial class ShellSession
     // under a line wider than the window (CaretLine); "cutLast": the last line of a window, cut, which has none. Null: none
     private StyledLine? CaretUnder(CaretRows? carets, IReadOnlyList<string> lines, int number, int width, bool numbered, bool cutLast = false)
     {
-        if (cutLast || carets is not { } of || (!of.Print && (!Shell.PeekCarets || ShowStyledLine is null || _blanksShown))) return null;
+        if (cutLast || carets is not { } of || !of.Rows || (!of.Print && (!Shell.PeekCarets || ShowStyledLine is null || _blanksShown))) return null;
         var line = lines[number - 1];
         return Marked(of.Path, number, line, of.Held) is { } marked ? CaretLine(line, number, width, marked, numbered) : null;
     }

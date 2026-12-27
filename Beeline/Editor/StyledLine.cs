@@ -22,6 +22,19 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     internal bool Match { get; init; }
 
     /// <summary>
+    /// A cursor after the last char of the line, with no line of "^" under it: the window draws a blank in reverse colors
+    /// after the text, which is no part of the text, and counts it in the rows (Drawn)
+    /// </summary>
+    internal bool MarkAfter { get; init; }
+
+    /// <summary>
+    /// The line as the window draws it: with MarkAfter, a blank in the style of the selection after the text
+    /// </summary>
+    internal StyledLine Drawn => MarkAfter
+        ? this with { Text = Text + " ", Styles = [.. Styles ?? new SyntaxStyle[Text.Length - TextStart], SyntaxStyle.Selected], MarkAfter = false }
+        : this;
+
+    /// <summary>
     /// A row of help: the char where what the command does starts, after the command and the blanks that line it up.
     /// The row is always broken at a blank when it is wider than the window, and the rows after the first are lined up
     /// under that char. In a window with less than HangingRoom cells for it, the command has the first row alone, and
@@ -108,7 +121,7 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     /// How many rows the line takes in a window "width" cells wide: broken at blanks (wrap), or where a row is full
     /// </summary>
     internal int RowCount(int width, bool wrap) =>
-        wrap || AlwaysWraps ? Rows(width).Count : TextMetrics.RowsOf(Text, width);
+        MarkAfter ? Drawn.RowCount(width, wrap) : wrap || AlwaysWraps ? Rows(width).Count : TextMetrics.RowsOf(Text, width);
 
     /// <summary>
     /// The line cut to a number of rows, with "…" at the end of the last of them (the line as it is when it fits)

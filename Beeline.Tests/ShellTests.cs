@@ -450,7 +450,8 @@ public class ShellTests : IDisposable
         Assert.Equal("- eins\nAlef\nB (Fri) (Mon)\nY (Fri) (Mon)\n", Text("n.md"));
         // Without a text it tells what it repeats; a command with two texts, or none, is not kept
         (_, errors, _, _) = Run("insert n.md bottom Z\n&\nreplace n.md Z Zed\nlines n.md 1 upper\n& last\n");
-        Assert.Contains(Lang.F("& takes the new text: & new text (it repeats {0})", "insert"), errors);
+        // (named as the info line names it: the command and the file, with the place)
+        Assert.Contains(Lang.F("& takes the new text: & new text (it repeats {0})", "insert n.md +").TrimEnd(')'), errors);
         Assert.EndsWith("Zed\nlast\n", Text("n.md"));
         Assert.StartsWith("- EINS\n", Text("n.md"));
         // forget forgets it
@@ -659,6 +660,58 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Nothing is selected now: the text went in at the cursor, at the start of the selection"), output);
         Assert.Equal("7Thenew big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
         Assert.Contains("[$selection] [1:8]", output);
+    }
+
+    [Fact]
+    public void Split_CountsTheBlankAfterALineWithTheCursorAtTheEnd_SoTheLinesItNamesAreShown()
+    {
+        // A line about as wide as the room for the text (one of them exactly): the blank after it can take a row more,
+        // and the split then shows a line fewer, in the rows it has, the same with the cursor at the end of the line or not
+        File.WriteAllText(In("work", "b.md"), string.Join("\n", Enumerable.Range(1, 30).Select(i => "Row " + i)) + "\n");
+        for (var width = 30; width <= 40; width++)
+        {
+            File.WriteAllText(In("work", "a.md"), string.Join("\n", Enumerable.Range(1, 30).Select(i => i == 3 ? new string('x', width) : "Line " + i)) + "\n");
+
+            Assert.Equal(RowsOfA("cursor 3 start"), RowsOfA("cursor 3 end"));
+        }
+
+        // (the rows the lines of a.md take in the window, after its heading and before the heading of b.md)
+        int RowsOfA(string cursor)
+        {
+            var shown = InWindow("file a.md\n" + cursor + "\nsplit a.md b.md\n", (40, 20)).Shown;
+            var heading = shown.FindLastIndex(line => line.Text.Contains("a.md", StringComparison.Ordinal) && line.Text.Contains(" of 30", StringComparison.Ordinal));
+            var next = shown.FindIndex(heading, line => line.Text.Contains("b.md", StringComparison.Ordinal));
+            return shown[(heading + 1)..next].Sum(line => line.RowCount(40, true));
+        }
+    }
+
+    [Fact]
+    public void CursorPut_Undone_TakesTheCursorBackWhereTheTextStarted_AndAmpersandWithoutACursorIsRefused()
+    {
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+
+        // undo of a put: the cursor where the text started, so & goes in there, not in the middle of a word
+        var (output, errors, _, _) = Run("file p.md\n+1:5\n*! \"big \"\nundo\necho [$cursor]\n& \"old \"\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[1:5]", output);
+        Assert.Equal("The old storm came.\n", File.ReadAllText(In("work", "p.md")));
+        // A cut and undo keeps the cursor where it was; redo of a put keeps it where the text starts
+        Assert.Equal("1:5", CursorAfter("p.md", "+1:5-8\n~x\nundo\n"));
+        Assert.Equal("1:5", CursorAfter("p.md", "+1:5\n*! X\nundo\nredo\n"));
+
+        // & after the cursor was let go (the file deleted): refused, never put in $file
+        File.WriteAllText(In("work", "a.md"), "aaa\n");
+        File.WriteAllText(In("work", "b.md"), "bbb\n");
+        (_, errors, _, _) = Run("file a.md\n+1:2\n*! X\ndelete a.md\nfile b.md\n& Y\n", yes: true);
+        Assert.Contains(Lang.T("No cursor for & to put the text at: put the cursor again (+12:9)"), errors);
+        Assert.Equal("bbb\n", File.ReadAllText(In("work", "b.md")));
+
+        // Counts: any number of digits is the form, told when it is too many; a text too long many times is refused
+        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("file p.md\n*10000! x\n").Errors);
+        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("*20!\n").Errors);
+        Assert.Contains(Lang.F("{0} times the text is more than {1} characters: put it fewer times", 1000, 1_000_000),
+            Run("file p.md\n*1000! " + new string('x', 1001) + "\n").Errors);
+        Assert.Contains(Lang.F("{0} takes nothing after it", "cursor paste"), Run("file p.md\ncursor paste x\n").Errors);
     }
 
     [Fact]
@@ -12218,9 +12271,14 @@ public class ShellTests : IDisposable
             var past = InWindow("file s.md\ncursor 31 end\n" + command + "\n", (40, 12)).Shown;
             Assert.Empty(CaretsOf(past));
             var end = past.Last(line => line.Text.Contains("A line much wider", StringComparison.Ordinal));
-            Assert.EndsWith("end of it ", end.Text);
-            Assert.Equal(SyntaxStyle.Selected, end.Styles![^1]);
-            Assert.Equal(1, end.Styles!.Count(style => style == SyntaxStyle.Selected));
+            Assert.True(end.MarkAfter);
+            Assert.EndsWith("end of it", end.Text);
+            Assert.DoesNotContain(SyntaxStyle.Selected, end.Styles ?? []);
+            // (drawn after the text, and counted in the rows, but no part of the text: $out has the line as it is)
+            Assert.Equal(SyntaxStyle.Selected, end.Drawn.Styles![^1]);
+            Assert.Equal(end.Text + " ", end.Drawn.Text);
+            Assert.Equal(end.Drawn.RowCount(40, true), end.RowCount(40, true));
+            Assert.DoesNotContain("end of it \n", InWindow("file s.md\ncursor 31 end\n" + command + "\necho [$out]\n", (40, 12)).Output);
         }
 
         var fits = InWindow("file s.md\ncursor 4 end\nprint 4\n", (40, 12)).Shown;

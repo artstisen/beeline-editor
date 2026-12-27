@@ -132,7 +132,14 @@ internal sealed partial class ShellSession
 
         if (text.Trim().Length == 0)
         {
-            Error(Lang.F("& takes the new text: & new text (it repeats {0})", last.Name));
+            Error(Lang.F("& takes the new text: & new text (it repeats {0})", RepeatShown()));
+            return;
+        }
+
+        // (at the cursor: never a cursor started anew in $file, when the cursor it put at was let go)
+        if (last.Name == "cursor" && _cursor is null)
+        {
+            Error(Lang.T("No cursor for & to put the text at: put the cursor again (+12:9)"));
             return;
         }
 

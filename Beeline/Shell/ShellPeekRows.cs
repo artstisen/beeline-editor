@@ -64,17 +64,12 @@ internal sealed partial class ShellSession
         var margin = NumberMargin(number, width, numbered);
         if (marked) margin = ">" + margin[1..];
         var line = lines[number - 1];
-        // ("markAfter": a blank after the line in reverse colors, where the cursor is: MarkAfterEnd)
-        if (markAfter && !_blanksShown)
-        {
-            return StyledLine.Of(margin, line + " ", TabsShown(line) + " ", [.. styles ?? new SyntaxStyle[line.Length], SyntaxStyle.Selected],
-                Shell.TabSpaces);
-        }
+        // ("markAfter": the window draws a blank after the line in reverse colors, where the cursor is: MarkAfterEnd)
 
         // (a last line without a line break has no "$"; the window shows the marks gray)
         return _blanksShown
             ? StyledLine.BlanksMarked(margin, line, Shell.TabSpaces, number < lines.Count || text.EndsWith('\n'))
-            : StyledLine.Of(margin, line, TabsShown(line), styles, Shell.TabSpaces);
+            : StyledLine.Of(margin, line, TabsShown(line), styles, Shell.TabSpaces) with { MarkAfter = markAfter };
     }
 
     // The styles of a line with what a search found in it painted over them (SyntaxStyle.Match), each match of the line

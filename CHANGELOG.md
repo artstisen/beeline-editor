@@ -2,7 +2,7 @@
 
 ## v0.5.4 (not released)
 
-- **Putting text at the cursor**: `cursor put text` (`*! text`) puts a text at the cursor, and the cursor goes after it, so the next text goes on from there and `&` repeats with a new text. `*! $date` puts in a register. `cursor repeat 20 -` (`*20! -`) puts a text 20 times, for a line across or blanks (`*4! " "`), `cursor paste` (`*p`) puts `$clip` at the cursor, and `cursor break` (`*\`) breaks the line there. None of them take anything out: with something selected, the text goes in at the start of the selection, and nothing is selected after it.
+- **Putting text at the cursor**: `cursor put text` (`*! text`) puts a text at the cursor, and the cursor goes after it, so the next text goes on from there and `&` repeats with a new text. `*! $date` puts in the date, as a register is put in. `cursor repeat 20 -` (`*20! -`) puts a text 20 times, for a line across or blanks (`*4! " "`), `cursor paste` (`*p`) puts `$clip` at the cursor, and `cursor break` (`*\`) breaks the line there. None of them take anything out: with something selected, the text goes in at the start of the selection, and nothing is selected after it. After `undo` the cursor is where the text started.
 - **The cursor at the end of a long line**: on a line wider than the window, which has no line of `^` under it, a cursor after the last character shows as a blank in colors after the line, in a peek and in `print`. It was not shown at all.
 
 ## v0.5.3 (2026-12-21)

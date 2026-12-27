@@ -535,6 +535,7 @@ internal sealed class SplitWindow : IDisposable
     /// </summary>
     internal void ShowStyledLine(StyledLine line)
     {
+        line = line.Drawn;
         var columns = OutputColumns;
         IReadOnlyList<(int Start, int End)> rows = Shell.PeekWrap || line.AlwaysWraps ? line.Rows(columns) : [(line.TextStart, line.Text.Length)];
         var indent = new string(' ', line.Indent(columns));

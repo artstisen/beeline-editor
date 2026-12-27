@@ -201,7 +201,7 @@ internal sealed partial class ShellSession
             new("cursor word|back|wordend [-p] [n]", Lang.T("The cursor to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks)")),
             new("cursor /text|?text, /, ?", Lang.T("The cursor to the next place with the text, or the one before (/ and ? alone: the text searched for last; */text, *?text)")),
             new("cursor line/text", Lang.T("The cursor to the text, searched for from the start of a line: cursor 12/storm (*12/text, cursor ./text from $line)")),
-            new("cursor put text", Lang.T("Put a text at the cursor, which goes after it (*! text; *! $name puts a register, & repeats)")),
+            new("cursor put text", Lang.T("Put a text at the cursor, and the cursor after it (*! text; *! $date puts the date, & repeats)")),
             new("cursor repeat n text", Lang.T("Put a text at the cursor n times: cursor repeat 20 - (*20! -), cursor repeat 4 \" \" for blanks")),
             new("cursor paste|break", Lang.T("Put $clip at the cursor, or break the line at the cursor (*p, *\\)")),
             new("select line:col-col", Lang.T("Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5")),

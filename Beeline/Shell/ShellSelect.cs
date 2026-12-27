@@ -201,9 +201,9 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (words[0].ToLowerInvariant() is "put" or "repeat" or "paste" or "break")
+        if (words[0].ToLowerInvariant() is var put && put is "put" or "repeat" or "paste" or "break")
         {
-            PutAtCursor(words[0].ToLowerInvariant(), argument, words);
+            PutAtCursor(put, argument, words);
             return;
         }
 
@@ -292,19 +292,26 @@ internal sealed partial class ShellSession
                 break;
             case "repeat":
                 // ("cursor repeat 20 -": the text 20 times, as a line across or a row of blanks: cursor repeat 4 " ")
-                if (words.Count < 3 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) || times is < 1 or > 1000)
+                if (words.Count < 3 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) ||
+                    times is < 1 or > MostRepeats || TextAfter(argument, 2) is not { } once)
                 {
                     Error(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
                     return;
                 }
 
-                text = TextAfter(argument, 2) is { } once ? string.Concat(Enumerable.Repeat(once, times)) : null;
-                if (text is null) Error(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
+                // (a large register many times: refused before it is made, rather than run out of memory)
+                if ((long)once.Length * times > MostRepeated)
+                {
+                    Error(Lang.F("{0} times the text is more than {1} characters: put it fewer times", times, MostRepeated));
+                    return;
+                }
+
+                text = string.Concat(Enumerable.Repeat(once, times));
                 break;
             default:
                 if (words.Count > 1)
                 {
-                    Error(Lang.F("Nothing goes after {0}: cursor {0}", action));
+                    Error(Lang.F("{0} takes nothing after it", "cursor " + action));
                     return;
                 }
 
@@ -317,6 +324,10 @@ internal sealed partial class ShellSession
         Replaced(at.Item, at.File, at.Lines, at.At, at.At, text, "cursor " + action);
         if (selected) Line(Lang.T("Nothing is selected now: the text went in at the cursor, at the start of the selection"));
     }
+
+    // How many times cursor repeat puts a text in at most, and how long the text put in may be at most
+    private const int MostRepeats = 1000;
+    private const int MostRepeated = 1_000_000;
 
     // The text after the first words of a command, as typed (in quotes as it is, so blanks are kept: " "); null for none
     private static string? TextAfter(string argument, int words)
@@ -873,9 +884,7 @@ internal sealed partial class ShellSession
         switch (action)
         {
             case "put":
-                var typed = AfterWords(argument, 1).Trim();
-                var text = Unquoted(typed) ?? typed;
-                if (text.Length > 0) return text;
+                if (TextAfter(argument, 1) is { } text) return text;
                 Error(Lang.T("Give the text: selection put new text (~! new text)"));
                 return null;
             case "paste":
@@ -1076,9 +1085,9 @@ internal sealed partial class ShellSession
     private void KeepPlaces(Places before)
     {
         if (before is { Cursor: { Line: not null } cursor, CursorValid: true, CursorLines: { } was } && _cursor == cursor &&
-            LinesNow(cursor.Path) is { } now && IsIn(now, cursor.At) && SameAbove(was, now, cursor.At.Line))
+            LinesNow(cursor.Path) is { } now && FollowedInLine(was, now, cursor.At) is var at && IsIn(now, at) && SameAbove(was, now, at.Line))
         {
-            _cursor = CursorAt(cursor.Path, now, cursor.At);
+            _cursor = CursorAt(cursor.Path, now, at);
         }
 
         if (before is { Selection: { } selection, SelectionLines: { } held } && _selection == selection &&
@@ -1087,6 +1096,23 @@ internal sealed partial class ShellSession
         {
             _selection = new Selection(selection.Path, selection.Start, selection.End, TextBetween(lines, selection.Start, selection.End));
         }
+    }
+
+    // A place in a line that undo or redo changed, moved with the text after it: a place after the part that changed keeps
+    // the text after it ("The big |storm", an undo of the put: "The |storm"), a place before it or in it stays where it is
+    private static Place FollowedInLine(List<string> before, List<string> after, Place at)
+    {
+        if (at.Line > before.Count || at.Line > after.Count || before[at.Line - 1] is not { } was || after[at.Line - 1] is not { } now ||
+            was == now || at.Index > was.Length)
+        {
+            return at;
+        }
+
+        var same = 0;
+        while (same < was.Length && same < now.Length && was[same] == now[same]) same++;
+        var end = 0;
+        while (end < was.Length - same && end < now.Length - same && was[^(end + 1)] == now[^(end + 1)]) end++;
+        return at.Index > same && was.Length - at.Index <= end ? at with { Index = now.Length - (was.Length - at.Index) } : at;
     }
 
     // The lines above a line are the same in both

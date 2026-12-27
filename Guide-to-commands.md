@@ -290,7 +290,7 @@ The short way to type a command, and the verbose command that runs. A line typed
 | `cursor word\|back\|wordend [-p] [n]` | The cursor to the start of the next word, back to the start of the word, or to the end of the word (-p: words between blanks) |
 | `cursor /text\|?text, /, ?` | The cursor to the next place with the text, or the one before (/ and ? alone: the text searched for last; \*/text, \*?text) |
 | `cursor line/text` | The cursor to the text, searched for from the start of a line: cursor 12/storm (\*12/text, cursor ./text from $line) |
-| `cursor put text` | Put a text at the cursor, which goes after it (\*! text; \*! $name puts a register, & repeats) |
+| `cursor put text` | Put a text at the cursor, and the cursor after it (\*! text; \*! $date puts the date, & repeats) |
 | `cursor repeat n text` | Put a text at the cursor n times: cursor repeat 20 - (\*20! -), cursor repeat 4 " " for blanks |
 | `cursor paste\|break` | Put $clip at the cursor, or break the line at the cursor (\*p, \*\\) |
 | `select line:col-col` | Select a part of a line of $file: select 12:9-20 (+12:9-20), select 12:9 5 |
