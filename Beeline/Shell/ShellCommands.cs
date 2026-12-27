@@ -511,8 +511,11 @@ internal sealed partial class ShellSession
         // lines and blanks at the end of $clip stay. ("clip $note" alone copies the value as it is: not put in first,
         // where it would be taken as a path)
         // (a program of the short language is explained as typed: a $name in it is put in when it runs)
+        _putText = null;
         if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "macro"))
         {
+            // (the text a command puts in at the cursor or over the selection: worked out from the line as typed)
+            _putText = PutTextOf(name, argument);
             argument = ShellRegisters.Expand(argument, name switch
             {
                 // ("c @ text": after @, as change)
@@ -531,7 +534,9 @@ internal sealed partial class ShellSession
                 "lines" => LinesWords(argument),
                 // (the text of "cursor put ...", "cursor repeat 20 ..." and "selection put ..." as it is, as in insert)
                 "cursor" or "selection" => TextWordsOf(name, Words(argument)) ?? (name == "selection" && Words(argument) is [var put, ..] &&
-                    put.Equals("put", StringComparison.OrdinalIgnoreCase) ? 1 : int.MaxValue),
+                    put.Equals("put", StringComparison.OrdinalIgnoreCase) ? 1 : SearchWord(name, Words(argument)) ?? int.MaxValue),
+                // (the text of "select /text" and "select to /text" as it is)
+                "select" => SearchWord(name, Words(argument)) ?? int.MaxValue,
                 // (the texts of "replace notes.md old new" as they are)
                 "replace" => ReplaceWords(argument),
                 _ => int.MaxValue
@@ -1004,9 +1009,10 @@ internal sealed partial class ShellSession
         if (oneLine && ShellRegisters.ReferencesIn(argument).FirstOrDefault(reference =>
                 ShellRegisters.ValueOf(reference) is { } value && value.Contains('\n')) is { Name: not null } several)
         {
-            // (at the cursor: cursor paste puts $clip of several lines in)
-            return name == "cursor" && several is { First: null, Name: var clip } && clip.Equals(ShellRegisters.ClipName, StringComparison.OrdinalIgnoreCase)
-                ? Lang.T("$clip has more than one line: *p (cursor paste) puts it at the cursor")
+            // (at the cursor and over the selection: cursor paste and selection paste put $clip of several lines in)
+            var clip = several is { First: null, Name: var named } && named.Equals(ShellRegisters.ClipName, StringComparison.OrdinalIgnoreCase);
+            return clip && name == "cursor" ? Lang.T("$clip has more than one line: *p (cursor paste) puts it at the cursor")
+                : clip && name == "selection" ? Lang.T("$clip has more than one line: ~p (selection paste) puts it in place of the selection")
                 : MoreThanOneLine(several);
         }
 

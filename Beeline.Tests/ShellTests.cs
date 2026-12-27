@@ -765,6 +765,44 @@ public class ShellTests : IDisposable
         Assert.Contains("[1:2] [" + In("work", "p.md") + "]", output);
     }
 
+    [Theory]
+    [InlineData("reg b = \" \"\n+1:4\n*! $b", "The  storm came.")]
+    [InlineData("reg b = \" x \"\n+1:5-10\n~! $b", "The  x came.")]
+    [InlineData("reg b = \"- \"\n+1:4\n*3! $b", "The- - -  storm came.")]
+    [InlineData("reg q = \"\"\"Hi\"\"\"\n+1:5\n*! $q", "The \"Hi\"storm came.")]
+    [InlineData("reg t = \"  a  \"\n+1:5\n*! x\n& $t", "The x  a  storm came.")]
+    [InlineData("+1:5\n*! \" big \"", "The  big storm came.")]
+    public void PutText_KeepsTheBlanksAndQuotesOfARegister_AndTakesOffOnlyTheQuotesTyped(string script, string line)
+    {
+        File.WriteAllText(In("work", "p.md"), "The storm came.\n");
+
+        var (_, errors, _, _) = Run("file p.md\n" + script + "\n");
+
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal(line + "\n", File.ReadAllText(In("work", "p.md")));
+    }
+
+    [Fact]
+    public void ARegisterInASearch_IsSearchedForAsItIs_AndUndoBringsBackTheCursorOfASelectionInAnotherFile()
+    {
+        File.WriteAllText(In("work", "p.md"), "The storm came at night.\n");
+        File.WriteAllText(In("work", "b.md"), "one\ntwo\n");
+
+        // A register with a blank in a search: no quote added to the text searched for
+        Assert.Equal("1:5", CursorAfter("p.md", "reg w = storm came\n+1:1\ncursor /$w\n"));
+        Assert.Equal("[storm came]", SelectedAfter("p.md", "reg w = storm came\n+1:1\nselect to /$w\n").Replace("[The ", "["));
+        Assert.Equal("[storm came]", SelectedAfter("p.md", "reg w = storm came\nselect /$w\n"));
+
+        // The cursor of a selection in p.md, a change in b.md, the cursor moved there, and undo: the cursor back in p.md
+        var (output, errors, _, _) = Run("file p.md\n+1:5-9\ninsert b.md +1 x\n+2:1\nundo\necho [$cursor]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[1:5]", output);
+
+        // ~! with $clip of several lines points to ~p
+        Assert.Contains(Lang.T("$clip has more than one line: ~p (selection paste) puts it in place of the selection"),
+            Run("file b.md\nclip text b.md\n+1:1-2\n~! $clip\n").Errors);
+    }
+
     [Fact]
     public void Peek_ShowsALastLineThatFitsWhole_WithoutTheBlankAfterIt_RatherThanCut()
     {

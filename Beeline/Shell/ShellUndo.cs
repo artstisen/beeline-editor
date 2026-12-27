@@ -597,8 +597,8 @@ internal sealed partial class ShellSession
     {
         bool Undone(string path) => files.Any(file => FileOperations.SamePath(file.Path, path));
         // (the cursor or the selection now in a file undone: they go, and the ones kept come back, also from another file)
-        var here = (_cursor is { } now && Undone(now.Path)) || (_selection is { } held && Undone(held.Path));
-        if (marks.Cursor is { } at && (Undone(at.Path) || here) && LinesNow(at.Path) is { } lines)
+        var goes = (_cursor is { } now && Undone(now.Path)) || (_selection is { } held && Undone(held.Path));
+        if (marks.Cursor is { } at && (Undone(at.Path) || goes) && LinesNow(at.Path) is { } lines)
         {
             var (selection, cursor) = (_selection, _cursor);
             _selection = marks.Selection is { } was && FileOperations.SamePath(was.Path, at.Path) && Holds(was, lines) ? was : null;
@@ -616,17 +616,24 @@ internal sealed partial class ShellSession
             if (Undone(at.Path)) return;
         }
 
-        if (here)
+        if (goes)
         {
             _cursor = null;
             _selection = null;
         }
     }
 
-    // The marks a step keeps: a selection only in a file of the step, as undo puts back no other, and its text can be large
-    // (the cursor is kept, a line at most: undo 3 can put it back in a file of another step)
-    private static Marks KeptOf(Marks marks, List<(string Path, byte[] Before, byte[] After)> files) =>
-        marks.Selection is { } selection && !files.Any(file => FileOperations.SamePath(file.Path, selection.Path)) ? marks with { Selection = null } : marks;
+    // The marks a step keeps: a selection only in a file of the step, as its text can be large; the cursor is kept, a line
+    // at most (undo can put it back also in a file the step did not change). The cursor of a selection not kept gets the
+    // line it is in, so it can come back alone
+    private Marks KeptOf(Marks marks, List<(string Path, byte[] Before, byte[] After)> files)
+    {
+        if (marks.Selection is not { } selection || files.Any(file => FileOperations.SamePath(file.Path, selection.Path))) return marks;
+        var cursor = marks.Cursor is { Line: null } at && LinesNow(at.Path) is { } lines && at.At.Line <= lines.Count
+            ? at with { Line = lines[at.At.Line - 1] }
+            : marks.Cursor;
+        return new Marks(cursor, null);
+    }
 
     // The file has this content now (its length first, so a file that grew is not read)
     private static bool IsNow(string path, byte[] content)

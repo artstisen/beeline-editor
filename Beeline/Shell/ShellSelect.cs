@@ -289,7 +289,7 @@ internal sealed partial class ShellSession
         switch (action)
         {
             case "put":
-                text = TextAfter(argument, 1);
+                text = PutText(argument, 1);
                 if (text is null) Error(Lang.T("Give the text: cursor put new text (*! new text)"));
                 else if (text.Length > MostRepeated)
                 {
@@ -307,7 +307,7 @@ internal sealed partial class ShellSession
                     return;
                 }
 
-                if (TextAfter(argument, 2) is not { } once)
+                if (PutText(argument, 2) is not { } once)
                 {
                     Error(Lang.T("Give the text: cursor repeat 20 - (*20! -)"));
                     return;
@@ -342,6 +342,44 @@ internal sealed partial class ShellSession
     // How many times cursor repeat puts a text in at most, and how long the text put in may be at most
     private const int MostRepeats = 1000;
     private const int MostRepeated = 1_000_000;
+
+    // The word with a text to search for, which a register is put in as it is: "cursor /text", "cursor ?text", "cursor
+    // 12/text", "select /text", "select to /text"; null for none
+    private static int? SearchWord(string name, List<string> words) => (name, words) switch
+    {
+        ("cursor", [var word, ..]) when word.StartsWith('/') || word.StartsWith('?') || LineSearch().IsMatch(word) => 0,
+        ("select", [var word, ..]) when word.StartsWith('/') => 0,
+        ("select", [var to, var word, ..]) when to.Equals("to", StringComparison.OrdinalIgnoreCase) && word.StartsWith('/') => 1,
+        _ => null
+    };
+
+    // The text "cursor put", "cursor repeat 20", "selection put" (and "&" after cursor put) put in, the line as typed: the
+    // quotes typed around it taken off first, then the registers put in as they are, so the blanks and quotes of a value
+    // stay ("~! $b" with " x " in $b puts " x " in). Null: no such command, or no text
+    private string? _putText;
+
+    private string? PutTextOf(string name, string argument)
+    {
+        var words = Words(argument);
+        int? count = name switch
+        {
+            "cursor" => TextWordsOf(name, words),
+            "selection" => words is [var put, _, ..] && put.Equals("put", StringComparison.OrdinalIgnoreCase) ? 1 : null,
+            "repeat" => _repeat is { Name: "cursor" } ? 0 : null,
+            _ => null
+        };
+        if (count is not { } before || TextAfter(argument, before) is not { } typed) return null;
+        return ShellRegisters.Expand(typed, 0);
+    }
+
+    // The text put in: as worked out from the line typed (PutTextOf), else the text after the first words (a command run
+    // by another, with the registers put in already); null for none
+    private string? PutText(string argument, int words)
+    {
+        var text = _putText is { Length: > 0 } typed ? typed : TextAfter(argument, words);
+        _putText = null;
+        return text;
+    }
 
     // The text after the first words of a command, as typed (in quotes as it is, so blanks are kept: " "); null for none
     private static string? TextAfter(string argument, int words)
@@ -898,7 +936,7 @@ internal sealed partial class ShellSession
         switch (action)
         {
             case "put":
-                if (TextAfter(argument, 1) is { } text) return text;
+                if (PutText(argument, 1) is { } text) return text;
                 Error(Lang.T("Give the text: selection put new text (~! new text)"));
                 return null;
             case "paste":
