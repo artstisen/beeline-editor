@@ -300,7 +300,8 @@ internal sealed partial class ShellSession
                 break;
             case "repeat":
                 // ("cursor repeat 20 -": the text 20 times, as a line across or a row of blanks: cursor repeat 4 " ")
-                if (words.Count < 3 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) ||
+                // (the text can be a register of blanks alone, gone from the words: PutText has it)
+                if (words.Count < 2 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) ||
                     times is < 1 or > MostRepeats)
                 {
                     Error(Lang.F("Give how many times, from 1 to {0}, and the text: cursor repeat 20 - (*20! -)", MostRepeats));
@@ -342,6 +343,20 @@ internal sealed partial class ShellSession
     // How many times cursor repeat puts a text in at most, and how long the text put in may be at most
     private const int MostRepeats = 1000;
     private const int MostRepeated = 1_000_000;
+
+    // The text "cursor /text", "cursor ?text", "cursor 12/text", "select /text" and "select to /text" search for, the
+    // line as typed: the quotes typed taken off first, then the registers put in as they are. Null: none
+    private string? _searchText;
+
+    private static string? SearchTextOf(string name, string argument)
+    {
+        if (SearchWord(name, Words(argument)) is not { } before) return null;
+        var typed = AfterWords(argument, before).Trim();
+        if (LineSearch().Match(typed) is { Success: true } fromLine) typed = fromLine.Groups[2].Value;
+        typed = typed[1..].Trim();
+        var text = Unquoted(typed) ?? typed;
+        return text.Length > 0 ? ShellRegisters.Expand(text, 0) : null;
+    }
 
     // The word with a text to search for, which a register is put in as it is: "cursor /text", "cursor ?text", "cursor
     // 12/text", "select /text", "select to /text"; null for none
@@ -803,7 +818,9 @@ internal sealed partial class ShellSession
     private string? SearchedText(string argument, string give)
     {
         var typed = argument.Trim()[1..].Trim();
-        var text = Unquoted(typed) ?? typed;
+        // (from the line as typed when it is there, SearchTextOf: a register with blanks or quotes at the ends as it is)
+        var text = _searchText is { Length: > 0 } search ? search : Unquoted(typed) ?? typed;
+        _searchText = null;
         if (text.Length == 0 && _textSearched is { } last) text = last;
         if (text.Length == 0)
         {

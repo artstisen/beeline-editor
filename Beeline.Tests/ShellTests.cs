@@ -772,6 +772,8 @@ public class ShellTests : IDisposable
     [InlineData("reg q = \"\"\"Hi\"\"\"\n+1:5\n*! $q", "The \"Hi\"storm came.")]
     [InlineData("reg t = \"  a  \"\n+1:5\n*! x\n& $t", "The x  a  storm came.")]
     [InlineData("+1:5\n*! \" big \"", "The  big storm came.")]
+    [InlineData("reg sp = \" \"\n+1:4\n*4! $sp", "The     storm came.")]
+    [InlineData("reg sp = \" \"\n+1:4\n*! x\n& $sp", "Thex  storm came.")]
     public void PutText_KeepsTheBlanksAndQuotesOfARegister_AndTakesOffOnlyTheQuotesTyped(string script, string line)
     {
         File.WriteAllText(In("work", "p.md"), "The storm came.\n");
@@ -797,6 +799,18 @@ public class ShellTests : IDisposable
         var (output, errors, _, _) = Run("file p.md\n+1:5-9\ninsert b.md +1 x\n+2:1\nundo\necho [$cursor]\n");
         Assert.Equal(string.Empty, errors);
         Assert.Contains("[1:5]", output);
+
+        // ... with blanks and quotes at the ends as they are
+        File.WriteAllText(In("work", "s.md"), "He said \"at\" and at home.\n");
+        Assert.Equal("[ at]", SelectedAfter("s.md", "reg v = \" at\"\n+1:1\nselect /$v\n"));
+        Assert.Equal("1:9", CursorAfter("s.md", "reg r = \"\"\"at\"\"\"\n+1:1\ncursor /$r\n"));
+        Assert.Equal("1:9", CursorAfter("s.md", "reg r = \"\"\"at\"\"\"\ncursor 1/$r\n"));
+        // (quotes typed around a search are taken off, as before)
+        Assert.Equal("[ at]", SelectedAfter("s.md", "+1:1\nselect /\" at\"\n"));
+
+        // A put refused leaves nothing for &: & does not repeat the put before it
+        Assert.Contains(Lang.T("& repeats the last insert, change, retype, word, lines or cursor put with a text: none yet"),
+            Run("file b.md\nclip text b.md\n+1:1\n*! one\n*! $clip\n& two\n").Errors);
 
         // ~! with $clip of several lines points to ~p
         Assert.Contains(Lang.T("$clip has more than one line: ~p (selection paste) puts it in place of the selection"),

@@ -131,7 +131,8 @@ internal sealed partial class ShellSession
             return;
         }
 
-        if (text.Trim().Length == 0)
+        // (a text of blanks alone from a register counts: the text worked out from the line as typed, PutTextOf)
+        if (text.Trim().Length == 0 && _putText is not { Length: > 0 })
         {
             Error(Lang.F("& takes the new text: & new text (it repeats {0})", RepeatShown()));
             return;

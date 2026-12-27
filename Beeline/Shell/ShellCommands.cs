@@ -504,6 +504,8 @@ internal sealed partial class ShellSession
         {
             NewPage();
             Error(problem);
+            // (a command & repeats, refused: nothing for &, which would else repeat the one before)
+            if (TextWordsOf(name, Words(argument)) is not null) _repeat = null;
             return true;
         }
 
@@ -512,10 +514,13 @@ internal sealed partial class ShellSession
         // where it would be taken as a path)
         // (a program of the short language is explained as typed: a $name in it is put in when it runs)
         _putText = null;
+        _searchText = null;
         if (!help && !getOut && !IsClipOfRegister(line) && name is not ("explain" or "macro"))
         {
-            // (the text a command puts in at the cursor or over the selection: worked out from the line as typed)
+            // (the text a command puts in at the cursor or over the selection, and the text it searches for: worked out
+            // from the line as typed)
             _putText = PutTextOf(name, argument);
+            _searchText = SearchTextOf(name, argument);
             argument = ShellRegisters.Expand(argument, name switch
             {
                 // ("c @ text": after @, as change)
