@@ -41,8 +41,8 @@ exit             Leave Beeline
 - `set splash false` leaves it out, and Beeline starts with one line: `Beeline v0.5.4: help shows the help overview, exit leaves`
 - A window with fewer than 42 columns for the text (43 with the blank column of the setting `gutter`) leaves out the bee and the letters, as broken rows could not be read
 
-## Two ways of working
-Beeline has two ways of working with a file: **input and peek**, and **insert and print**. They mix freely, and many commands come in pairs, one for each way: `input` and `insert` put lines in, and `peek` and `print` show lines.
+## Three ways of working
+Beeline has three ways of working with a file: **input and peek**, **insert and print**, and **editing at the cursor**. They mix freely, and many commands come in pairs: `input` and `insert` put lines in, and `peek` and `print` show lines. Inside a line, `*! text` puts a text in at the cursor and `~! text` types over the selection.
 
 **Input and peek.** You look at the file through a window, `peek`, and type lines in with `input` (`a`), one after another, until a line with only `.`. The window moves through the file (`+`, `-`, `/text`), `.` shows it again as the file is now, and with `set autopeek true` it is shown again after each change. It is close to writing on a page, with a view that follows you:
 
@@ -64,7 +64,7 @@ $file:4> .
 <- lines 1-3 of 3
 ```
 
-**Insert and print.** Each change is one command on a line of the file: `insert`, or a short form such as `+12 text`, `+_ text` (after the last line), `+12! text`, `+12> text` and `+12= old new`, and `&` repeats the last with a new text. `print` (`p`) shows the lines, numbered and plain, and `pp` shows them again, while the window of the last peek stays as it was. Inside a line, `+12:9-20` selects columns 9 to 20, `~! text` types over them, and `*! text` puts a text at the cursor (see [Cursor and selection](#cursor-and-selection)). Every change is a command you can see, repeat, `undo`, or keep in a macro or a script:
+**Insert and print.** Each change is one command on a line of the file: `insert`, or a short form such as `+12 text`, `+_ text` (after the last line), `+12! text`, `+12> text` and `+12= old new`, and `&` repeats the last with a new text. `print` (`p`) shows the lines, numbered and plain, and `pp` shows them again, while the window of the last peek stays as it was. Every change is a command you can see, repeat, `undo`, or keep in a macro or a script:
 
 ```
 ~/trip> +_ The sea was calm.
@@ -82,16 +82,35 @@ $file:4> .
   5  The ferry was early.
 ```
 
-| | Input and peek | Insert and print |
-|---|---|---|
-| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
-| Changing | `get` (`g`) brings a line to the prompt to edit; while you type, `.k` (or `k` with the keys of Vim) goes back up to a line | `+12! text`, `+12> text`, `+12= old new`; `&` repeats with a new text; `+12:9` puts the cursor in a line, `*w`, `*d` or `*/text` move it, and `*! text` puts a text there; `select` (`+12:9-20`) selects a part of a line, and `~x`, `~p` or `~! text` change it (see [Cursor and selection](#cursor-and-selection)) |
-| Looking | `peek`: a window that moves (`+`, `-`, `/text`, `.`), and with `autopeek` comes back after a change; it marks the cursor and the selection with a line of `^` in the window | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again. `.` shows the last peek again and `pp` the last print: neither changes the other |
-| Good for | Drafts and longer passages of text | Exact changes, todo lists, notes added during the day, scripts and macros, and learning line editing |
+**Editing at the cursor.** Put the cursor at a place in a line and change the text there, without typing the line again. `+12:9` puts the cursor at column 9 of line 12, `*/storm` at the next _storm_, and `peek notes.md /storm` at what the peek found (when there is no cursor yet, or the cursor is in that file). `*w`, `*e`, `*b`, `*d` and `*u` move it by words and lines. `*! text` puts a text in at the cursor, and the cursor goes after it, as when typing, so the next `*!` or `&` goes on from there; `*20! -` puts a text in 20 times, `*p` puts in `$clip`, and `*\` breaks the line. From the cursor, `~e`, `~w` and `~/text` select a part, and `~x` cuts it, `~y` copies it and `~! text` types over it. `print` and `peek` mark the cursor and the selection with a line of `^`, and `undo` puts them back where they were:
+
+```
+~/trip> +3:5
+  3  The road was empty.
+         ^
+~/trip> *! "long "
+  3  The long road was empty.
+              ^
+/home/anna/trip/notes.md: line 3 changed
+~/trip> *e
+  3  The long road was empty.
+                  ^
+~/trip> *! ", dusty,"
+  3  The long road, dusty, was empty.
+                          ^
+/home/anna/trip/notes.md: line 3 changed
+```
+
+| | Input and peek | Insert and print | Editing at the cursor |
+|---|---|---|---|
+| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line | `*! text` puts a text in at the cursor, `*20! -` puts a text in 20 times, `*p` puts in `$clip`, `*\` breaks the line |
+| Changing | `get` (`g`) brings a line to the prompt to edit; while you type, `.k` (or `k` with the keys of Vim) goes back up to a line | `+12! text`, `+12> text`, `+12= old new`; `&` repeats with a new text | `+12:9` puts the cursor in a line, `*w`, `*d` or `*/text` move it; `~e` or `select` (`+12:9-20`) selects a part, and `~x`, `~p` or `~! text` change it; `&` repeats a put |
+| Looking | `peek`: a window that moves (`+`, `-`, `/text`, `.`), and with `autopeek` comes back after a change | `print` (`p 12-24`): the numbered lines, plain; `pp` again. `.` shows the last peek again and `pp` the last print: neither changes the other | `*` shows the line with the cursor, `~` the selection; `print` and `peek` mark them with a line of `^` |
+| Good for | Drafts and longer passages of text | Exact changes, todo lists, notes added during the day, scripts and macros, and learning line editing | Words and phrases inside long lines, links and code, and changes you find by searching |
 
 - Mix them as you like: draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`; or find a line with `peek /text`, then change it with `+.! text`
-- The cursor and the selection are the insert and print way inside a line, and a peek shows them: `peek notes.md /boat` puts the cursor on _boat_ (when the cursor is in that file), `select word` selects it, and `~! ship` types over it
-- [Typing lines in](#typing-lines-in) and [Peeking into a file](#peeking-into-a-file) tell the rest of input and peek, and [Working on one line](#working-on-one-line) and [Changing text with short forms](#changing-text-with-short-forms) the rest of insert and print
+- Editing at the cursor works with the other two: a peek shows the cursor, and places it when there is no cursor yet or the cursor is in that file: `peek notes.md /boat` then `select word` selects _boat_, and `~! ship` types over it; `print` and `pp` show the lines with the cursor marked
+- [Typing lines in](#typing-lines-in) and [Peeking into a file](#peeking-into-a-file) tell the rest of input and peek, [Working on one line](#working-on-one-line) and [Changing text with short forms](#changing-text-with-short-forms) the rest of insert and print, and [Cursor and selection](#cursor-and-selection) the rest of editing at the cursor
 
 ## Window
 The window has two parts. What the commands show scrolls in the upper part, and the line you type stays at the bottom:
@@ -1119,8 +1138,8 @@ lines todo.md 4-6 end (Friday)    the text at the end of lines 4 to 6
 ```
 
 - `insert` goes on after the line put in last, so the lines come in the order you type them. The others work on the same place again: `&` after `change` corrects the text you just wrote
-- It takes `insert`, `change` and `c` with a text, `word` with `replace`, `before` or `after`, `lines` with `start`, `end`, `at` or `break`, and `cursor put` and `cursor repeat` (`*! text`, `*20! text`: at the cursor, which is after the text put in last unless the cursor was moved; with no cursor, `&` asks you to put the cursor again). `+12 text`, `+12! text`, `+12> text` and `+12< text` run as these commands, so `&` repeats them too. Not `replace` and `lines ... replace`, which take two texts, nor `lines` with `remove`, `unstart` or `unend`
-- A command is kept for `&` only when it changed a file, with the full path of the file: `&` works on that file also after a `peek` of another file, or `cd`. A command that changed nothing (refused, or failed) leaves nothing for `&`, and neither does one of these commands without a text (an empty line put in, lines deleted, `word … replace` with no word, `c` with lines typed), so `&` never repeats an older command on another file. `cursor put` and `cursor repeat` are the exception: `&` puts the text at the cursor, in the file the cursor is in then. When the file has changed since the command `&` repeats (lines put in above it, an `undo`, another change), `&` is refused and says so, as its lines can have moved: give the command again
+- It takes `insert`, `change` and `c` with a text, `word` with `replace`, `before` or `after`, `lines` with `start`, `end`, `at` or `break`, and `cursor put` and `cursor repeat` (`*! text`, `*20! text`: at the cursor, which is after the text put in last unless the cursor was moved; with no cursor, `&` is refused and tells you to put the cursor again). `+12 text`, `+12! text`, `+12> text` and `+12< text` run as these commands, so `&` repeats them too. Not `replace` and `lines ... replace`, which take two texts, nor `lines` with `remove`, `unstart` or `unend`
+- A command is kept for `&` only when it changed a file, with the full path of the file: `&` works on that file also after a `peek` of another file, or `cd`. A command that changed nothing (refused, or failed) leaves nothing for `&`, and neither does one of these commands without a text (an empty line put in, lines deleted, `word … replace` with no word, `c` with lines typed), so `&` never repeats an older command on another file. `cursor put` and `cursor repeat` are the exception: `&` puts the text at the cursor, in the file the cursor is in then, as long as the line of the cursor is unchanged. For the other commands, when the file has changed since the command `&` repeats (lines put in above it, an `undo`, another change), `&` is refused and says so, as the lines of the file can have moved: give the command again. `drop` and another file read into the buffer forget an `&` into the buffer
 - The text is taken as in the command: `$date` is put in. `&` alone says which command it repeats
 - Each `&` is one step of `undo`, and `again` and `Up` bring back `& ...` as typed. `forget` forgets what `&` repeats, and it is not kept when Beeline is left
 
@@ -2175,7 +2194,7 @@ What to type for each change:
 - `explain +12-24> text` shows what runs, without running it. See [Commands that start with a line](#commands-that-start-with-a-line) for all the forms, and [Short programs](#short-programs) for the letters
 
 ## Cursor and selection
-A cursor and a selection let you work inside lines, the insert and print way (see [Two ways of working](#two-ways-of-working)), and a peek shows them and can place the cursor: put the cursor at a place, select a part of a line or of several lines, and cut, copy, paste or type over it, or put a text at the cursor, one command at a time. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
+A cursor and a selection let you work inside lines: editing at the cursor, the third way of working (see [Three ways of working](#three-ways-of-working)). Put the cursor at a place, put a text in there, or select a part of a line or of several lines, and cut, copy, paste or type over it, one command at a time. A peek shows the cursor and the selection, and can place the cursor. It is another way to do what `words` and `word` do, by columns and texts instead of word numbers.
 
 ![A word of a line selected with +6:41 and ~+1w twice, the lines printed with the selection marked by ^, the selection typed over with ~!, and the lines printed again with pp, with the info line above the prompt >](docs/screenshots/shell-select.png)
 
@@ -2221,7 +2240,7 @@ Copied to the clipboard
 | `cursor right 3`, `cursor left 2` (`*3r`, `*2l`) | The cursor 3 columns on, or 2 back, in the line it is in: it stops at the start and the end of the line. `cursor += 3` and `cursor -= 2` do the same |
 | `cursor word`, `cursor back`, `cursor wordend` (`*w`, `*b`, `*e`) | The cursor to the start of the next word, to the start of the word before (or of the word it is in), or to the end of the word (at the end of a word, to the end of the next), on over the lines. A number moves so many words: `cursor word 3` (`*3w`) |
 | `cursor word -p`, `cursor back -p`, `cursor wordend -p` (`*W`, `*B`, `*E`) | The same, with all between blanks as a word: `https://example.com/a?b=c` and `list.Add(x);` are one word each |
-| `cursor /text` (`*/text`) | The cursor to the next place with the text in `$file`, after the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; from the top again after the last line) |
+| `cursor /text` (`*/text`) | The cursor to the next place with the text in `$file`, after the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; a register in the text as it is, blanks and quotes too; from the top again after the last line) |
 | `cursor /` (`*/`) | The cursor to the next place of the text searched for last, by `cursor`, `select` or a search of `peek` without `*` or `?`: type it again for the match after that |
 | `cursor ?` (`*?`) | The cursor to the place before, with the text searched for last. With no place before the cursor, it goes on from the end of the file. `cursor ?text` (`*?text`) searches back for a text |
 | `cursor 12/text` (`*12/text`) | The cursor to the next place with the text in `$file`, from the start of line 12. `cursor ./text` searches from the start of `$line` |
@@ -2233,7 +2252,7 @@ Copied to the clipboard
 | `select 12:9-14:3` | Select from column 9 of line 12 to column 3 of line 14 |
 | `select 12-14` | Select lines 12 to 14 |
 | `select 12:9 5` | Select 5 characters from column 9 |
-| `select /text` | Select the next place with the text in `$file`, after the selection or after the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; from the top again after the last line). `select /` alone selects the next place of the text searched for last |
+| `select /text` | Select the next place with the text in `$file`, after the selection or after the cursor (the text as typed, `*` and `?` as plain characters, in any letter case; a register in the text as it is, blanks and quotes too; from the top again after the last line). `select /` alone selects the next place of the text searched for last |
 | `select word` | Select the word the cursor is in, or the word that ends at the cursor (after `*e`) |
 | `select word -p` | Select all between blanks where the cursor is: a link, a path or a piece of code as one word |
 | `select 12`, `select 12 #3-5` | Select line 12, or words 3 to 5 of the line, numbered as `words` shows them. `select .` is the line of `$line`, and `select .:9-20` columns of it |
@@ -2252,7 +2271,7 @@ Copied to the clipboard
 
 - Columns are counted as `words` shows them: from 1, with a wide character (an emoji, a Chinese character) two columns. A column in the middle of a wide character is refused. A tab counts as one column, as `words` counts it, though the window shows it to the next tab stop
 - `select` puts the cursor at the start of the selection, and putting the cursor somewhere (`cursor 12:9`) selects nothing. Growing with nothing selected starts at the cursor, and with no cursor yet (also for `select word`) where `cursor` would put it (at what a search of `peek` found, else at the start of `$line`): `cursor 12:9`, then `~$` selects from there to the end of the line, and `~+w` the word that starts there
-- `cursor put`, `repeat`, `paste` and `break` (`*! text`, `*20! text`, `*p`, `*\`) put in at the cursor and take nothing out. The cursor goes after what was put in, as when typing, so `*! one`, then `*! " two"` puts in _one two_, and `& " three"` goes on after it. In quotes a text keeps blanks at the start and the end. `*! $name` puts in the text of a register, and a `$name` that is no register stays as typed, as in `insert`. With something selected, the text goes in at the cursor, at the start of the selection, and nothing is selected after it: `~! text` puts a text in place of the selection
+- `cursor put`, `repeat`, `paste` and `break` (`*! text`, `*20! text`, `*p`, `*\`) put in at the cursor and take nothing out. The cursor goes after what was put in, as when typing, so `*! one`, then `*! " two"` puts in _one two_, and `& " three"` goes on after it. In quotes a text keeps blanks at the start and the end. `*! $name` puts in the text of a register as it is, also with blanks and quotes in it (`*4! $sp` puts in blanks), and a `$name` that is no register stays as typed, as in `insert`. With something selected, the text goes in at the cursor, at the start of the selection, and nothing is selected after it: `~! text` puts a text in place of the selection
 - After a cut, a paste or a text put in, nothing is selected, and the cursor is after the text put in, so `~p` again puts `$clip` in once more. `selection upper`, `lower` and `title` keep the text selected
 - Growing by words takes the end of the selection to the end of the next word, on into the next lines when the line has no more, and the start to the start of the word before. Shrinking by words takes off the last word (or the first) and the blanks next to it. Growing by lines takes the end to the end of the next line, and the start to the start of the line above; shrinking by lines goes the other way. By characters, the line break between two lines counts as one character. The selection is never empty, and stops at the start and the end of the file
 - A selection over lines holds the line breaks: a cut takes them out and joins what is left, and `select 12-14` then `~x` leaves an empty line where the lines were (`x12-14` takes the lines out whole). `~p` puts `$clip` in at the cursor, and each line break in it breaks the line there, so the last line of `$clip` goes on with the rest of the line. To move whole lines, select them with the line break after them (`select 12-14`, then `~+1`), cut them, and paste at the start of a line
@@ -2261,7 +2280,7 @@ Copied to the clipboard
 - `select grow` (`~+w`) counts characters, words or lines from an edge of the selection; `select to` (`~e`, `~w`, `~b`) moves an edge the way `*e`, `*w` and `*b` move the cursor. `~+W` grows by a word between blanks, while `~W` takes the end to the start of the next word between blanks
 - `-p` after a word command and `W` in place of `w` in a short form both count all between blanks as one word: `*W` is `cursor word -p`, and `*+1W` is `cursor +1W`
 - `help *` and `help ~` list every form of the cursor and the selection. A form that is none (`*U`) is told as an unknown command, also by `explain`
-- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and `cursor`, `select` and `selection` still work in the file they were set in, which Beeline names above the lines it shows ("In /home/anna/trip/notes.md"). A change through the selection or at the cursor (`~x`, `~p`, `~!`) is made in that file, and makes it `$file` again, as a change of a file does: the message of the change names the file. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. The cursor and the selection follow the file they were set in when the file is renamed or moved, and are cleared when that file is deleted
+- The cursor and the selection belong to the file they were set in, while Beeline runs: they stay when `$file` becomes another file, and `cursor`, `select` and `selection` still work in the file they were set in, which Beeline names above the lines it shows ("In /home/anna/trip/notes.md"). A change through the selection or at the cursor (`~x`, `~p`, `~!`, `*!`, `*p`, `*\`) is made in that file, and makes it `$file` again, as a change of a file does: the message of the change names the file. `cursor /text` and `select /text` search `$file`, so they move the cursor and the selection to `$file`. The cursor and the selection follow the file they were set in when the file is renamed or moved, and are cleared when that file is deleted
 - The selection keeps the text it selected. If that text has changed since (another command changed the line, or lines were put in above it), the selection is let go, and Beeline tells you to select again, rather than change the wrong text. Only the text selected counts: a change elsewhere in the line keeps the selection
 - The cursor keeps the text of the line where the cursor is, in the same way: when another command changes that line, or puts lines in or takes lines out above it, the cursor is let go, and Beeline tells you to put the cursor again, rather than move in another line. When the selection is let go, the cursor at the start of the selection is let go too. After `~c` the cursor stays, and keeps the text of the line as it is at that moment. `undo` puts the cursor and the selection back where they were before the change, and `redo` where they were after it: after `~x` and `undo` the text is selected again, after `*! text` and `undo` the cursor is where the text started, and after `redo` it is after the text again. The cursor and the selection always come back together, and when the cursor comes back in another file than `$file`, Beeline says so (`The cursor is back in /home/anna/trip/notes.md`). When there was no cursor before the change, any cursor in the file is let go, and the next `*` starts a new one. A file changed in another way since leaves them as they are: when their lines changed, they are let go and told
 - `$cursor` is the place of the cursor (`12:9`), `$selection` the place of the selection (`12:9-20`), and `$selected` the text selected: `find -t $selected`, `insert todo.md bottom $selected`

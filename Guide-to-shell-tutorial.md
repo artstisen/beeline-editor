@@ -47,7 +47,7 @@ The prompt shows where you are: `~` is your home directory, and a deeper folder 
 The setting `startdir` is the directory Beeline starts in: `set startdir ~/novel`, or `set startdir last` to start where you left off. `open plot.md +12` makes `plot.md` the file you work on, at line 12, and shows the lines there.
 
 ## First steps
-Five minutes with Beeline: create a file, write lines in the file, change the lines, and delete the file. The first steps work with `input` and `peek`; Beeline can also be used with `insert` and `print`, one command for each line (see [Two ways of working](Guide-to-shell.md#two-ways-of-working)). Make a folder to practice in first, and go into it (wherever you are, `home` takes you to your home directory):
+Five minutes with Beeline: create a file, write lines in the file, change the lines, and delete the file. The first steps work with `input` and `peek`; Beeline can also be used with `insert` and `print`, one command for each line, or by editing at the cursor: put the cursor in a line, and put a text in there (see [Three ways of working](Guide-to-shell.md#three-ways-of-working)). Make a folder to practice in first, and go into it (wherever you are, `home` takes you to your home directory):
 
 ```
 ~/../Beeline> home
@@ -482,6 +482,37 @@ What a command wrote can be taken back to the prompt too. `get $out` brings the 
 In a long line, give a text to start at: `g+3/letter` brings line 3 with the cursor on _letter_, and the text around it in view (see [Editing a part of a long line](Guide-to-shell.md#editing-a-part-of-a-long-line)).
 
 `Shift+Enter` breaks the line in two at the cursor, also while you type lines with `input`: the second part comes to the prompt, to go on in (see [Breaking a line](Guide-to-shell.md#breaking-a-line)).
+
+## Editing at the cursor
+The third way of working puts the cursor in a line and changes the text there, without typing the line again. `+3:15` puts the cursor at column 15 of line 3, on _letter_, and `*! "faded "` puts a text in there: the cursor goes after it, as when typing:
+
+```
+~/novel> +3:15
+  3  Maren finds a letter in the attic, under a loose board.
+                   ^
+~/novel> *! "faded "
+  3  Maren finds a faded letter in the attic, under a loose board.
+                         ^
+/home/anna/novel/plot.md: line 3 changed
+```
+
+`~e` selects from the cursor to the end of the word, and `~! note` types over it:
+
+```
+~/novel> ~e
+  3  Maren finds a faded letter in the attic, under a loose board.
+                         ^^^^^^
+~/novel> ~! note
+  3  Maren finds a faded note in the attic, under a loose board.
+                             ^
+/home/anna/novel/plot.md: line 3 changed
+```
+
+- `*w`, `*e` and `*b` move the cursor by words, `*d` and `*u` by lines, and `*/text` to the next place with a text. `peek plot.md /storm` also puts the cursor on _storm_
+- `&` puts another text in at the cursor, after the one before: `*! "old "`, then `& "small "`
+- `*20! -` puts a text in 20 times, `*p` puts in what you copied (`$clip`), and `*\` breaks the line at the cursor
+- `undo` takes a change back, and puts the cursor and the selection back where they were. Type `undo` twice here: the first takes _note_ back, with _letter_ selected again, and the second takes _faded_ back, with the cursor on _letter_. Line 3 is then as it was, for the next steps
+- See [Cursor and selection](Guide-to-shell.md#cursor-and-selection) for all of it
 
 ## Short programs
 Many commands also have a letter, and letters typed together in one word run one after another: a short program. `o4p1l3` opens row 4 of the last list and prints lines 1 to 3. `explain` shows what a program runs, without running it:

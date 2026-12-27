@@ -19,16 +19,16 @@ Beeline is a line-oriented editor by design, as are `ed`, `ex` and `edlin`. TECO
 - **Everything is a command.** All input goes through one line, the prompt, and is carried by commands: `peek` to look, `input` to write, `word`, `lines` and `replace` to change. The line you type is edited with the usual keys, or with the keys of Vim (Normal, Insert and Visual mode, `set editmode vim`). Short programs save typing: the commands used the most have a letter each (`o10p1l20`), but you never need them.
 - **Minimal on purpose, precise in use.** The tools are simple, powerful and exact: a word by the number, a line by a text in the line, a section by the heading, a pattern with `-x`, and `undo` for every change. There are only your text and the commands, and editing becomes an immersive experience.
 
-## Two ways of working
-Beeline has two ways of working with a file, and they mix freely. Many commands come in pairs, one for each way:
+## Three ways of working
+Beeline has three ways of working with a file, and they mix freely:
 
-| | Input and peek | Insert and print |
-|---|---|---|
-| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line |
-| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats; `*` moves the cursor in a line, `+12:9-20` or `~e` selects a part of it, and `~! text` types over it; `*! text` puts a text at the cursor |
-| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`), with the cursor and the selection marked | `print` (`p 12-24`): the numbered lines, plain, with the selection marked by `^`; `pp` again |
+| | Input and peek | Insert and print | Editing at the cursor |
+|---|---|---|---|
+| Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line | `*! text` puts a text in at the cursor, `*20! -` 20 times |
+| Changing | `get` brings a line to the prompt to edit | `+12! text`, `+12> text`, `+12= old new`, and `&` repeats | `+12:9` or `*/text` puts the cursor, `*w` and `*d` move it; `~e` selects a part, and `~! text` types over it |
+| Looking | `peek`: a window on the file that moves (`+`, `-`, `/text`) | `print` (`p 12-24`): the numbered lines, plain; `pp` again | `print` and `peek` mark the cursor and the selection with `^` |
 
-Input and peek is close to writing on a page, with a view that follows you. Insert and print changes the file one line at a time: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Draft a passage with `input`, then fix a word with `+12= old new` and check it with `pp`. See [Two ways of working](Guide-to-shell.md#two-ways-of-working) in the guide.
+Input and peek is close to writing on a page, with a view that follows you. Insert and print changes the file one line at a time: every change is a command you can see, repeat, `undo`, or keep in a macro or a script. Editing at the cursor changes words and phrases inside a line without typing the line again: put the cursor at a place, and put a text in there, or select a part and type over it. Draft a passage with `input`, fix a word with `+12= old new`, add a phrase after a word with `*/road`, `*e` and `*! ", dusty,"`, and check it with `pp`. See [Three ways of working](Guide-to-shell.md#three-ways-of-working) in the guide.
 
 ## Key features
 
@@ -39,7 +39,7 @@ Input and peek is close to writing on a page, with a view that follows you. Inse
 - `peek` shows lines of a file, in colors by the kind of file, and `+`, `-`, `^`, `_` and `/text` move through it (`Enter` reads on, `Shift+Enter` goes back); with `set autopeek true` the window is shown again after a change; `peek -w` shows the blank space (`.`, `>`, `·`, `$`), and `set peeknumbers false` the text without line numbers. A peek fills the window, a bar at the left tells where in the file you are, and the lines a search found are marked, with the text found in color. `pr` brings back the window of the file as you opened it, and `p` shows the line you are at
 - `print` shows lines of a file without moving the peek: `print top`, `print bottom`, `print all`, `print /storm` (every line with _storm_), and `print notes.md 10-25` from another file (`p^`, `p_`, `p*`, `p/storm`)
 - `spell` lists the words of a file that are not in the dictionary (with the spell files of Vim and Neovim, put in the folder `spell` of the data directory), in red in the peeks of the file, and `spell 3` fixes one by number: a suggestion, or the word added to your word list
-- A cursor and a selection: `select 12:9-20` (`+12:9-20`), `select 12:9-14:3` over lines, or `select /storm`; `~+w` grows it by a word and `~$` to the end of the line, then `~x` cuts it, `~y` copies it, `~p` pastes over it and `~! text` types over it. `*` moves the cursor: `*d` a line down, `*w` to the next word, `*W` to the next word between blanks (a link or code as one), and `*! text` puts a text at the cursor, `*20! -` a text 20 times. `print` and `peek` mark the selection with a line of `^` under each line
+- Editing at the cursor: `+12:9`, `*/storm` or a peek search puts the cursor at a place, and `*w`, `*e` and `*d` move it. `*! text` puts a text in there, with the cursor after it, so the next `*!` or `&` goes on from there (`*20! -` puts a text in 20 times, `*p` puts in `$clip`, `*\` breaks the line). A selection grows from the cursor (`~w`, `~$`, `~/text`, or `select 12:9-20` and `select /storm`), and `~x` cuts it, `~y` copies it, `~p` pastes over it and `~! text` types over it. `print` and `peek` mark the cursor and the selection with a line of `^`, and `undo` puts them back where they were
 - `+12 text` puts in a line as line 12 (`+_ text` after the last line), `+12! text` replaces that line, `+12= old new` replaces a text, and `+12> text` adds to the end (`help +12` lists them all). `c` types new lines in place of lines, and `&` repeats the last change with a new text
 - The buffer: `buffer notes.md` reads a file into it, the changes go to the buffer, and `write` writes the file once, when you are done. `e new` starts a new buffer for a quick note, and when Beeline starts, the buffer is the file you work on, so `a` alone types into it
 - The line commands can also be typed without blanks: `a%+6` is `a % +6`, and `g+12` is `g +12`
