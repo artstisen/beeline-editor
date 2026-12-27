@@ -101,6 +101,8 @@ $file:4> .
 /home/anna/trip/notes.md: line 3 changed
 ```
 
+![The cursor put at a word with */lighthouse, a text put in before it with *!, the cursor taken to the end of the word with *e, a text put in after it, and the change undone, with the cursor shown back where it was and the info line above the prompt >](docs/screenshots/shell-cursor.png)
+
 | | Input and peek | Insert and print | Editing at the cursor |
 |---|---|---|---|
 | Writing | `input` (`a`): lines typed one after another, until `.` | `insert`, `+12 text`, `+_ text`: one command for each line | `*! text` puts a text in at the cursor, `*20! -` puts a text in 20 times, `*p` puts in `$clip`, `*\` breaks the line |

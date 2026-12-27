@@ -578,6 +578,12 @@ SCENES = [
      {'infoline': 'true', 'prompt': 'arrow', 'pathline': 'false', 'separator': 'false', 'editmode': 'plain'},
      [PROJECT], ['<wait>', 'file chapter-01.md 6<Enter>', '+6:41<Enter>', '~+1w<Enter>', '~+1w<Enter>', 'p 6-8<Enter>',
                             '~! beacon stood<Enter>', 'pp<Enter>'], True),
+    # Editing at the cursor: the cursor put at a word by a search, a text put in there, the cursor to the end of the word,
+    # a text put in after it, and undo with the cursor back where it was. With the info line, which tells the cursor
+    ('shell-cursor', 'Beeline: the cursor put at a word, a text put in at the cursor, and the change undone',
+     {'infoline': 'true', 'prompt': 'arrow', 'pathline': 'false', 'separator': 'false', 'editmode': 'plain'},
+     [PROJECT], ['<wait>', 'file chapter-01.md 6<Enter>', '*/lighthouse<Enter>', '*! "old "<Enter>', '*e<Enter>',
+                            '*! ", white and tall,"<Enter>', 'undo<Enter>', '*<Enter>'], True),
     # The dot commands further up: .k at the prompt brings the line above back, .k typed after it goes up again,
     # where a typo is fixed; the lines shown with .p
     ('shell-fix-lines', 'Beeline: a typo two lines up fixed with .k, and the lines shown with .p',
@@ -656,6 +662,7 @@ LOOK_OF = {
     'shell-html': look('ayu', 'line', 'sunset'),
     # (the cursor and the selection in the look Beeline starts with)
     'shell-select': DEFAULT_LOOK,
+    'shell-cursor': look('dracula', 'line', 'teal', font=2),
 }
 
 
