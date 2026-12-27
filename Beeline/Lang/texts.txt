@@ -1355,6 +1355,7 @@ en: "Nothing to undo: the changes made here cannot be undone"
 en: "Nothing to undo: no file has been changed since Beeline started"
 en: "Redone: {0}"
 en: "Undone: {0}"
+en: "The cursor is back in {0}"
 en: "No changes to undo: no file has been changed since Beeline started"
 en: "Undone (redo does them again):"
 

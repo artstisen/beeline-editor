@@ -703,6 +703,36 @@ public class ShellTests : IDisposable
     }
 
     [Fact]
+    public void Undo_PutsTheCursorAndTheSelectionBackAsAPair_FromAllTheStepsUndone_AndTellsAnotherFile()
+    {
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "uno\ndos\n");
+
+        // A put that started the cursor, undone: no cursor left behind on the line as it was, so the next put works
+        var (output, errors, _, _) = Run("file a.md\n*! X\nundo\n*! Y\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Equal("Yone\ntwo\n", File.ReadAllText(In("work", "a.md")));
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+
+        // undo 3 over a change in b.md and two puts in a.md: the cursor as it was before them, in a.md
+        (output, errors, _, _) = Run("file a.md\n+1:3\ninsert b.md +1 zz\nfile a.md\n*! X\n*! Y\nundo 3\necho [$cursor]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[1:3]", output);
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        File.WriteAllText(In("work", "b.md"), "uno\ndos\n");
+
+        // Never the cursor in one file and the selection in another: the selection of b.md goes, as the cursor is put back
+        (output, errors, _, _) = Run("file a.md\n+2:2\n*! A\nfile b.md\n+2:1-3\nundo\necho [$cursor] [$selection]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[2:2] [$selection]", output);
+        // ... and the file it is back in is told, when another file was worked on
+        Assert.Contains(Lang.F("The cursor is back in {0}", In("work", "a.md")), output);
+        File.WriteAllText(In("work", "a.md"), "one\ntwo\n");
+        // (not when it is the file worked on)
+        Assert.DoesNotContain(Lang.F("The cursor is back in {0}", In("work", "a.md")), Run("file a.md\n+2:2\n*! A\nundo\n").Output);
+    }
+
+    [Fact]
     public void Peek_ShowsALastLineThatFitsWhole_WithoutTheBlankAfterIt_RatherThanCut()
     {
         // Lines about as wide as the room for the text, the last of the window: shown as with no cursor, so a line that fits
@@ -917,9 +947,10 @@ public class ShellTests : IDisposable
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\nselect word\n~x\nundo\n*w"));
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:1\n~! X \nundo\n*w"));
-        // (but not when undo puts lines in or takes lines out above it, or the cursor was let go already: told then)
+        // (a cursor put after a change, which undo takes back: let go, as there was none before the change)
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
-        Assert.Contains(changed, Run("file t.md\ninsert $file +1 NEW\ncursor 2:7\nundo\n*w\n").Errors);
+        Assert.Contains("[$cursor]", Run("file t.md\ninsert $file +1 NEW\ncursor 2:7\nundo\necho [$cursor]\n").Output);
+        // (or the cursor was let go already: told then)
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\nfour\nfive\n");
         Assert.Contains(changed, Run("file t.md\ncursor 2:7\ninsert $file +1 NEW\nchange $file +5 K\nundo\n*w\n").Errors);
         // A selection made upper and undone stays selected, with the text as it is again
