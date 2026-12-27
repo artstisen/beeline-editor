@@ -27,8 +27,16 @@ internal sealed partial class ShellSession
         // When the step was made, among the others: the oldest is let go first, wherever it is in the list
         internal long Made { get; init; }
 
+        // The cursor and the selection before the command and after it: undo and redo put them back there, in the files
+        // of the step (MarksBack)
+        internal Marks MarksWas { get; init; }
+        internal Marks MarksNow { get; init; }
+
         internal long Bytes => Files.Sum(file => (long)file.Before.Length + file.After.Length);
     }
+
+    // The cursor and the selection at a moment (null: none)
+    private readonly record struct Marks(Cursor? Cursor, Selection? Selection);
 
     // "write": the buffer (by its id), the file it was written to before and after, and each time the hash kept of the content
     private sealed record WriteStep(string Id, (string? Source, string Baseline) Was, (string? Source, string Baseline) Now);
@@ -175,7 +183,7 @@ internal sealed partial class ShellSession
     // A command has run: what it changed is the newest step, and the steps undone can no longer be redone (also after
     // a change that cannot be undone). The step of a command it ran in goes on
     private void EndStep(string command, (List<(string Path, byte[] Before, byte[] After)>? Files, bool Lost) outer,
-        (string? File, int? Line) was)
+        (string? File, int? Line) was, Marks marksWas)
     {
         if (_changingLost)
         {
@@ -184,7 +192,7 @@ internal sealed partial class ShellSession
         }
         else if (_changing is { Count: > 0 } files)
         {
-            _undo.Add(new UndoStep(command, files, was, (_file, _line)) { Made = ++_stepsMade });
+            _undo.Add(new UndoStep(command, files, was, (_file, _line)) { Made = ++_stepsMade, MarksWas = marksWas, MarksNow = new Marks(_cursor, _selection) });
             // (a change of $cmd alone leaves what can be redone in the files worked on)
             if (!files.All(file => IsCommandsFile(file.Path))) ClearRedo();
             LetGo();
@@ -486,8 +494,6 @@ internal sealed partial class ShellSession
         }
 
         LetGo();
-        // (the cursor and the selection as they are before the step, to keep after it when only their own lines changed)
-        var placesBefore = PlacesBefore();
         var from = redo ? _redo : _undo;
         if (from.Count == 0)
         {
@@ -559,9 +565,8 @@ internal sealed partial class ShellSession
         void Finish(List<Item> files)
         {
             if (files.Count > 0) LastList = [.. files.DistinctBy(item => item.Path)];
-            // (the cursor and the selection in a file undone or redone stay where they were, with the text as it is now,
-            // when the lines above them are as they were)
-            if (files.Count > 0) KeepPlaces(placesBefore);
+            // (the cursor and the selection where they were before the command undone last, or after the command redone last)
+            if (done is not null) MarksBack(done, redo ? done.MarksNow : done.MarksWas);
             if (done is null) (_file, _line) = here;
             // (no $file before the command: the line it left is no line of the file as it is now)
             else if ((redo ? done.Now : done.Was) is { File: { } file } place)
@@ -574,6 +579,23 @@ internal sealed partial class ShellSession
             // (a write undone or redone: the line can be past the end of the file now)
             if (unwritten && _file is not null && _line > (LineCount(_file).Count ?? 0)) _line = null;
         }
+    }
+
+    // After undo or redo: the cursor and the selection in the files of the step as they were before the command (undo) or
+    // after it (redo), as the files are that again: an undone put leaves the cursor where the text started, an undone cut
+    // the text selected again, a redone put the cursor after the text. A step that kept no cursor in its files, or one
+    // that does not fit the files now (changed meanwhile by something else), leaves them as they are: let go and told at
+    // the next use when their lines changed
+    private void MarksBack(UndoStep step, Marks marks)
+    {
+        bool InStep(string path) => step.Files.Any(file => FileOperations.SamePath(file.Path, path));
+        if (marks.Cursor is not { } at || !InStep(at.Path) || LinesNow(at.Path) is not { } lines) return;
+        var selected = _selection;
+        _selection = marks.Selection is { } was && FileOperations.SamePath(was.Path, at.Path) && Holds(was, lines) ? was
+            : _selection is { } now && InStep(now.Path) ? null : _selection;
+        // (a cursor at the start of a selection: with the selection alone, IsAt)
+        if (IsAt(lines, at)) _cursor = at;
+        else _selection = selected;
     }
 
     // The file has this content now (its length first, so a file that grew is not read)

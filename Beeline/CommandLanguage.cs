@@ -234,7 +234,7 @@ internal static partial class CommandLanguage
             case var _ when CursorRepeatForm().Match(typed) is { Success: true } repeat:
                 return argument.Length > 0
                     ? ("cursor repeat " + repeat.Groups[1].Value + " " + argument, null)
-                    : (null, Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
+                    : (null, Lang.T("Give the text: cursor repeat 20 - (*20! -)"));
             // ("*": the cursor; "*+3", "*2u", "*w", "*^" ...: moved; as typed, so W, B and E are not w, b and e)
             case "*":
                 return argument.Length == 0 ? ("cursor", null) : (null, Lang.T("* takes nothing after it: */text puts the cursor at the next text"));

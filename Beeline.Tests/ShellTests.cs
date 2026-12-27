@@ -640,7 +640,7 @@ public class ShellTests : IDisposable
         Assert.Equal("end---", File.ReadAllLines(In("work", "p.md"))[1]);
         CursorAfter("p.md", "*2$\n*2! \" \"\ncalc 2 + 3 > $w\n*! $w\n*! $nosuch\n");
         Assert.Equal("end---  5$nosuch", File.ReadAllLines(In("work", "p.md"))[1]);
-        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("file p.md\ncursor repeat 0 x\n").Errors);
+        Assert.Contains(Lang.F("Give how many times, from 1 to {0}, and the text: cursor repeat 20 - (*20! -)", 1000), Run("file p.md\ncursor repeat 0 x\n").Errors);
 
         // $clip at the cursor, and the line broken there, with the cursor at the start of the new line
         Assert.Equal("1:1", CursorAfter("p.md", "calc 7 > $x\nclip $x\n+1:1\n*p\n*^\n"));
@@ -660,6 +660,69 @@ public class ShellTests : IDisposable
         Assert.Contains(Lang.T("Nothing is selected now: the text went in at the cursor, at the start of the selection"), output);
         Assert.Equal("7Thenew big old grey storm came.", File.ReadAllLines(In("work", "p.md"))[0]);
         Assert.Contains("[$selection] [1:8]", output);
+    }
+
+    [Theory]
+    [InlineData("The storm came at night.", "+1:5\n*! st", "1:5")]
+    [InlineData("say the word", "+1:5\n*! \"the \"", "1:5")]
+    [InlineData("a--b", "+1:2\n*3! -", "1:2")]
+    [InlineData("abab", "+1:3\n*! ab", "1:3")]
+    [InlineData("aaa", "+1:2\n*! a", "1:2")]
+    [InlineData("abcdef", "+1:4\n*\\", "1:4")]
+    public void Undo_PutsTheCursorBackWhereItWasBeforeTheCommand_AlsoWhenTheTextRepeatsWhatIsNextToIt(string line, string script, string at)
+    {
+        File.WriteAllText(In("work", "u.md"), line + "\n");
+
+        Assert.Equal(at, CursorAfter("u.md", script + "\nundo\n"));
+        Assert.Equal(line + "\n", File.ReadAllText(In("work", "u.md")).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void UndoAndRedo_PutTheCursorAndTheSelectionBack_AsTheyWereBeforeAndAfterTheCommand()
+    {
+        File.WriteAllText(In("work", "u.md"), "The storm came.\nend\n");
+        File.WriteAllText(In("work", "c.md"), "one\ntwo\n");
+
+        // Redo: the cursor after the text again, so the next put goes on after it
+        var (output, errors, _, _) = Run("file u.md\n+1:5\n*! A\n*! B\nundo 2\nredo 2\n*! C\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.StartsWith("The ABCstorm", File.ReadAllText(In("work", "u.md")));
+        File.WriteAllText(In("work", "u.md"), "The storm came.\nend\n");
+        // A selection made after a put, and the put undone: the selection is not left on other text
+        (output, errors, _, _) = Run("file u.md\n+1:5\n*! \"big \"\n+1:9-13\nundo\necho [$selected] [$cursor]\n");
+        Assert.Equal(string.Empty, errors);
+        Assert.Contains("[$selected] [1:5]", output);
+        // A cut or a text typed over a selection, undone: the text selected again, the cursor at the start of it
+        Assert.Equal("[storm]", SelectedAfter("u.md", "+1:5-9\n~x\nundo\n"));
+        Assert.Equal("[storm]", SelectedAfter("u.md", "+1:5-9\n~! big\nundo\n"));
+        Assert.Equal("1:5", CursorAfter("u.md", "+1:5-9\n~! big\nundo\n"));
+        // A break or a paste of several lines undone: the cursor where it was
+        Assert.Equal("1:5", CursorAfter("u.md", "+1:5\n*\\\nundo\n"));
+        Assert.Equal("1:5", CursorAfter("u.md", "clip lines c.md 1-2\n+1:5\n*p\nundo\n"));
+        Assert.Equal("The storm came.\nend\n", File.ReadAllText(In("work", "u.md")));
+    }
+
+    [Fact]
+    public void Peek_ShowsALastLineThatFitsWhole_WithoutTheBlankAfterIt_RatherThanCut()
+    {
+        // Lines about as wide as the room for the text, the last of the window: shown as with no cursor, so a line that fits
+        // is whole, not cut with "…" for the blank after it
+        for (var width = 30; width <= 40; width++)
+        {
+            File.WriteAllText(In("work", "h.md"), string.Join("\n", Enumerable.Range(1, 20).Select(i => i == 4 ? new string('x', width) : "Line " + i)) + "\n");
+            for (var height = 6; height <= 10; height++)
+            {
+                Assert.Equal(LineOfX("peek h.md top", height), LineOfX("*4$\npeek h.md top", height));
+            }
+        }
+
+        // (the line of x as the last peek shows it, or none)
+        string? LineOfX(string commands, int height)
+        {
+            var shown = InWindow("file h.md\n" + commands + "\n", (40, height)).Shown;
+            return shown[shown.FindLastIndex(line => line.Text.Contains("  1  Line 1", StringComparison.Ordinal))..]
+                .FirstOrDefault(line => line.Text.Contains("xx", StringComparison.Ordinal))?.Text;
+        }
     }
 
     [Fact]
@@ -695,9 +758,9 @@ public class ShellTests : IDisposable
         Assert.Equal(string.Empty, errors);
         Assert.Contains("[1:5]", output);
         Assert.Equal("The old storm came.\n", File.ReadAllText(In("work", "p.md")));
-        // A cut and undo keeps the cursor where it was; redo of a put keeps it where the text starts
-        Assert.Equal("1:5", CursorAfter("p.md", "+1:5-8\n~x\nundo\n"));
-        Assert.Equal("1:5", CursorAfter("p.md", "+1:5\n*! X\nundo\nredo\n"));
+        // A cut and undo: the text selected again; redo of a put: the cursor after the text again
+        Assert.Equal("[old ]", SelectedAfter("p.md", "+1:5-8\n~x\nundo\n"));
+        Assert.Equal("1:6", CursorAfter("p.md", "+1:5\n*! X\nundo\nredo\n"));
 
         // & after the cursor was let go (the file deleted): refused, never put in $file
         File.WriteAllText(In("work", "a.md"), "aaa\n");
@@ -707,8 +770,8 @@ public class ShellTests : IDisposable
         Assert.Equal("bbb\n", File.ReadAllText(In("work", "b.md")));
 
         // Counts: any number of digits is the form, told when it is too many; a text too long many times is refused
-        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("file p.md\n*10000! x\n").Errors);
-        Assert.Contains(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"), Run("*20!\n").Errors);
+        Assert.Contains(Lang.F("Give how many times, from 1 to {0}, and the text: cursor repeat 20 - (*20! -)", 1000), Run("file p.md\n*10000! x\n").Errors);
+        Assert.Contains(Lang.T("Give the text: cursor repeat 20 - (*20! -)"), Run("*20!\n").Errors);
         Assert.Contains(Lang.F("{0} times the text is more than {1} characters: put it fewer times", 1000, 1_000_000),
             Run("file p.md\n*1000! " + new string('x', 1001) + "\n").Errors);
         Assert.Contains(Lang.F("{0} takes nothing after it", "cursor paste"), Run("file p.md\ncursor paste x\n").Errors);
@@ -862,10 +925,11 @@ public class ShellTests : IDisposable
         // A selection made upper and undone stays selected, with the text as it is again
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("[delta]", SelectedAfter("t.md", "cursor 2:1\nselect word\nselection upper\nundo"));
-        // A search of peek past a selection that has changed lets it go: undo does not bring it back apart from the cursor
+        // A search of peek past a selection that has changed lets it go; undo of the change brings back the selection with
+        // the cursor at the start of it, as they were before the change, never the one apart from the other
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nrain\n");
-        var afterUndo = Run("file t.md\nselect 2:1-5\n+2! dusk epsilon\npeek t.md /rain\nundo\necho [$selection]\n").Output;
-        Assert.DoesNotContain("[2:1-5]", afterUndo);
+        var afterUndo = Run("file t.md\nselect 2:1-5\n+2! dusk epsilon\npeek t.md /rain\nundo\necho [$selection] [$cursor]\n").Output;
+        Assert.Contains("[2:1-5] [2:1]", afterUndo);
         // A change of another line keeps it
         File.WriteAllText(In("work", "t.md"), "alpha beta\ndelta epsilon\nend\n");
         Assert.Equal("2:7", CursorAfter("t.md", "cursor 2:3\nchange $file +3 the end\n*w"));

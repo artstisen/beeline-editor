@@ -177,11 +177,18 @@ internal sealed partial class ShellSession
         most = (int)Math.Min(Math.Min((long)first + asked - 1, lines.Count), most);
         while (last < most && used < rows) used += RowsTaken(++last);
         int? cut = used > rows ? rows - (used - RowsTaken(last)) : null;
-        // (a last line with room for the text but not the line of "^" under it is shown whole, without the "^": not cut, so
-        // nothing more is told at the end of the file)
-        var whole = cut is { } left && left >= RowsTaken(last) - CaretRowsOf(carets, lines, last, width, numbered);
+        // (a last line with room for the text but not the line of "^" under it, or the blank after it, is shown whole,
+        // without them: not cut, so nothing more is told at the end of the file)
+        var whole = cut is { } left && left >= TextRows(last);
         var below = last < lines.Count || (cut is not null && !whole && first < end);
         return (first, last, cut, below, below && cut is not null && !whole ? last - 1 : last);
+
+        // (the rows of the text of a line alone)
+        int TextRows(int number)
+        {
+            var line = PeekLine(lines, text, number, width, numbered, false, null);
+            return (line with { Text = ControlsAsMarks(line.Text) }).RowCount(size.Width, WrapsAtBlanks);
+        }
 
         int RowsTaken(int number)
         {

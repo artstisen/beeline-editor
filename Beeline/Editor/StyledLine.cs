@@ -130,6 +130,8 @@ internal sealed record StyledLine(string Text, int TextStart, SyntaxStyle[]? Sty
     {
         wrap |= AlwaysWraps;
         if (RowCount(width, wrap) <= rows) return this;
+        // (a line that fits without the blank after it: whole, without the blank, rather than cut)
+        if (MarkAfter && (this with { MarkAfter = false }).RowCount(width, wrap) <= rows) return this with { MarkAfter = false };
         // The places it can be cut at, between the chars as they are shown (a char of several stays whole): from the
         // end of what fits, back to where there is room for the "…"
         var (from, to) = wrap ? Rows(width)[rows - 1] : (TextStart, Text.Length);

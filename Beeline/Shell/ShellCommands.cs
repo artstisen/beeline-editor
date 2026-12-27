@@ -552,8 +552,10 @@ internal sealed partial class ShellSession
         // (the files the command changes: one step for undo, named by the line as typed, or by the command a line as
         // "+12 text" is)
         var outer = StartStep();
-        // (where $file and $line were: undo puts them back there, redo where the command left them)
+        // (where $file and $line were: undo puts them back there, redo where the command left them; and the cursor and the
+        // selection)
         var was = (_file, _line);
+        var marksWas = new Marks(_cursor, _selection);
         // (the directory before the command: when the command goes to another, that is the one "cd -" goes back to)
         var directoryBefore = Directory;
         // (kept for the command it runs in: a "run" that renamed the directory the shell is in, then ran more)
@@ -579,7 +581,7 @@ internal sealed partial class ShellSession
             _command = outerCommand;
             if (_commandsTouched) (_file, _line) = was;
             _commandsTouched = outerTouched;
-            EndStep(stepName, outer, was);
+            EndStep(stepName, outer, was, marksWas);
             // ($tag follows the file worked on, when it has tags)
             TagFollowsFile(was._file, name);
             // (a command that makes another file $file adds it to the navigation, nav; a command that ran others, as run or a

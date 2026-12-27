@@ -289,13 +289,25 @@ internal sealed partial class ShellSession
             case "put":
                 text = TextAfter(argument, 1);
                 if (text is null) Error(Lang.T("Give the text: cursor put new text (*! new text)"));
+                else if (text.Length > MostRepeated)
+                {
+                    Error(Lang.F("The text is more than {0} characters: put a shorter text", MostRepeated));
+                    return;
+                }
+
                 break;
             case "repeat":
                 // ("cursor repeat 20 -": the text 20 times, as a line across or a row of blanks: cursor repeat 4 " ")
                 if (words.Count < 3 || !int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out var times) ||
-                    times is < 1 or > MostRepeats || TextAfter(argument, 2) is not { } once)
+                    times is < 1 or > MostRepeats)
                 {
-                    Error(Lang.T("Give how many times, from 1 to 1000, and the text: cursor repeat 20 - (*20! -)"));
+                    Error(Lang.F("Give how many times, from 1 to {0}, and the text: cursor repeat 20 - (*20! -)", MostRepeats));
+                    return;
+                }
+
+                if (TextAfter(argument, 2) is not { } once)
+                {
+                    Error(Lang.T("Give the text: cursor repeat 20 - (*20! -)"));
                     return;
                 }
 
@@ -1066,58 +1078,6 @@ internal sealed partial class ShellSession
 
         return (file.Item, file.File, file.Lines, cursor.At);
     }
-
-    // The cursor and the selection before undo or redo, with whether each is valid, and the lines of their files then
-    private readonly record struct Places(Cursor? Cursor, bool CursorValid, List<string>? CursorLines, Selection? Selection, List<string>? SelectionLines);
-
-    private Places PlacesBefore()
-    {
-        var cursorLines = _cursor is { } cursor ? LinesNow(cursor.Path) : null;
-        var selectionLines = _selection is { } selection ? LinesNow(selection.Path) : null;
-        return new Places(_cursor, _cursor is { } at && cursorLines is not null && IsAt(cursorLines, at), cursorLines, _selection,
-            _selection is { } held && selectionLines is not null && Holds(held, selectionLines) ? selectionLines : null);
-    }
-
-    // After undo or redo: a cursor that was valid before stays at its place, with the line as it is now, and a selection
-    // that held stays selected, with the text as it is now, when the lines above them are as they were (an undo of
-    // your own cut, put or upper puts the line back as it was). Lines put in or taken out above them, or a cursor
-    // that was let go already: as any other change, let go and told at the next use
-    private void KeepPlaces(Places before)
-    {
-        if (before is { Cursor: { Line: not null } cursor, CursorValid: true, CursorLines: { } was } && _cursor == cursor &&
-            LinesNow(cursor.Path) is { } now && FollowedInLine(was, now, cursor.At) is var at && IsIn(now, at) && SameAbove(was, now, at.Line))
-        {
-            _cursor = CursorAt(cursor.Path, now, at);
-        }
-
-        if (before is { Selection: { } selection, SelectionLines: { } held } && _selection == selection &&
-            LinesNow(selection.Path) is { } lines && IsIn(lines, selection.Start) && IsIn(lines, selection.End) &&
-            SameAbove(held, lines, selection.Start.Line))
-        {
-            _selection = new Selection(selection.Path, selection.Start, selection.End, TextBetween(lines, selection.Start, selection.End));
-        }
-    }
-
-    // A place in a line that undo or redo changed, moved with the text after it: a place after the part that changed keeps
-    // the text after it ("The big |storm", an undo of the put: "The |storm"), a place before it or in it stays where it is
-    private static Place FollowedInLine(List<string> before, List<string> after, Place at)
-    {
-        if (at.Line > before.Count || at.Line > after.Count || before[at.Line - 1] is not { } was || after[at.Line - 1] is not { } now ||
-            was == now || at.Index > was.Length)
-        {
-            return at;
-        }
-
-        var same = 0;
-        while (same < was.Length && same < now.Length && was[same] == now[same]) same++;
-        var end = 0;
-        while (end < was.Length - same && end < now.Length - same && was[^(end + 1)] == now[^(end + 1)]) end++;
-        return at.Index > same && was.Length - at.Index <= end ? at with { Index = now.Length - (was.Length - at.Index) } : at;
-    }
-
-    // The lines above a line are the same in both
-    private static bool SameAbove(List<string> before, List<string> after, int line) =>
-        line - 1 <= before.Count && line - 1 <= after.Count && before.Take(line - 1).SequenceEqual(after.Take(line - 1));
 
     // A search of peek in the file of the cursor: the cursor to what it found, the place just looked at (as a cursor
     // started there would be), so the next *e or select word works on it. Not while something is selected: a search
